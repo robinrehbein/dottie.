@@ -136,6 +136,10 @@ dependencies {
     // Bewusst ohne google-services-Plugin: Das bräuchte die JSON-Datei
     // schon zum Bauen, und ohne sie ließe sich die App nicht mehr bauen.
     implementation(libs.firebase.analytics)
+    // Dynamische Werbe-Schwellen (Firebase Remote Config) & Google Play In-App Review —
+    // beide ohne google-services-Plugin; ohne analytics.xml bzw. Play-Dienste komplett harmlos.
+    implementation(libs.firebase.config)
+    implementation(libs.play.review.ktx)
     // WorkManager für die tägliche Daily-Challenge-Erinnerung
     implementation(libs.androidx.work.runtime)
 
