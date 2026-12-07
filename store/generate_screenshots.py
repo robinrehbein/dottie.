@@ -123,6 +123,12 @@ STRINGS = {
         REPO, "ui/src/commonMain/composeResources/values/strings.xml")),
     "de": _load_strings(os.path.join(
         REPO, "ui/src/commonMain/composeResources/values-de/strings.xml")),
+    "es": _load_strings(os.path.join(
+        REPO, "ui/src/commonMain/composeResources/values-es/strings.xml")),
+    "pt": _load_strings(os.path.join(
+        REPO, "ui/src/commonMain/composeResources/values-pt/strings.xml")),
+    "fr": _load_strings(os.path.join(
+        REPO, "ui/src/commonMain/composeResources/values-fr/strings.xml")),
 }
 
 
@@ -437,10 +443,14 @@ def gameplay(lang):
                  pressed=True)
     s.text_center(TRACK_CY + TRACK_R + 90, STRINGS[lang]["ready_hint"], 44,
                   WHITE)
-    if lang == "de":
-        caption(s, "TIPPE INS GRÜNE.", "DER ERSTE TAP ZÄHLT.")
-    else:
-        caption(s, "TAP IN THE GREEN.", "THE FIRST TAP COUNTS.")
+    captions = {
+        "de": ("TIPPE INS GRÜNE.", "DER ERSTE TAP ZÄHLT."),
+        "en": ("TAP IN THE GREEN.", "THE FIRST TAP COUNTS."),
+        "es": ("TOCA EN LO VERDE.", "EL PRIMER TOQUE VALE."),
+        "pt": ("TOQUE NO VERDE.", "O TOQUE CERTO VALE."),
+        "fr": ("TOUCHE LE VERT.", "UN SEUL APPUI SUFFIT."),
+    }
+    caption(s, *captions[lang])
     return s
 
 
@@ -461,10 +471,14 @@ def twists(lang):
     s.dot_on_track(zone - 1.7, DOT_R)
     s.text_center(SCORE_Y, "22", 190, WHITE)
     s.text_center(SCORE_Y + 195, STRINGS[lang]["death_bomb_lesson"], 60, ACCENT)
-    if lang == "de":
-        caption(s, "JEDE STUFE", "EIN NEUER TWIST")
-    else:
-        caption(s, "NEW TWISTS", "AT EVERY STAGE")
+    captions = {
+        "de": ("JEDE STUFE", "EIN NEUER TWIST"),
+        "en": ("NEW TWISTS", "AT EVERY STAGE"),
+        "es": ("NUEVOS GIROS", "EN CADA NIVEL"),
+        "pt": ("NOVOS DESAFIOS", "A CADA FASE"),
+        "fr": ("NOUVEAUX DÉFIS", "À CHAQUE PALIER"),
+    }
+    caption(s, *captions[lang])
     return s
 
 
@@ -489,12 +503,16 @@ def daily(lang):
           zone - half * 0.5, u)
     s.text_center(SCORE_Y, "17", 190, WHITE)
     s.text_center(SCORE_Y + 195, "DAILY", 64, GOLD)
-    if lang == "de":
-        caption(s, "JEDEN TAG EINE", "NEUE CHALLENGE")
-        s.text_center(1400, "SERIE: 5 TAGE", 64, GOLD)
-    else:
-        caption(s, "A NEW CHALLENGE", "EVERY DAY")
-        s.text_center(1400, "STREAK: 5 DAYS", 64, GOLD)
+    daily_copy = {
+        "de": ("JEDEN TAG EINE", "NEUE CHALLENGE", "SERIE: 5 TAGE"),
+        "en": ("A NEW CHALLENGE", "EVERY DAY", "STREAK: 5 DAYS"),
+        "es": ("CADA DÍA UN", "RETO NUEVO", "RACHA: 5 DÍAS"),
+        "pt": ("TODO DIA TEM", "DESAFIO NOVO", "SEQUÊNCIA: 5 DIAS"),
+        "fr": ("CHAQUE JOUR UN", "NOUVEAU DÉFI", "SÉRIE : 5 JOURS"),
+    }
+    c1, c2, streak_line = daily_copy[lang]
+    caption(s, c1, c2)
+    s.text_center(1400, streak_line, 64, GOLD)
     return s
 
 
@@ -549,8 +567,10 @@ def skin_menu(lang):
     y += int(28 * DP)
 
     # Reiter mit Zaehler.
-    tabs = [(T["tab_bird"], "%d/46" % len(MENU_UNLOCKED)), (T["tab_world"], "1/6"),
-            (T["tab_sound"], "1/3"), (T["tab_frame"], "1/7")]
+    tabs = [(T["tab_bird"], "%d/%d" % (len(MENU_UNLOCKED), len(sp.ALL_SKINS))),
+            (T["tab_world"], "1/6"),
+            (T["tab_sound"], "1/8"),
+            (T["tab_frame"], "1/7")]
     tab_w = W / 4
     tab_h = int(46 * DP)
     for k, (label, count) in enumerate(tabs):
@@ -613,26 +633,30 @@ def gallery(lang):
     s.stars(38)
     s.ground()
     s.scenery()
-    if lang == "de":
-        caption(s, "46 SKINS", "EIN PUNKT, VIELE KLEIDER", y1=96, y2=200)
-    else:
-        caption(s, "46 SKINS", "ONE DOT, EVERY LOOK", y1=96, y2=200)
+    captions = {
+        "de": ("49 SKINS", "EIN PUNKT, VIELE KLEIDER"),
+        "en": ("49 SKINS", "ONE DOT, EVERY LOOK"),
+        "es": ("49 SKINS", "UN PUNTO, CADA ESTILO"),
+        "pt": ("49 SKINS", "PONTO ÚNICO, VÁRIAS CORES"),
+        "fr": ("49 SKINS", "UN POINT, CHAQUE STYLE"),
+    }
+    caption(s, *captions[lang], y1=90, y2=190)
 
-    # Acht Reihen und sechs Ueberschriften muessen zwischen Caption und
-    # Baumkronen passen — deshalb sitzen die Vogel enger als sonst.
-    r = 44
-    spacing = 130
-    y = 300
+    # Neun Reihen und sieben Ueberschriften muessen zwischen Caption und
+    # Baumkronen passen — deshalb sitzen die Voegel enger als sonst.
+    r = 38
+    spacing = 124
+    y = 282
     for family, group in sp.FAMILIES:
-        s.text_center(y, family_title(family, lang), 34, ACCENT)
-        y += 46
+        s.text_center(y, family_title(family, lang), 32, ACCENT)
+        y += 40
         per_row = GALLERY_ROWS.get(family, len(group))
         for start in range(0, len(group), per_row):
             row = group[start:start + per_row]
             x0 = (W - (len(row) - 1) * spacing) / 2
             for k, skin in enumerate(row):
                 s.dot(x0 + k * spacing, y + r, r, skin)
-            y += 2 * r + 8
+            y += 2 * r + 6
     return s
 
 
@@ -652,6 +676,15 @@ COLLECT_TEXT = {
     "en": {"head": ("EVERY RUN COUNTS.", "RECORD OR NOT."),
            "block": "RUNS AND POINTS",
            "foot": "SEASONAL SKINS RETURN EVERY YEAR"},
+    "es": {"head": ("CADA PARTIDA", "CUENTA PARA TI."),
+           "block": "PARTIDAS Y PUNTOS",
+           "foot": "SKINS DE ESTACIÓN CADA AÑO"},
+    "pt": {"head": ("TODA PARTIDA", "CONTA NO FINAL."),
+           "block": "PARTIDAS E PONTOS",
+           "foot": "SKINS SAZONAIS VOLTAM TODO ANO"},
+    "fr": {"head": ("CHAQUE PARTIE", "TE FAIT AVANCER."),
+           "block": "PARTIES ET SCORES",
+           "foot": "SKINS DE SAISON CHAQUE ANNÉE"},
 }
 
 
@@ -680,7 +713,7 @@ def collect(lang):
         return y + ((len(skins) + 1) // 2) * 118
 
     y = block(420, t["block"], ENDURANCE)
-    block(y + 60, family_title("SAISON", lang), list(sp.FAMILIES[4][1]))
+    block(y + 60, family_title("SAISON", lang), dict(sp.FAMILIES)["SAISON"])
     s.text_center(1380, t["foot"], 40, WHITE)
     return s
 
@@ -696,7 +729,7 @@ MOTIFS = [
 
 
 def main():
-    for lang in ("de", "en"):
+    for lang in ("de", "en", "es", "pt", "fr"):
         for name, build in MOTIFS:
             build(lang).save("store/screenshots/%s/%s.png" % (lang, name))
     if SHRUNK:
