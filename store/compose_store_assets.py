@@ -11,9 +11,9 @@ Karte auf den Himmel des Motivs:
     python3 store/compose_store_assets.py build/store-shots/store
 
 Ergebnis:
-  store/screenshots/{de,en}/0N-*.png   1080x1920, je 7 Motive
-  store/feature-graphic.png            1024x500, deutsch
-  store/feature-graphic-en.png         1024x500, englisch
+  store/screenshots/{de,en,es,pt,fr}/0N-*.png   1080x1920, je 7 Motive
+  store/feature-graphic.png                    1024x500, deutsch
+  store/feature-graphic-{en,es,pt,fr}.png      1024x500, weitere Sprachen
 
 Die Werbe-Zeilen stehen in Silkscreen Bold (SIL OFL, store/fonts/): Der
 Bytesized-Font des Spiels rendert M wie N und W wie V, und auf einem
@@ -65,11 +65,41 @@ CAPTIONS = {
         "06-tempo": ("FASTER. SLOWER.", "ALL THE WAY TO SPACE"),
         "07-sammlung": ("{skins} BIRDS TO COLLECT", "{scenes} WORLDS · {sounds} SOUND SETS"),
     },
+    "es": {
+        "01-gameplay": ("UN TOQUE.", "PERFECTO O SE ACABÓ."),
+        "02-bomben": ("¡NUNCA TOQUES BOMBAS!", "{twists} GIROS TE MANTIENEN ALERTA"),
+        "03-nebel": ("EL PUNTO DESAPARECE.", "ACIERTA A CIEGAS POR BONUS"),
+        "04-knapp": ("TAN CERCA.", "¡OTRA VEZ!"),
+        "05-daily": ("UN RETO CADA DÍA", "IGUAL PARA TODOS. ¿QUIÉN GANA?"),
+        "06-tempo": ("MÁS RÁPIDO. MÁS LENTO.", "HASTA EL ESPACIO"),
+        "07-sammlung": ("{skins} PÁJAROS POR REUNIR", "{scenes} MUNDOS · {sounds} SONIDOS"),
+    },
+    "pt": {
+        "01-gameplay": ("UM TOQUE.", "PERFEITO OU ACABOU."),
+        "02-bomben": ("NUNCA TOQUE EM BOMBAS!", "{twists} MODOS TESTAM SEU REFLEXO"),
+        "03-nebel": ("O PONTO DESAPARECE.", "ACERTE ÀS CEGAS POR BÔNUS"),
+        "04-knapp": ("TÃO PERTO.", "MAIS UMA VEZ!"),
+        "05-daily": ("UM NOVO DESAFIO POR DIA", "IGUAL PARA TODOS. QUEM VENCE?"),
+        "06-tempo": ("MAIS RÁPIDO. MAIS LENTO.", "ATÉ O ESPAÇO"),
+        "07-sammlung": ("{skins} PÁSSAROS PARA COLETAR", "{scenes} MUNDOS · {sounds} SONS"),
+    },
+    "fr": {
+        "01-gameplay": ("UN APPUI.", "PARFAIT OU PERDU."),
+        "02-bomben": ("NE TOUCHE JAMAIS AUX BOMBES !", "{twists} MODES TE GARDENT VIF"),
+        "03-nebel": ("LE POINT DISPARAÎT.", "TOUCHE À L'AVEUGLE POUR BONUS"),
+        "04-knapp": ("SI PRÈS.", "ENCORE UNE !"),
+        "05-daily": ("UN NOUVEAU DÉFI CHAQUE JOUR", "MÊME PISTE POUR TOUS. QUI GAGNE ?"),
+        "06-tempo": ("PLUS VITE. PLUS LENT.", "JUSQU'À L'ESPACE"),
+        "07-sammlung": ("{skins} OISEAUX À COLLECTER", "{scenes} MONDES · {sounds} SONS"),
+    },
 }
 
 FEATURE = {
     "de": ("EIN TAP ENTSCHEIDET.", "PERFEKT ODER VORBEI."),
     "en": ("ONE TAP DECIDES.", "PERFECT OR OVER."),
+    "es": ("UN TOQUE DECIDE.", "PERFECTO O SE ACABÓ."),
+    "pt": ("UM TOQUE DECIDE.", "PERFEITO OU ACABOU."),
+    "fr": ("UN APPUI DÉCIDE.", "PARFAIT OU PERDU."),
 }
 
 
@@ -146,7 +176,7 @@ def feature_graphic(raw_path, lines, out_path):
     scale = fw / raw.width
     scaled = raw.resize((fw, round(raw.height * scale)), Image.NEAREST)
     edge = round(raw.height * 0.88 * scale)
-    ground = scaled.crop((0, edge - 150, fw, edge + 60))
+    ground = scaled.crop((0, edge - 175, fw, edge + 60))
     out.paste(ground, (0, fh - ground.height))
 
     # Ring und Vogel aus demselben Bild, rechts im Himmel.
@@ -190,8 +220,12 @@ def main():
 
     feature_graphic(os.path.join(raw_root, "de", "01-gameplay.png"), FEATURE["de"],
                     os.path.join(HERE, "feature-graphic.png"))
-    feature_graphic(os.path.join(raw_root, "en", "01-gameplay.png"), FEATURE["en"],
-                    os.path.join(HERE, "feature-graphic-en.png"))
+    for lang in ("en", "es", "pt", "fr"):
+        feature_graphic(
+            os.path.join(raw_root, lang, "01-gameplay.png"),
+            FEATURE[lang],
+            os.path.join(HERE, f"feature-graphic-{lang}.png"),
+        )
 
 
 if __name__ == "__main__":

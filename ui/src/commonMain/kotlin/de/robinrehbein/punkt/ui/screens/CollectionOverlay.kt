@@ -873,7 +873,7 @@ private fun ShowcaseInfo(
                 backgroundColor = GrassLight,
                 borderColor = TextDark,
                 textColor = TextDark,
-                width = 280.dp,
+                width = 290.dp,
                 height = 40.dp,
                 borderWidth = 3.dp
             )
@@ -884,7 +884,7 @@ private fun ShowcaseInfo(
                     backgroundColor = GrassLight,
                     borderColor = TextDark,
                     textColor = TextDark,
-                    width = 280.dp,
+                    width = 290.dp,
                     height = 36.dp,
                     borderWidth = 3.dp
                 )

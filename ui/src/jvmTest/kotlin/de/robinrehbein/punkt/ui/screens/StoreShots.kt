@@ -64,7 +64,13 @@ class StoreShots {
         val clock = fixedCalendarForTools
         fixedCalendarForTools = DeviceCalendar(epochDay = TODAY, month = 6, year = 2026, hour = 12)
         try {
-            for ((lang, loc) in listOf("de" to Locale.GERMANY, "en" to Locale.US)) {
+            for ((lang, loc) in listOf(
+                "de" to Locale.GERMANY,
+                "en" to Locale.US,
+                "es" to Locale.forLanguageTag("es-ES"),
+                "pt" to Locale.forLanguageTag("pt-BR"),
+                "fr" to Locale.FRANCE
+            )) {
                 Locale.setDefault(loc)
                 val dir = File(root, "store/$lang").apply { mkdirs() }
                 renderAll(dir)
@@ -242,9 +248,15 @@ class StoreShots {
 
     private fun shootDaily(dir: File, name: String, store: GameStore) {
         val g = game()
+        val dailyLabel = when (Locale.getDefault().language) {
+            "es" -> "DIARIO"
+            "pt" -> "DIÁRIO"
+            "fr" -> "DÉFI"
+            else -> "DAILY"
+        }
         scene(store, g).use { s ->
             s.step(1.0)
-            s.tap("DAILY")
+            s.tap(dailyLabel)
             s.step(0.4)
             play(s, g, target = 17) { gg ->
                 val half = gg.effectiveZoneHalf()
@@ -255,9 +267,15 @@ class StoreShots {
     }
 
     private fun shootCollection(dir: File, name: String, store: GameStore) {
+        val collectionLabel = when (Locale.getDefault().language) {
+            "de" -> "SAMMLUNG"
+            "es" -> "COLECCIÓN"
+            "pt" -> "COLEÇÃO"
+            else -> "COLLECTION"
+        }
         scene(store, game()).use { s ->
             s.step(1.0)
-            s.tap(if (Locale.getDefault().language == "de") "SAMMLUNG" else "COLLECTION")
+            s.tap(collectionLabel)
             s.step(0.8)
             s.save(File(dir, "$name.png"))
         }

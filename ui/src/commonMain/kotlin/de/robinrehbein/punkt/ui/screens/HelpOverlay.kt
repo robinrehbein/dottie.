@@ -174,7 +174,8 @@ private fun HelpHeading(text: String) {
         style = ScoreShadowStyle,
         fontSize = 32.sp,
         color = Color.White,
-        modifier = Modifier.padding(bottom = 12.dp)
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(start = 64.dp, end = 64.dp, bottom = 12.dp)
     )
 }
 

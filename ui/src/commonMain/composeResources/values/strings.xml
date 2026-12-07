@@ -102,7 +102,7 @@
         <item>SERIOUSLY?</item>
         <item>THAT WAS FAST.</item>
         <item>WAS THAT ON PURPOSE?</item>
-        <item>WARM-UPS DON\'T COUNT.</item>
+        <item>WARM-UPS DON'T COUNT.</item>
     </string-array>
     <string-array name="taunts_close">
         <item>SO CLOSE! ONLY %1$d SHORT!</item>
@@ -116,9 +116,9 @@
     </string-array>
     <string-array name="taunts_default">
         <item>AGAIN!</item>
-        <item>NEXT ONE\'S YOURS!</item>
+        <item>NEXT ONE'S YOURS!</item>
         <item>THAT CAME OUT OF NOWHERE.</item>
-        <item>DON\'T GIVE UP!</item>
+        <item>DON'T GIVE UP!</item>
     </string-array>
     <string name="help_title">HOW TO PLAY</string>
     <string name="help_line1">THE DOT CIRCLES ON ITS OWN.</string>
@@ -369,7 +369,7 @@
     <string name="hud_record_in">%1$d TO YOUR BEST</string>
 
     <string name="reminder_ask_title">REMINDER?</string>
-    <string name="reminder_ask_text">SHALL I NUDGE YOU IN THE EVENING IF YOU HAVEN\'T PLAYED THE DAILY YET? THAT KEEPS YOUR STREAK ALIVE.</string>
+    <string name="reminder_ask_text">SHALL I NUDGE YOU IN THE EVENING IF YOU HAVEN'T PLAYED THE DAILY YET? THAT KEEPS YOUR STREAK ALIVE.</string>
     <string name="reminder_ask_yes">YES, PLEASE</string>
     <string name="reminder_ask_no">NO</string>
 
