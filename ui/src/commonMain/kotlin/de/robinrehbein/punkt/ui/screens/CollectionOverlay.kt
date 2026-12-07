@@ -102,9 +102,13 @@ import de.robinrehbein.punkt.ui.resources.frame_on_card
 import de.robinrehbein.punkt.ui.resources.patron_owned
 import de.robinrehbein.punkt.ui.resources.patron_pack
 import de.robinrehbein.punkt.ui.resources.patron_pack_skins_only
+import de.robinrehbein.punkt.ui.resources.scene_pass_offer
+import de.robinrehbein.punkt.ui.resources.scene_pass_today
 import de.robinrehbein.punkt.ui.resources.skin_pass_offer
 import de.robinrehbein.punkt.ui.resources.skin_pass_today
 import de.robinrehbein.punkt.ui.resources.skin_selected
+import de.robinrehbein.punkt.ui.resources.sound_pass_offer
+import de.robinrehbein.punkt.ui.resources.sound_pass_today
 import de.robinrehbein.punkt.ui.resources.sounds
 import de.robinrehbein.punkt.ui.resources.tab_bird
 import de.robinrehbein.punkt.ui.resources.tab_frame
@@ -196,7 +200,11 @@ fun CollectionOverlay(
     onWatchAdFor: (SkinId) -> Unit = {},
     patronPrice: String? = null,
     adsAlreadyRemoved: Boolean = false,
-    onPatron: () -> Unit = {}
+    onPatron: () -> Unit = {},
+    scenePass: SceneId? = null,
+    onWatchAdForScene: (SceneId) -> Unit = {},
+    soundPass: SoundSetId? = null,
+    onWatchAdForSound: (SoundSetId) -> Unit = {}
 ) {
     // Uhr und Kalender einmal pro Öffnen ablesen, nicht pro Vorschau:
     // TAGESZEIT und JAHRESZEIT tragen ihr heutiges Kleid, aber 46 Kacheln
@@ -264,6 +272,8 @@ fun CollectionOverlay(
     LaunchedEffect(viewedKey) { see(viewedKey) }
 
     fun skinAvailable(id: SkinId) = SkinPaint.isUnlocked(id, stats) || id == skinPass
+    fun sceneAvailable(id: SceneId) = ScenePaint.isUnlocked(id, stats) || id == scenePass
+    fun soundAvailable(id: SoundSetId) = SoundBank.isUnlocked(id, stats) || id == soundPass
 
     Box(
         modifier = Modifier
@@ -311,8 +321,8 @@ fun CollectionOverlay(
                 val showScene = if (tab == CollectionTab.WELT) viewScene else selectedScene
                 val viewedOpen = when (tab) {
                     CollectionTab.VOGEL -> skinAvailable(viewSkin)
-                    CollectionTab.WELT -> ScenePaint.isUnlocked(viewScene, stats)
-                    CollectionTab.TON -> SoundBank.isUnlocked(viewSound, stats)
+                    CollectionTab.WELT -> sceneAvailable(viewScene)
+                    CollectionTab.TON -> soundAvailable(viewSound)
                     CollectionTab.RAHMEN -> CardStyle.isUnlocked(viewFrame, stats)
                 }
                 Showcase(
@@ -341,8 +351,12 @@ fun CollectionOverlay(
                     selectedSound = selectedSound,
                     shownFrame = shownFrame,
                     skinPass = skinPass,
+                    scenePass = scenePass,
+                    soundPass = soundPass,
                     adOfferReady = adOfferReady,
                     onWatchAdFor = onWatchAdFor,
+                    onWatchAdForScene = onWatchAdForScene,
+                    onWatchAdForSound = onWatchAdForSound,
                     onPreviewSound = onPreviewSound
                 )
 
@@ -423,9 +437,10 @@ fun CollectionOverlay(
                         }
                         CollectionTab.WELT -> items(ScenePaint.ORDER) { scene ->
                             val progress = CollectionProgress.scene(scene, stats)
+                            val available = sceneAvailable(scene)
                             CollectionTile(
                                 label = sceneTitle(scene),
-                                open = progress.unlocked,
+                                open = available,
                                 progress = progress,
                                 isSelected = scene == selectedScene,
                                 isViewed = scene == viewScene,
@@ -433,17 +448,18 @@ fun CollectionOverlay(
                                 onClick = {
                                     viewScene = scene
                                     see(CollectionSeen.key(scene))
-                                    if (progress.unlocked && scene != selectedScene) onSelectScene(scene)
+                                    if (available && scene != selectedScene) onSelectScene(scene)
                                 }
                             ) {
-                                drawScenePreview(scene, alpha = if (progress.unlocked) 1f else LOCKED_ALPHA)
+                                drawScenePreview(scene, alpha = if (available) 1f else LOCKED_ALPHA)
                             }
                         }
                         CollectionTab.TON -> items(SoundBank.ORDER) { sound ->
                             val progress = CollectionProgress.sound(sound, stats)
+                            val available = soundAvailable(sound)
                             CollectionTile(
                                 label = soundTitle(sound),
-                                open = progress.unlocked,
+                                open = available,
                                 progress = progress,
                                 isSelected = sound == selectedSound,
                                 isViewed = sound == viewSound,
@@ -454,10 +470,10 @@ fun CollectionOverlay(
                                     // Die Hörprobe gibt es für jedes Set, auch
                                     // gesperrt: Wer es hört, will es haben.
                                     onPreviewSound(sound)
-                                    if (progress.unlocked && sound != selectedSound) onSelectSound(sound)
+                                    if (available && sound != selectedSound) onSelectSound(sound)
                                 }
                             ) {
-                                drawSoundPreview(sound, alpha = if (progress.unlocked) 1f else LOCKED_ALPHA)
+                                drawSoundPreview(sound, alpha = if (available) 1f else LOCKED_ALPHA)
                             }
                         }
                         CollectionTab.RAHMEN -> items(CardFrame.entries) { frame ->
@@ -716,8 +732,12 @@ private fun ShowcaseInfo(
     selectedSound: SoundSetId,
     shownFrame: CardFrame,
     skinPass: SkinId?,
+    scenePass: SceneId?,
+    soundPass: SoundSetId?,
     adOfferReady: Boolean,
     onWatchAdFor: (SkinId) -> Unit,
+    onWatchAdForScene: (SceneId) -> Unit,
+    onWatchAdForSound: (SoundSetId) -> Unit,
     onPreviewSound: (SoundSetId) -> Unit
 ) {
     val name: String
@@ -738,12 +758,14 @@ private fun ShowcaseInfo(
             hint = sceneHint(viewScene)
             progress = CollectionProgress.scene(viewScene, stats)
             isSelected = viewScene == selectedScene
+            onPass = viewScene == scenePass && !progress.unlocked
         }
         CollectionTab.TON -> {
             name = soundTitle(viewSound)
             hint = soundHint(viewSound)
             progress = CollectionProgress.sound(viewSound, stats)
             isSelected = viewSound == selectedSound
+            onPass = viewSound == soundPass && !progress.unlocked
         }
         CollectionTab.RAHMEN -> {
             name = frameTitle(viewFrame)
@@ -782,7 +804,11 @@ private fun ShowcaseInfo(
             )
             val status = when {
                 isSelected -> stringResource(Res.string.skin_selected)
-                onPass -> stringResource(Res.string.skin_pass_today)
+                onPass -> when (tab) {
+                    CollectionTab.WELT -> stringResource(Res.string.scene_pass_today)
+                    CollectionTab.TON -> stringResource(Res.string.sound_pass_today)
+                    else -> stringResource(Res.string.skin_pass_today)
+                }
                 open && tab == CollectionTab.RAHMEN -> stringResource(Res.string.frame_on_card)
                 open -> stringResource(Res.string.collection_unlocked)
                 else -> stringResource(Res.string.collection_locked) + (hint?.let { " · $it" } ?: "")
@@ -823,12 +849,15 @@ private fun ShowcaseInfo(
                 }
             }
         }
-        // Der Spot macht einen gesperrten Skin für heute spielbar. Gönner
-        // bleiben ausgenommen: Ein Spot darf keinen Kauf ersetzen.
-        val spotOffer = tab == CollectionTab.VOGEL && !open && adOfferReady &&
+        // Der Spot macht einen gesperrten Skin, eine gesperrte Welt oder ein
+        // gesperrtes Ton-Set fuer heute spielbar. Goenner bleiben ausgenommen:
+        // Ein Spot darf keinen Kauf ersetzen.
+        val skinSpotOffer = tab == CollectionTab.VOGEL && !open && adOfferReady &&
             !SkinPaint.isPatron(viewSkin)
+        val sceneSpotOffer = tab == CollectionTab.WELT && !open && adOfferReady
+        val soundSpotOffer = tab == CollectionTab.TON && !open && adOfferReady
         when {
-            spotOffer -> PixelButton(
+            skinSpotOffer -> PixelButton(
                 text = stringResource(Res.string.skin_pass_offer),
                 onClick = { onWatchAdFor(viewSkin) },
                 backgroundColor = GrassLight,
@@ -838,6 +867,39 @@ private fun ShowcaseInfo(
                 height = 40.dp,
                 borderWidth = 3.dp
             )
+            sceneSpotOffer -> PixelButton(
+                text = stringResource(Res.string.scene_pass_offer),
+                onClick = { onWatchAdForScene(viewScene) },
+                backgroundColor = GrassLight,
+                borderColor = TextDark,
+                textColor = TextDark,
+                width = 280.dp,
+                height = 40.dp,
+                borderWidth = 3.dp
+            )
+            soundSpotOffer -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                PixelButton(
+                    text = stringResource(Res.string.sound_pass_offer),
+                    onClick = { onWatchAdForSound(viewSound) },
+                    backgroundColor = GrassLight,
+                    borderColor = TextDark,
+                    textColor = TextDark,
+                    width = 280.dp,
+                    height = 36.dp,
+                    borderWidth = 3.dp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                PixelButton(
+                    text = stringResource(Res.string.collection_hear),
+                    onClick = { onPreviewSound(viewSound) },
+                    backgroundColor = PanelSand,
+                    borderColor = TextDark,
+                    textColor = TextDark,
+                    width = 180.dp,
+                    height = 36.dp,
+                    borderWidth = 3.dp
+                )
+            }
             tab == CollectionTab.TON -> PixelButton(
                 text = stringResource(Res.string.collection_hear),
                 onClick = { onPreviewSound(viewSound) },
@@ -853,11 +915,12 @@ private fun ShowcaseInfo(
 }
 
 /**
- * Name, Bedingung, Fortschritt und ein 40-dp-Knopf mit Schatten, jeweils
- * einzeilig bei Schriftgröße 1. Mit 112 dp war das zu knapp: Der Knopf
- * wurde gestaucht, bei großer Systemschrift unter seine Schattenhöhe.
+ * Name, Bedingung, Fortschritt und der passende Aktions-Knopf (bzw. bei
+ * gesperrten Toenen Spot-Pass + Hoerprobe). Feste Hoehe, damit das Raster
+ * beim Blaettern nicht springt und die Knoepfe auch bei grosser Systemschrift
+ * ihre Hoehe behalten.
  */
-private val INFO_HEIGHT = 128.dp
+private val INFO_HEIGHT = 160.dp
 
 /** Worauf ein Balken zählt, als Wort — null, wo es nichts zu zählen gibt. */
 @Composable
