@@ -1,21 +1,71 @@
 # Offene Punkte
 
 Bewusst zurückgestellt, nicht vergessen. Reihenfolge ist keine Priorität —
-die steht in der letzten Spalte.
+die steht in der letzten Spalte bzw. priorisiert im
+[Launch-Playbook](LAUNCH_PLAYBOOK.md).
 
-## Vor dem nächsten Play-Release
+## Umgesetzt: Growth- & Launch-Readiness-Stand (v2.37+)
 
-| Punkt | Was genau | Wann |
+Folgende Bausteine für organisches Wachstum, Konversion und globalen
+Store-Launch sind im Code bzw. als Store-Assets vorbereitet (Details &
+Bedienung in [PUBLISHING.md](../PUBLISHING.md) und
+[LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md)):
+
+- **Share-Link & UTM-Tracking (`ShareTextBuilder`):** Score-Card-Share
+  enthält einen Play-Store-Link mit UTM-Parametern
+  (`utm_source=share`, `utm_medium=scorecard`,
+  `utm_content=daily|classic`), optionaler Daily-Serie und
+  Near-Miss-Angabe (`marginHundredths`).
+- **Google Play In-App-Review (`ReviewGate` / `ReviewManager`):**
+  Automatische, geschützte Review-Abfrage ab Lauf 5 bei Rekord ≥ 15
+  (`"record"`) oder Daily-Serie ≥ 2 (`"daily_streak"`), mit
+  30-Tage-Cooldown und Deckel auf 3 Anfragen pro Installation.
+- **Firebase Remote Config (`RemoteAdConfig` / `InterstitialGate`):**
+  Dynamische Steuerung von `interstitial_min_deaths` (Default `6`,
+  Clamp `2..20`) und `interstitial_min_interval_sec` (Default `180`,
+  Clamp `30..600`); ohne `analytics.xml` komplett inaktiv.
+- **Welt- & Ton-Set-Tagespässe + Remove-Ads-Hinweis:** Neben dem
+  Skin-Tagespass lassen sich auch gesperrte Welten und Ton-Sets per
+  Rewarded-Spot für den Kalendertag freischalten (`GameStore`,
+  `CollectionOverlay`). `RemoveAdsNudgeGate` blendet nach dem 2., 5. und
+  8. gesehenen Interstitial (max. 3× pro Sitzung) einen dezenten
+  `remove_ads`-Hinweis im Game-Over ein.
+- **Erweiterte Telemetrie & lokaler Early-Funnel-Puffer:**
+  `ad_interstitial_shown`, `ad_rewarded_completed`, `iap_offer_shown`,
+  `iap_purchased`, `review_requested` sowie `early_funnel_summary` (Läufe
+  1–5 werden rein lokal gepuffert und erst nach Opt-In gesendet).
+- **Lokalisierung (`en`, `de`, `es`, `pt-BR`, `fr`):** Vollständige
+  UI- und App-Übersetzungen in `values-{es,pt,fr}/strings.xml`,
+  abgesichert gegen den `bytesized_regular.ttf`-Font durch
+  `LocalizationGlyphTest`.
+- **Store-Listings & Promo-Video-Pipeline:** ASO-Texte unter
+  `store/listings/{en-US,de-DE,es-ES,pt-BR,fr-FR}/`, lokalisierte
+  Screenshots unter `store/screenshots/{en,de,es,pt,fr,wear}/`,
+  Promo-Video-Generator `store/generate_promo_video.py` und
+  operatives Launch-Handbuch `docs/LAUNCH_PLAYBOOK.md`.
+
+## Verbleibende manuelle Konsolen- & Release-Schritte
+
+Alle Code- und Asset-Vorarbeiten sind erledigt. Offen sind nur noch die
+manuellen Schritte in den Konsolen und beim Release (vollständige
+Checkliste in [LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md), Teil A):
+
+| Schritt | Was genau | Priorität |
 |---|---|---|
-| `versionCode` erhöhen | Steht aktuell auf 37 / „2.28" (`app/build.gradle.kts`) und 100011 / „0.2.9-wear" (`wear/build.gradle.kts`). Vor jedem Upload weiterzählen — Play lehnt einen bereits benutzten Code ab. | beim Release |
-| iOS einmal spielen | Gebaut wird **automatisch**: `build-ios.yml` läuft auf einem macOS-Runner bei jedem Push auf `main` oder `claude/**`, der `ios/`, `core/`, `ui/` oder `parity/` anfasst (kein PR-Trigger — das Repo braucht keinen zweiten, siehe Kommentar im Workflow) — seit #54 dieselbe `:ui`, die Android zeichnet, nicht mehr ein separater Port. Was fehlt, ist kein Build, sondern ein Blick: einmal auf einem Gerät spielen und die 46 Skins, das Menü und die Kulissen ansehen. | vor dem iOS-Release |
-| `patron_pack` in der Play Console | Produkt anlegen und aktivieren, siehe PUBLISHING.md Abschnitt 4c. Ohne das sind Diamant, Phönix und Onyx unerreichbar. | beim Release |
+| Keystore rotieren | Produktiven Upload-Keystore erzeugen, GitHub Secrets (`PUNKT_KEYSTORE_BASE64`, `PUNKT_KEYSTORE_PASSWORD`, `PUNKT_KEY_ALIAS`, `PUNKT_KEY_PASSWORD`) setzen, danach `punkt-release-key.keystore` und den Fallback in `app/build.gradle.kts` & `wear/build.gradle.kts` entfernen. | P0 (vor Store-/Production-Upload) |
+| `versionCode` vor lokalem Release prüfen | Lokal aktuell `46` / `"2.37"` (`app/build.gradle.kts`) und `100011` / `"0.2.9-wear"` (`wear/build.gradle.kts`); CI auf `main` zählt automatisch per `GITHUB_RUN_NUMBER` hoch. | bei lokalem Upload |
+| Firebase-Projekt & Remote Config | Projekt anlegen, vier IDs in `app/src/main/res/values/analytics.xml` eintragen (aktiviert Analytics + Remote Config), Parameter `interstitial_min_deaths` (`6`) & `interstitial_min_interval_sec` (`180`) anlegen. | P1 |
+| Play Games Services (optional) | `REKORD`- und `DAILY`-Bestenliste in der Play Console anlegen und IDs in `app/src/main/res/values/games.xml` eintragen. | P2 |
+| Play Console Listing, Data Safety & IARC | Texte/Assets aus `store/listings/` und `store/screenshots/` in allen 5 Sprachen einpflegen, Promo-Video rendern & hochladen, Data Safety (AdMob AAID, optionale Analytics inkl. Early-Funnel-Puffer, IAPs `remove_ads` / `patron_pack`) + IARC ausfüllen, `app-ads.txt` verifizieren. | P3–P4 |
+| Wear-OS-Formfaktor & Hardware-QA | Formfaktor *Wear OS* in der Play Console aktivieren, `wear-release.aab` + `store/screenshots/wear/` hochladen, auf echter Watch-Hardware (Krone/Tasten/`WearPatron`/Sync) vor Production prüfen. | P4 (vor Wear-Production) |
+| 12 Tester / 14 Tage → Production | Mindestens 12 Opt-In-Tester 14 Tage im geschlossenen Test (`alpha`), danach Production-Freigabe beantragen und `PLAY_TRACKS` erweitern. | P5 (Go-Live) |
+| iOS-Check & App-Store-Roadmap | Einmal auf echtem iPhone testen (49 Skins, Menüs, Kulissen); für Store-Release Apple Developer Account (99 $/Jahr), StoreKit 2 (`remove_ads`, `patron_pack`), AdMob + ATT, Game Center & Feature-Antrag umsetzen ([LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md) Teil A, P6). | nach Android-Go-Live |
 
 ## Nach den ersten Nutzungsdaten (ab v2.36)
 
 | Punkt | Was genau |
 |---|---|
-| Firebase-Projekt anlegen | Ohne Projekt misst v2.36 nichts (PUBLISHING.md, Abschnitt „Nutzungsstatistik"). Danach das Data-Safety-Formular ergänzen. |
+| Remote-Config- & KPI-Tuning | Nach Aktivierung von `analytics.xml` (P1) greift `RemoteAdConfig`. Sobald `D1 >= 35 %` und `>= 1.000 DAU` stehen, ersten A/B-Test (`interstitial_min_deaths` / `interstitial_min_interval_sec`) nach [LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md) Teil C fahren. |
 | Aufgaben-Ziele nachziehen | Die Ziele in `DailyMissions` sind Startwerte. Sobald `mission_done` je `type` und `tier` ein paar Wochen läuft, gehören sie an die echte Erfüllungsquote angepasst (Ziel: die meisten Aufgaben fallen in einer Sitzung, alle drei an etwa jedem zweiten Tag). |
 | iOS: Aufgaben ja, Messung nein | iOS hat Aufgaben und Joker aus Aufgaben, aber weder Rettungs-Spot (keine Werbung) noch Messung noch die zweite Erinnerung um 21 Uhr (iOS plant im Voraus und kann nicht nachsehen, ob heute gespielt wurde). |
 | Uhr: Joker | Die Uhr rechnet die Serie ohne Joker. Wer an einem Tag mit fälligem Joker zuerst auf der Uhr spielt, verliert die Serie beim Abgleich. Selten, aber möglich — Joker in den `SyncState` aufzunehmen, wäre der nächste Schritt. |
@@ -60,7 +110,7 @@ erste Stufe und bleibt unangetastet (WIESE, KLASSIK, SCHLICHT).
 
 | Punkt | Kurz |
 |---|---|
-| Schweif als eigene Ebene | Heute hängt der Schweif am Skin (TINTE, PHÖNIX). Als unabhängiger, kombinierbarer Modifikator wird daraus eine zweite Sammlung — 46 Skins × N Schweife, und die Zeichenroutine existiert bereits (`TRAIL_STEPS`, `TRAIL_SPACING`). |
+| Schweif als eigene Ebene | Heute hängt der Schweif am Skin (TINTE, PHÖNIX). Als unabhängiger, kombinierbarer Modifikator wird daraus eine zweite Sammlung — 49 Skins × N Schweife, und die Zeichenroutine existiert bereits (`TRAIL_STEPS`, `TRAIL_SPACING`). |
 | Beinamen im Paritäts-Vertrag | **Der Grund ist entfallen, der Nutzen bleibt klein.** Der Rahmen steht in `parity/golden-vectors.txt`; der Beiname stand nicht drin, weil die Karte Android-allein war. Seit v2.26 zeichnet EINE geteilte Routine in `:ui` die Karte für beide Plattformen — einen zweiten Port, der driften könnte, gibt es nicht mehr. Was bliebe, wäre reine Golden-Master-Abdeckung der Beinamen-Schwellen (die `CardStyleTest` bereits prüft). Aufnehmen lohnt erst, wenn die Schwellen je Plattform unterschiedlich interpretiert werden könnten — heute nicht der Fall. |
 | Rahmen auf der Uhr | Der Rahmen ist die einzige der vier Sammlungen, die nicht mit der Uhr abgeglichen wird — sie hat keine Score-Karte (siehe `GameStore.selectedCardFrame` in `:ui`, vormals `ScoreStore`). Bekäme sie eine, fehlte der Abgleich. |
 | Eine dritte Wellenform | `ChipSynth` kann Rechteck und Dreieck. Eine Säge fehlt bewusst: Der Chip, dem das Spiel seinen Klang schuldet, hatte keine. Wer sie hinzufügt, sollte erst sagen können, welches Set sie braucht. |

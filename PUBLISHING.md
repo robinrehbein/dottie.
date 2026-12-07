@@ -1,6 +1,7 @@
 # DOTTIE. — Weg in den Play Store
 
-Fahrplan und Anleitungen für die Veröffentlichung. Stand: v2.37.
+Fahrplan und Anleitungen für die Veröffentlichung. Stand: v2.37+ (Launch-Readiness).
+Priorisierte Go-Live-Checkliste, fertige Launch-Posts, Video-Skripte und KPI-/A/B-Entscheidungsregeln stehen ergänzend in [docs/LAUNCH_PLAYBOOK.md](docs/LAUNCH_PLAYBOOK.md).
 
 ## Checkliste
 
@@ -8,33 +9,37 @@ Fahrplan und Anleitungen für die Veröffentlichung. Stand: v2.37.
 - [x] Play-Console-Konto anlegen (25 $ einmalig, [play.google.com/console](https://play.google.com/console))
 - [x] Dottie-Service-Konto und GitHub-OIDC-Pool anlegen (Anleitung unten)
 - [x] GitHub Pages aktivieren → Datenschutz-URL (Anleitung unten)
-- [ ] Store-Eintrag anlegen (Texte unten in Deutsch UND Englisch, Icons liegen im Repo)
-- [x] Feature-Grafik 1024×500 px je Sprache (`store/feature-graphic.png`,
-      `store/feature-graphic-en.png`, Generator daneben)
-- [x] Screenshots 1080×1920: je 6 in DE und EN unter `store/screenshots/`
-      (Generator: `python3 store/generate_screenshots.py`, Skin-Prüfung:
+- [x] ASO-Store-Texte in 5 Sprachen unter `store/listings/{en-US,de-DE,es-ES,pt-BR,fr-FR}/` vorbereitet
+- [ ] Store-Eintrag in der Play Console anlegen (Texte aus `store/listings/`, Icons liegen im Repo)
+- [x] Feature-Grafik 1024×500 px (`store/feature-graphic.png`, `store/feature-graphic-en.png`, Generator daneben)
+- [x] Screenshots 1080×1920 in 5 Sprachen (`en`, `de`, `es`, `pt`, `fr`) + Wear OS (`wear`) unter `store/screenshots/`
+      (Generatoren: `python3 store/generate_screenshots.py` / `store/generate_wear_screenshots.py`, Skin-Prüfung:
       `python3 store/check_skin_paint.py`)
+- [x] Promo-Video-Pipeline (`store/generate_promo_video.py`) eingerichtet — MP4 für Play Store / Social vor Upload lokal rendern
 - [ ] Optional: Play Games Services einrichten → Bestenlisten (Anleitung unten)
 - [x] AdMob-IDs eingetragen — **Werbung ist aktiv** (Abschnitt unten)
 - [x] In-App-Kauf „remove_ads" in der Play Console anlegen (Abschnitt unten)
 - [x] In-App-Kauf „patron_pack" (Gönner-Paket) anlegen und aktivieren (Abschnitt 4c)
-- [ ] Data-Safety-Formular **mit** Werbung ausfüllen (Abschnitt unten) —
+- [x] Google Play In-App-Review (`ReviewGate` / `ReviewManager`) integriert
+- [ ] Data-Safety-Formular **mit** Werbung (AAID), In-App-Käufen und optionaler Analytics ausfüllen (Abschnitt unten) —
       „keine Daten erhoben" wäre jetzt falsch
 - [ ] IARC-Fragebogen (Content-Rating) ausfüllen
-- [ ] Optional: Nutzungsstatistik (Firebase Analytics) einrichten und
-      Data-Safety-Formular ergänzen (Abschnitt „Nutzungsstatistik")
+- [ ] Firebase-Projekt anlegen (`app/src/main/res/values/analytics.xml` für Analytics + Remote Config) und
+      Data-Safety-Formular ergänzen (Abschnitte „Nutzungsstatistik“ und „Firebase Remote Config“)
 - [x] `app-release.aab` in den **geschlossenen Test** hochladen (manuell
       oder per CI-Job `play-release`, siehe unten) — interner und
       geschlossener Test laufen bereits
-- [ ] Optional: Wear-App mitverteilen — Formfaktor Wear OS aktivieren und
-      `wear-release.aab` mit hochladen (Anleitung unten)
+- [ ] Optional: Wear-App mitverteilen — Formfaktor Wear OS aktivieren,
+      `wear-release.aab` mit hochladen und auf echter Hardware prüfen (Anleitung unten)
 - [ ] 12 Tester einladen, 14 Tage testen lassen (Pflicht bei neuen Privat-Konten)
 - [ ] Production-Freigabe beantragen
 
-Die App ist ab v2.11 **zweisprachig**: Englisch ist die Standardsprache,
-Deutsch wird auf deutschen Geräten automatisch gewählt. Im Play-Listing
-also am besten `en-US` als Standard anlegen und `de-DE` als Übersetzung
-hinzufügen — beide Textfassungen stehen unten.
+Die App ist inzwischen **fünfsprachig**: **Englisch** ist die Standardsprache (`en-US`),
+**Deutsch** (`de-DE`), **Spanisch** (`es-ES`), **Portugiesisch (Brasilien)** (`pt-BR`)
+und **Französisch** (`fr-FR`) stehen automatisch über `values-{de,es,pt,fr}/strings.xml` bereit
+(abgesichert durch `LocalizationGlyphTest` gegen den `bytesized_regular.ttf`-Zeichensatz).
+Im Play-Listing `en-US` als Standard anlegen und die übrigen vier Sprachen aus
+`store/listings/` direkt als Übersetzungen hinterlegen.
 
 ## Keystore-Rotation
 
@@ -198,15 +203,17 @@ wird öffentlich sichtbar.
 > want to try a locked look for a day. They never touch your run or your
 > record — and a single purchase removes them for good.
 
-**Assets:**
+**Assets & Lokalisierte Store-Listings (`store/listings/` & `store/generate_promo_video.py`):**
 
-- Feature-Grafik 1024×500, je Sprache eine: `store/feature-graphic.png`
-  (deutsch) und `store/feature-graphic-en.png` (englisch). Beide zeigen
-  seit v2.20 unter der Tagline eine Reihe echter Skins.
-  (Generator: `python3 store/generate_feature_graphic.py`)
-- Screenshots 1080×1920 (9:16): je 6 Motive in Deutsch und Englisch
-  unter `store/screenshots/de/` und `store/screenshots/en/`
-  (Generator: `python3 store/generate_screenshots.py`):
+- **Store-Texte in 5 Sprachen (`store/listings/`):** Fertige, ASO-optimierte und längengeprüfte Store-Texte liegen unter:
+  - `store/listings/en-US/` (`title.txt` ≤ 30 Zeichen, `short_description.txt` ≤ 80 Zeichen, `full_description.txt` ≤ 4000 Zeichen)
+  - `store/listings/de-DE/`
+  - `store/listings/es-ES/`
+  - `store/listings/pt-BR/`
+  - `store/listings/fr-FR/`
+- **Feature-Grafik** 1024×500: `store/feature-graphic.png`, `store/feature-graphic-en.png` (Generator: `python3 store/generate_feature_graphic.py`).
+- **Screenshots 1080×1920 (9:16):** je 6 Motive in `en`, `de`, `es`, `pt`, `fr` unter `store/screenshots/{en,de,es,pt,fr}/` sowie 5 runde Wear-OS-Motive unter `store/screenshots/wear/`
+  (Generatoren: `python3 store/generate_screenshots.py`, `python3 store/generate_wear_screenshots.py`):
 
   | Datei | Motiv |
   |---|---|
@@ -214,10 +221,12 @@ wird öffentlich sichtbar.
   | `02-twists` | Bomben mit rotem Lauflicht am Abendhimmel, „BOMBE = NIE TIPPEN“ |
   | `03-daily` | Daily Challenge samt Tages-Serie, Nebelbank vor der Zone |
   | `04-sammlung` | Sammlung mit Reitern VOGEL/WELT/TON/RAHMEN und Kachel-Raster (seit v2.28) |
-  | `05-gallery` | **alle 42 Skins** in ihren sechs Familien |
+  | `05-gallery` | **alle Skins** in ihren Familien |
   | `06-collect` | Ausdauer-Achsen (Läufe, Punkte, Tage, Monate) und die vier Saison-Skins |
 
   Gern zusätzlich echte Geräte-Screenshots ergänzen.
+- **Promo-Video-Generator (`store/generate_promo_video.py`):**
+  Erzeugt ein reproduzierbares vertikales 1080×1920-Promo-Video (30 fps, 15–18 s: Start-Tap → Perfekt-Serie → Bomben/Nebel-Twist → Near-Miss → Skin-Showcase → CTA-Endcard) inklusive synthetisiertem NES-Chiptune-WAV-Soundtrack. Ist `ffmpeg` lokal installiert, entsteht direkt `store/promo/dottie-promo-{lang}.mp4` (für Google Play Store, TikTok, Instagram Reels & YouTube Shorts); ohne `ffmpeg` werden Keyframes/Storyboard, Audio-WAV sowie der exakte `ffmpeg`-Befehl ausgegeben. Generierte Videos bleiben außerhalb von Git (`store/promo/`).
 - Die Skins auf diesen Bildern sind keine Nachmalerei: `store/skin_paint.py`
   ist eine Portierung von `SkinPaint.kt` und liefert jedem der 13×13
   Rasterfelder dieselbe Farbe wie das Spiel; `store/pixel_dot.py`
@@ -522,26 +531,78 @@ der nur in der Play Console geht:
 
 ### Wie sich das Spiel dann verhält
 
-- **Skin-Tagespass (Rewarded)**: Im SKINS-Overlay werden gesperrte
-  Skins antippbar, sobald ein Spot geladen ist. Nach dem gesehenen Spot
-  ist genau **dieser eine** Skin bis Mitternacht spielbar und direkt
-  ausgewählt; ein Spot für einen anderen Skin ersetzt den Pass. Der Lauf
-  bleibt unberührt — der Tod ist endgültig, Rekorde entstehen weiter nur
-  durch Spielen. Auch die dauerhafte Freischaltung bleibt exklusiv an
-  den Medaillen-Zielen hängen: Ein Pass zählt nicht als „freigeschaltet"
-  und löst die Freischalt-Feier nicht aus. Beim Tageswechsel fällt eine
-  nur geliehene Auswahl automatisch auf KLASSIK zurück.
-- **Interstitials**: frühestens ab dem **6. Tod einer Sitzung** und
-  mindestens **180 Sekunden** nach dem letzten Spot (`InterstitialGate`,
-  per Unit-Test abgesichert) — nur im Klassik-Modus, die Daily Challenge
-  bleibt werbefrei. Die Werte sind absichtlich zurückhaltend: Das Spiel
-  lebt vom sofortigen nächsten Versuch.
+- **Tagespässe (Rewarded — Skin, Welt & Ton-Set):** Im `CollectionOverlay`
+  werden gesperrte **Skins**, **Welten** (`scenePass`) und **Ton-Sets**
+  (`soundPass`) antippbar, sobald ein Rewarded-Spot geladen ist. Nach dem
+  gesehenen Spot ist genau **dieser eine** Eintrag bis Mitternacht
+  spielbar und direkt ausgewählt; ein Spot für ein anderes Element
+  derselben Kategorie ersetzt den jeweiligen Pass. Der Lauf bleibt
+  unberührt — der Tod ist endgültig, Rekorde entstehen weiter nur durch
+  Spielen. Auch die dauerhafte Freischaltung bleibt exklusiv an den
+  Spielzielen hängen: Ein Tagespass zählt nicht in `ownedScenes` oder
+  `earnedCount`, wandert nicht in den Watch-Abgleich (`syncState()`) und
+  löst keine Freischalt-Feier aus. Beim Tageswechsel fällt eine nur
+  geliehene Auswahl automatisch auf `KLASSIK` bzw. `WIESE` zurück.
+  Zusätzlich kann bei drohendem Abriss der Daily-Serie optional ein
+  Serien-Joker per Spot verdient werden (`streak_rescue`).
+- **Interstitials & Remote Config:** Frühestens ab dem **6. Tod einer
+  Sitzung** und mindestens **180 Sekunden** nach dem letzten Spot
+  (`InterstitialGate`, per Unit-Test abgesichert) — nur im Klassik-Modus,
+  die Daily Challenge bleibt werbefrei. Beide Schwellen sind über
+  **Firebase Remote Config** steuerbar (siehe unten).
+- **Dezenter Remove-Ads-Hinweis (`RemoveAdsNudgeGate`):** Nach dem **2.**
+  gesehenen Interstitial in einer Sitzung (danach nur noch selten, z. B.
+  nach dem 5. und 8., max. 3× pro Sitzung) blendet der Game-Over-Screen
+  über der unteren Leiste eine unaufdringliche Kauf-Zeile
+  (`WERBUNG ENTFERNEN — <Preis>`) ein, solange `remove_ads` nicht
+  gekauft wurde und der Sofort-Neustart unberührt bleibt.
+
+## Firebase Remote Config (Interstitial-Steuerung)
+
+`RemoteAdConfig` (`app/src/main/java/de/robinrehbein/punkt/ads/RemoteAdConfig.kt`)
+ermöglicht A/B-Tests und Feinjustierung der Interstitial-Frequenz ohne
+neues App-Update:
+
+- **Aktivierungsbedingung:** Wie `GameAnalytics` prüft `RemoteAdConfig`
+  die drei Ressourcen `google_app_id`, `google_api_key` und `project_id`
+  in `app/src/main/res/values/analytics.xml`. Ist eine davon leer, bleibt
+  Remote Config komplett inaktiv (`status = "aus (Defaults)"`), ohne
+  Firebase-Aufruf und ohne `google-services`-Gradle-Plugin.
+- **Parameter in der Firebase Console** (*Engage → Remote Config*):
+
+  | Parameter | Default | Client-Clamp (`InterstitialGate.updateConfig`) | Bedeutung |
+  |---|---|---|---|
+  | `interstitial_min_deaths` | `6` | `2..20` | Frühester Tod einer Sitzung für ein Interstitial |
+  | `interstitial_min_interval_sec` | `180` | `30..600` (30 s – 10 Min) | Mindestabstand zwischen zwei Interstitials in Sekunden |
+
+- Die Klammerschutzgrenzen in `InterstitialGate` verhindern versehentliche
+  Fehlkonfigurationen (z. B. `0` Sekunden Abstand). Entscheidungsregeln
+  und Abbruch-Kriterien für A/B-Tests stehen in
+  [docs/LAUNCH_PLAYBOOK.md](docs/LAUNCH_PLAYBOOK.md) (Teil C).
+
+## Google Play In-App-Review (`ReviewGate` / `ReviewManager`)
+
+Um organisch frühe, zufriedene Bewertungen im Play Store einzusammeln,
+kapseln `ReviewGate` und `ReviewManager`
+(`app/src/main/java/de/robinrehbein/punkt/review/`) Googles Play Core
+In-App-Review API (`com.google.android.play:review-ktx`):
+
+- **Trigger-Bedingung (`ReviewGate`):** Erst ab mindestens **5 Läufen**
+  (`runCount >= 5`) **und** entweder einem echten Erfolgserlebnis
+  (`newRecord && score >= 15`, Trigger `"record"`) oder einer aktiven
+  Daily-Bindung (`dailyStreak >= 2`, Trigger `"daily_streak"`).
+- **Harte Schutzgrenzen:** Mindestens **30 Tage Cooldown** zwischen zwei
+  Anfragen und maximal **3 Anfragen pro Installation**.
+- **Ausfallsicherheit:** Fehler (z. B. fehlende Play-Dienste oder
+  Sideload-APKs) werden lautlos abgefangen, das Spiel wird nie blockiert.
+  Bei Auslösung wird das Telemetrie-Ereignis `review_requested` geloggt.
 
 ## Nutzungsstatistik aktivieren (Firebase Analytics, ab v2.36)
 
 Ohne diesen Schritt misst die App nichts, fragt nicht nach der
 Einwilligung und zeigt den Schalter „STATISTIK TEILEN" nicht. Der Code
-ist fertig; es fehlt nur ein Firebase-Projekt.
+ist fertig; es fehlt nur ein Firebase-Projekt (dieses schaltet zugleich
+Firebase Remote Config frei).
 
 1. [console.firebase.google.com](https://console.firebase.google.com) →
    Projekt anlegen (Google Analytics **aktivieren**, Datenfreigabe-
@@ -554,14 +615,23 @@ ist fertig; es fehlt nur ein Firebase-Projekt.
 4. Im Analytics-Bereich der Firebase-Konsole:
    **Datenaufbewahrung** auf 14 Monate stellen, **Google-Signale aus**,
    **Verknüpfung mit Google Ads** nicht anlegen.
-5. Datenschutzerklärung ist schon ergänzt (`docs/index.html`,
+5. **DSGVO-konformer Early-Funnel-Puffer (Läufe 1–5):** Solange noch kein
+   Opt-In vorliegt, bleibt Firebase durch `firebase_analytics_collection_enabled = false`
+   vollständig abgeschaltet. `GameStore.recordEarlyRun` zählt ausschließlich
+   **lokal auf dem Gerät** die ersten fünf Läufe (Laufzahl, bester früher Score,
+   häufigste Todesursache). Erst nach ausdrücklichem Opt-In im Dialog nach
+   Lauf 5 (oder später in den Einstellungen) wird diese aggregierte Summe
+   einmalig als `early_funnel_summary` gesendet (`consumeEarlyFunnelSummary()`);
+   bei Ablehnung oder Widerruf verlässt nichts das Gerät.
+6. Datenschutzerklärung ist schon ergänzt (`docs/index.html`,
    Abschnitt „Spielstatistik") — vor dem Release trotzdem einmal gegen
    die tatsächliche Konfiguration lesen.
-6. **Data-Safety-Formular** ergänzen: „App-Aktivitäten → App-
+7. **Data-Safety-Formular** ergänzen: „App-Aktivitäten → App-
    Interaktionen" wird erhoben, **nicht geteilt**, Zweck **Analysen**,
    **optional** (Nutzer kann ablehnen), verschlüsselt übertragen. Dazu
    „Gerätekennungen oder andere IDs" für die zufällige App-Instanz-ID,
-   Zweck Analysen. Googles eigene Übersicht, was das Firebase-SDK dafür
+   Zweck Analysen, sowie „Finanzinformationen → Kaufverlauf“ für `remove_ads`
+   und `patron_pack`. Googles eigene Übersicht, was das Firebase-SDK dafür
    angibt: firebase.google.com/docs/android/play-data-disclosure — vor
    dem Absenden damit abgleichen.
 
@@ -579,11 +649,16 @@ Was gemessen wird (Ereignisse aus `Telemetry` in `:ui`):
 |---|---|
 | automatisch: `first_open`, `session_start`, `user_engagement` | Retention D1/D7/D30 (Firebase → Retention) |
 | `run_end` (score, cause, miss_ms, twists, run_no, daily …) | Woran und wann sterben die Leute? Ab welchem Lauf hören sie auf? |
+| `early_funnel_summary` (runs, best_score, top_cause) | Aggregierte Läufe 1–5 vor dem Opt-In-Prompt (einmalig bei Zustimmung) |
 | `daily_end` (streak, jokers_used) | Wird die Daily gespielt, halten die Serien? |
 | `mission_done` (type, target, tier) | Sind die Aufgaben zu leicht oder zu schwer? |
 | `joker_earned`, `streak_rescue` | Wirken Joker und Rettungs-Angebot? |
 | `reminder`, `reminder_opened` | Holt die Erinnerung Leute zurück? |
 | `skin_unlocked`, `open_screen`, `share` | Wird gesammelt, wird geteilt? |
+| `ad_interstitial_shown` (deaths) | Wann greift das Interstitial-Gate tatsächlich? |
+| `ad_rewarded_completed` (kind: `skin`, `scene`, `sound`, `streak`) | Welche Rewarded-Hooks werden genutzt? |
+| `iap_offer_shown` (placement), `iap_purchased` (product_id) | Nudge-Sichtbarkeit und Conversion für `remove_ads` / `patron_pack` |
+| `review_requested` (trigger: `record` / `daily_streak`) | Wie oft und wodurch wird der In-App-Review-Flow ausgelöst? |
 
 Erste Fragen an die Zahlen: Retention-Kohorten (Tag 1 und Tag 7),
 Verteilung von `run_end.score` für `run_no` 1–10 (wo steigen Neue aus?),
