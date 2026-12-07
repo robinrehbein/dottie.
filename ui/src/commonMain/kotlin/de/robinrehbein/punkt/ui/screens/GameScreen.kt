@@ -1,11 +1,16 @@
 package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,6 +32,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -53,17 +60,23 @@ import de.robinrehbein.punkt.game.Progress
 import de.robinrehbein.punkt.game.Prop
 import de.robinrehbein.punkt.game.PropShape
 import de.robinrehbein.punkt.game.BlockPart
+import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinState
+import de.robinrehbein.punkt.game.SoundBank
+import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.data.deviceHourAndMonth
 import de.robinrehbein.punkt.ui.components.LocalPressFeedback
+import de.robinrehbein.punkt.ui.components.PixelIcon
 import de.robinrehbein.punkt.ui.components.PressFeedback
+import de.robinrehbein.punkt.ui.components.drawPixelIcon
+import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.platform.GameFeedback
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import de.robinrehbein.punkt.ui.platform.PlatformBackHandler
@@ -81,9 +94,14 @@ import de.robinrehbein.punkt.ui.resources.card_daily_streak
 import de.robinrehbein.punkt.ui.resources.card_points
 import de.robinrehbein.punkt.ui.resources.card_record
 import de.robinrehbein.punkt.ui.resources.card_scene
+import de.robinrehbein.punkt.ui.resources.ctl_close
 import de.robinrehbein.punkt.ui.resources.new_record
 import de.robinrehbein.punkt.ui.resources.perfect_plus
 import de.robinrehbein.punkt.ui.resources.ready_hint
+import de.robinrehbein.punkt.ui.resources.remove_ads_nudge
+import de.robinrehbein.punkt.ui.resources.share_daily_streak
+import de.robinrehbein.punkt.ui.resources.share_near_miss
+import de.robinrehbein.punkt.ui.resources.share_play_cta
 import de.robinrehbein.punkt.ui.resources.share_text
 import de.robinrehbein.punkt.ui.resources.share_text_daily
 import de.robinrehbein.punkt.ui.resources.start_not_yet
@@ -104,11 +122,14 @@ import de.robinrehbein.punkt.ui.resources.rescue_text
 import de.robinrehbein.punkt.ui.resources.rescue_title
 import de.robinrehbein.punkt.ui.resources.rescue_watch
 import de.robinrehbein.punkt.ui.share.ScoreCardContent
+import de.robinrehbein.punkt.ui.share.buildShareText
 import de.robinrehbein.punkt.ui.share.renderScoreCard
 import de.robinrehbein.punkt.ui.text.sceneTitle
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import de.robinrehbein.punkt.ui.world.CELEBRATE_SECONDS
 import de.robinrehbein.punkt.ui.world.FxState
+import de.robinrehbein.punkt.ui.world.OutlineColor
+import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
 import de.robinrehbein.punkt.ui.world.NOT_YET_SECONDS
 import de.robinrehbein.punkt.ui.world.addTapEcho
@@ -326,9 +347,15 @@ private fun GameScreenContent(
     // Zeile fertig gereicht (siehe renderScoreCard).
     val sceneNameText = sceneTitle(scene)
     val newRecordText = stringResource(Res.string.new_record)
-    // Der per Spot geliehene Skin des heutigen Tages (null = keiner).
+    // Der per Spot geliehene Skin, Welt und Ton-Set des heutigen Tages (null = keiner).
     var skinPass by remember {
         mutableStateOf(store.skinPassFor(deviceCalendar().epochDay))
+    }
+    var scenePass by remember {
+        mutableStateOf(store.scenePassFor(deviceCalendar().epochDay))
+    }
+    var soundPass by remember {
+        mutableStateOf(store.soundPassFor(deviceCalendar().epochDay))
     }
     var showSkins by remember { mutableStateOf(false) }
     // Liegt in der Sammlung etwas Neues, das noch niemand angesehen hat?
@@ -391,6 +418,12 @@ private fun GameScreenContent(
     fun track(event: AnalyticsEvent) {
         if (hooks.analyticsSupported && store.analyticsConsent == true) hooks.onAnalytics(event)
     }
+    fun flushEarlyFunnel() {
+        if (!hooks.analyticsSupported || store.analyticsConsent != true || store.earlyFunnelSent) return
+        store.consumeEarlyFunnelSummary()?.let { summary ->
+            track(Telemetry.earlyFunnelSummary(summary.runs, summary.bestEarlyScore, summary.topCause))
+        }
+    }
     // Die Tagesaufgaben des heutigen Tages und was der letzte Lauf daran
     // bewegt hat (für die Zeilen im Game-Over).
     var missionDay by remember { mutableStateOf(store.missionDayFor(deviceCalendar().epochDay)) }
@@ -410,17 +443,29 @@ private fun GameScreenContent(
     var deathMissNear by remember { mutableStateOf(false) }
 
     /**
-     * Frischt den Tagespass auf und holt eine nicht mehr gedeckte Auswahl
-     * zurück auf KLASSIK. Nötig, weil der Pass um Mitternacht verfällt und
-     * eine Sitzung diesen Wechsel überleben kann — sonst liefe der
-     * geliehene Skin still weiter, bis in die Score-Card hinein.
+     * Frischt alle Tagespaesse auf und holt nicht mehr gedeckte Auswahlen
+     * zurueck auf KLASSIK bzw. WIESE. Noetig, weil die Paesse um Mitternacht
+     * verfallen und eine Sitzung diesen Wechsel ueberleben kann.
      */
-    fun refreshSkinPass(today: Long) {
-        val pass = store.skinPassFor(today)
-        skinPass = pass
-        if (!SkinPaint.isUnlocked(skin, store.stats()) && skin != pass) {
+    fun refreshDayPasses(today: Long) {
+        val sPass = store.skinPassFor(today)
+        skinPass = sPass
+        if (!SkinPaint.isUnlocked(skin, store.stats()) && skin != sPass) {
             skin = SkinId.KLASSIK
             store.selectedSkin = SkinId.KLASSIK
+        }
+        val scPass = store.scenePassFor(today)
+        scenePass = scPass
+        if (!ScenePaint.isUnlocked(scene, store.stats()) && scene != scPass) {
+            scene = SceneId.WIESE
+            store.selectedScene = SceneId.WIESE
+        }
+        val soPass = store.soundPassFor(today)
+        soundPass = soPass
+        if (!SoundBank.isUnlocked(sound, store.stats()) && sound != soPass) {
+            sound = SoundSetId.KLASSIK
+            store.selectedSound = SoundSetId.KLASSIK
+            sounds.soundSet = SoundSetId.KLASSIK
         }
     }
 
@@ -447,7 +492,10 @@ private fun GameScreenContent(
         }
     }
 
-    LaunchedEffect(Unit) { refreshSkinPass(deviceCalendar().epochDay) }
+    LaunchedEffect(Unit) {
+        refreshDayPasses(deviceCalendar().epochDay)
+        flushEarlyFunnel()
+    }
 
     // Über eine Erinnerung geöffnet? Das zählt für die Messung, ob die
     // Erinnerung überhaupt jemanden zurückholt.
@@ -504,9 +552,9 @@ private fun GameScreenContent(
         sounds.soundSet = sound
         skin = store.selectedSkin
         // Der Abgleich kann eine hier ungedeckte Wahl hinterlassen (ein
-        // abgelaufener Tagespass zum Beispiel) — refreshSkinPass holt sie
-        // zurück auf KLASSIK.
-        refreshSkinPass(now.epochDay)
+        // abgelaufener Tagespass zum Beispiel) — refreshDayPasses holt sie
+        // zurück auf KLASSIK/WIESE.
+        refreshDayPasses(now.epochDay)
         nextGoal = Progress.nextGoal(
             stats = store.stats(),
             month = now.month,
@@ -529,7 +577,7 @@ private fun GameScreenContent(
         runState.readClock()
         val today = runState.epochDay
         // Jeder Lauf-Start ist auch der Moment, den Tagespass nachzuziehen.
-        refreshSkinPass(today)
+        refreshDayPasses(today)
         when {
             dailyMode -> game.reseed(DailyChallenge.seedFor(today))
             runSeed != null -> game.reseed(runSeed)
@@ -700,6 +748,9 @@ private fun GameScreenContent(
                                 month = runState.month,
                                 year = runState.year
                             )
+                            if (store.runCount <= 5 && !store.earlyFunnelSent) {
+                                store.recordEarlyRun(game.score, game.lastDeathCause)
+                            }
                             store.submitPerfectStreak(runState.maxPerfect)
                             if (dailyMode) {
                                 val firstDailyToday = store.dailyDay != runState.epochDay
@@ -811,6 +862,7 @@ private fun GameScreenContent(
                             if (!dailyMode) {
                                 hooks.onRunEnded()
                             }
+                            hooks.onRunMilestone(game.score, isNewRecord, dailyStreak, store.runCount)
                         }
                         else -> Unit
                     }
@@ -950,7 +1002,7 @@ private fun GameScreenContent(
                     track(Telemetry.openScreen("collection"))
                     // Vor dem Öffnen nachziehen: Der Startscreen kann seit
                     // dem letzten Lauf einen Tageswechsel gesehen haben.
-                    refreshSkinPass(deviceCalendar().epochDay)
+                    refreshDayPasses(deviceCalendar().epochDay)
                     // Und der Plattform sagen, dass jetzt der Moment für
                     // das Tagespass-Angebot ist — sie kann nachladen, was
                     // beim Start nicht geklappt hat.
@@ -1002,7 +1054,7 @@ private fun GameScreenContent(
                     NewWorldsBanner(
                         de.robinrehbein.punkt.ui.data.CollectionSeen.newScenes(collectionNew)
                     ) {
-                        refreshSkinPass(deviceCalendar().epochDay)
+                        refreshDayPasses(deviceCalendar().epochDay)
                         hooks.onSkinsOpened()
                         collectionTab = CollectionTab.WELT
                         showSkins = true
@@ -1040,9 +1092,23 @@ private fun GameScreenContent(
                         stringResource(Res.string.card_daily_streak, dailyStreak)
                     else -> stringResource(Res.string.card_record, bestScore)
                 }
-                val teilenText =
+                val shareBaseLine =
                     if (dailyMode) stringResource(Res.string.share_text_daily, score)
                     else stringResource(Res.string.share_text, score)
+                val shareStreakLine =
+                    if (dailyMode && dailyStreak > 0) stringResource(Res.string.share_daily_streak, dailyStreak)
+                    else null
+                val shareNearMissLine = marginHundredths(deathCause, deathMissSeconds)?.let { hundredths ->
+                    stringResource(Res.string.share_near_miss, hundredths)
+                }
+                val sharePlayCtaTemplate = stringResource(Res.string.share_play_cta)
+                val teilenText = buildShareText(
+                    baseLine = shareBaseLine,
+                    daily = dailyMode,
+                    dailyStreakLine = shareStreakLine,
+                    nearMissLine = shareNearMissLine,
+                    playCtaTemplate = sharePlayCtaTemplate
+                )
                 // Nur der Beiname haengt an der Sprache statt an einer
                 // Ressource: Er steht mit seiner Bedingung in :core, weil
                 // ein Titel ohne sie sinnlos ist (siehe Epithet).
@@ -1115,6 +1181,20 @@ private fun GameScreenContent(
                             jokerEarned = jokerEarnedThisRun,
                             jokerUsed = jokerUsedThisRun
                         )
+                    },
+                    removeAdsNudge = {
+                        val nudgePrice = hooks.removeAdsPrice
+                        if (hooks.showRemoveAdsNudge && nudgePrice != null && !adsRemoved) {
+                            LaunchedEffect(Unit) {
+                                track(Telemetry.iapOfferShown("game_over_nudge"))
+                            }
+                            RemoveAdsNudgeBanner(
+                                text = stringResource(Res.string.remove_ads_nudge, nudgePrice),
+                                closeDescription = stringResource(Res.string.ctl_close),
+                                onClick = hooks.onRemoveAds,
+                                onDismiss = hooks.onDismissRemoveAdsNudge
+                            )
+                        }
                     }
                 )
             }
@@ -1170,6 +1250,7 @@ private fun GameScreenContent(
                         store.analyticsConsent = true
                         analyticsOn = true
                         hooks.setAnalyticsConsent(true)
+                        flushEarlyFunnel()
                         prompt = null
                     },
                     no = stringResource(Res.string.analytics_ask_no),
@@ -1195,6 +1276,7 @@ private fun GameScreenContent(
                             if (store.addStreakJoker()) {
                                 track(Telemetry.jokerEarned("ad", store.streakJokers))
                             }
+                            track(Telemetry.adRewardedCompleted("streak"))
                             track(Telemetry.streakRescue("watched", serie))
                             val heute = deviceCalendar().epochDay
                             jokers = store.streakJokers
@@ -1245,6 +1327,7 @@ private fun GameScreenContent(
                     analyticsOn = an
                     store.analyticsConsent = an
                     hooks.setAnalyticsConsent(an)
+                    if (an) flushEarlyFunnel()
                 },
                 onClose = { showSettings = false },
                 // Kein Preis von Google = kein Angebot. Ein Knopf, der
@@ -1377,6 +1460,8 @@ private fun GameScreenContent(
                     refreshCollection()
                 },
                 skinPass = skinPass,
+                scenePass = scenePass,
+                soundPass = soundPass,
                 adOfferReady = hooks.adsEnabled && hooks.rewardedReady,
                 onWatchAdFor = { wanted ->
                     // Erst der bestätigte Spot, dann der Pass: Bei Abbruch
@@ -1386,6 +1471,26 @@ private fun GameScreenContent(
                         skinPass = wanted
                         skin = wanted
                         store.selectedSkin = wanted
+                        track(Telemetry.adRewardedCompleted("skin"))
+                    }
+                },
+                onWatchAdForScene = { wanted ->
+                    hooks.onWatchAdForScene(wanted) {
+                        store.grantScenePass(deviceCalendar().epochDay, wanted)
+                        scenePass = wanted
+                        scene = wanted
+                        store.selectedScene = wanted
+                        track(Telemetry.adRewardedCompleted("scene"))
+                    }
+                },
+                onWatchAdForSound = { wanted ->
+                    hooks.onWatchAdForSound(wanted) {
+                        store.grantSoundPass(deviceCalendar().epochDay, wanted)
+                        soundPass = wanted
+                        sound = wanted
+                        store.selectedSound = wanted
+                        sounds.soundSet = wanted
+                        track(Telemetry.adRewardedCompleted("sound"))
                     }
                 },
                 // Kein Preis von Google = kein Angebot, wie bei "Werbung
@@ -1394,6 +1499,54 @@ private fun GameScreenContent(
                 patronPrice = hooks.patronPrice,
                 onPatron = hooks.onPatron
             )
+        }
+    }
+}
+
+@Composable
+private fun RemoveAdsNudgeBanner(
+    text: String,
+    closeDescription: String,
+    onClick: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(OutlineColor.copy(alpha = 0.88f))
+            .border(2.dp, PanelSand.copy(alpha = 0.7f))
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .pixelPressable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = text,
+                style = ScoreShadowStyle,
+                fontSize = 13.sp,
+                color = PanelSand,
+                textAlign = TextAlign.Center
+            )
+        }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(44.dp)
+                .pixelPressable(onClick = onDismiss)
+                .semantics { contentDescription = closeDescription }
+        ) {
+            Canvas(modifier = Modifier.size(18.dp)) {
+                drawPixelIcon(
+                    icon = PixelIcon.CLOSE,
+                    color = Color.White.copy(alpha = 0.75f),
+                    strikeColor = Color.Transparent,
+                    backgroundColor = Color.Transparent
+                )
+            }
         }
     }
 }

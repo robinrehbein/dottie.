@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import de.robinrehbein.punkt.game.DailyChallenge
 import de.robinrehbein.punkt.game.DailyMissions
+import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.MissionDay
 import de.robinrehbein.punkt.game.RunFacts
 import de.robinrehbein.punkt.game.CardFrame
@@ -19,6 +20,16 @@ import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
 import de.robinrehbein.punkt.game.Twist
+
+/**
+ * Lokale Zusammenfassung der Laeufe 1-5, bevor Analytics-Opt-In vorliegt.
+ * Wird beim Opt-In einmalig als `early_funnel_summary` gesendet und danach geloescht.
+ */
+data class EarlyFunnelSummary(
+    val runs: Int,
+    val bestEarlyScore: Int,
+    val topCause: String
+)
 
 /**
  * Persistiert Highscore, Daily-Challenge-Stand, Bestleistungen und den
@@ -238,6 +249,120 @@ class GameStore(private val prefs: KeyValueStore) {
                 putLong(KEY_SKIN_PASS_DAY, epochDay)
                 putString(KEY_SKIN_PASS_SKIN, skin.name)
         }
+    }
+
+    // ===== Welt-Tagespass (Rewarded) =====
+
+    /**
+     * Die per Spot geliehene Welt — nur gueltig am [epochDay]. Rein lokal,
+     * nicht in [ownedScenes] und nicht im [syncState].
+     */
+    fun scenePassFor(epochDay: Long): SceneId? {
+        if (prefs.long(KEY_SCENE_PASS_DAY, Long.MIN_VALUE) != epochDay) return null
+        val name = prefs.string(KEY_SCENE_PASS_SCENE) ?: return null
+        return ScenePaint.ORDER.firstOrNull { it.name == name }
+    }
+
+    /** Gewaehrt den Welt-Tagespass fuer [epochDay]. */
+    fun grantScenePass(epochDay: Long, scene: SceneId) {
+        prefs.edit {
+            putLong(KEY_SCENE_PASS_DAY, epochDay)
+            putString(KEY_SCENE_PASS_SCENE, scene.name)
+        }
+    }
+
+    // ===== Ton-Set-Tagespass (Rewarded) =====
+
+    /**
+     * Das per Spot geliehene Ton-Set — nur gueltig am [epochDay]. Rein lokal,
+     * nicht im [syncState].
+     */
+    fun soundPassFor(epochDay: Long): SoundSetId? {
+        if (prefs.long(KEY_SOUND_PASS_DAY, Long.MIN_VALUE) != epochDay) return null
+        val name = prefs.string(KEY_SOUND_PASS_SOUND) ?: return null
+        return SoundBank.ORDER.firstOrNull { it.name == name }
+    }
+
+    /** Gewaehrt den Ton-Set-Tagespass fuer [epochDay]. */
+    fun grantSoundPass(epochDay: Long, sound: SoundSetId) {
+        prefs.edit {
+            putLong(KEY_SOUND_PASS_DAY, epochDay)
+            putString(KEY_SOUND_PASS_SOUND, sound.name)
+        }
+    }
+
+    // ===== Early-Funnel-Pufferung (Laeufe 1-5, rein lokal bis Opt-In) =====
+
+    /** Wurde die lokale Zusammenfassung der Laeufe 1-5 bereits gesendet? */
+    val earlyFunnelSent: Boolean
+        get() = prefs.boolean(KEY_EARLY_FUNNEL_SENT, false)
+
+    /**
+     * Pufferung fuer die Laeufe 1-5 ohne Analytics-Versand (DSGVO-konform).
+     * Speichert Anzahl, besten Score und haeufigste Todesursache nur lokal,
+     * solange [earlyFunnelSent] false ist und maximal 5 Laeufe erfasst wurden.
+     */
+    fun recordEarlyRun(score: Int, cause: DeathCause) {
+        if (earlyFunnelSent) return
+        val recorded = prefs.int(KEY_EARLY_RUNS, 0)
+        if (recorded >= EARLY_FUNNEL_MAX_RUNS) return
+        if (runCount > EARLY_FUNNEL_MAX_RUNS) return
+        val best = maxOf(prefs.int(KEY_EARLY_BEST, 0), score)
+        val causes = decodeCauses(prefs.string(KEY_EARLY_CAUSES)).toMutableMap()
+        causes[cause.name] = (causes[cause.name] ?: 0) + 1
+        prefs.edit {
+            putInt(KEY_EARLY_RUNS, recorded + 1)
+            putInt(KEY_EARLY_BEST, best)
+            putString(KEY_EARLY_CAUSES, encodeCauses(causes))
+        }
+    }
+
+    /**
+     * Liefert die gepufferte Early-Funnel-Zusammenfassung genau einmal und
+     * markiert sie als gesendet; liefert null, wenn nichts vorliegt oder
+     * bereits gesendet wurde.
+     */
+    fun consumeEarlyFunnelSummary(): EarlyFunnelSummary? {
+        if (earlyFunnelSent) return null
+        val runs = prefs.int(KEY_EARLY_RUNS, 0)
+        if (runs <= 0) return null
+        val best = prefs.int(KEY_EARLY_BEST, 0)
+        val causes = decodeCauses(prefs.string(KEY_EARLY_CAUSES))
+        val topCause = topCauseName(causes)
+        prefs.edit {
+            putBoolean(KEY_EARLY_FUNNEL_SENT, true)
+            remove(KEY_EARLY_RUNS)
+            remove(KEY_EARLY_BEST)
+            remove(KEY_EARLY_CAUSES)
+        }
+        return EarlyFunnelSummary(runs = runs, bestEarlyScore = best, topCause = topCause)
+    }
+
+    private fun decodeCauses(raw: String?): Map<String, Int> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.split(',')
+            .mapNotNull { entry ->
+                val parts = entry.split(':')
+                if (parts.size != 2) return@mapNotNull null
+                val count = parts[1].toIntOrNull() ?: return@mapNotNull null
+                if (count > 0) parts[0] to count else null
+            }
+            .toMap()
+    }
+
+    private fun encodeCauses(causes: Map<String, Int>): String =
+        causes.entries
+            .filter { it.value > 0 }
+            .sortedBy { it.key }
+            .joinToString(",") { "${it.key}:${it.value}" }
+
+    private fun topCauseName(causes: Map<String, Int>): String {
+        val best = DeathCause.entries
+            .filter { it != DeathCause.NONE }
+            .maxByOrNull { causes[it.name] ?: 0 }
+        val count = best?.let { causes[it.name] ?: 0 } ?: 0
+        return if (count > 0) best!!.name.lowercase()
+        else causes.entries.maxByOrNull { it.value }?.key?.lowercase() ?: DeathCause.NONE.name.lowercase()
     }
 
     // ===== Twist-Erklaerungen =====
@@ -959,6 +1084,15 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_SKIN_CHANGED = "skin_changed_at"
         const val KEY_SKIN_PASS_SKIN = "skin_pass_skin"
         const val KEY_SKIN_PASS_DAY = "skin_pass_day"
+        const val KEY_SCENE_PASS_SCENE = "scene_pass_scene"
+        const val KEY_SCENE_PASS_DAY = "scene_pass_day"
+        const val KEY_SOUND_PASS_SOUND = "sound_pass_sound"
+        const val KEY_SOUND_PASS_DAY = "sound_pass_day"
+        const val KEY_EARLY_RUNS = "early_funnel_runs"
+        const val KEY_EARLY_BEST = "early_funnel_best"
+        const val KEY_EARLY_CAUSES = "early_funnel_causes"
+        const val KEY_EARLY_FUNNEL_SENT = "early_funnel_sent"
+        const val EARLY_FUNNEL_MAX_RUNS = 5
         const val KEY_TOTAL_SCORE = "total_score"
         const val KEY_DAYS_PLAYED = "days_played"
         const val KEY_LAST_PLAYED_DAY = "last_played_day"
