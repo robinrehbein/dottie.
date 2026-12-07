@@ -34,10 +34,10 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import generate_screenshots as gs  # noqa: E402
+import promo_draw as gs  # noqa: E402
 import skin_paint as sp  # noqa: E402
 import twist_paint as tp  # noqa: E402
-from pixel_dot import OUTLINE, WHITE  # noqa: E402
+from promo_draw import OUTLINE, WHITE  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = gs.W, gs.H

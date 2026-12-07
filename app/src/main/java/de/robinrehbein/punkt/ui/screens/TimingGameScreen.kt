@@ -88,6 +88,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             store = store,
             onAdsRemoved = { ads.disableAfterPurchase() },
             onPatronOwned = {},
+            onAdsRestored = { ads.enableAfterRevocation() },
             onPurchaseCompleted = { productId ->
                 analytics.log(Telemetry.iapPurchased(productId))
             }

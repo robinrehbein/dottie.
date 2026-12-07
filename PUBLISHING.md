@@ -11,10 +11,9 @@ Priorisierte Go-Live-Checkliste, fertige Launch-Posts, Video-Skripte und KPI-/A/
 - [x] GitHub Pages aktivieren → Datenschutz-URL (Anleitung unten)
 - [x] ASO-Store-Texte in 5 Sprachen unter `store/listings/{en-US,de-DE,es-ES,pt-BR,fr-FR}/` vorbereitet
 - [ ] Store-Eintrag in der Play Console anlegen (Texte aus `store/listings/`, Icons liegen im Repo)
-- [x] Feature-Grafik 1024×500 px (`store/feature-graphic.png`, `store/feature-graphic-en.png`, Generator daneben)
-- [x] Screenshots 1080×1920 in 5 Sprachen (`en`, `de`, `es`, `pt`, `fr`) + Wear OS (`wear`) unter `store/screenshots/`
-      (Generatoren: `python3 store/generate_screenshots.py` / `store/generate_wear_screenshots.py`, Skin-Prüfung:
-      `python3 store/check_skin_paint.py`)
+- [x] Feature-Grafik 1024×500 px je Sprache (`store/feature-graphic.png`, `store/feature-graphic-en.png`, Generator: `store/compose_store_assets.py`)
+- [x] Screenshots 1080×1920: 7 echte Spiel-Motive je in DE und EN (`StoreShots` + `store/compose_store_assets.py`), 6 Motive je in ES/PT/FR sowie 5 Wear-OS-Motive je Sprache unter `store/screenshots/`
+      (Skin-Prüfung: `python3 store/check_skin_paint.py`)
 - [x] Promo-Video-Pipeline (`store/generate_promo_video.py`) eingerichtet — MP4 für Play Store / Social vor Upload lokal rendern
 - [ ] Optional: Play Games Services einrichten → Bestenlisten (Anleitung unten)
 - [x] AdMob-IDs eingetragen — **Werbung ist aktiv** (Abschnitt unten)
@@ -188,44 +187,42 @@ wird öffentlich sichtbar.
   - `store/listings/es-ES/`
   - `store/listings/pt-BR/`
   - `store/listings/fr-FR/`
-- **Feature-Grafik** 1024×500: `store/feature-graphic.png`, `store/feature-graphic-en.png` (Generator: `python3 store/generate_feature_graphic.py`).
-- **Screenshots 1080×1920 (9:16):** je 6 Motive in `en`, `de`, `es`, `pt`, `fr` unter `store/screenshots/{en,de,es,pt,fr}/` sowie 5 runde Wear-OS-Motive unter `store/screenshots/wear/`
-  (Generatoren: `python3 store/generate_screenshots.py`, `python3 store/generate_wear_screenshots.py`):
+- **Alles kommt aus dem echten Spiel (DE & EN):** `StoreShots`
+  (`ui/src/jvmTest/.../screens/StoreShots.kt`) rendert den echten
+  `GameScreen` headless, ein Bot spielt ihn bis zum Motiv — in Deutsch
+  und Englisch. `store/compose_store_assets.py` legt danach nur die
+  Werbe-Zeile darüber und setzt das Bild als Karte auf den Himmel des
+  Motivs. Neu erzeugen nach jeder sichtbaren Änderung:
+
+  ```sh
+  SHOTS_DIR=$PWD/build/store-shots ./gradlew :ui:jvmTest --tests '*StoreShots*' --rerun
+  python3 store/compose_store_assets.py build/store-shots/store
+  ```
+
+- Feature-Grafik 1024×500: `store/feature-graphic.png` (DE), `store/feature-graphic-en.png` (EN) sowie lokalisierte Varianten für ES/PT/FR — Logo, Tagline, Ring und Boden aus dem Gameplay-Motiv.
+- Screenshots 1080×1920 (9:16): je 7 echte Spiel-Motive in Deutsch und Englisch unter `store/screenshots/de/` und `store/screenshots/en/` (plus 6 lokalisierte Motive in `es/`, `pt/`, `fr/`):
 
   | Datei | Motiv |
   |---|---|
-  | `01-gameplay` | Startbildschirm: Punkt im Grün, Hand drückt, Hinweis — der erste Tap zählt (seit v2.28) |
-  | `02-twists` | Bomben mit rotem Lauflicht am Abendhimmel, „BOMBE = NIE TIPPEN“ |
-  | `03-daily` | Daily Challenge samt Tages-Serie, Nebelbank vor der Zone |
-  | `04-sammlung` | Sammlung mit Reitern VOGEL/WELT/TON/RAHMEN und Kachel-Raster (seit v2.28) |
-  | `05-gallery` | **alle Skins** in ihren Familien |
-  | `06-collect` | Ausdauer-Achsen (Läufe, Punkte, Tage, Monate) und die vier Saison-Skins |
+  | `01-gameplay` | WIESE am Tag, Punkt fliegt auf die Zone zu — „EIN TAP. PERFEKT ODER VORBEI.“ |
+  | `02-bomben` | BOMBEN in der nächtlichen WÜSTE |
+  | `03-nebel` | NEBEL am BERG: Der Vogel gleitet in die Wolke |
+  | `04-knapp` | ZU FRÜH · KNAPP! in der STADT — der Moment, der „noch mal“ auslöst |
+  | `05-daily` | Tageslauf am MEER |
+  | `06-tempo` | TEMPO-Pfeile im WELTRAUM |
+  | `07-sammlung` | Sammlung, Reiter VOGEL |
 
-  Gern zusätzlich echte Geräte-Screenshots ergänzen.
+  Die Zahlen in den Werbe-Zeilen (Vögel ohne Gönner-Skins, Welten, Klangwelten, Twists) schreibt `StoreShots` aus dem Code nach `counts.json` — sie können nicht veralten.
+- Werbe-Zeilen der `StoreShots`-Assets stehen in **Silkscreen Bold** (SIL OFL, `store/fonts/`), nicht in Bytesized: Bytesized rendert M wie N und W wie V („WENN“ liest sich als „VENN“, „NEUER“ als „NEVER“). Im Spiel selbst ändert sich dadurch nichts; das Logo DOTTIE. bleibt Bytesized.
+- Die Uhr-Bilder (`store/screenshots/wear/`) erzeugt weiterhin `python3 store/generate_wear_screenshots.py` für alle 5 Sprachen (`de`, `en`, `es`, `pt`, `fr`) — die Uhr hat einen eigenen Renderer, den `:ui` nicht zeichnen kann. Vor dem Neubau `python3 store/check_skin_paint.py` laufen lassen.
 - **Promo-Video-Generator (`store/generate_promo_video.py`):**
-  Erzeugt ein reproduzierbares vertikales 1080×1920-Promo-Video (30 fps, 15–18 s: Start-Tap → Perfekt-Serie → Bomben/Nebel-Twist → Near-Miss → Skin-Showcase → CTA-Endcard) inklusive synthetisiertem NES-Chiptune-WAV-Soundtrack. Ist `ffmpeg` lokal installiert, entsteht direkt `store/promo/dottie-promo-{lang}.mp4` (für Google Play Store, TikTok, Instagram Reels & YouTube Shorts); ohne `ffmpeg` werden Keyframes/Storyboard, Audio-WAV sowie der exakte `ffmpeg`-Befehl ausgegeben. Generierte Videos bleiben außerhalb von Git (`store/promo/`).
-- Die Skins auf diesen Bildern sind keine Nachmalerei: `store/skin_paint.py`
-  ist eine Portierung von `SkinPaint.kt` und liefert jedem der 13×13
-  Rasterfelder dieselbe Farbe wie das Spiel; `store/pixel_dot.py`
-  zeichnet daraus den Vogel wie `drawTimingDot`. Auch die Beschriftungen
-  in der Sammlung kommen aus den echten String-Ressourcen der App
-  (`ui/src/commonMain/composeResources`). Mine, Start-Hand und
-  Nebelfarben liest `store/twist_paint.py` aus `TrapPaint.kt`,
-  `StartCoach.kt` und `FogRenderer.kt`.
-  `python3 store/check_skin_paint.py` übersetzt `SkinPaint.kt` mit dem
-  Kotlin-Compiler aus dem Gradle-Cache und vergleicht alle 42 Skins Feld
-  für Feld gegen die Portierung — vor jeder Neuauslieferung einmal laufen
-  lassen, sonst behaupten die Bilder etwas, das die App nicht zeigt.
-- Werbe-Zeilen auf den Bildern bleiben ohne **M**: Der Bytesized-Font
-  rendert es wie ein N („SAMMELN" liest sich als „SANNELN"). In den
-  Zeilen, die das Spiel selbst zeigt (Skin-Hinweise), steht dagegen der
-  echte Text — genau so sieht ihn auch, wer die App öffnet.
+  Erzeugt ein reproduzierbares vertikales 1080×1920-Promo-Video (30 fps, 17,5 s: Start-Tap → Perfekt-Serie → Bomben/Nebel-Twist → Near-Miss → Skin-Showcase → CTA-Endcard) inklusive synthetisiertem NES-Chiptune-WAV-Soundtrack (nutzt `store/promo_draw.py`). Ist `ffmpeg` lokal installiert, entsteht direkt `store/promo/dottie-promo-{lang}.mp4` (für Google Play Store, TikTok, Instagram Reels & YouTube Shorts); ohne `ffmpeg` werden Keyframes/Storyboard, Preview-GIF, Audio-WAV sowie der exakte `ffmpeg`-Befehl ausgegeben. Generierte Videos bleiben außerhalb von Git (`store/promo/`).
 
 **Was Play verlangt** (von den Generatoren eingehalten): Screenshots
 zwischen 320 px und 3840 px Kantenlänge, Seitenverhältnis höchstens 2:1
 (hier 9:16), Feature-Grafik exakt 1024×500 — alles PNG (oder JPEG) ohne
 Alphakanal, ohne Geräterahmen und ohne Store-Abzeichen. Play zeigt
-mindestens 2, höchstens 8 Screenshots je Sprache; die sechs Motive
+mindestens 2, höchstens 8 Screenshots je Sprache; die sieben Motive
 passen also in einen Eintrag, und ihre Reihenfolge ist die Reihenfolge
 im Listing.
 
