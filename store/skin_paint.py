@@ -128,6 +128,7 @@ FAMILIES = [
                 "WELLE", "GEWITTER", "KONFETTI", "DISCO", "HOLO"]),
     ("REAGIEREND", ["CHAMAELEON", "KOMBO", "TINTE",
                     "THERMO", "MEDAILLE", "TAGESZEIT", "JAHRESZEIT"]),
+    ("AUFGABEN", ["STERNCHEN", "ORDEN", "POKAL"]),
     ("SAISON", ["KUERBIS", "ZUCKERSTANGE", "HERZ", "OSTEREI"]),
     ("GOENNER", ["DIAMANT", "PHOENIX", "ONYX"]),
 ]
@@ -135,14 +136,36 @@ FAMILIES = [
 # Reihenfolge des Skin-Menues — genau die Blockfolge von DotSkin.
 ALL_SKINS = [s for _, group in FAMILIES for s in group]
 
-# Familien-Ueberschriften des Menues (values-de / values, skin_family_*).
+# Familien-Ueberschriften des Menues (values-de / values / es / pt / fr, skin_family_*).
 FAMILY_TITLES = {
-    "EINFARBIG": {"de": "EINFARBIG", "en": "SOLID"},
-    "GEMUSTERT": {"de": "GEMUSTERT", "en": "PATTERNED"},
-    "BEWEGT": {"de": "BEWEGT", "en": "ANIMATED"},
-    "REAGIEREND": {"de": "REAGIEREND", "en": "REACTIVE"},
-    "SAISON": {"de": "SAISON", "en": "SEASONAL"},
-    "GOENNER": {"de": "GOENNER", "en": "PATRON"},
+    "EINFARBIG": {
+        "de": "EINFARBIG", "en": "SOLID",
+        "es": "LISOS", "pt": "LISOS", "fr": "UNIS",
+    },
+    "GEMUSTERT": {
+        "de": "GEMUSTERT", "en": "PATTERNED",
+        "es": "CON PATRÓN", "pt": "ESTAMPADOS", "fr": "MOTIFS",
+    },
+    "BEWEGT": {
+        "de": "BEWEGT", "en": "ANIMATED",
+        "es": "ANIMADOS", "pt": "ANIMADOS", "fr": "ANIMÉS",
+    },
+    "REAGIEREND": {
+        "de": "REAGIEREND", "en": "REACTIVE",
+        "es": "REACTIVOS", "pt": "REATIVOS", "fr": "RÉACTIFS",
+    },
+    "AUFGABEN": {
+        "de": "AUFGABEN", "en": "MISSIONS",
+        "es": "MISIONES", "pt": "MISSÕES", "fr": "MISSIONS",
+    },
+    "SAISON": {
+        "de": "SAISON", "en": "SEASONAL",
+        "es": "TEMPORADA", "pt": "SAZONAIS", "fr": "SAISON",
+    },
+    "GOENNER": {
+        "de": "GOENNER", "en": "PATRON",
+        "es": "MECENAS", "pt": "APOIADOR", "fr": "MÉCÈNE",
+    },
 }
 
 SEASONAL = ("KUERBIS", "ZUCKERSTANGE", "HERZ", "OSTEREI")
@@ -164,7 +187,9 @@ BODY = {
     "TENNISBALL": 0xFFCCE62E, "BASKETBALL": 0xFFE8722C, "WELLE": 0xFF2E86D8,
     "GEWITTER": 0xFF4A5568, "KONFETTI": 0xFFF7F3EE, "DISCO": 0xFFC3CBD9,
     "HOLO": 0xFF7FD8E8, "THERMO": 0xFFFFD847, "MEDAILLE": 0xFFC0C0C0,
-    "TAGESZEIT": 0xFF8FD8FF, "JAHRESZEIT": 0xFFFFC93C, "KUERBIS": 0xFFF5821F,
+    "TAGESZEIT": 0xFF8FD8FF, "JAHRESZEIT": 0xFFFFC93C,
+    "STERNCHEN": 0xFF2C3E8C, "ORDEN": 0xFFD8323C, "POKAL": 0xFFFFD23F,
+    "KUERBIS": 0xFFF5821F,
     "ZUCKERSTANGE": 0xFFE8452F, "HERZ": 0xFFFF6FA8, "OSTEREI": 0xFFFFB8D9,
     "DIAMANT": 0xFFA8C8EE, "PHOENIX": 0xFFFF8A2B, "ONYX": 0xFF221C29,
 }
@@ -183,7 +208,9 @@ SHADE = {
     "TENNISBALL": 0xFF93AC1F, "BASKETBALL": 0xFFAD4C1B, "WELLE": 0xFF1F5FA8,
     "GEWITTER": 0xFF2F3644, "KONFETTI": 0xFFFF5A36, "DISCO": 0xFF8892A6,
     "HOLO": 0xFFC93BAA, "THERMO": 0xFFE0A400, "MEDAILLE": 0xFF8F8F9C,
-    "TAGESZEIT": 0xFF3D4A8C, "JAHRESZEIT": 0xFFE09218, "KUERBIS": 0xFFC25E10,
+    "TAGESZEIT": 0xFF3D4A8C, "JAHRESZEIT": 0xFFE09218,
+    "STERNCHEN": 0xFF1B2766, "ORDEN": 0xFFCC8F00, "POKAL": 0xFFC99400,
+    "KUERBIS": 0xFFC25E10,
     "ZUCKERSTANGE": 0xFFC2301F, "HERZ": 0xFFD6407E, "OSTEREI": 0xFFB096E8,
     "DIAMANT": 0xFF4E6A96, "PHOENIX": 0xFF8E2410, "ONYX": 0xFF141018,
 }
@@ -202,7 +229,9 @@ _SHINE = {
     "BASKETBALL": 0xFFFFC291, "WELLE": 0xFFFFFFFF, "GEWITTER": 0xFFFFF3B8,
     "KONFETTI": 0xFFFFFFFF, "DISCO": 0xFFFFFFFF, "HOLO": 0xFFFFFFFF,
     "THERMO": 0xFFFFFFFF, "MEDAILLE": 0xFFFFFFFF, "TAGESZEIT": 0xFFFFFFFF,
-    "JAHRESZEIT": 0xFFFFFFFF, "KUERBIS": 0xFFFFE0B8, "ZUCKERSTANGE": 0xFFFFFFFF,
+    "JAHRESZEIT": 0xFFFFFFFF,
+    "STERNCHEN": 0xFFB8C8FF, "ORDEN": 0xFFFFF7CC, "POKAL": 0xFFFFFFFF,
+    "KUERBIS": 0xFFFFE0B8, "ZUCKERSTANGE": 0xFFFFFFFF,
     "HERZ": 0xFFFFFFFF, "OSTEREI": 0xFFFFFFFF, "DIAMANT": 0xFFFFFFFF,
     "PHOENIX": 0xFFFFF3B8, "ONYX": 0xFFFFE07A,
 }
@@ -427,6 +456,14 @@ def _is_bolt(col, row):
 def _is_grin(col, row):
     """Geschnitztes Grinsen des KUERBIS, bewusst unterhalb des Auges."""
     return (row == 10 and 3 <= col <= 9) or (row == 9 and col in (3, 6, 9))
+
+
+def _is_mission_star(col, row):
+    return (col == 3 and 8 <= row <= 10) or (row == 9 and 2 <= col <= 4)
+
+
+def _is_mission_spark(col, row):
+    return (col, row) in ((8, 10), (10, 8), (5, 11))
 
 
 def _is_heart(col, row):
@@ -756,6 +793,37 @@ def cell(skin, col, row, state=DEFAULT_STATE):
         if _imod(col * 3 + row * 5, 11) == p[3]:
             return p[2]
         return _shaded(col, row, p[0], p[1])
+
+    # ===== Aufgaben =====
+
+    if skin == "STERNCHEN":
+        if _is_mission_star(col, row):
+            return 0xFFFFE95E
+        if _is_mission_spark(col, row):
+            return 0xFFFFF3B8
+        return _shaded(col, row, 0xFF2C3E8C, 0xFF1B2766)
+
+    if skin == "ORDEN":
+        if row <= 5:
+            if col % 4 < 2:
+                return _shaded(col, row, 0xFFD8323C, 0xFFA8202A)
+            return _shaded(col, row, 0xFFF7F3EE, 0xFFDCD2C4)
+        if row == 6:
+            return 0xFF8E5E12
+        if (col == 6 and 8 <= row <= 10) or (row == 9 and 5 <= col <= 7):
+            return 0xFFFFF3B8
+        return _shaded(col, row, 0xFFFFC400, 0xFFCC8F00)
+
+    if skin == "POKAL":
+        base = (0xFFB07A00 if 9 <= row <= 10
+                else _shaded(col, row, 0xFFFFD23F, 0xFFC99400))
+        sweep = t * F(4.5) % 22.0 - 5.0
+        d = abs(col - row * F(0.6) - sweep + F(4.0))
+        if d < F(1.4):
+            base = mix(base, 0xFFFFFFFF, F(0.8) * (F(1.0) - d / F(1.4)))
+        if _imod(_noise(col, row, int(ffloor(t * F(2.0)))), 53) == 0:
+            return 0xFFFFFFFF
+        return base
 
     # ===== Saison =====
 

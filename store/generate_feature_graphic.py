@@ -53,6 +53,9 @@ FONT_PATH = os.path.join(REPO, "app/src/main/res/font/bytesized_regular.ttf")
 TAGLINES = {
     "de": ("EIN TAP ENTSCHEIDET.", "PERFEKT ODER VORBEI."),
     "en": ("ONE TAP DECIDES.", "PERFECT OR IT'S OVER."),
+    "es": ("UN TOQUE DECIDE.", "PERFECTO O SE ACABÓ."),
+    "pt": ("TOQUE NO VERDE.", "PERFEITO OU ACABOU."),
+    "fr": ("UN APPUI DÉCIDE.", "PARFAIT OU FINI."),
 }
 
 # Die Reihe unter der Tagline: neun Skins quer durch alle sechs
@@ -161,22 +164,28 @@ def build(lang):
         d.text((pos[0] + shadow, pos[1] + shadow), text, font=font, fill=OUTLINE)
         d.text(pos, text, font=font, fill=color)
 
+    def fit_font(text, size, max_w):
+        s = size
+        while s > 16 and d.textlength(text, font=ImageFont.truetype(FONT_PATH, s)) > max_w:
+            s -= 2
+        return ImageFont.truetype(FONT_PATH, s)
+
     line1, line2 = TAGLINES[lang]
     shadowed((60, 68), "DOTTIE.", font_big, WHITE)
-    shadowed((66, 236), line1, font_small, WHITE)
-    shadowed((66, 290), line2, font_small, DOT_BODY)
+    shadowed((66, 236), line1, fit_font(line1, 48, 540), WHITE)
+    shadowed((66, 290), line2, fit_font(line2, 48, 540), DOT_BODY)
 
     # ===== Skin-Reihe unter der Tagline =====
     r, spacing = 24, 57
     for k, (skin, state) in enumerate(STRIP):
         paste_dot(img, 90 + k * spacing, 390, r, skin, state)
 
-    out = "store/feature-graphic.png" if lang == "de" \
-        else "store/feature-graphic-en.png"
+    out = ("store/feature-graphic.png" if lang == "de"
+           else f"store/feature-graphic-{lang}.png")
     img.save(os.path.join(REPO, out))
     print(out + ":", img.size)
 
 
 if __name__ == "__main__":
-    for lang in ("de", "en"):
+    for lang in ("de", "en", "es", "pt", "fr"):
         build(lang)

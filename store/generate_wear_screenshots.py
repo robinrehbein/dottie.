@@ -49,7 +49,16 @@ DOT_SHINE = (0xFF, 0xF3, 0xB8)
 RECORD_RED = (0xE5, 0x39, 0x35)
 WHITE = (0xFF, 0xFF, 0xFF)
 
-FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_CANDIDATES = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "app/src/main/res/font/bytesized_regular.ttf",
+    ),
+)
+FONT_PATH = next((p for p in FONT_CANDIDATES if os.path.exists(p)), FONT_CANDIDATES[-1])
 
 # Zonen-Geometrie wie in TimingGame: Startbreite der Zone und Anteil des
 # Perfekt-Kerns (PERFECT_SHARE).
@@ -61,6 +70,9 @@ GRID = 13  # Raster des Pixel-Vogels (WEAR_GRID)
 TEXTS = {
     "de": {"tap": "TIPP", "best": "REKORD: {}"},
     "en": {"tap": "TAP", "best": "BEST: {}"},
+    "es": {"tap": "TOCA", "best": "RÉCORD: {}"},
+    "pt": {"tap": "TOQUE", "best": "RECORDE: {}"},
+    "fr": {"tap": "APPUIE", "best": "RECORD : {}"},
 }
 
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_name">Lembrete do Desafio Diário</string>
+    <string name="notif_channel_desc">Lembra você uma vez por dia do Desafio Diário.</string>
+    <string name="notif_title">Seu Desafio Diário está esperando!</string>
+    <string name="notif_text">O padrão de hoje está pronto. Um toque decide.</string>
+    <string name="notif_text_streak_one">Sequência: 1 dia — não deixe quebrar!</string>
+    <string name="notif_text_streak">Sequência: %1$d dias — não deixe quebrar!</string>
+    <string name="notif_risk_title">Sua sequência está em perigo!</string>
+    <string name="notif_risk_text">%1$d dias seguidos — o Diário ainda está aberto hoje.</string>
+</resources>

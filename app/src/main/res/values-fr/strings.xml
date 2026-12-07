@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_name">Rappel du Défi du jour</string>
+    <string name="notif_channel_desc">Vous rappelle une fois par jour le Défi du jour.</string>
+    <string name="notif_title">Votre Défi du jour vous attend !</string>
+    <string name="notif_text">Le parcours du jour est prêt. Un seul appui décide.</string>
+    <string name="notif_text_streak_one">Série : 1 jour — ne la brisez pas !</string>
+    <string name="notif_text_streak">Série : %1$d jours — ne la brisez pas !</string>
+    <string name="notif_risk_title">Votre série est en danger !</string>
+    <string name="notif_risk_text">%1$d jours de suite — le Défi du jour est encore ouvert aujourd\'hui.</string>
+</resources>
