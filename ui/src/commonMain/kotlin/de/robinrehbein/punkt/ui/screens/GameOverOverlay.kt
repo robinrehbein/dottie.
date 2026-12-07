@@ -120,7 +120,12 @@ fun GameOverOverlay(
      * eingesetzter Serien-Joker. Belohnung wie Medaille und Skin, deshalb
      * im selben Block.
      */
-    extras: @Composable () -> Unit = {}
+    extras: @Composable () -> Unit = {},
+    /**
+     * Optionaler dezenter Remove-Ads-Hinweis direkt ueber der unteren
+     * Game-Over-Leiste — teilt sich den Tap-Schutz waehrend [barLocked].
+     */
+    removeAdsNudge: @Composable () -> Unit = {}
 ) {
     val blink by rememberInfiniteTransition(label = "overBlink").animateFloat(
         initialValue = 1f,
@@ -319,12 +324,29 @@ fun GameOverOverlay(
             }
         }
 
-        GameOverBar(
-            onMenu = onMenu,
-            onShare = onShare,
-            locked = barLocked,
+        val gesperrt by rememberUpdatedState(barLocked)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        ) {
+            Box(
+                modifier = Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (gesperrt) event.changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            ) {
+                removeAdsNudge()
+            }
+            GameOverBar(
+                onMenu = onMenu,
+                onShare = onShare,
+                locked = barLocked
+            )
+        }
     }
 }
 

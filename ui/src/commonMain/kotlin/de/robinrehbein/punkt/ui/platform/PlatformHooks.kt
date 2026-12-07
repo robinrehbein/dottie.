@@ -1,7 +1,9 @@
 package de.robinrehbein.punkt.ui.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
+import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SoundSetId
 
 /**
  * Alles, was ein Store-Oekosystem kann und das Spiel nicht.
@@ -142,7 +144,24 @@ class PlatformHooks(
     // ===== Diagnose =====
 
     /** Die versteckte Diagnose-Zeile (langer Druck auf den Titel). */
-    val diagnostics: String? = null
+    val diagnostics: String? = null,
+
+    // ===== Welt- & Ton-Tagespass, Nudge, Meilensteine =====
+
+    /** Spot fuer den Tagespass dieser Welt zeigen. */
+    val onWatchAdForScene: (SceneId, onEarned: () -> Unit) -> Unit = { _, _ -> },
+
+    /** Spot fuer den Tagespass dieses Ton-Sets zeigen. */
+    val onWatchAdForSound: (SoundSetId, onEarned: () -> Unit) -> Unit = { _, _ -> },
+
+    /** Dezenten "Werbung entfernen"-Hinweis im Game-Over anzeigen? */
+    val showRemoveAdsNudge: Boolean = false,
+
+    /** Hinweis im Game-Over weggeklickt. */
+    val onDismissRemoveAdsNudge: () -> Unit = {},
+
+    /** Nach einem Laufende im Game-Over (fuer In-App-Review-Gates etc.). */
+    val onRunMilestone: (score: Int, newRecord: Boolean, dailyStreak: Int, runCount: Int) -> Unit = { _, _, _, _ -> }
 )
 
 /**

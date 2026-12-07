@@ -49,6 +49,8 @@ class CollectionOverlayTest {
         val previews = mutableListOf<SoundSetId>()
         val frames = mutableListOf<CardFrame>()
         val ads = mutableListOf<SkinId>()
+        val sceneAds = mutableListOf<SceneId>()
+        val soundAds = mutableListOf<SoundSetId>()
         val seen = mutableListOf<String>()
         var closed = 0
     }
@@ -58,6 +60,8 @@ class CollectionOverlayTest {
         selected: SkinId = SkinId.KLASSIK,
         newKeys: Set<String> = emptySet(),
         adOfferReady: Boolean = true,
+        scenePass: SceneId? = null,
+        soundPass: SoundSetId? = null,
         stats: SkinStats = this.stats,
         fontScale: Float = 1f
     ) = ProbeScene(width, height, density, fontScale) {
@@ -76,7 +80,11 @@ class CollectionOverlayTest {
             newKeys = newKeys,
             onSeen = { calls.seen += it },
             adOfferReady = adOfferReady,
-            onWatchAdFor = { calls.ads += it }
+            onWatchAdFor = { calls.ads += it },
+            scenePass = scenePass,
+            onWatchAdForScene = { calls.sceneAds += it },
+            soundPass = soundPass,
+            onWatchAdForSound = { calls.soundAds += it }
         )
     }
 
@@ -200,6 +208,39 @@ class CollectionOverlayTest {
                     "Schriftgröße $scale"
                 )
             }
+        }
+    }
+
+    @Test
+    fun weltUndTonTagespassSindAuswaehlbarUndOhnePassPerSpotTestbar() {
+        val calls = Calls()
+        scene(calls).use { s ->
+            s.step(0.2)
+            s.tap("WELT")
+            s.tap("STADT")
+            assertTrue(calls.scenes.isEmpty(), "gesperrte Welt ohne Pass darf nicht gewählt werden")
+            s.tap("WELT HEUTE PER SPOT TESTEN")
+            assertEquals(listOf(SceneId.STADT), calls.sceneAds)
+
+            s.tap("TON")
+            s.tap("GLOCKE")
+            assertTrue(calls.sounds.isEmpty(), "gesperrtes Ton-Set ohne Pass darf nicht gewählt werden")
+            s.tap("TON HEUTE PER SPOT TESTEN")
+            assertEquals(listOf(SoundSetId.GLOCKE), calls.soundAds)
+        }
+
+        val passCalls = Calls()
+        scene(passCalls, scenePass = SceneId.STADT, soundPass = SoundSetId.GLOCKE).use { s ->
+            s.step(0.2)
+            s.tap("WELT")
+            s.tap("STADT")
+            assertEquals(listOf(SceneId.STADT), passCalls.scenes)
+            assertNull(s.find("WELT HEUTE PER SPOT TESTEN"))
+
+            s.tap("TON")
+            s.tap("GLOCKE")
+            assertEquals(listOf(SoundSetId.GLOCKE), passCalls.sounds)
+            assertNull(s.find("TON HEUTE PER SPOT TESTEN"))
         }
     }
 }

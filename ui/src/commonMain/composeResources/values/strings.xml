@@ -379,4 +379,13 @@
     <string name="analytics_ask_yes">OK, SURE</string>
     <string name="analytics_ask_no">NO</string>
     <string name="ctl_analytics">SHARE STATS</string>
+
+    <string name="share_daily_streak">Streak: %1$d days</string>
+    <string name="share_near_miss">Missed by 0.%1$ss</string>
+    <string name="share_play_cta">Play DOTTIE.: %1$s</string>
+    <string name="scene_pass_offer">TRY WORLD TODAY (AD)</string>
+    <string name="scene_pass_today">WORLD PASS ACTIVE TODAY</string>
+    <string name="sound_pass_offer">TRY SOUND TODAY (AD)</string>
+    <string name="sound_pass_today">SOUND PASS ACTIVE TODAY</string>
+    <string name="remove_ads_nudge">REMOVE ADS — %1$s</string>
 </resources>

@@ -122,6 +122,46 @@ object Telemetry {
         mapOf("score" to score.toLong(), "daily" to flag(daily))
     )
 
+    /** Ein Interstitial-Spot wurde gezeigt. */
+    fun adInterstitialShown(deathsInSession: Int) = AnalyticsEvent(
+        "ad_interstitial_shown",
+        mapOf("deaths" to deathsInSession.toLong())
+    )
+
+    /** Ein freiwilliger Rewarded-Spot wurde bestaetigt abgeschlossen. */
+    fun adRewardedCompleted(kind: String) = AnalyticsEvent(
+        "ad_rewarded_completed",
+        mapOf("kind" to kind)
+    )
+
+    /** Ein In-App-Kauf-Hinweis wurde gezeigt. */
+    fun iapOfferShown(placement: String) = AnalyticsEvent(
+        "iap_offer_shown",
+        mapOf("placement" to placement)
+    )
+
+    /** Ein In-App-Kauf wurde abgeschlossen. */
+    fun iapPurchased(productId: String) = AnalyticsEvent(
+        "iap_purchased",
+        mapOf("product_id" to productId)
+    )
+
+    /** Ein In-App-Review wurde angefordert. */
+    fun reviewRequested(trigger: String) = AnalyticsEvent(
+        "review_requested",
+        mapOf("trigger" to trigger)
+    )
+
+    /** Zusammenfassung der lokalen Laeufe 1-5 nach Analytics-Opt-In. */
+    fun earlyFunnelSummary(runs: Int, bestEarlyScore: Int, topCause: String) = AnalyticsEvent(
+        "early_funnel_summary",
+        mapOf(
+            "runs" to runs.toLong(),
+            "best_score" to bestEarlyScore.toLong(),
+            "top_cause" to topCause
+        )
+    )
+
     private fun flag(value: Boolean): Long = if (value) 1L else 0L
 
     private fun twistList(twists: Set<Twist>): String =
