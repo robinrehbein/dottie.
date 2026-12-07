@@ -1,0 +1,25 @@
+Un punto. Un pulgar. Puro reflejo y timing.
+
+DOTTIE. es un juego arcade retro pixel de un solo toque (one-tap): un punto gira alrededor de un anillo y debes tocar justo cuando cruza la zona verde. Tu primer toque en el verde ya inicia la partida. Si aciertas, sigues; si fallas, termina al instante con el motivo exacto (muy pronto, muy tarde, fallado o ¡BOOM!) — y reinicias con un toque.
+
+PRECISIÓN CON PREMIO
+Acierta en el centro brillante de la zona para lograr un PERFECTO (+2) y encadenar rachas de +3, +4 y hasta +5 puntos por toque. La velocidad sube con tus aciertos, no con tu puntuación: arriesgar por el timing perfecto siempre compensa.
+
+SIETE GIROS QUE SUBEN EL RETO
+▪ PULSO — la zona verde respira, crece y se encoge
+▪ DERIVA — la zona se desliza despacio por el anillo
+▪ NIEBLA — una nube oculta el punto antes de llegar: acierta a ciegas (+1)
+▪ BOMBAS — minas junto a la zona: nunca toques ahí
+▪ CADENA — dos zonas seguidas en la misma dirección
+▪ ESPEJO — sin giro tras acertar, la siguiente zona espera enfrente
+▪ RITMO — cambio de velocidad antes de la zona (naranja rápido, azul lento)
+Máximo dos giros a la vez, siempre claros y justos.
+
+RETO DIARIO, MISIONES Y COLECCIÓN
+▪ Reto Diario (Daily Challenge): el mismo recorrido cada día para todo el mundo — mantén tu racha diaria y protégela con salvarrachas.
+▪ Misiones diarias: 3 objetivos nuevos al día para ganar comodines y skins exclusivas.
+▪ Colección desbloqueable: 49 skins pixeladas en 7 familias, 6 mundos dinámicos, 8 sets de sonido chiptune estilo NES y 7 marcos de tarjeta.
+▪ Wear OS incluido: partidas rápidas de reflejos directamente en tu reloj inteligente.
+
+ARCADE RETRO HONESTA Y LIGERA
+Pixel art nítido, cielos que pasan del día a la noche, audio chiptune sintetizado y reinicio inmediato. Sin cuenta, jugable sin conexión y sin pay-to-win: anuncios voluntarios para probar skins, mundos o sonidos bloqueados durante un día, o quita los anuncios para siempre con una compra única.

@@ -379,4 +379,13 @@
     <string name="analytics_ask_yes">OK, GERN</string>
     <string name="analytics_ask_no">NEIN</string>
     <string name="ctl_analytics">STATISTIK TEILEN</string>
+
+    <string name="share_daily_streak">Serie: %1$d Tage</string>
+    <string name="share_near_miss">Um 0,%1$s s verfehlt</string>
+    <string name="share_play_cta">Spiel DOTTIE.: %1$s</string>
+    <string name="scene_pass_offer">WELT HEUTE PER SPOT TESTEN</string>
+    <string name="scene_pass_today">WELT-TAGESPASS AKTIV</string>
+    <string name="sound_pass_offer">TON HEUTE PER SPOT TESTEN</string>
+    <string name="sound_pass_today">TON-TAGESPASS AKTIV</string>
+    <string name="remove_ads_nudge">WERBUNG ENTFERNEN — %1$s</string>
 </resources>

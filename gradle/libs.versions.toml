@@ -25,6 +25,11 @@ wearCompose = "1.4.0"
 # res/values/analytics.xml ein Firebase-Projekt steht, und selbst dann
 # erst nach der Einwilligung im Spiel.
 firebaseAnalytics = "22.4.0"
+# Google Play In-App Review & Firebase Remote Config (nur :app).
+# Remote Config teilt sich die Konfigurations-Schalter in
+# res/values/analytics.xml und braucht ebenfalls kein google-services-Plugin.
+playReview = "2.0.2"
+firebaseConfig = "22.1.2"
 # Data Layer fuer den Handy-Uhr-Abgleich (Modul :sync).
 playServicesWearable = "18.2.0"
 
@@ -49,6 +54,8 @@ play-services-ads = { group = "com.google.android.gms", name = "play-services-ad
 ump = { group = "com.google.android.ump", name = "user-messaging-platform", version.ref = "ump" }
 billing = { group = "com.android.billingclient", name = "billing", version.ref = "billing" }
 firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics", version.ref = "firebaseAnalytics" }
+firebase-config = { group = "com.google.firebase", name = "firebase-config", version.ref = "firebaseConfig" }
+play-review-ktx = { group = "com.google.android.play", name = "review-ktx", version.ref = "playReview" }
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 androidx-wear-compose-material = { group = "androidx.wear.compose", name = "compose-material", version.ref = "wearCompose" }
 androidx-wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wearCompose" }

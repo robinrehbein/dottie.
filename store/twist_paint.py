@@ -24,7 +24,7 @@ TRAP_KT = os.path.join(
 COACH_KT = os.path.join(
     REPO, "ui/src/commonMain/kotlin/de/robinrehbein/punkt/ui/world/StartCoach.kt")
 FOG_KT = os.path.join(
-    REPO, "ui/src/commonMain/kotlin/de/robinrehbein/punkt/ui/world/FogRenderer.kt")
+    REPO, "core/src/commonMain/kotlin/de/robinrehbein/punkt/game/ScenePaint.kt")
 
 
 def _read(path):
@@ -61,12 +61,23 @@ HAND_SHADE = _argb(_COACH, "HandShade")
 HAND_SLEEVE = _argb(_COACH, "HandSleeve")
 HAND_TIP = _argb(_COACH, "HandPressedTip")
 
+def _wiese_fog_layers(src):
+    m = re.search(
+        r"private val WIESE = Scene\(.*?fog\s*=\s*FogPaint\((.*?)\)",
+        src,
+        re.S,
+    )
+    if not m:
+        raise SystemExit("WIESE FogPaint in ScenePaint.kt nicht gefunden")
+    hexes = re.findall(r"0x([0-9A-Fa-f]{8})", m.group(1))
+    if len(hexes) < 5:
+        raise SystemExit("Zu wenige Nebelfarben in WIESE FogPaint")
+    return [((int(h, 16) >> 16) & 0xFF, (int(h, 16) >> 8) & 0xFF, int(h, 16) & 0xFF)
+            for h in hexes[:5]]
+
+
 _FOG = _read(FOG_KT)
-FOG_BOTTOM = _argb(_FOG, "FogBottom")
-FOG_LOW = _argb(_FOG, "FogLow")
-FOG_MID = _argb(_FOG, "FogMid")
-FOG_TOP = _argb(_FOG, "FogTop")
-FOG_INNER = _argb(_FOG, "FogInner")
+FOG_BOTTOM, FOG_LOW, FOG_MID, FOG_TOP, FOG_INNER = _wiese_fog_layers(_FOG)
 
 
 def red_mask(count, step):

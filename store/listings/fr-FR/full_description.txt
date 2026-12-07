@@ -1,0 +1,25 @@
+Un point. Un pouce. Réflexe et timing purs.
+
+DOTTIE. est un jeu d'arcade rétro pixel one-tap : un point tourne sur une piste circulaire — touche l'écran exactement quand il traverse la zone verte. Ton tout premier appui dans le vert lance la partie. Réussis et tu continues ; rate et la partie s'arrête net avec la cause exacte (trop tôt, trop tard, raté ou BOOM !) — et tu relances en un seul geste.
+
+LA PRÉCISION RÉCOMPENSE LE TIMING
+Vise le centre lumineux de la zone pour un PARFAIT (+2) et lance une série : +3, +4 jusqu'à +5 points par coup. La vitesse suit tes réussites, pas ton score — viser le timing parfait reste un pur bonus.
+
+SEPT MODES AU FIL DU SCORE
+▪ POULS — la zone verte respire, grandit et rétrécit
+▪ DÉRIVE — la zone glisse doucement sur l'anneau
+▪ BRUME — un nuage masque le point avant l'impact : touche à l'aveugle (+1)
+▪ BOMBES — des mines près de la zone : ne touche jamais dedans
+▪ CHAÎNE — deux zones de suite dans le même sens
+▪ MIROIR — pas de demi-tour après un coup, la suivante est en face
+▪ TEMPO — la vitesse change avant la zone (orange rapide, bleu lent)
+Deux modes maximum en même temps, toujours lisibles et équitables.
+
+DÉFI DU JOUR, MISSIONS & COLLECTION
+▪ Défi du jour (Daily Challenge) : le même parcours chaque jour pour tout le monde — entretiens ta série et protège-la avec des jokers.
+▪ Missions du jour : 3 objectifs quotidiens pour gagner des jokers et des skins exclusifs.
+▪ Collection à débloquer : 49 skins pixel art en 7 familles, 6 mondes dynamiques, 8 packs sonores chiptune façon NES et 7 cadres de carte.
+▪ Wear OS inclus : des parties réflexes express directement sur ta montre connectée.
+
+ARCADE RÉTRO PIXEL SANS CHICHI
+Pixel art net, ciels du jour à la nuit, sons chiptune synthétisés et redémarrage instantané. Sans compte, jouable hors ligne et sans pay-to-win : des pubs volontaires permettent d'essayer un skin, un monde ou un son pendant 24 h, et un achat unique supprime les pubs pour toujours.

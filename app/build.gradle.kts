@@ -39,35 +39,29 @@ android {
         val ciRunNumber = if (System.getenv("GITHUB_REF") == "refs/heads/main") {
             System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         } else null
-        versionCode = ciRunNumber ?: 46
-        versionName = ciRunNumber?.let { "2.37.$it" } ?: "2.37"
+        versionCode = ciRunNumber ?: 47
+        versionName = ciRunNumber?.let { "2.38.$it" } ?: "2.38"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
-        create("release") {
-            // Ein über PUNKT_KEYSTORE_FILE gesetzter Keystore (CI nach der
-            // Rotation, siehe PUBLISHING.md) gewinnt immer; dann sind alle
-            // Credentials Pflicht und es gibt keinen Fallback. Ohne diese
-            // Variable signiert der eingecheckte Test-Keystore, dessen
-            // Passwort öffentlich ist — er darf NIE in den Play Store.
-            fun env(name: String): String? =
-                System.getenv(name)?.takeUnless { it.isBlank() }
+        // Ein über PUNKT_KEYSTORE_FILE gesetzter Keystore (CI über GitHub
+        // Actions Secrets, siehe PUBLISHING.md) ist für signierte Release-
+        // Builds Pflicht. Ohne diese Variable bleibt die Release-Signatur
+        // ungesetzt (Debug-Builds und Unit-Tests laufen davon unberührt).
+        fun env(name: String): String? =
+            System.getenv(name)?.takeUnless { it.isBlank() }
 
-            val envStorePath = env("PUNKT_KEYSTORE_FILE")
-            if (envStorePath != null) {
+        val envStorePath = env("PUNKT_KEYSTORE_FILE")
+        if (envStorePath != null) {
+            create("release") {
                 storeFile = file(envStorePath)
                 storePassword = env("PUNKT_KEYSTORE_PASSWORD")
                     ?: error("PUNKT_KEYSTORE_FILE gesetzt, aber PUNKT_KEYSTORE_PASSWORD fehlt")
                 keyAlias = env("PUNKT_KEY_ALIAS") ?: "punkt"
                 keyPassword = env("PUNKT_KEY_PASSWORD")
                     ?: error("PUNKT_KEYSTORE_FILE gesetzt, aber PUNKT_KEY_PASSWORD fehlt")
-            } else {
-                storeFile = file("../punkt-release-key.keystore")
-                storePassword = "punktapp123"
-                keyAlias = "punkt"
-                keyPassword = "punktapp123"
             }
         }
     }
@@ -77,7 +71,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     
@@ -136,6 +130,10 @@ dependencies {
     // Bewusst ohne google-services-Plugin: Das bräuchte die JSON-Datei
     // schon zum Bauen, und ohne sie ließe sich die App nicht mehr bauen.
     implementation(libs.firebase.analytics)
+    // Dynamische Werbe-Schwellen (Firebase Remote Config) & Google Play In-App Review —
+    // beide ohne google-services-Plugin; ohne analytics.xml bzw. Play-Dienste komplett harmlos.
+    implementation(libs.firebase.config)
+    implementation(libs.play.review.ktx)
     // WorkManager für die tägliche Daily-Challenge-Erinnerung
     implementation(libs.androidx.work.runtime)
 

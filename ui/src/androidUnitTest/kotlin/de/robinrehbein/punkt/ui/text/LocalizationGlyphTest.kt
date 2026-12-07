@@ -1,0 +1,286 @@
+package de.robinrehbein.punkt.ui.text
+
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.w3c.dom.Element
+import org.w3c.dom.Node
+
+/**
+ * Verifies localization parity across en, de, es, pt, fr for both :ui Compose
+ * resources and :app Android resources, and ensures every character used in
+ * :ui strings is present in `bytesized_regular.ttf`.
+ */
+class LocalizationGlyphTest {
+
+    private data class ParsedStrings(
+        val strings: Map<String, String>,
+        val arrays: Map<String, List<String>>
+    )
+
+    private val languages = listOf(
+        "en" to "values",
+        "de" to "values-de",
+        "es" to "values-es",
+        "pt" to "values-pt",
+        "fr" to "values-fr"
+    )
+
+    private val formatRegex = Regex("""%\d+\$[a-zA-Z]""")
+
+    private fun resolveRepoFile(relativePath: String): File {
+        val cwd = File(System.getProperty("user.dir") ?: ".")
+        val candidates = listOf(File(cwd, relativePath), File(cwd.parentFile ?: cwd, relativePath))
+        return candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate $relativePath from ${cwd.absolutePath}")
+    }
+
+    private fun parseStringsXml(file: File): ParsedStrings {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        doc.documentElement.normalize()
+        val strings = linkedMapOf<String, String>()
+        val arrays = linkedMapOf<String, List<String>>()
+        val children = doc.documentElement.childNodes
+        for (i in 0 until children.length) {
+            val node = children.item(i)
+            if (node.nodeType != Node.ELEMENT_NODE) continue
+            val el = node as Element
+            when (el.tagName) {
+                "string" -> {
+                    if (el.getAttribute("translatable") == "false") continue
+                    val name = el.getAttribute("name")
+                    strings[name] = el.textContent ?: ""
+                }
+                "string-array" -> {
+                    if (el.getAttribute("translatable") == "false") continue
+                    val name = el.getAttribute("name")
+                    val items = mutableListOf<String>()
+                    val itemNodes = el.childNodes
+                    for (j in 0 until itemNodes.length) {
+                        val item = itemNodes.item(j)
+                        if (item.nodeType == Node.ELEMENT_NODE && (item as Element).tagName == "item") {
+                            items.add(item.textContent ?: "")
+                        }
+                    }
+                    arrays[name] = items
+                }
+            }
+        }
+        return ParsedStrings(strings, arrays)
+    }
+
+    private fun loadUiResources(): Map<String, ParsedStrings> =
+        languages.associate { (lang, dir) ->
+            lang to parseStringsXml(resolveRepoFile("ui/src/commonMain/composeResources/$dir/strings.xml"))
+        }
+
+    private fun loadAppResources(): Map<String, ParsedStrings> =
+        languages.associate { (lang, dir) ->
+            lang to parseStringsXml(resolveRepoFile("app/src/main/res/$dir/strings.xml"))
+        }
+
+    private fun extractFormatSpecifiers(text: String): List<String> =
+        formatRegex.findAll(text).map { it.value }.sorted().toList()
+
+    private fun unescapeAndroidXml(text: String): String =
+        text.replace("\\'", "'")
+            .replace("\\\"", "\"")
+            .replace("\\n", "\n")
+            .replace("\\t", "\t")
+            .replace("\\\\", "\\")
+
+    @Test
+    fun uiStringKeysMatchAcrossAllLanguages() {
+        val resources = loadUiResources()
+        val baseKeys = resources.getValue("en").strings.keys
+        for ((lang, parsed) in resources) {
+            if (lang == "en") continue
+            val keys = parsed.strings.keys
+            val missing = baseKeys - keys
+            val extra = keys - baseKeys
+            assertTrue(
+                missing.isEmpty() && extra.isEmpty(),
+                "UI string keys mismatch for '$lang': missing=$missing, extra=$extra"
+            )
+        }
+    }
+
+    @Test
+    fun uiStringArraysMatchAcrossAllLanguages() {
+        val resources = loadUiResources()
+        val baseArrays = resources.getValue("en").arrays
+        for ((lang, parsed) in resources) {
+            assertEquals(
+                baseArrays.keys,
+                parsed.arrays.keys,
+                "UI string-array keys mismatch for '$lang'"
+            )
+            for ((name, baseItems) in baseArrays) {
+                val items = parsed.arrays.getValue(name)
+                assertEquals(
+                    baseItems.size,
+                    items.size,
+                    "Array '$name' length mismatch for '$lang'"
+                )
+                items.forEachIndexed { idx, item ->
+                    assertEquals(
+                        extractFormatSpecifiers(baseItems[idx]),
+                        extractFormatSpecifiers(item),
+                        "Format specifiers mismatch in array '$name'[$idx] for '$lang'"
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun uiFormatSpecifiersMatchAcrossAllLanguages() {
+        val resources = loadUiResources()
+        val baseStrings = resources.getValue("en").strings
+        for ((lang, parsed) in resources) {
+            for ((key, baseValue) in baseStrings) {
+                val value = parsed.strings[key] ?: continue
+                assertEquals(
+                    extractFormatSpecifiers(baseValue),
+                    extractFormatSpecifiers(value),
+                    "Format specifiers mismatch for UI key '$key' in '$lang'"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun allUiStringsUseSupportedFontGlyphs() {
+        val fontFile = resolveRepoFile("ui/src/commonMain/composeResources/font/bytesized_regular.ttf")
+        val supportedCodePoints = parseTrueTypeCmapCodePoints(fontFile.readBytes())
+        assertTrue(supportedCodePoints.isNotEmpty(), "Failed to parse cmap glyphs from bytesized_regular.ttf")
+
+        val resources = loadUiResources()
+        val failures = mutableListOf<String>()
+        for ((lang, parsed) in resources) {
+            for ((key, raw) in parsed.strings) {
+                val text = unescapeAndroidXml(raw)
+                for (cp in text.codePoints().toArray()) {
+                    if (cp < 0x20) continue
+                    if (cp !in supportedCodePoints) {
+                        failures.add("$lang/$key: '${String(Character.toChars(cp))}' (U+${cp.toString(16).uppercase().padStart(4, '0')})")
+                    }
+                }
+            }
+            for ((arrKey, items) in parsed.arrays) {
+                items.forEachIndexed { idx, raw ->
+                    val text = unescapeAndroidXml(raw)
+                    for (cp in text.codePoints().toArray()) {
+                        if (cp < 0x20) continue
+                        if (cp !in supportedCodePoints) {
+                            failures.add("$lang/$arrKey[$idx]: '${String(Character.toChars(cp))}' (U+${cp.toString(16).uppercase().padStart(4, '0')})")
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), "Unsupported glyphs in bytesized_regular.ttf: ${failures.joinToString()}")
+    }
+
+    @Test
+    fun appStringKeysAndPlaceholdersMatchAcrossAllLanguages() {
+        val resources = loadAppResources()
+        val baseStrings = resources.getValue("en").strings
+        for ((lang, parsed) in resources) {
+            assertEquals(
+                baseStrings.keys,
+                parsed.strings.keys,
+                ":app string keys mismatch for '$lang'"
+            )
+            for ((key, baseValue) in baseStrings) {
+                val value = parsed.strings.getValue(key)
+                assertEquals(
+                    extractFormatSpecifiers(baseValue),
+                    extractFormatSpecifiers(value),
+                    "Format specifiers mismatch for :app key '$key' in '$lang'"
+                )
+            }
+        }
+    }
+
+    private fun parseTrueTypeCmapCodePoints(data: ByteArray): Set<Int> {
+        fun u16(off: Int): Int =
+            ((data[off].toInt() and 0xFF) shl 8) or (data[off + 1].toInt() and 0xFF)
+
+        fun s16(off: Int): Int {
+            val v = u16(off)
+            return if (v >= 0x8000) v - 0x10000 else v
+        }
+
+        fun u32(off: Int): Long =
+            ((data[off].toLong() and 0xFF) shl 24) or
+                ((data[off + 1].toLong() and 0xFF) shl 16) or
+                ((data[off + 2].toLong() and 0xFF) shl 8) or
+                (data[off + 3].toLong() and 0xFF)
+
+        val numTables = u16(4)
+        var cmapOffset = -1
+        for (i in 0 until numTables) {
+            val rec = 12 + i * 16
+            val tag = String(data, rec, 4, Charsets.US_ASCII)
+            if (tag == "cmap") {
+                cmapOffset = u32(rec + 8).toInt()
+                break
+            }
+        }
+        require(cmapOffset >= 0) { "TTF has no cmap table" }
+
+        val codePoints = hashSetOf<Int>()
+        val numSubtables = u16(cmapOffset + 2)
+        for (i in 0 until numSubtables) {
+            val subRec = cmapOffset + 4 + i * 8
+            val subOffset = cmapOffset + u32(subRec + 4).toInt()
+            when (u16(subOffset)) {
+                4 -> {
+                    val segCount = u16(subOffset + 6) / 2
+                    val endCodeOff = subOffset + 14
+                    val startCodeOff = endCodeOff + 2 * segCount + 2
+                    val idDeltaOff = startCodeOff + 2 * segCount
+                    val idRangeOff = idDeltaOff + 2 * segCount
+                    for (j in 0 until segCount) {
+                        val end = u16(endCodeOff + 2 * j)
+                        val start = u16(startCodeOff + 2 * j)
+                        if (start == 0xFFFF && end == 0xFFFF) continue
+                        val delta = s16(idDeltaOff + 2 * j)
+                        val rangeOffsetPos = idRangeOff + 2 * j
+                        val rangeOffset = u16(rangeOffsetPos)
+                        for (c in start..end) {
+                            val glyphId = if (rangeOffset == 0) {
+                                (c + delta) and 0xFFFF
+                            } else {
+                                val glyphIndexAddr = rangeOffsetPos + rangeOffset + 2 * (c - start)
+                                val raw = u16(glyphIndexAddr)
+                                if (raw == 0) 0 else (raw + delta) and 0xFFFF
+                            }
+                            if (glyphId != 0) codePoints.add(c)
+                        }
+                    }
+                }
+                12 -> {
+                    val numGroups = u32(subOffset + 12).toInt()
+                    for (j in 0 until numGroups) {
+                        val groupOff = subOffset + 16 + j * 12
+                        val startChar = u32(groupOff)
+                        val endChar = u32(groupOff + 4)
+                        val startGlyph = u32(groupOff + 8)
+                        var c = startChar
+                        while (c <= endChar) {
+                            if (startGlyph + (c - startChar) != 0L) {
+                                codePoints.add(c.toInt())
+                            }
+                            c++
+                        }
+                    }
+                }
+            }
+        }
+        return codePoints
+    }
+}

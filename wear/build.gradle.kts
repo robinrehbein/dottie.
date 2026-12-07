@@ -26,33 +26,27 @@ android {
         // 100005 ging bereits als Build 110 raus (Augen-Kontur), der
         // Uhr-Abgleich bekommt deshalb 100006.
         val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-        versionCode = ciRunNumber?.let { 100000 + it } ?: 100011
-        versionName = ciRunNumber?.let { "0.2.9-wear.$it" } ?: "0.2.9-wear"
+        versionCode = ciRunNumber?.let { 100000 + it } ?: 100012
+        versionName = ciRunNumber?.let { "0.2.10-wear.$it" } ?: "0.2.10-wear"
     }
 
     signingConfigs {
-        create("release") {
-            // Gleiche Logik wie in :app: Ein über PUNKT_KEYSTORE_FILE
-            // gesetzter Keystore (CI nach der Rotation) gewinnt immer und
-            // macht die Credentials zur Pflicht. Ohne die Variable signiert
-            // der eingecheckte Test-Keystore (Passwort öffentlich) — er
-            // darf NIE in den Play Store.
-            fun env(name: String): String? =
-                System.getenv(name)?.takeUnless { it.isBlank() }
+        // Gleiche Logik wie in :app: Ein über PUNKT_KEYSTORE_FILE gesetzter
+        // Keystore (CI über GitHub Actions Secrets) ist für signierte
+        // Release-Builds Pflicht; ohne Variable bleibt die Release-Signatur
+        // ungesetzt (Debug-Builds und Unit-Tests laufen unberührt).
+        fun env(name: String): String? =
+            System.getenv(name)?.takeUnless { it.isBlank() }
 
-            val envStorePath = env("PUNKT_KEYSTORE_FILE")
-            if (envStorePath != null) {
+        val envStorePath = env("PUNKT_KEYSTORE_FILE")
+        if (envStorePath != null) {
+            create("release") {
                 storeFile = file(envStorePath)
                 storePassword = env("PUNKT_KEYSTORE_PASSWORD")
                     ?: error("PUNKT_KEYSTORE_FILE gesetzt, aber PUNKT_KEYSTORE_PASSWORD fehlt")
                 keyAlias = env("PUNKT_KEY_ALIAS") ?: "punkt"
                 keyPassword = env("PUNKT_KEY_PASSWORD")
                     ?: error("PUNKT_KEYSTORE_FILE gesetzt, aber PUNKT_KEY_PASSWORD fehlt")
-            } else {
-                storeFile = file("../punkt-release-key.keystore")
-                storePassword = "punktapp123"
-                keyAlias = "punkt"
-                keyPassword = "punktapp123"
             }
         }
     }
@@ -74,7 +68,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

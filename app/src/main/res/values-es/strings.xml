@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_name">Recordatorio del Reto Diario</string>
+    <string name="notif_channel_desc">Te recuerda una vez al día el Reto Diario.</string>
+    <string name="notif_title">¡Tu Reto Diario te espera!</string>
+    <string name="notif_text">El patrón de hoy está listo. Un toque decide.</string>
+    <string name="notif_text_streak_one">Racha: 1 día — ¡no la dejes caer!</string>
+    <string name="notif_text_streak">Racha: %1$d días — ¡no la dejes caer!</string>
+    <string name="notif_risk_title">¡Tu racha está en peligro!</string>
+    <string name="notif_risk_text">%1$d días seguidos — el Reto Diario sigue abierto hoy.</string>
+</resources>

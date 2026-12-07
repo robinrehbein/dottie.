@@ -41,7 +41,8 @@ import de.robinrehbein.punkt.ui.data.GameStore
  */
 class AdsManager(
     private val activity: Activity?,
-    private val store: GameStore
+    private val store: GameStore,
+    private val onInterstitialShown: (deathsInSession: Int) -> Unit = {}
 ) {
 
     private val appId: String = activity?.getString(R.string.admob_app_id).orEmpty()
@@ -106,6 +107,17 @@ class AdsManager(
 
     /** Frequenz-Deckel für Interstitials (siehe [InterstitialGate]). */
     private val gate = InterstitialGate { System.currentTimeMillis() }
+
+    /** Entscheidet, wann der dezente "Werbung entfernen"-Hinweis erscheint. */
+    private val nudgeGate = RemoveAdsNudgeGate()
+
+    /** Soll im Game-Over-Screen der "Werbung entfernen"-Hinweis erscheinen? */
+    var showRemoveAdsNudge by mutableStateOf(false)
+        private set
+
+    /** Aktive Gate-Schwellen als Kurztext für die versteckte Diagnose-Zeile. */
+    var gateConfigSummary by mutableStateOf(formatGateConfig())
+        private set
 
     /** Bremsen fürs Nachladen, eine je Anzeigenart (siehe [AdLoadRetry]). */
     private val rewardedRetry = AdLoadRetry { System.currentTimeMillis() }
@@ -364,11 +376,28 @@ class AdsManager(
         try {
             ad.show(activity)
             gate.markShown()
+            showRemoveAdsNudge = nudgeGate.onInterstitialShown()
+            onInterstitialShown(gate.deathCount)
         } catch (t: Throwable) {
             Log.w(TAG, "Interstitial-Anzeige fehlgeschlagen", t)
             loadInterstitial()
         }
     }
+
+    /** Blendet den aktuellen "Werbung entfernen"-Hinweis sauber aus. */
+    fun dismissRemoveAdsNudge() {
+        nudgeGate.dismiss()
+        showRemoveAdsNudge = false
+    }
+
+    /** Übernimmt Remote-Config-Schwellen in das aktive [InterstitialGate]. */
+    fun applyRemoteConfig(minDeaths: Int, minIntervalMillis: Long) {
+        gate.updateConfig(minDeaths, minIntervalMillis)
+        gateConfigSummary = formatGateConfig()
+    }
+
+    private fun formatGateConfig(): String =
+        "${gate.minDeaths} Tode / ${gate.minIntervalMillis / 1000L}s"
 
     /**
      * Nach dem Kauf "Werbung entfernen": alles Geladene verwerfen und
@@ -380,6 +409,8 @@ class AdsManager(
         rewardedReady = false
         rewarded = null
         interstitial = null
+        nudgeGate.dismiss()
+        showRemoveAdsNudge = false
     }
 
     /**

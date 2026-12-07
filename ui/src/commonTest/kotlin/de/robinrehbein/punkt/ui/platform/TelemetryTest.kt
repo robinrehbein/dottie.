@@ -3,9 +3,13 @@ package de.robinrehbein.punkt.ui.platform
 import de.robinrehbein.punkt.game.DailyMissions
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.ui.data.EarlyFunnelSummary
+import de.robinrehbein.punkt.ui.data.FakeKeyValueStore
+import de.robinrehbein.punkt.ui.data.GameStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -31,7 +35,13 @@ class TelemetryTest {
         Telemetry.reminder("prompt_yes"),
         Telemetry.reminderOpened("risk"),
         Telemetry.openScreen("stats"),
-        Telemetry.share(30, daily = false)
+        Telemetry.share(30, daily = false),
+        Telemetry.adInterstitialShown(3),
+        Telemetry.adRewardedCompleted("scene"),
+        Telemetry.iapOfferShown("game_over_nudge"),
+        Telemetry.iapPurchased("remove_ads"),
+        Telemetry.reviewRequested("record"),
+        Telemetry.earlyFunnelSummary(5, 14, "early")
     )
 
     @Test
@@ -66,5 +76,49 @@ class TelemetryTest {
         )
         assertFalse("miss_ms" in e.params)
         assertEquals("none", e.params["twists"])
+    }
+
+    @Test
+    fun `neue Wachstums-Events tragen erwartete Parameter`() {
+        assertEquals(3L, Telemetry.adInterstitialShown(3).params["deaths"])
+        assertEquals("sound", Telemetry.adRewardedCompleted("sound").params["kind"])
+        assertEquals("game_over_nudge", Telemetry.iapOfferShown("game_over_nudge").params["placement"])
+        assertEquals("remove_ads", Telemetry.iapPurchased("remove_ads").params["product_id"])
+        assertEquals("daily_streak", Telemetry.reviewRequested("daily_streak").params["trigger"])
+        val summary = Telemetry.earlyFunnelSummary(4, 11, "late")
+        assertEquals(4L, summary.params["runs"])
+        assertEquals(11L, summary.params["best_score"])
+        assertEquals("late", summary.params["top_cause"])
+    }
+
+    @Test
+    fun `Early-Funnel puffert Laeufe 1 bis 5 lokal und liefert genau einmal`() {
+        val store = GameStore(FakeKeyValueStore())
+        assertNull(store.consumeEarlyFunnelSummary())
+        assertFalse(store.earlyFunnelSent)
+
+        val scores = listOf(2, 9, 4, 15, 6, 99)
+        val causes = listOf(
+            DeathCause.EARLY,
+            DeathCause.LATE,
+            DeathCause.EARLY,
+            DeathCause.TRAP,
+            DeathCause.EARLY,
+            DeathCause.MISSED
+        )
+        scores.zip(causes).forEachIndexed { i, (score, cause) ->
+            store.submitRun(score, 20_000L + i, 6, 2026)
+            store.recordEarlyRun(score, cause)
+        }
+
+        // Lauf 6 (score 99, MISSED) wurde nicht mehr gepuffert.
+        val summary = store.consumeEarlyFunnelSummary()
+        assertEquals(EarlyFunnelSummary(runs = 5, bestEarlyScore = 15, topCause = "early"), summary)
+        assertTrue(store.earlyFunnelSent)
+
+        // Zweiter Abruf liefert null; weitere Aufzeichnungen passieren nicht mehr.
+        assertNull(store.consumeEarlyFunnelSummary())
+        store.recordEarlyRun(200, DeathCause.LATE)
+        assertNull(store.consumeEarlyFunnelSummary())
     }
 }

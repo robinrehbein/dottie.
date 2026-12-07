@@ -53,7 +53,8 @@ class BillingManager(
     private val store: GameStore,
     private val onAdsRemoved: () -> Unit,
     private val onPatronOwned: () -> Unit = {},
-    private val onAdsRestored: () -> Unit = {}
+    private val onAdsRestored: () -> Unit = {},
+    private val onPurchaseCompleted: (productId: String) -> Unit = {}
 ) {
 
     private var client: BillingClient? = null
@@ -81,7 +82,7 @@ class BillingManager(
 
     private val purchasesUpdated = PurchasesUpdatedListener { result, purchases ->
         if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
-            purchases.forEach { handlePurchase(it) }
+            purchases.forEach { handlePurchase(it, fromPurchaseUpdate = true) }
         } else {
             // Abbruch durch die Nutzerin ist der Normalfall, kein Fehler.
             Log.i(TAG, "Kauf nicht abgeschlossen: ${result.responseCode}")
@@ -197,7 +198,7 @@ class BillingManager(
         try {
             billing.queryPurchasesAsync(params) { result, purchases ->
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    purchases.forEach { handlePurchase(it) }
+                    purchases.forEach { handlePurchase(it, fromPurchaseUpdate = false) }
                     revokeMissing(purchases)
                 }
             }
@@ -263,22 +264,37 @@ class BillingManager(
      * zurück — deshalb passiert es hier bei jedem Auftauchen des Kaufs,
      * nicht nur direkt nach dem Kaufdialog.
      */
-    private fun handlePurchase(purchase: Purchase) {
+    private fun handlePurchase(purchase: Purchase, fromPurchaseUpdate: Boolean) {
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
         val patron = PATRON_ID in purchase.products
         val removeAds = PRODUCT_ID in purchase.products
         if (!patron && !removeAds) return
 
-        if (patron && !store.patronOwned) {
+        val newlyGrantedPatron = patron && !store.patronOwned
+        if (newlyGrantedPatron) {
             store.patronOwned = true
             onPatronOwned()
         }
 
         // Das Gönner-Paket enthält "Werbung entfernen" — wer es kauft,
         // soll nicht zweimal zahlen, um in Ruhe gelassen zu werden.
-        if (!store.adsRemoved) {
+        val newlyGrantedAdsRemoved = !store.adsRemoved
+        if (newlyGrantedAdsRemoved) {
             store.adsRemoved = true
             onAdsRemoved()
+        }
+
+        // Nur echte neue In-Session-Käufe melden — keine stumme
+        // Wiederherstellung beim App-Start via queryPurchases().
+        if (fromPurchaseUpdate) {
+            val completedId = when {
+                newlyGrantedPatron -> PATRON_ID
+                removeAds && newlyGrantedAdsRemoved -> PRODUCT_ID
+                else -> null
+            }
+            if (completedId != null) {
+                onPurchaseCompleted(completedId)
+            }
         }
 
         if (purchase.isAcknowledged) return

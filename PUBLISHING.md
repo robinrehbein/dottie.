@@ -1,52 +1,54 @@
 # DOTTIE. — Weg in den Play Store
 
-Fahrplan und Anleitungen für die Veröffentlichung. Stand: v2.37.
+Fahrplan und Anleitungen für die Veröffentlichung. Stand: v2.37+ (Launch-Readiness).
+Priorisierte Go-Live-Checkliste, fertige Launch-Posts, Video-Skripte und KPI-/A/B-Entscheidungsregeln stehen ergänzend in [docs/LAUNCH_PLAYBOOK.md](docs/LAUNCH_PLAYBOOK.md).
 
 ## Checkliste
 
-- [ ] Keystore rotieren (Anleitung unten) — **vor dem ersten Store-Upload Pflicht**
+- [x] Keystore rotieren (`PUNKT_KEYSTORE_*` Secrets in GitHub Actions aktiv, alter Test-Keystore entfernt)
 - [x] Play-Console-Konto anlegen (25 $ einmalig, [play.google.com/console](https://play.google.com/console))
 - [x] Dottie-Service-Konto und GitHub-OIDC-Pool anlegen (Anleitung unten)
 - [x] GitHub Pages aktivieren → Datenschutz-URL (Anleitung unten)
-- [ ] Store-Eintrag anlegen (Texte unten in Deutsch UND Englisch, Icons liegen im Repo)
-- [x] Feature-Grafik 1024×500 px je Sprache (`store/feature-graphic.png`,
-      `store/feature-graphic-en.png`) und Screenshots 1080×1920, je 7 in DE
-      und EN unter `store/screenshots/` — aus dem echten Spiel gerendert,
-      siehe „Assets“ unten
+- [x] ASO-Store-Texte in 5 Sprachen unter `store/listings/{en-US,de-DE,es-ES,pt-BR,fr-FR}/` vorbereitet
+- [ ] Store-Eintrag in der Play Console anlegen (Texte aus `store/listings/`, Icons liegen im Repo)
+- [x] Feature-Grafik 1024×500 px je Sprache (`store/feature-graphic.png`, `store/feature-graphic-en.png`, Generator: `store/compose_store_assets.py`)
+- [x] Screenshots 1080×1920: 7 echte Spiel-Motive je in DE und EN (`StoreShots` + `store/compose_store_assets.py`), 6 Motive je in ES/PT/FR sowie 5 Wear-OS-Motive je Sprache unter `store/screenshots/`
+      (Skin-Prüfung: `python3 store/check_skin_paint.py`)
+- [x] Promo-Video-Pipeline (`store/generate_promo_video.py`) eingerichtet — MP4 für Play Store / Social vor Upload lokal rendern
 - [ ] Optional: Play Games Services einrichten → Bestenlisten (Anleitung unten)
 - [x] AdMob-IDs eingetragen — **Werbung ist aktiv** (Abschnitt unten)
 - [x] In-App-Kauf „remove_ads" in der Play Console anlegen (Abschnitt unten)
 - [x] In-App-Kauf „patron_pack" (Gönner-Paket) anlegen und aktivieren (Abschnitt 4c)
-- [ ] Data-Safety-Formular **mit** Werbung ausfüllen (Abschnitt unten) —
+- [x] Google Play In-App-Review (`ReviewGate` / `ReviewManager`) integriert
+- [ ] Data-Safety-Formular **mit** Werbung (AAID), In-App-Käufen und optionaler Analytics ausfüllen (Abschnitt unten) —
       „keine Daten erhoben" wäre jetzt falsch
 - [ ] IARC-Fragebogen (Content-Rating) ausfüllen
-- [ ] Optional: Nutzungsstatistik (Firebase Analytics) einrichten und
-      Data-Safety-Formular ergänzen (Abschnitt „Nutzungsstatistik")
+- [ ] Firebase-Projekt anlegen (`app/src/main/res/values/analytics.xml` für Analytics + Remote Config) und
+      Data-Safety-Formular ergänzen (Abschnitte „Nutzungsstatistik“ und „Firebase Remote Config“)
 - [x] `app-release.aab` in den **geschlossenen Test** hochladen (manuell
       oder per CI-Job `play-release`, siehe unten) — interner und
       geschlossener Test laufen bereits
-- [ ] Optional: Wear-App mitverteilen — Formfaktor Wear OS aktivieren und
-      `wear-release.aab` mit hochladen (Anleitung unten)
+- [ ] Optional: Wear-App mitverteilen — Formfaktor Wear OS aktivieren,
+      `wear-release.aab` mit hochladen und auf echter Hardware prüfen (Anleitung unten)
 - [ ] 12 Tester einladen, 14 Tage testen lassen (Pflicht bei neuen Privat-Konten)
 - [ ] Production-Freigabe beantragen
 
-Die App ist ab v2.11 **zweisprachig**: Englisch ist die Standardsprache,
-Deutsch wird auf deutschen Geräten automatisch gewählt. Im Play-Listing
-also am besten `en-US` als Standard anlegen und `de-DE` als Übersetzung
-hinzufügen — beide Textfassungen stehen unten.
+Die App ist inzwischen **fünfsprachig**: **Englisch** ist die Standardsprache (`en-US`),
+**Deutsch** (`de-DE`), **Spanisch** (`es-ES`), **Portugiesisch (Brasilien)** (`pt-BR`)
+und **Französisch** (`fr-FR`) stehen automatisch über `values-{de,es,pt,fr}/strings.xml` bereit
+(abgesichert durch `LocalizationGlyphTest` gegen den `bytesized_regular.ttf`-Zeichensatz).
+Im Play-Listing `en-US` als Standard anlegen und die übrigen vier Sprachen aus
+`store/listings/` direkt als Übersetzungen hinterlegen.
 
-## Keystore-Rotation
+## Keystore-Rotation (erledigt)
 
-Der eingecheckte `punkt-release-key.keystore` ist ein reiner
-**Test-Keystore**: Sein Passwort (`punktapp123`) steht im Repo-Verlauf
-und ist damit öffentlich. Für Test-APKs aus den GitHub-Releases ist das
-egal — für den Play Store ist er tabu.
+Die Rotation ist abgeschlossen: Der produktive Upload-Keystore liegt ausschließlich in den vier GitHub-Actions-Secrets (`PUNKT_KEYSTORE_BASE64`, `PUNKT_KEYSTORE_PASSWORD`, `PUNKT_KEY_ALIAS`, `PUNKT_KEY_PASSWORD`), die CI signiert alle `main`-Releases damit automatisch, und der alte Test-Keystore samt Fallback in `app/build.gradle.kts` und `wear/build.gradle.kts` wurde entfernt.
 
-So rotierst du (einmalig, ~5 Minuten, auf deinem Rechner):
+<details>
+<summary>Referenz: Befehle, falls der Upload-Key jemals erneut rotiert werden muss</summary>
 
 ```bash
-# 1. Neuen Keystore erzeugen — Passwort gut wählen und im
-#    Passwort-Manager ablegen. Die Datei NIE ins Repo committen!
+# 1. Neuen Keystore erzeugen — Passwort im Passwort-Manager ablegen, NIE committen!
 keytool -genkeypair -v \
   -keystore punkt-upload.keystore \
   -alias punkt -keyalg RSA -keysize 2048 -validity 10000
@@ -55,29 +57,9 @@ keytool -genkeypair -v \
 base64 -w0 punkt-upload.keystore | pbcopy
 ```
 
-Dann im Repo unter **Settings → Secrets and variables → Actions** vier
-Secrets anlegen:
+In der Play Console bleibt **Play App Signing** aktiv (Standard): Google verwahrt den eigentlichen App-Signing-Key; ein neuer Upload-Key müsste dort ggf. über *App-Signatur → Zurücksetzen des Upload-Schlüssels* beantragt werden.
 
-| Secret | Wert |
-|---|---|
-| `PUNKT_KEYSTORE_BASE64` | der Base64-String aus Schritt 2 |
-| `PUNKT_KEYSTORE_PASSWORD` | das gewählte Keystore-Passwort |
-| `PUNKT_KEY_ALIAS` | `punkt` |
-| `PUNKT_KEY_PASSWORD` | das gewählte Key-Passwort |
-
-Ab dem nächsten CI-Lauf signiert der Build automatisch mit dem neuen
-Keystore (der Workflow-Log meldet „Signiere mit rotiertem Keystore aus
-Secret."). Danach:
-
-- `punkt-release-key.keystore` aus dem Repo löschen und den
-  Test-Fallback in `app/build.gradle.kts` entfernen
-- ⚠️ Auf Testgeräten muss die App danach einmal **deinstalliert und neu
-  installiert** werden — die Signatur ändert sich, ein Update über die
-  alte Installation lehnt Android ab.
-
-In der Play Console beim ersten Upload **Play App Signing** aktivieren
-(Standard): Google verwahrt dann den eigentlichen App-Signing-Key, unser
-Keystore ist nur der Upload-Key und ließe sich notfalls erneut tauschen.
+</details>
 
 ## Datenschutzerklärung (Pflicht fürs Listing)
 
@@ -197,9 +179,15 @@ wird öffentlich sichtbar.
 > want to try a locked look for a day. They never touch your run or your
 > record — and a single purchase removes them for good.
 
-**Assets:**
+**Assets & Lokalisierte Store-Listings (`store/listings/` & `store/generate_promo_video.py`):**
 
-- **Alles kommt aus dem echten Spiel.** `StoreShots`
+- **Store-Texte in 5 Sprachen (`store/listings/`):** Fertige, ASO-optimierte und längengeprüfte Store-Texte liegen unter:
+  - `store/listings/en-US/` (`title.txt` ≤ 30 Zeichen, `short_description.txt` ≤ 80 Zeichen, `full_description.txt` ≤ 4000 Zeichen)
+  - `store/listings/de-DE/`
+  - `store/listings/es-ES/`
+  - `store/listings/pt-BR/`
+  - `store/listings/fr-FR/`
+- **Alles kommt aus dem echten Spiel (DE & EN):** `StoreShots`
   (`ui/src/jvmTest/.../screens/StoreShots.kt`) rendert den echten
   `GameScreen` headless, ein Bot spielt ihn bis zum Motiv — in Deutsch
   und Englisch. `store/compose_store_assets.py` legt danach nur die
@@ -211,11 +199,8 @@ wird öffentlich sichtbar.
   python3 store/compose_store_assets.py build/store-shots/store
   ```
 
-- Feature-Grafik 1024×500, je Sprache eine: `store/feature-graphic.png`
-  (deutsch) und `store/feature-graphic-en.png` (englisch) — Logo,
-  Tagline, Ring und Boden aus dem Gameplay-Motiv.
-- Screenshots 1080×1920 (9:16): je 7 Motive in Deutsch und Englisch
-  unter `store/screenshots/de/` und `store/screenshots/en/`:
+- Feature-Grafik 1024×500: `store/feature-graphic.png` (DE), `store/feature-graphic-en.png` (EN) sowie lokalisierte Varianten für ES/PT/FR — Logo, Tagline, Ring und Boden aus dem Gameplay-Motiv.
+- Screenshots 1080×1920 (9:16): je 7 echte Spiel-Motive in Deutsch und Englisch unter `store/screenshots/de/` und `store/screenshots/en/` (plus 6 lokalisierte Motive in `es/`, `pt/`, `fr/`):
 
   | Datei | Motiv |
   |---|---|
@@ -227,17 +212,11 @@ wird öffentlich sichtbar.
   | `06-tempo` | TEMPO-Pfeile im WELTRAUM |
   | `07-sammlung` | Sammlung, Reiter VOGEL |
 
-  Die Zahlen in den Werbe-Zeilen (Vögel ohne Gönner-Skins, Welten,
-  Klangwelten, Twists) schreibt `StoreShots` aus dem Code nach
-  `counts.json` — sie können nicht veralten.
-- Werbe-Zeilen stehen in **Silkscreen Bold** (SIL OFL, `store/fonts/`),
-  nicht in Bytesized: Bytesized rendert M wie N und W wie V („WENN“
-  liest sich als „VENN“, „NEUER“ als „NEVER“). Im Spiel selbst ändert sich
-  dadurch nichts; das Logo DOTTIE. bleibt Bytesized.
-- Die Uhr-Bilder (`store/screenshots/wear/`) erzeugt weiterhin
-  `python3 store/generate_wear_screenshots.py` als Nachbau — die Uhr hat
-  einen eigenen Renderer, den `:ui` nicht zeichnen kann. Vor dem Neubau
-  `python3 store/check_skin_paint.py` laufen lassen.
+  Die Zahlen in den Werbe-Zeilen (Vögel ohne Gönner-Skins, Welten, Klangwelten, Twists) schreibt `StoreShots` aus dem Code nach `counts.json` — sie können nicht veralten.
+- Werbe-Zeilen der `StoreShots`-Assets stehen in **Silkscreen Bold** (SIL OFL, `store/fonts/`), nicht in Bytesized: Bytesized rendert M wie N und W wie V („WENN“ liest sich als „VENN“, „NEUER“ als „NEVER“). Im Spiel selbst ändert sich dadurch nichts; das Logo DOTTIE. bleibt Bytesized.
+- Die Uhr-Bilder (`store/screenshots/wear/`) erzeugt weiterhin `python3 store/generate_wear_screenshots.py` für alle 5 Sprachen (`de`, `en`, `es`, `pt`, `fr`) — die Uhr hat einen eigenen Renderer, den `:ui` nicht zeichnen kann. Vor dem Neubau `python3 store/check_skin_paint.py` laufen lassen.
+- **Promo-Video-Generator (`store/generate_promo_video.py`):**
+  Erzeugt ein reproduzierbares vertikales 1080×1920-Promo-Video (30 fps, 17,5 s: Start-Tap → Perfekt-Serie → Bomben/Nebel-Twist → Near-Miss → Skin-Showcase → CTA-Endcard) inklusive synthetisiertem NES-Chiptune-WAV-Soundtrack (nutzt `store/promo_draw.py`). Ist `ffmpeg` lokal installiert, entsteht direkt `store/promo/dottie-promo-{lang}.mp4` (für Google Play Store, TikTok, Instagram Reels & YouTube Shorts); ohne `ffmpeg` werden Keyframes/Storyboard, Preview-GIF, Audio-WAV sowie der exakte `ffmpeg`-Befehl ausgegeben. Generierte Videos bleiben außerhalb von Git (`store/promo/`).
 
 **Was Play verlangt** (von den Generatoren eingehalten): Screenshots
 zwischen 320 px und 3840 px Kantenlänge, Seitenverhältnis höchstens 2:1
@@ -526,26 +505,78 @@ der nur in der Play Console geht:
 
 ### Wie sich das Spiel dann verhält
 
-- **Skin-Tagespass (Rewarded)**: Im SKINS-Overlay werden gesperrte
-  Skins antippbar, sobald ein Spot geladen ist. Nach dem gesehenen Spot
-  ist genau **dieser eine** Skin bis Mitternacht spielbar und direkt
-  ausgewählt; ein Spot für einen anderen Skin ersetzt den Pass. Der Lauf
-  bleibt unberührt — der Tod ist endgültig, Rekorde entstehen weiter nur
-  durch Spielen. Auch die dauerhafte Freischaltung bleibt exklusiv an
-  den Medaillen-Zielen hängen: Ein Pass zählt nicht als „freigeschaltet"
-  und löst die Freischalt-Feier nicht aus. Beim Tageswechsel fällt eine
-  nur geliehene Auswahl automatisch auf KLASSIK zurück.
-- **Interstitials**: frühestens ab dem **6. Tod einer Sitzung** und
-  mindestens **180 Sekunden** nach dem letzten Spot (`InterstitialGate`,
-  per Unit-Test abgesichert) — nur im Klassik-Modus, die Daily Challenge
-  bleibt werbefrei. Die Werte sind absichtlich zurückhaltend: Das Spiel
-  lebt vom sofortigen nächsten Versuch.
+- **Tagespässe (Rewarded — Skin, Welt & Ton-Set):** Im `CollectionOverlay`
+  werden gesperrte **Skins**, **Welten** (`scenePass`) und **Ton-Sets**
+  (`soundPass`) antippbar, sobald ein Rewarded-Spot geladen ist. Nach dem
+  gesehenen Spot ist genau **dieser eine** Eintrag bis Mitternacht
+  spielbar und direkt ausgewählt; ein Spot für ein anderes Element
+  derselben Kategorie ersetzt den jeweiligen Pass. Der Lauf bleibt
+  unberührt — der Tod ist endgültig, Rekorde entstehen weiter nur durch
+  Spielen. Auch die dauerhafte Freischaltung bleibt exklusiv an den
+  Spielzielen hängen: Ein Tagespass zählt nicht in `ownedScenes` oder
+  `earnedCount`, wandert nicht in den Watch-Abgleich (`syncState()`) und
+  löst keine Freischalt-Feier aus. Beim Tageswechsel fällt eine nur
+  geliehene Auswahl automatisch auf `KLASSIK` bzw. `WIESE` zurück.
+  Zusätzlich kann bei drohendem Abriss der Daily-Serie optional ein
+  Serien-Joker per Spot verdient werden (`streak_rescue`).
+- **Interstitials & Remote Config:** Frühestens ab dem **6. Tod einer
+  Sitzung** und mindestens **180 Sekunden** nach dem letzten Spot
+  (`InterstitialGate`, per Unit-Test abgesichert) — nur im Klassik-Modus,
+  die Daily Challenge bleibt werbefrei. Beide Schwellen sind über
+  **Firebase Remote Config** steuerbar (siehe unten).
+- **Dezenter Remove-Ads-Hinweis (`RemoveAdsNudgeGate`):** Nach dem **2.**
+  gesehenen Interstitial in einer Sitzung (danach nur noch selten, z. B.
+  nach dem 5. und 8., max. 3× pro Sitzung) blendet der Game-Over-Screen
+  über der unteren Leiste eine unaufdringliche Kauf-Zeile
+  (`WERBUNG ENTFERNEN — <Preis>`) ein, solange `remove_ads` nicht
+  gekauft wurde und der Sofort-Neustart unberührt bleibt.
+
+## Firebase Remote Config (Interstitial-Steuerung)
+
+`RemoteAdConfig` (`app/src/main/java/de/robinrehbein/punkt/ads/RemoteAdConfig.kt`)
+ermöglicht A/B-Tests und Feinjustierung der Interstitial-Frequenz ohne
+neues App-Update:
+
+- **Aktivierungsbedingung:** Wie `GameAnalytics` prüft `RemoteAdConfig`
+  die drei Ressourcen `google_app_id`, `google_api_key` und `project_id`
+  in `app/src/main/res/values/analytics.xml`. Ist eine davon leer, bleibt
+  Remote Config komplett inaktiv (`status = "aus (Defaults)"`), ohne
+  Firebase-Aufruf und ohne `google-services`-Gradle-Plugin.
+- **Parameter in der Firebase Console** (*Engage → Remote Config*):
+
+  | Parameter | Default | Client-Clamp (`InterstitialGate.updateConfig`) | Bedeutung |
+  |---|---|---|---|
+  | `interstitial_min_deaths` | `6` | `2..20` | Frühester Tod einer Sitzung für ein Interstitial |
+  | `interstitial_min_interval_sec` | `180` | `30..600` (30 s – 10 Min) | Mindestabstand zwischen zwei Interstitials in Sekunden |
+
+- Die Klammerschutzgrenzen in `InterstitialGate` verhindern versehentliche
+  Fehlkonfigurationen (z. B. `0` Sekunden Abstand). Entscheidungsregeln
+  und Abbruch-Kriterien für A/B-Tests stehen in
+  [docs/LAUNCH_PLAYBOOK.md](docs/LAUNCH_PLAYBOOK.md) (Teil C).
+
+## Google Play In-App-Review (`ReviewGate` / `ReviewManager`)
+
+Um organisch frühe, zufriedene Bewertungen im Play Store einzusammeln,
+kapseln `ReviewGate` und `ReviewManager`
+(`app/src/main/java/de/robinrehbein/punkt/review/`) Googles Play Core
+In-App-Review API (`com.google.android.play:review-ktx`):
+
+- **Trigger-Bedingung (`ReviewGate`):** Erst ab mindestens **5 Läufen**
+  (`runCount >= 5`) **und** entweder einem echten Erfolgserlebnis
+  (`newRecord && score >= 15`, Trigger `"record"`) oder einer aktiven
+  Daily-Bindung (`dailyStreak >= 2`, Trigger `"daily_streak"`).
+- **Harte Schutzgrenzen:** Mindestens **30 Tage Cooldown** zwischen zwei
+  Anfragen und maximal **3 Anfragen pro Installation**.
+- **Ausfallsicherheit:** Fehler (z. B. fehlende Play-Dienste oder
+  Sideload-APKs) werden lautlos abgefangen, das Spiel wird nie blockiert.
+  Bei Auslösung wird das Telemetrie-Ereignis `review_requested` geloggt.
 
 ## Nutzungsstatistik aktivieren (Firebase Analytics, ab v2.36)
 
 Ohne diesen Schritt misst die App nichts, fragt nicht nach der
 Einwilligung und zeigt den Schalter „STATISTIK TEILEN" nicht. Der Code
-ist fertig; es fehlt nur ein Firebase-Projekt.
+ist fertig; es fehlt nur ein Firebase-Projekt (dieses schaltet zugleich
+Firebase Remote Config frei).
 
 1. [console.firebase.google.com](https://console.firebase.google.com) →
    Projekt anlegen (Google Analytics **aktivieren**, Datenfreigabe-
@@ -558,14 +589,23 @@ ist fertig; es fehlt nur ein Firebase-Projekt.
 4. Im Analytics-Bereich der Firebase-Konsole:
    **Datenaufbewahrung** auf 14 Monate stellen, **Google-Signale aus**,
    **Verknüpfung mit Google Ads** nicht anlegen.
-5. Datenschutzerklärung ist schon ergänzt (`docs/index.html`,
+5. **DSGVO-konformer Early-Funnel-Puffer (Läufe 1–5):** Solange noch kein
+   Opt-In vorliegt, bleibt Firebase durch `firebase_analytics_collection_enabled = false`
+   vollständig abgeschaltet. `GameStore.recordEarlyRun` zählt ausschließlich
+   **lokal auf dem Gerät** die ersten fünf Läufe (Laufzahl, bester früher Score,
+   häufigste Todesursache). Erst nach ausdrücklichem Opt-In im Dialog nach
+   Lauf 5 (oder später in den Einstellungen) wird diese aggregierte Summe
+   einmalig als `early_funnel_summary` gesendet (`consumeEarlyFunnelSummary()`);
+   bei Ablehnung oder Widerruf verlässt nichts das Gerät.
+6. Datenschutzerklärung ist schon ergänzt (`docs/index.html`,
    Abschnitt „Spielstatistik") — vor dem Release trotzdem einmal gegen
    die tatsächliche Konfiguration lesen.
-6. **Data-Safety-Formular** ergänzen: „App-Aktivitäten → App-
+7. **Data-Safety-Formular** ergänzen: „App-Aktivitäten → App-
    Interaktionen" wird erhoben, **nicht geteilt**, Zweck **Analysen**,
    **optional** (Nutzer kann ablehnen), verschlüsselt übertragen. Dazu
    „Gerätekennungen oder andere IDs" für die zufällige App-Instanz-ID,
-   Zweck Analysen. Googles eigene Übersicht, was das Firebase-SDK dafür
+   Zweck Analysen, sowie „Finanzinformationen → Kaufverlauf“ für `remove_ads`
+   und `patron_pack`. Googles eigene Übersicht, was das Firebase-SDK dafür
    angibt: firebase.google.com/docs/android/play-data-disclosure — vor
    dem Absenden damit abgleichen.
 
@@ -583,11 +623,16 @@ Was gemessen wird (Ereignisse aus `Telemetry` in `:ui`):
 |---|---|
 | automatisch: `first_open`, `session_start`, `user_engagement` | Retention D1/D7/D30 (Firebase → Retention) |
 | `run_end` (score, cause, miss_ms, twists, run_no, daily …) | Woran und wann sterben die Leute? Ab welchem Lauf hören sie auf? |
+| `early_funnel_summary` (runs, best_score, top_cause) | Aggregierte Läufe 1–5 vor dem Opt-In-Prompt (einmalig bei Zustimmung) |
 | `daily_end` (streak, jokers_used) | Wird die Daily gespielt, halten die Serien? |
 | `mission_done` (type, target, tier) | Sind die Aufgaben zu leicht oder zu schwer? |
 | `joker_earned`, `streak_rescue` | Wirken Joker und Rettungs-Angebot? |
 | `reminder`, `reminder_opened` | Holt die Erinnerung Leute zurück? |
 | `skin_unlocked`, `open_screen`, `share` | Wird gesammelt, wird geteilt? |
+| `ad_interstitial_shown` (deaths) | Wann greift das Interstitial-Gate tatsächlich? |
+| `ad_rewarded_completed` (kind: `skin`, `scene`, `sound`, `streak`) | Welche Rewarded-Hooks werden genutzt? |
+| `iap_offer_shown` (placement), `iap_purchased` (product_id) | Nudge-Sichtbarkeit und Conversion für `remove_ads` / `patron_pack` |
+| `review_requested` (trigger: `record` / `daily_streak`) | Wie oft und wodurch wird der In-App-Review-Flow ausgelöst? |
 
 Erste Fragen an die Zahlen: Retention-Kohorten (Tag 1 und Tag 7),
 Verteilung von `run_end.score` für `run_no` 1–10 (wo steigen Neue aus?),

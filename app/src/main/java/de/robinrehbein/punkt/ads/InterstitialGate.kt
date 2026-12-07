@@ -24,6 +24,14 @@ package de.robinrehbein.punkt.ads
  */
 class InterstitialGate(private val nowMillis: () -> Long) {
 
+    /** Ab dem wievielten Tod einer Sitzung Werbung erlaubt ist (konfigurierbar). */
+    var minDeaths: Int = MIN_DEATHS
+        private set
+
+    /** Mindestabstand zwischen zwei Interstitials in Millisekunden (konfigurierbar). */
+    var minIntervalMillis: Long = MIN_INTERVAL_MILLIS
+        private set
+
     /** Tode in dieser Sitzung — die Zählung startet bei jedem App-Start neu. */
     var deathCount: Int = 0
         private set
@@ -32,15 +40,25 @@ class InterstitialGate(private val nowMillis: () -> Long) {
     private var lastShownAt: Long? = null
 
     /**
+     * Übernimmt Schwellen aus Remote Config und klemmt sie in sichere Grenzen
+     * (`2..20` Tode, `30_000L..600_000L` ms), damit Fehlkonfigurationen
+     * weder Spam noch komplette Abschaltung erzeugen.
+     */
+    fun updateConfig(minDeaths: Int, minIntervalMillis: Long) {
+        this.minDeaths = minDeaths.coerceIn(MIN_DEATHS_LOWER, MIN_DEATHS_UPPER)
+        this.minIntervalMillis = minIntervalMillis.coerceIn(MIN_INTERVAL_LOWER, MIN_INTERVAL_UPPER)
+    }
+
+    /**
      * Meldet einen Tod und beantwortet in einem Rutsch, ob dafür ein
      * Interstitial gezeigt werden darf. Bewusst kombiniert: So kann der
      * Zähler nicht aus Versehen doppelt oder gar nicht hochlaufen.
      */
     fun onDeathShouldShow(): Boolean {
         deathCount++
-        if (deathCount < MIN_DEATHS) return false
+        if (deathCount < minDeaths) return false
         val last = lastShownAt ?: return true
-        return nowMillis() - last >= MIN_INTERVAL_MILLIS
+        return nowMillis() - last >= minIntervalMillis
     }
 
     /**
@@ -59,5 +77,10 @@ class InterstitialGate(private val nowMillis: () -> Long) {
 
         /** Mindestabstand zwischen zwei Interstitials. */
         const val MIN_INTERVAL_MILLIS = 180_000L
+
+        const val MIN_DEATHS_LOWER = 2
+        const val MIN_DEATHS_UPPER = 20
+        const val MIN_INTERVAL_LOWER = 30_000L
+        const val MIN_INTERVAL_UPPER = 600_000L
     }
 }
