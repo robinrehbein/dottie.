@@ -52,7 +52,6 @@ Checkliste in [LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md), Teil A):
 
 | Schritt | Was genau | Priorität |
 |---|---|---|
-| Keystore rotieren | Produktiven Upload-Keystore erzeugen, GitHub Secrets (`PUNKT_KEYSTORE_BASE64`, `PUNKT_KEYSTORE_PASSWORD`, `PUNKT_KEY_ALIAS`, `PUNKT_KEY_PASSWORD`) setzen, danach `punkt-release-key.keystore` und den Fallback in `app/build.gradle.kts` & `wear/build.gradle.kts` entfernen. | P0 (vor Store-/Production-Upload) |
 | `versionCode` vor lokalem Release prüfen | Lokal aktuell `46` / `"2.37"` (`app/build.gradle.kts`) und `100011` / `"0.2.9-wear"` (`wear/build.gradle.kts`); CI auf `main` zählt automatisch per `GITHUB_RUN_NUMBER` hoch. | bei lokalem Upload |
 | Firebase-Projekt & Remote Config | Projekt anlegen, vier IDs in `app/src/main/res/values/analytics.xml` eintragen (aktiviert Analytics + Remote Config), Parameter `interstitial_min_deaths` (`6`) & `interstitial_min_interval_sec` (`180`) anlegen. | P1 |
 | Play Games Services (optional) | `REKORD`- und `DAILY`-Bestenliste in der Play Console anlegen und IDs in `app/src/main/res/values/games.xml` eintragen. | P2 |

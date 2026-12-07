@@ -63,21 +63,19 @@ jobs:
           path: wear/build/outputs/apk/debug/wear-debug.apk
 
       - name: Prepare release keystore
-        # Sobald das Secret PUNKT_KEYSTORE_BASE64 gesetzt ist (Keystore-
-        # Rotation, siehe PUBLISHING.md), signiert der Build mit dem echten
-        # Keystore. Ohne das Secret bleibt es beim eingecheckten
-        # Test-Keystore — gut genug für Test-APKs, tabu für den Store.
+        # Signiert den Release-Build auf main mit dem rotierten Keystore aus
+        # den GitHub-Actions-Secrets (PUNKT_KEYSTORE_BASE64 etc.).
         if: github.ref == 'refs/heads/main'
         env:
           PUNKT_KEYSTORE_BASE64: ${{ secrets.PUNKT_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$PUNKT_KEYSTORE_BASE64" ]; then
-            printf '%s' "$PUNKT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/punkt-release.keystore"
-            echo "PUNKT_KEYSTORE_FILE=$RUNNER_TEMP/punkt-release.keystore" >> "$GITHUB_ENV"
-            echo "Signiere mit rotiertem Keystore aus Secret."
-          else
-            echo "Kein PUNKT_KEYSTORE_BASE64-Secret gesetzt — Test-Keystore wird verwendet."
+          if [ -z "$PUNKT_KEYSTORE_BASE64" ]; then
+            echo "::error::PUNKT_KEYSTORE_BASE64-Secret fehlt — Release-Builds auf main benötigen den rotierten Upload-Keystore."
+            exit 1
           fi
+          printf '%s' "$PUNKT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/punkt-release.keystore"
+          echo "PUNKT_KEYSTORE_FILE=$RUNNER_TEMP/punkt-release.keystore" >> "$GITHUB_ENV"
+          echo "Signiere mit rotiertem Keystore aus Secret."
 
       - name: Build APKs and App Bundle
         if: github.ref == 'refs/heads/main'

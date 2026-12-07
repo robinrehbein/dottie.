@@ -46,28 +46,22 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            // Ein über PUNKT_KEYSTORE_FILE gesetzter Keystore (CI nach der
-            // Rotation, siehe PUBLISHING.md) gewinnt immer; dann sind alle
-            // Credentials Pflicht und es gibt keinen Fallback. Ohne diese
-            // Variable signiert der eingecheckte Test-Keystore, dessen
-            // Passwort öffentlich ist — er darf NIE in den Play Store.
-            fun env(name: String): String? =
-                System.getenv(name)?.takeUnless { it.isBlank() }
+        // Ein über PUNKT_KEYSTORE_FILE gesetzter Keystore (CI über GitHub
+        // Actions Secrets, siehe PUBLISHING.md) ist für signierte Release-
+        // Builds Pflicht. Ohne diese Variable bleibt die Release-Signatur
+        // ungesetzt (Debug-Builds und Unit-Tests laufen davon unberührt).
+        fun env(name: String): String? =
+            System.getenv(name)?.takeUnless { it.isBlank() }
 
-            val envStorePath = env("PUNKT_KEYSTORE_FILE")
-            if (envStorePath != null) {
+        val envStorePath = env("PUNKT_KEYSTORE_FILE")
+        if (envStorePath != null) {
+            create("release") {
                 storeFile = file(envStorePath)
                 storePassword = env("PUNKT_KEYSTORE_PASSWORD")
                     ?: error("PUNKT_KEYSTORE_FILE gesetzt, aber PUNKT_KEYSTORE_PASSWORD fehlt")
                 keyAlias = env("PUNKT_KEY_ALIAS") ?: "punkt"
                 keyPassword = env("PUNKT_KEY_PASSWORD")
                     ?: error("PUNKT_KEYSTORE_FILE gesetzt, aber PUNKT_KEY_PASSWORD fehlt")
-            } else {
-                storeFile = file("../punkt-release-key.keystore")
-                storePassword = "punktapp123"
-                keyAlias = "punkt"
-                keyPassword = "punktapp123"
             }
         }
     }
@@ -77,7 +71,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     

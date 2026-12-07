@@ -9,23 +9,12 @@ Dieses Dokument ergänzt [PUBLISHING.md](../PUBLISHING.md) (technische Schritt-f
 
 Alle offenen Schritte sind nach Risiko und Release-Blockern priorisiert (`P0` = harter Blocker vor jedem Store-Upload, `P5` = nach Production-Go-Live).
 
-### P0 — Keystore-Rotation (Pflicht vor dem ersten Store-/Production-Upload)
+### P0 — Keystore-Rotation (erledigt)
 
-- [ ] **Produktions-Upload-Keystore lokal erzeugen** (nicht ins Git committen!):
-  ```bash
-  keytool -genkeypair -v \
-    -keystore punkt-upload.keystore \
-    -alias punkt -keyalg RSA -keysize 2048 -validity 10000
-  base64 -w0 punkt-upload.keystore | pbcopy   # macOS; Linux: base64 -w0 ... | xclip
-  ```
-- [ ] **GitHub Actions Secrets** unter *Settings → Secrets and variables → Actions* hinterlegen:
-  - `PUNKT_KEYSTORE_BASE64`
-  - `PUNKT_KEYSTORE_PASSWORD`
-  - `PUNKT_KEY_ALIAS` (`punkt`)
-  - `PUNKT_KEY_PASSWORD`
-- [ ] **Test-Keystore entfernen**: Nach dem ersten erfolgreichen CI-Lauf mit Secret-Signatur die Datei `punkt-release-key.keystore` (Passwort `punktapp123`, öffentlich in Git-Historie) aus dem Repo löschen und den Test-Fallback in `app/build.gradle.kts` sowie `wear/build.gradle.kts` entfernen.
-- [ ] **Play App Signing** in der Play Console aktiv lassen (Standard): Google verwahrt den App-Signing-Key, unser Keystore ist nur der Upload-Key.
-- [ ] **Hinweis für Bestandstester**: Durch die neue Signatur lehnt Android ein In-Place-Update über ältere Test-APKs ab — auf Testgeräten einmal deinstallieren und aus dem Play-Track neu installieren.
+- [x] **Produktions-Upload-Keystore** erzeugt und außerhalb des Repos gesichert.
+- [x] **GitHub Actions Secrets** (`PUNKT_KEYSTORE_BASE64`, `PUNKT_KEYSTORE_PASSWORD`, `PUNKT_KEY_ALIAS`, `PUNKT_KEY_PASSWORD`) hinterlegt und in CI aktiv (`play-release` signiert und lädt automatisch zu Play hoch).
+- [x] **Test-Keystore & Fallback entfernt**: Der veraltete Test-Keystore und der Fallback in `app/build.gradle.kts` sowie `wear/build.gradle.kts` wurden entfernt.
+- [x] **Play App Signing** in der Play Console aktiv (Google verwahrt den App-Signing-Key).
 
 ### P1 — Firebase-Projekt, Analytics & Firebase Remote Config
 

@@ -791,11 +791,11 @@ Welcher Workflow wann läuft:
 
 ## Veröffentlichung
 
-Der komplette Fahrplan Richtung Play Store — Keystore-Rotation,
-Play-Console-Schritte, Datenschutz-URL (GitHub Pages aus `docs/`) und
-die Store-Texte — steht in [PUBLISHING.md](PUBLISHING.md).
+Der komplette Fahrplan Richtung Play Store — Play-Console-Schritte,
+Datenschutz-URL (GitHub Pages aus `docs/`) und die Store-Texte — steht
+in [PUBLISHING.md](PUBLISHING.md) (und die operative Checkliste in
+[docs/LAUNCH_PLAYBOOK.md](docs/LAUNCH_PLAYBOOK.md)).
 
-Der eingecheckte `punkt-release-key.keystore` ist ein reiner
-Test-Keystore (Passwort öffentlich in der Git-Historie). Sobald das
-Secret `PUNKT_KEYSTORE_BASE64` gesetzt ist, signiert die CI stattdessen
-mit dem rotierten Keystore; Details in PUBLISHING.md.
+Die CI signiert Release-Builds auf `main` mit dem rotierten Upload-Keystore
+aus den GitHub-Actions-Secrets (`PUNKT_KEYSTORE_BASE64` etc.); für lokale
+Release-Signaturen wird `PUNKT_KEYSTORE_FILE` gesetzt.

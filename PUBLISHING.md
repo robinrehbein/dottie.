@@ -5,7 +5,7 @@ Priorisierte Go-Live-Checkliste, fertige Launch-Posts, Video-Skripte und KPI-/A/
 
 ## Checkliste
 
-- [ ] Keystore rotieren (Anleitung unten) — **vor dem ersten Store-Upload Pflicht**
+- [x] Keystore rotieren (`PUNKT_KEYSTORE_*` Secrets in GitHub Actions aktiv, alter Test-Keystore entfernt)
 - [x] Play-Console-Konto anlegen (25 $ einmalig, [play.google.com/console](https://play.google.com/console))
 - [x] Dottie-Service-Konto und GitHub-OIDC-Pool anlegen (Anleitung unten)
 - [x] GitHub Pages aktivieren → Datenschutz-URL (Anleitung unten)
@@ -41,18 +41,15 @@ und **Französisch** (`fr-FR`) stehen automatisch über `values-{de,es,pt,fr}/st
 Im Play-Listing `en-US` als Standard anlegen und die übrigen vier Sprachen aus
 `store/listings/` direkt als Übersetzungen hinterlegen.
 
-## Keystore-Rotation
+## Keystore-Rotation (erledigt)
 
-Der eingecheckte `punkt-release-key.keystore` ist ein reiner
-**Test-Keystore**: Sein Passwort (`punktapp123`) steht im Repo-Verlauf
-und ist damit öffentlich. Für Test-APKs aus den GitHub-Releases ist das
-egal — für den Play Store ist er tabu.
+Die Rotation ist abgeschlossen: Der produktive Upload-Keystore liegt ausschließlich in den vier GitHub-Actions-Secrets (`PUNKT_KEYSTORE_BASE64`, `PUNKT_KEYSTORE_PASSWORD`, `PUNKT_KEY_ALIAS`, `PUNKT_KEY_PASSWORD`), die CI signiert alle `main`-Releases damit automatisch, und der alte Test-Keystore samt Fallback in `app/build.gradle.kts` und `wear/build.gradle.kts` wurde entfernt.
 
-So rotierst du (einmalig, ~5 Minuten, auf deinem Rechner):
+<details>
+<summary>Referenz: Befehle, falls der Upload-Key jemals erneut rotiert werden muss</summary>
 
 ```bash
-# 1. Neuen Keystore erzeugen — Passwort gut wählen und im
-#    Passwort-Manager ablegen. Die Datei NIE ins Repo committen!
+# 1. Neuen Keystore erzeugen — Passwort im Passwort-Manager ablegen, NIE committen!
 keytool -genkeypair -v \
   -keystore punkt-upload.keystore \
   -alias punkt -keyalg RSA -keysize 2048 -validity 10000
@@ -61,29 +58,9 @@ keytool -genkeypair -v \
 base64 -w0 punkt-upload.keystore | pbcopy
 ```
 
-Dann im Repo unter **Settings → Secrets and variables → Actions** vier
-Secrets anlegen:
+In der Play Console bleibt **Play App Signing** aktiv (Standard): Google verwahrt den eigentlichen App-Signing-Key; ein neuer Upload-Key müsste dort ggf. über *App-Signatur → Zurücksetzen des Upload-Schlüssels* beantragt werden.
 
-| Secret | Wert |
-|---|---|
-| `PUNKT_KEYSTORE_BASE64` | der Base64-String aus Schritt 2 |
-| `PUNKT_KEYSTORE_PASSWORD` | das gewählte Keystore-Passwort |
-| `PUNKT_KEY_ALIAS` | `punkt` |
-| `PUNKT_KEY_PASSWORD` | das gewählte Key-Passwort |
-
-Ab dem nächsten CI-Lauf signiert der Build automatisch mit dem neuen
-Keystore (der Workflow-Log meldet „Signiere mit rotiertem Keystore aus
-Secret."). Danach:
-
-- `punkt-release-key.keystore` aus dem Repo löschen und den
-  Test-Fallback in `app/build.gradle.kts` entfernen
-- ⚠️ Auf Testgeräten muss die App danach einmal **deinstalliert und neu
-  installiert** werden — die Signatur ändert sich, ein Update über die
-  alte Installation lehnt Android ab.
-
-In der Play Console beim ersten Upload **Play App Signing** aktivieren
-(Standard): Google verwahrt dann den eigentlichen App-Signing-Key, unser
-Keystore ist nur der Upload-Key und ließe sich notfalls erneut tauschen.
+</details>
 
 ## Datenschutzerklärung (Pflicht fürs Listing)
 
