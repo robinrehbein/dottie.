@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -270,7 +271,7 @@ private fun TasterBar(
                     days = dailyStreak,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 6.dp)
+                        .padding(top = 5.dp, end = 4.dp)
                 )
             }
         }
@@ -289,7 +290,7 @@ private fun TasterBar(
                 NewDot(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 12.dp, end = 12.dp)
+                        .padding(top = 8.dp, end = 8.dp)
                 )
             }
             // == /AP-15 ==
@@ -311,7 +312,7 @@ private fun TasterBar(
                     description = stringResource(Res.string.missions_badge_cd, missionsOpen),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 6.dp)
+                        .padding(top = 5.dp, end = 4.dp)
                 )
             }
         }
@@ -373,18 +374,26 @@ internal fun Taster(
             drawRect(color = OutlineColor, size = Size(size.width, border))
             if (divider) drawRect(color = OutlineColor, size = Size(border, size.height))
         }
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = bottomInset)
+                .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = bottomInset)
                 .offset(y = if (pressed) PIXEL_SHADOW else 0.dp),
             contentAlignment = Alignment.Center
         ) {
+            val size = when {
+                text.length >= 10 && maxWidth < 150.dp -> 12.sp
+                text.length >= 9 && maxWidth < 130.dp -> 13.sp
+                else -> 16.sp
+            }
             Text(
                 text = text,
                 fontFamily = Bytesized,
-                fontSize = 16.sp,
-                color = TextDark
+                fontSize = size,
+                color = TextDark,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
         badge()

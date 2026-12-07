@@ -185,6 +185,26 @@ class LocalizationGlyphTest {
     }
 
     @Test
+    fun uiStringsHaveNoLiteralEscapedApostrophes() {
+        val resources = loadUiResources()
+        val offending = mutableListOf<String>()
+        for ((lang, parsed) in resources) {
+            for ((key, raw) in parsed.strings) {
+                if (raw.contains("\\'")) offending.add("$lang/$key")
+            }
+            for ((arrKey, items) in parsed.arrays) {
+                items.forEachIndexed { idx, raw ->
+                    if (raw.contains("\\'")) offending.add("$lang/$arrKey[$idx]")
+                }
+            }
+        }
+        assertTrue(
+            offending.isEmpty(),
+            "Compose Multiplatform strings render backslash-apostrophe literally; use plain ': ${offending.joinToString()}"
+        )
+    }
+
+    @Test
     fun appStringKeysAndPlaceholdersMatchAcrossAllLanguages() {
         val resources = loadAppResources()
         val baseStrings = resources.getValue("en").strings

@@ -10,19 +10,24 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -138,13 +143,16 @@ fun GameOverOverlay(
     )
 
     // Wie im Startbildschirm zeichnet die Leiste bis an den physischen
-    // Rand und liegt deshalb außerhalb des Inset-Paddings.
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
+    // Rand; oberer Inhalt liegt in weight(1f) davor, damit kurze Displays
+    // auch mit Nudge, Twist-Lektion und Feier-Zeilen nie überlappen.
+    Column(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
+                .weight(1f)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         ) {
+            val compact = maxHeight < GAME_OVER_COMPACT_HEIGHT
             // Oben verankert statt zentriert: Jede Zusatzzeile (Medaille, Skin,
             // Twist, Ziel) wächst nach unten und schiebt nichts mehr, was man
             // sich merken muss. Alles hier oben heißt „nochmal“.
@@ -152,17 +160,19 @@ fun GameOverOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = GAME_OVER_TOP, bottom = GAME_OVER_BAR_HEIGHT)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = if (compact) 20.dp else GAME_OVER_TOP, bottom = 12.dp)
             ) {
                 Text(
                     text = stringResource(Res.string.game_over),
                     style = ScoreShadowStyle,
-                    fontSize = 48.sp,
+                    fontSize = if (compact) 40.sp else 48.sp,
                     color = Color(0xFFFF8A3C)
                 )
                 cause()
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(if (compact) 10.dp else 16.dp))
 
                 PixelPanel(frame = cardFrame) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -310,7 +320,7 @@ fun GameOverOverlay(
                     GoalBar(fraction = goal.fraction, modifier = Modifier.width(220.dp))
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(if (compact) 14.dp else 24.dp))
 
                 // Kein NOCHMAL-Button: Tap irgendwo startet sofort neu (nach
                 // kurzer Wut-Tap-Sperre) — der blinkende Hinweis ist die
@@ -318,7 +328,7 @@ fun GameOverOverlay(
                 Text(
                     text = stringResource(Res.string.tap_retry),
                     style = ScoreShadowStyle,
-                    fontSize = 26.sp,
+                    fontSize = if (compact) 22.sp else 26.sp,
                     color = Color.White.copy(alpha = blink)
                 )
             }
@@ -327,7 +337,7 @@ fun GameOverOverlay(
         val gesperrt by rememberUpdatedState(barLocked)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Box(
                 modifier = Modifier.pointerInput(Unit) {
@@ -361,6 +371,9 @@ const val GAME_OVER_BAR_LOCK_SECONDS = 0.8f
 
 /** Abstand des Game-Over-Inhalts von oben: unter dem „?“ (16 + 48 dp). */
 private val GAME_OVER_TOP = 72.dp
+
+/** Unter dieser Resthoehe rueckt das Game-Over kompakter zusammen (720x1280). */
+private val GAME_OVER_COMPACT_HEIGHT = 620.dp
 
 /** Höhe der Leiste ohne Systemleiste, wie die Taster-Leiste im Start. */
 private val GAME_OVER_BAR_HEIGHT = 64.dp

@@ -4,7 +4,7 @@
     <string name="start_not_yet">PAS ENCORE</string>
     <string name="start_daily_armed">DU JOUR : OUI</string>
     <string name="daily_intro_title">DÉFI DU JOUR</string>
-    <string name="daily_intro_text">LE MÊME POUR TOUS AUJOURD\'HUI. TON MEILLEUR ESSAI COMPTE.</string>
+    <string name="daily_intro_text">LE MÊME POUR TOUS AUJOURD'HUI. TON MEILLEUR ESSAI COMPTE.</string>
     <string name="daily_intro_how">ÇA PART AU PREMIER TOUCHE DANS LE VERT. RETOUCHE DÉFI POUR COUPER.</string>
     <string name="daily_intro_start">JOUER</string>
     <string name="sound_on">SON : OUI</string>
@@ -28,7 +28,7 @@
     <string name="collection_locked_preview">APERÇU · VERROUILLÉ</string>
     <string name="collection_progress">%1$d/%2$d %3$s</string>
     <string name="collection_hear">ÉCOUTER</string>
-    <string name="today_score">AUJOURD\'HUI : %1$d</string>
+    <string name="today_score">AUJOURD'HUI : %1$d</string>
     <string name="streak_one">SÉRIE : 1 JOUR</string>
     <string name="streak_many">SÉRIE : %1$d JOURS</string>
     <string name="run_number">PARTIE #%1$d</string>
@@ -70,9 +70,9 @@
     <string name="ad_privacy">CONFIDENTIALITÉ DES PUBS</string>
     <string-array name="taunts_zero">
         <item>SÉRIEUX ?</item>
-        <item>C\'ÉTAIT RAPIDE.</item>
-        <item>C\'ÉTAIT VOULU ?</item>
-        <item>L\'ÉCHAUFFEMENT NE COMPTE PAS.</item>
+        <item>C'ÉTAIT RAPIDE.</item>
+        <item>C'ÉTAIT VOULU ?</item>
+        <item>L'ÉCHAUFFEMENT NE COMPTE PAS.</item>
     </string-array>
     <string-array name="taunts_close">
         <item>SI PRÈS ! MANQUÉ DE %1$d !</item>
@@ -80,7 +80,7 @@
         <item>AAARGH ! %1$d EN MOINS !</item>
     </string-array>
     <string-array name="taunts_low">
-        <item>CE N\'ÉTAIT RIEN.</item>
+        <item>CE N'ÉTAIT RIEN.</item>
         <item>TU PEUX FAIRE MIEUX.</item>
         <item>DÉJÀ OUBLIÉ COMMENT ?</item>
     </string-array>
@@ -88,13 +88,13 @@
         <item>ENCORE !</item>
         <item>LA PROCHAINE EST LA BONNE !</item>
         <item>SORTI DE NULLE PART.</item>
-        <item>N\'ABANDONNE PAS !</item>
+        <item>N'ABANDONNE PAS !</item>
     </string-array>
     <string name="help_title">COMMENT JOUER</string>
     <string name="help_line1">LE POINT TOURNE TOUT SEUL.</string>
     <string name="help_line2">TOUCHE DANS LA ZONE VERTE — DEHORS OU DÉPASSÉ = PERDU.</string>
     <string name="help_line3">CENTRE CLAIR = PARFAIT : +2 POINTS.</string>
-    <string name="help_line4">SÉRIE PARFAITE ? +3, +4, JUSQU\'À +5 PAR COUP !</string>
+    <string name="help_line4">SÉRIE PARFAITE ? +3, +4, JUSQU'À +5 PAR COUP !</string>
     <string name="help_line5">MÉDAILLES : BRONZE À 10, ARGENT À 20, OR À 30, PLATINE À 40.</string>
     <string name="help_twists">LES MODES</string>
     <string name="twist_pulse_title">POULS (À 5)</string>
@@ -102,7 +102,7 @@
     <string name="twist_drift_title">DÉRIVE (À 10)</string>
     <string name="twist_drift_text">LA ZONE GLISSE DOUCEMENT SUR LA PISTE.</string>
     <string name="twist_ghost_title">BRUME (À 15)</string>
-    <string name="twist_ghost_text">UN NUAGE CACHE LA ZONE — LE POINT FILE INVISIBLE. À L\'AVEUGLE : +1.</string>
+    <string name="twist_ghost_text">UN NUAGE CACHE LA ZONE — LE POINT FILE INVISIBLE. À L'AVEUGLE : +1.</string>
     <string name="fog_blind_plus">AVEUGLE ! +%1$d</string>
     <string name="twist_fake_title">BOMBES (À 20)</string>
     <string name="twist_fake_text">UNE CHAÎNE DE BOMBES À CÔTÉ DE LA ZONE : NE TOUCHE JAMAIS !</string>
@@ -123,7 +123,7 @@
     <string name="patron_pack">PACK MÉCÈNE — %1$s</string>
     <string name="patron_pack_skins_only">PACK MÉCÈNE : TROIS SKINS — %1$s</string>
     <string name="patron_owned">MERCI !</string>
-    <string name="skin_pass_today">GRATUIT AUJOURD\'HUI</string>
+    <string name="skin_pass_today">GRATUIT AUJOURD'HUI</string>
     <string name="skin_pass_offer">ESSAYER — VOIR UNE PUB</string>
     <string name="skin_klassik">CLASSIQUE</string>
     <string name="skin_minze">MENTHE</string>
@@ -186,7 +186,7 @@
     <string name="skin_tageszeit">HEURE</string>
     <string name="skin_jahreszeit">SAISON</string>
     <string name="skin_kuerbis">CITROUILLE</string>
-    <string name="skin_zuckerstange">SUCRE D\'ORGE</string>
+    <string name="skin_zuckerstange">SUCRE D'ORGE</string>
     <string name="skin_herz">CŒUR</string>
     <string name="skin_osterei">ŒUF PÂQUES</string>
     <string name="skin_diamant">DIAMANT</string>
@@ -295,20 +295,20 @@
     <string name="skin_hint_orden">40 MISSIONS DU JOUR</string>
     <string name="skin_hint_pokal">100 MISSIONS DU JOUR</string>
     <string name="goal_axis_missions">MISSIONS</string>
-    <string name="missions_title">AUJOURD\'HUI</string>
+    <string name="missions_title">AUJOURD'HUI</string>
     <string name="mission_runs">JOUER %1$d PARTIES</string>
     <string name="mission_points_today">GAGNER %1$d POINTS</string>
     <string name="mission_daily_run">JOUER LE DÉFI</string>
     <string name="mission_perfects_today">FAIRE %1$d PARFAITS</string>
     <string name="mission_perfect_streak">%1$d PARFAITS DE SUITE</string>
-    <string name="mission_blind_hits">TOUCHER À L\'AVEUGLE %1$d FOIS</string>
+    <string name="mission_blind_hits">TOUCHER À L'AVEUGLE %1$d FOIS</string>
     <string name="mission_score_in_run">SCORER %1$d EN UNE PARTIE</string>
     <string name="mission_daily_score">SCORER %1$d DANS LE DÉFI</string>
     <string name="mission_progress">%1$d/%2$d</string>
     <string name="mission_done_line">MISSION RÉUSSIE : %1$s</string>
     <string name="missions_all_done">LES 3 RÉUSSIES !</string>
     <string name="missions_all_done_joker">LES 3 RÉUSSIES ! +1 JOKER</string>
-    <string name="missions_badge_cd">%1$d missions ouvertes aujourd\'hui</string>
+    <string name="missions_badge_cd">%1$d missions ouvertes aujourd'hui</string>
     <string name="stats_jokers">JOKERS DE SÉRIE</string>
     <string name="stats_missions">MISSIONS RÉUSSIES</string>
     <string name="joker_used_line">JOKER UTILISÉ — SÉRIE SAUVÉE !</string>
@@ -323,21 +323,21 @@
     <string name="death_cause_margin">%1$s · %2$s</string>
     <string name="hud_record_in">PLUS QUE %1$d AVANT RECORD</string>
     <string name="reminder_ask_title">RAPPEL ?</string>
-    <string name="reminder_ask_text">VEUX-TU UN RAPPEL LE SOIR SI TU N\'AS PAS ENCORE JOUÉ LE DÉFI ? TA SÉRIE RESTE INTACTE.</string>
+    <string name="reminder_ask_text">VEUX-TU UN RAPPEL LE SOIR SI TU N'AS PAS ENCORE JOUÉ LE DÉFI ? TA SÉRIE RESTE INTACTE.</string>
     <string name="reminder_ask_yes">OUI, VOLONTIERS</string>
     <string name="reminder_ask_no">NON</string>
     <string name="analytics_ask_title">AIDER DOTTIE ?</string>
     <string name="analytics_ask_text">LE JEU PEUT-IL ENVOYER DES STATS ANONYMES ? SCORES, FINS DE PARTIE, ÉCRANS OUVERTS. SANS ID PUB NI NOM.</string>
     <string name="analytics_ask_fine">CELA AIDE UN STUDIO SOLO À ÉQUILIBRER LE JEU. DÉSACTIVABLE À TOUT MOMENT DANS RÉGLAGES.</string>
-    <string name="analytics_ask_yes">OK, D\'ACCORD</string>
+    <string name="analytics_ask_yes">OK, D'ACCORD</string>
     <string name="analytics_ask_no">NON</string>
     <string name="ctl_analytics">PARTAGER STATS</string>
     <string name="share_daily_streak">Série : %1$d jours</string>
     <string name="share_near_miss">Raté à 0,%1$s s</string>
     <string name="share_play_cta">Joue à DOTTIE. : %1$s</string>
-    <string name="scene_pass_offer">ESSAYER MONDE AUJOURD\'HUI (PUB)</string>
-    <string name="scene_pass_today">PASS MONDE ACTIF AUJOURD\'HUI</string>
-    <string name="sound_pass_offer">ESSAYER SON AUJOURD\'HUI (PUB)</string>
-    <string name="sound_pass_today">PASS SON ACTIF AUJOURD\'HUI</string>
+    <string name="scene_pass_offer">ESSAYER CE MONDE (PUB)</string>
+    <string name="scene_pass_today">PASS MONDE ACTIF AUJOURD'HUI</string>
+    <string name="sound_pass_offer">ESSAYER CE SON (PUB)</string>
+    <string name="sound_pass_today">PASS SON ACTIF AUJOURD'HUI</string>
     <string name="remove_ads_nudge">SUPPRIMER PUBS — %1$s</string>
 </resources>
