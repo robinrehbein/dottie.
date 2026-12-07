@@ -16,17 +16,21 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.robinrehbein.punkt.BuildConfig
 import de.robinrehbein.punkt.ads.AdsManager
+import de.robinrehbein.punkt.ads.RemoteAdConfig
 import de.robinrehbein.punkt.analytics.GameAnalytics
 import de.robinrehbein.punkt.billing.BillingManager
 import de.robinrehbein.punkt.game.GameAudio
 import de.robinrehbein.punkt.game.GameHaptics
 import de.robinrehbein.punkt.notify.DailyReminder
 import de.robinrehbein.punkt.play.Leaderboards
+import de.robinrehbein.punkt.review.ReviewGate
+import de.robinrehbein.punkt.review.ReviewManager
 import de.robinrehbein.punkt.share.ScoreCard
 import de.robinrehbein.punkt.sync.StatsSync
 import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
+import de.robinrehbein.punkt.ui.platform.Telemetry
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.share_chooser
 import org.jetbrains.compose.resources.stringResource
@@ -47,7 +51,8 @@ import org.jetbrains.compose.resources.stringResource
 fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? = null) {
     val context = LocalContext.current
     val activity = context as? Activity
-    val store = remember { GameStore(AndroidKeyValueStore(context)) }
+    val keyValueStore = remember { AndroidKeyValueStore(context) }
+    val store = remember { GameStore(keyValueStore) }
     // Der Titel des Share-Dialogs steht seit v2.26 bei den anderen
     // Karten-Texten in :ui — gelesen wird er hier, weil nur Android
     // ueberhaupt einen Chooser hat.
@@ -55,22 +60,50 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     val sounds = remember { GameAudio(context) }
     val feedback = remember { GameHaptics(context) }
 
+    // Nutzungsstatistik: ohne Firebase-Projekt komplett inaktiv, mit
+    // Projekt erst nach der Einwilligung im Spiel (siehe GameAnalytics).
+    val analytics = remember { GameAnalytics(context, store) }
+    LaunchedEffect(Unit) { analytics.applyStoredConsent() }
+
     val leaderboards = remember { Leaderboards(activity) }
-    // Werbung und Kauf haengen wie die Bestenlisten an der Activity —
-    // alle drei sind ohne konfigurierte IDs komplett inaktiv.
-    val ads = remember { AdsManager(activity, store) }
+    // Werbung, Remote Config, In-App-Review und Kauf haengen an der
+    // Activity bzw. Play-Diensten — ohne IDs/Play-Store komplett harmlos.
+    val ads = remember {
+        AdsManager(
+            activity = activity,
+            store = store,
+            onInterstitialShown = { deaths ->
+                analytics.log(Telemetry.adInterstitialShown(deaths))
+            }
+        )
+    }
+    val remoteAdConfig = remember {
+        RemoteAdConfig(context) { minDeaths, minIntervalMillis ->
+            ads.applyRemoteConfig(minDeaths, minIntervalMillis)
+        }
+    }
     val billing = remember {
         BillingManager(
             activity = activity,
             store = store,
             onAdsRemoved = { ads.disableAfterPurchase() },
-            onPatronOwned = {}
+            onPatronOwned = {},
+            onPurchaseCompleted = { productId ->
+                analytics.log(Telemetry.iapPurchased(productId))
+            }
         )
     }
-    // Nutzungsstatistik: ohne Firebase-Projekt komplett inaktiv, mit
-    // Projekt erst nach der Einwilligung im Spiel (siehe GameAnalytics).
-    val analytics = remember { GameAnalytics(context, store) }
-    LaunchedEffect(Unit) { analytics.applyStoredConsent() }
+    val reviewGate = remember { ReviewGate(keyValueStore) }
+    val reviewManager = remember {
+        ReviewManager(
+            activity = activity,
+            prefs = keyValueStore,
+            onReviewRequested = { trigger ->
+                analytics.log(Telemetry.reviewRequested(trigger))
+            },
+            gate = reviewGate
+        )
+    }
     val statsSync = remember {
         StatsSync(
             context = context,
@@ -92,6 +125,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
 
     LaunchedEffect(Unit) { leaderboards.connect() }
     LaunchedEffect(Unit) {
+        remoteAdConfig.fetch()
         ads.start()
         billing.connect()
     }
@@ -136,12 +170,20 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             onWatchAdFor = { _, onEarned ->
                 activity?.let { ads.showRewarded(it) { onEarned() } }
             },
+            onWatchAdForScene = { _, onEarned ->
+                activity?.let { ads.showRewarded(it) { onEarned() } }
+            },
+            onWatchAdForSound = { _, onEarned ->
+                activity?.let { ads.showRewarded(it) { onEarned() } }
+            },
             // Derselbe belohnte Spot wie beim Tagespass, nur eine andere
             // Belohnung: ein Serien-Joker statt eines geliehenen Skins.
             onWatchAdForJoker = { onEarned ->
                 activity?.let { ads.showRewarded(it) { onEarned() } }
             },
             onRewardedNeeded = { ads.ensureRewarded() },
+            showRemoveAdsNudge = ads.showRemoveAdsNudge,
+            onDismissRemoveAdsNudge = { ads.dismissRemoveAdsNudge() },
             privacyVisible = ads.enabled && ads.privacyOptionsRequired,
             onPrivacy = { activity?.let { ads.showPrivacyOptions(it) } },
             removeAdsPrice = if (ads.enabled) billing.priceLabel else null,
@@ -177,12 +219,17 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             setAnalyticsConsent = { analytics.setConsent(it) },
             onAnalytics = { analytics.log(it) },
             openedFromReminder = openedFromReminder,
+            onRunMilestone = { score, newRecord, dailyStreak, runCount ->
+                reviewManager.onRunMilestone(score, newRecord, dailyStreak, runCount)
+            },
             onShare = { anfrage ->
                 ScoreCard.share(context, anfrage.image, anfrage.text, chooserTitle)
             },
             diagnostics = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
                 "WERBUNG: ${ads.status}\n" +
+                "REMOTE CONFIG: ${remoteAdConfig.status} (${ads.gateConfigSummary})\n" +
                 "KAUF: ${billing.status}\n" +
+                "REVIEW: ${reviewGate.requestCount}/${ReviewGate.MAX_REQUESTS}\n" +
                 "STATISTIK: ${if (!analytics.available) "aus (kein Projekt)" else if (store.analyticsConsent == true) "an" else "ohne Einwilligung"}"
         )
     )
