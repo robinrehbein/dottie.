@@ -94,4 +94,37 @@ class InterstitialGateTest {
 
         assertEquals(8, gate.deathCount)
     }
+
+    @Test
+    fun `updateConfig adjusts thresholds dynamically`() {
+        val clock = Clock()
+        val gate = gateWith(clock)
+        gate.updateConfig(minDeaths = 3, minIntervalMillis = 45_000L)
+
+        assertEquals(3, gate.minDeaths)
+        assertEquals(45_000L, gate.minIntervalMillis)
+
+        assertFalse(gate.onDeathShouldShow()) // 1
+        assertFalse(gate.onDeathShouldShow()) // 2
+        assertTrue(gate.onDeathShouldShow())  // 3
+        gate.markShown()
+
+        clock.advanceSeconds(44)
+        assertFalse(gate.onDeathShouldShow())
+        clock.advanceSeconds(1) // 45s
+        assertTrue(gate.onDeathShouldShow())
+    }
+
+    @Test
+    fun `updateConfig clamps out of range values to safe bounds`() {
+        val gate = gateWith(Clock())
+
+        gate.updateConfig(minDeaths = 0, minIntervalMillis = 1_000L)
+        assertEquals(2, gate.minDeaths)
+        assertEquals(30_000L, gate.minIntervalMillis)
+
+        gate.updateConfig(minDeaths = 999, minIntervalMillis = 9_999_999L)
+        assertEquals(20, gate.minDeaths)
+        assertEquals(600_000L, gate.minIntervalMillis)
+    }
 }
