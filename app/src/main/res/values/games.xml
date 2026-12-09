@@ -6,7 +6,7 @@
      Console (siehe PUBLISHING.md) hier die echten IDs eintragen —
      mehr ist zum Aktivieren nicht noetig. -->
 <resources>
-    <string name="games_app_id" translatable="false">0</string>
-    <string name="leaderboard_rekord_id" translatable="false"></string>
-    <string name="leaderboard_daily_id" translatable="false"></string>
+    <string name="games_app_id" translatable="false">632961826833</string>
+    <string name="leaderboard_rekord_id" translatable="false">CgkIkYDc-7USEAIQAA</string>
+    <string name="leaderboard_daily_id" translatable="false">CgkIkYDc-7USEAIQAQ</string>
 </resources>
