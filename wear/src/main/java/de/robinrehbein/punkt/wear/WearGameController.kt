@@ -836,6 +836,7 @@ internal class WearGameController(context: Context) {
                 else -> Unit
             }
         }
+        fx.stepSky(SkinPaint.skyStage(game.score), dt)
 
         // Rekord live feiern: In dem Moment, in dem der Lauf den alten
         // Bestwert überholt — nicht erst beim Tod (wie am Phone).

@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.game.DayCycle
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.FogPaint
 import de.robinrehbein.punkt.game.FogSpeck
@@ -133,7 +134,8 @@ internal fun DrawScope.drawWearWorld(
     val sy = if (shake > 0f) sin(shake * 77f) * strength else 0f
 
     translate(sx, sy) {
-        val sky = Color(ScenePaint.skyFor(scene, game.score))
+        val skyPhase = fx?.skyPhase?.takeIf { it >= 0f } ?: SkinPaint.skyStage(game.score).toFloat()
+        val sky = Color(DayCycle.sky(scene, skyPhase))
         drawRect(color = sky, topLeft = Offset(-20f, -20f), size = Size(size.width + 40f, size.height + 40f))
 
         // Radius proportional zu minDimension statt zur Bildhöhe wie am Phone —

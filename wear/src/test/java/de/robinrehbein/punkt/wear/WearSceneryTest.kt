@@ -114,4 +114,48 @@ class WearSceneryTest {
         fx.died()
         assertEquals(0f, fx.celebrateTime)
     }
+
+    @Test
+    fun `WearFx stepSky animiert weich, faengt NaN ab und reset setzt zurueck`() {
+        val fx = WearFx()
+        assertTrue(fx.skyPhase < 0f)
+
+        // Erster Frame rastet direkt auf die Zielstufe ein.
+        fx.stepSky(3, 0.016f)
+        assertEquals(3f, fx.skyPhase, 1e-5f)
+
+        // Reset stellt Ausgangszustand wieder her.
+        fx.reset()
+        assertTrue(fx.skyPhase < 0f)
+
+        // Monotoner Übergang 0 -> 1 über SKY_TRANSITION_SECONDS mit Mittelpunkt 0.5.
+        fx.stepSky(0, 0.016f)
+        val steps = 16
+        val stepDt = WearFx.SKY_TRANSITION_SECONDS / steps
+        var prev = fx.skyPhase
+        repeat(steps) { i ->
+            fx.stepSky(1, stepDt)
+            assertTrue("Schritt $i monoton", fx.skyPhase >= prev)
+            if (i + 1 == steps / 2) assertEquals(0.5f, fx.skyPhase, 1e-4f)
+            prev = fx.skyPhase
+        }
+        assertEquals(1f, fx.skyPhase, 1e-5f)
+
+        // Umsteuern mitten im Übergang ohne Sprung + NaN-Schutz.
+        fx.stepSky(2, WearFx.SKY_TRANSITION_SECONDS / 2f)
+        assertEquals(1.5f, fx.skyPhase, 1e-4f)
+        fx.stepSky(3, Float.NaN)
+        fx.stepSky(3, -1f)
+        assertEquals(1.5f, fx.skyPhase, 1e-4f)
+        fx.stepSky(3, WearFx.SKY_TRANSITION_SECONDS)
+        assertEquals(3f, fx.skyPhase, 1e-5f)
+
+        // Rückweg 6 -> 5.
+        fx.reset()
+        fx.stepSky(6, 0.016f)
+        fx.stepSky(5, WearFx.SKY_TRANSITION_SECONDS / 2f)
+        assertEquals(5.5f, fx.skyPhase, 1e-4f)
+        fx.stepSky(5, WearFx.SKY_TRANSITION_SECONDS / 2f)
+        assertEquals(5f, fx.skyPhase, 1e-5f)
+    }
 }

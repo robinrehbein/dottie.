@@ -4,8 +4,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.DayCycle
 import de.robinrehbein.punkt.game.ScenePaint
+import de.robinrehbein.punkt.game.SkinPaint
+import de.robinrehbein.punkt.game.TimingGame
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -23,12 +27,45 @@ import kotlin.math.sqrt
 private const val NIGHT_STARS = 46
 
 /**
- * Nachtsterne: erscheinen mit der Abendstufe, sind in tiefer Nacht voll
- * da und funkeln wie die Sterne im WELTRAUM. Sie stehen fest (ohne
- * Drift) im oberen zwei Dritteln des Himmels.
+ * Führt die animierte Himmelsphase ([FxState.skyPhase]) weich in Richtung
+ * der aktuellen Score-Stufe. Beim allerersten Frame (`skyPhase < 0`)
+ * springt sie direkt auf die Zielstufe, damit Standbilder und Tests
+ * sofort das fertige Bild zeigen.
+ */
+internal fun advanceSkyPhase(fx: FxState, game: TimingGame, dt: Float) {
+    advanceSkyPhase(fx, SkinPaint.skyStage(game.score), dt)
+}
+
+internal fun advanceSkyPhase(fx: FxState, targetStage: Int, dt: Float) {
+    val target = targetStage.coerceIn(0, 6).toFloat()
+    if (fx.skyPhase < 0f) {
+        fx.skyPhase = target
+        fx.skyStart = target
+        fx.skyTarget = target
+        fx.skyElapsed = SKY_TRANSITION_SECONDS
+        return
+    }
+    if (target != fx.skyTarget) {
+        fx.skyStart = fx.skyPhase
+        fx.skyTarget = target
+        fx.skyElapsed = 0f
+    }
+    if (fx.skyPhase != fx.skyTarget) {
+        val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
+        fx.skyElapsed = (fx.skyElapsed + safeDt).coerceAtMost(SKY_TRANSITION_SECONDS)
+        val p = (fx.skyElapsed / SKY_TRANSITION_SECONDS).coerceIn(0f, 1f)
+        fx.skyPhase = if (p >= 1f) fx.skyTarget else lerp(fx.skyStart, fx.skyTarget, easeInOutCubic(p))
+    }
+}
+
+/**
+ * Nachtsterne: erscheinen gestaffelt mit der Abendstufe (helle Sterne
+ * zuerst, schwächere folgen bis in die tiefe Nacht) und funkeln wie im
+ * WELTRAUM. Sie stehen fest (ohne Drift) in den oberen zwei Dritteln des
+ * Himmels.
  */
 internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
-    if (night <= 0.2f) return
+    if (night <= 0.05f) return
     val w = size.width
     val h = size.height
     val star = Color(DayCycle.NIGHT_STAR)
@@ -37,9 +74,10 @@ internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
         val y = snap(worldHash(i * 2 + 502) * h * 0.66f, cell)
         val kind = worldHash(i + 8111)
         val twinkle = 0.55f + 0.45f * sin(time * (1f + kind * 2f) + i * 2.3f)
-        // Erst nach Sonnenuntergang: Vor dem Abendrot sahen Sterne aus
-        // wie Staub auf dem Bildschirm.
-        val a = (((night - 0.2f) / 0.8f) * twinkle).coerceIn(0f, 1f)
+        // Gestaffeltes Einblenden: helle Sterne zuerst, schwächere später.
+        val threshold = 0.16f + (1f - kind) * 0.48f
+        val a = (((night - threshold) / 0.28f).coerceIn(0f, 1f) * twinkle).coerceIn(0f, 1f)
+        if (a <= 0.01f) continue
         if (kind > 0.88f) {
             drawRect(star, Offset(x - cell, y), Size(cell * 3f, cell), alpha = a)
             drawRect(star, Offset(x, y - cell), Size(cell, cell * 3f), alpha = a)
@@ -50,73 +88,120 @@ internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
 }
 
 /**
- * Sonne oder Mond je nach Himmelsstufe: tagsüber die Sonne oben rechts
- * mit Strahlen, die langsam atmen; am Abend groß und orange links über
- * dem Horizont, mit Streifen im Retro-Stil, halb hinter der fernen Ebene;
- * nachts der Vollmond oben links mit Kratern und einem Schein.
+ * Sonne oder Mond je nach stufenloser Himmelsphase (`0..6`, Variante B
+ * Horizont-Wechsel):
+ * - Tagessonne bleibt oben rechts außerhalb des Rings und verblasst sanft
+ *   über die Dämmerung (Phase 2.0..2.8).
+ * - Abendsonne taucht links hinter dem Horizont auf (Phase 2.2..3.0) und
+ *   versinkt bis Phase 5.0 hinter der fernen Ebene.
+ * - Vollmond steigt in der Nacht (Phase 4.25..5.0) oben links herauf.
  *
  * Muss VOR der fernen Ebene gezeichnet werden, damit die Abendsonne
  * hinter Hügeln, Tafelbergen und Häusern versinkt.
  */
-internal fun DrawScope.drawSkyBody(stage: Int, sky: Color, time: Float, cell: Float) {
+internal fun DrawScope.drawSkyBody(phase: Float, sky: Color, time: Float, cell: Float) {
     val w = size.width
     val h = size.height
-    when {
-        DayCycle.isMoon(stage) -> {
-            val cx = snap(w * 0.15f, cell)
-            val cy = snap(h * 0.075f, cell)
-            val r = 4
-            pixelDisc(cx, cy, r + 2, cell, Color(DayCycle.MOON), alpha = 0.12f)
-            pixelDisc(cx, cy, r, cell, Color(DayCycle.MOON))
-            val crater = Color(DayCycle.MOON_SHADE)
-            drawRect(crater, Offset(cx - cell * 2f, cy - cell), Size(cell * 2f, cell * 2f))
-            drawRect(crater, Offset(cx + cell, cy + cell), Size(cell * 2f, cell))
-            drawRect(crater, Offset(cx + cell, cy - cell * 3f), Size(cell, cell))
-            // Schattenrand rechts unten: der Mond ist eine Kugel, keine Scheibe.
-            drawRect(crater, Offset(cx + cell * 3f, cy), Size(cell, cell * 2f))
-            drawRect(crater, Offset(cx + cell, cy + cell * 3f), Size(cell * 2f, cell))
+    val groundY = ScenePaint.groundY(h)
+    clipRect(left = -40f, top = -40f, right = w + 40f, bottom = groundY + cell * 2f) {
+        if (phase < 2.85f) {
+            val t = (phase / 2.8f).coerceIn(0f, 1f)
+            val cx = lerp(w * 0.85f, w * 0.91f, t).roundToInt().toFloat()
+            val cy = lerp(h * 0.075f, h * 0.19f, t).roundToInt().toFloat()
+            val alpha = if (phase <= 2f) 1f else 1f - smoothstep(2f, 2.8f, phase)
+            if (alpha > 0.005f) {
+                val rayScale = if (phase <= 2f) lerp(1f, 0.7f, phase / 2f) else lerp(0.7f, 0.1f, (phase - 2f) / 0.8f)
+                val sunLong = BevelPaint.mix(DayCycle.SUN, DayCycle.SUN_LOW, (phase / 2.5f).coerceIn(0f, 1f) * 0.7f)
+                val sun = Color(sunLong)
+                val shade = Color(BevelPaint.mix(sunLong, DayCycle.SUN_SHADE, 0.5f))
+                val light = Color(BevelPaint.mix(sunLong, DayCycle.SUN_LIGHT, 0.7f))
+                val r = 4
+                if (rayScale > 0.05f) {
+                    val ray = cell * (2f + (sin(time * 1.6f) > 0f).toFloat()) * rayScale
+                    val gap = cell * (r + 2)
+                    drawRect(sun, Offset(cx - cell / 2f, cy - gap - ray), Size(cell, ray), alpha = alpha)
+                    drawRect(sun, Offset(cx - cell / 2f, cy + gap), Size(cell, ray), alpha = alpha)
+                    drawRect(sun, Offset(cx - gap - ray, cy - cell / 2f), Size(ray, cell), alpha = alpha)
+                    drawRect(sun, Offset(cx + gap, cy - cell / 2f), Size(ray, cell), alpha = alpha)
+                    val d = cell * (r + 1)
+                    for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) {
+                        drawRect(sun, Offset(cx + sx * d - cell / 2f, cy + sy * d - cell / 2f), Size(cell, cell), alpha = alpha)
+                    }
+                }
+                pixelDisc(cx, cy, r, cell, sun, alpha = alpha)
+                drawRect(shade, Offset(cx + cell, cy + cell * 2f), Size(cell * 3f, cell), alpha = alpha)
+                drawRect(shade, Offset(cx + cell * 3f, cy), Size(cell, cell * 2f), alpha = alpha)
+                drawRect(light, Offset(cx - cell * 2f, cy - cell * 3f), Size(cell * 2f, cell), alpha = alpha)
+                drawRect(light, Offset(cx - cell * 3f, cy - cell * 2f), Size(cell, cell * 2f), alpha = alpha)
+            }
         }
-        DayCycle.isDusk(stage) -> {
+
+        if (phase > 2.15f && phase < 5.05f) {
             val cx = snap(w * 0.2f, cell)
-            val cy = snap(ScenePaint.groundY(h) - h * 0.075f, cell)
-            val r = 8
-            pixelDisc(cx, cy, r + 3, cell, Color(DayCycle.SUN_LOW_LIGHT), alpha = 0.18f)
-            pixelDisc(cx, cy, r, cell, Color(DayCycle.SUN_LOW))
-            // Licht oben links — und durch die untere Hälfte Streifen in
-            // Himmelsfarbe, die nach unten breiter werden (Retro-Sonne).
-            drawRect(Color(DayCycle.SUN_LOW_LIGHT), Offset(cx - cell * 4f, cy - cell * 6f), Size(cell * 5f, cell))
-            drawRect(Color(DayCycle.SUN_LOW_LIGHT), Offset(cx - cell * 6f, cy - cell * 4f), Size(cell * 2f, cell * 2f))
-            for (k in 0 until 3) {
-                drawRect(
-                    sky,
-                    Offset(cx - cell * (r + 1), cy + cell * (1.5f + k * 2.5f)),
-                    Size(cell * (2 * r + 3), cell * (1 + k / 2))
-                )
+            val cy: Float
+            val alpha: Float
+            when {
+                phase <= 3f -> {
+                    val t = easeInOutCubic(((phase - 2.2f) / 0.8f).coerceIn(0f, 1f))
+                    cy = lerp(groundY + h * 0.07f, groundY - h * 0.085f, t).roundToInt().toFloat()
+                    alpha = smoothstep(2.2f, 2.55f, phase)
+                }
+                phase <= 4f -> {
+                    val t = easeInOutCubic((phase - 3f).coerceIn(0f, 1f))
+                    cy = lerp(groundY - h * 0.085f, groundY - h * 0.055f, t).roundToInt().toFloat()
+                    alpha = 1f
+                }
+                else -> {
+                    val t = easeInOutCubic((phase - 4f).coerceIn(0f, 1f))
+                    cy = lerp(groundY - h * 0.055f, groundY + h * 0.09f, t).roundToInt().toFloat()
+                    alpha = 1f - smoothstep(0.55f, 1f, t)
+                }
+            }
+            if (alpha > 0.005f) {
+                val r = 8
+                pixelDisc(cx, cy, r + 3, cell, Color(DayCycle.SUN_LOW_LIGHT), alpha = 0.18f * alpha)
+                pixelDisc(cx, cy, r, cell, Color(DayCycle.SUN_LOW), alpha = alpha)
+                drawRect(Color(DayCycle.SUN_LOW_LIGHT), Offset(cx - cell * 4f, cy - cell * 6f), Size(cell * 5f, cell), alpha = alpha)
+                drawRect(Color(DayCycle.SUN_LOW_LIGHT), Offset(cx - cell * 6f, cy - cell * 4f), Size(cell * 2f, cell * 2f), alpha = alpha)
+                for (k in 0 until 3) {
+                    drawRect(
+                        sky,
+                        Offset(cx - cell * (r + 1), cy + cell * (1.5f + k * 2.5f)),
+                        Size(cell * (2 * r + 3), cell * (1 + k / 2)),
+                        alpha = alpha
+                    )
+                }
             }
         }
-        else -> {
-            val cx = snap(w * 0.85f, cell)
-            val cy = snap(h * 0.075f, cell)
-            val r = 4
-            val sun = Color(DayCycle.SUN)
-            // Strahlen: acht kurze Balken, die langsam länger und kürzer werden.
-            val ray = cell * (2f + (sin(time * 1.6f) > 0f).toFloat())
-            val gap = cell * (r + 2)
-            drawRect(sun, Offset(cx - cell / 2f - 0f, cy - gap - ray), Size(cell, ray))
-            drawRect(sun, Offset(cx - cell / 2f, cy + gap), Size(cell, ray))
-            drawRect(sun, Offset(cx - gap - ray, cy - cell / 2f), Size(ray, cell))
-            drawRect(sun, Offset(cx + gap, cy - cell / 2f), Size(ray, cell))
-            val d = cell * (r + 1)
-            for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) {
-                drawRect(sun, Offset(cx + sx * d - cell / 2f, cy + sy * d - cell / 2f), Size(cell, cell))
+
+        if (phase > 4.25f) {
+            val mt = smoothstep(4.25f, 5.0f, phase)
+            if (mt > 0.005f) {
+                val cx = snap(w * 0.15f, cell)
+                val cy = lerp(h * 0.145f, h * 0.075f, mt).roundToInt().toFloat()
+                val r = 4
+                pixelDisc(cx, cy, r + 2, cell, Color(DayCycle.MOON), alpha = 0.12f * mt)
+                pixelDisc(cx, cy, r, cell, Color(DayCycle.MOON), alpha = mt)
+                val crater = Color(DayCycle.MOON_SHADE)
+                drawRect(crater, Offset(cx - cell * 2f, cy - cell), Size(cell * 2f, cell * 2f), alpha = mt)
+                drawRect(crater, Offset(cx + cell, cy + cell), Size(cell * 2f, cell), alpha = mt)
+                drawRect(crater, Offset(cx + cell, cy - cell * 3f), Size(cell, cell), alpha = mt)
+                // Schattenrand rechts unten: der Mond ist eine Kugel, keine Scheibe.
+                drawRect(crater, Offset(cx + cell * 3f, cy), Size(cell, cell * 2f), alpha = mt)
+                drawRect(crater, Offset(cx + cell, cy + cell * 3f), Size(cell * 2f, cell), alpha = mt)
             }
-            pixelDisc(cx, cy, r, cell, sun)
-            drawRect(Color(DayCycle.SUN_SHADE), Offset(cx + cell, cy + cell * 2f), Size(cell * 3f, cell))
-            drawRect(Color(DayCycle.SUN_SHADE), Offset(cx + cell * 3f, cy), Size(cell, cell * 2f))
-            drawRect(Color(DayCycle.SUN_LIGHT), Offset(cx - cell * 2f, cy - cell * 3f), Size(cell * 2f, cell))
-            drawRect(Color(DayCycle.SUN_LIGHT), Offset(cx - cell * 3f, cy - cell * 2f), Size(cell, cell * 2f))
         }
     }
+}
+
+private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+private fun easeInOutCubic(t: Float): Float =
+    if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
+
+private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 private fun Boolean.toFloat(): Float = if (this) 1f else 0f

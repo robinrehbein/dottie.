@@ -1082,4 +1082,71 @@ class ScenePaintTest {
             scene.life.forEach { l -> l.colors.forEach { assertEquals("$id: ${l.kind} deckend", 0xFFL, it ushr 24) } }
         }
     }
+
+    @Test
+    fun `stufenloser DayCycle stimmt an ganzen Stufen bitgenau und klemmt an den Raendern`() {
+        SceneId.entries.forEach { id ->
+            val scene = ScenePaint.of(id)
+            for (stage in 0..6) {
+                val p = stage.toFloat()
+                assertEquals("$id sky $stage", scene.sky[stage], DayCycle.sky(id, p))
+                assertEquals("$id night $stage", DayCycle.night(stage), DayCycle.night(p), 0f)
+                assertEquals("$id veil $stage", DayCycle.veil(stage), DayCycle.veil(p), 0f)
+                assertEquals("$id veilColor $stage", DayCycle.veilColor(id, stage), DayCycle.veilColor(id, p))
+                assertEquals("$id backdrop $stage", DayCycle.backdrop(id, stage), DayCycle.backdrop(id, p))
+                assertEquals("$id cloud $stage", DayCycle.cloud(id, stage), DayCycle.cloud(id, p))
+                assertEquals("$id cloudLight $stage", DayCycle.cloudLight(id, stage), DayCycle.cloudLight(id, p))
+            }
+            // Klemmen unter 0 und über 6
+            assertEquals(scene.sky[0], DayCycle.sky(id, -1.5f))
+            assertEquals(scene.sky[6], DayCycle.sky(id, 9.2f))
+            // Zwischenwert liegt zwischen den Stufen
+            val midSky = DayCycle.sky(id, 2.5f)
+            assertTrue("$id midSky deckend", midSky ushr 24 == 0xFFL)
+            assertTrue("$id midSky != 2", midSky != scene.sky[2])
+            assertTrue("$id midSky != 3", midSky != scene.sky[3])
+        }
+        assertEquals(0.5f, DayCycle.night(4.5f), 1e-5f)
+        assertEquals(0.5f * DayCycle.VEIL_MAX, DayCycle.veil(4.5f), 1e-5f)
+    }
+
+    @Test
+    fun `DayCycle mischt Zwischenphasen fuer Ebene, Wolken und Schleier und faengt NaN ab`() {
+        val midPhases = listOf(2.5f, 4.5f)
+        SceneId.entries.forEach { id ->
+            val scene = ScenePaint.of(id)
+            midPhases.forEach { p ->
+                val backdrop = DayCycle.backdrop(id, p)
+                val baseBackdrop = scene.backdrop?.colors.orEmpty()
+                assertEquals("$id backdrop size @ $p", baseBackdrop.size, backdrop.size)
+                if (scene.backdrop?.kind == BackdropKind.STERNENHIMMEL) {
+                    assertEquals("$id WELTRAUM Sterne unveraendert", baseBackdrop, backdrop)
+                }
+                backdrop.forEach { c -> assertEquals("$id backdrop deckend @ $p", 0xFFL, c ushr 24) }
+
+                val veil = DayCycle.veilColor(id, p)
+                assertEquals("$id veilColor deckend @ $p", 0xFFL, veil ushr 24)
+
+                val cloud = DayCycle.cloud(id, p)
+                if (scene.cloud == null) {
+                    assertNull("$id cloud null @ $p", cloud)
+                } else {
+                    assertNotNull("$id cloud != null @ $p", cloud)
+                    assertEquals("$id cloud deckend @ $p", 0xFFL, cloud!! ushr 24)
+                }
+
+                val cloudLight = DayCycle.cloudLight(id, p)
+                assertEquals("$id cloudLight deckend @ $p", 0xFFL, cloudLight ushr 24)
+            }
+
+            // NaN fällt sauber auf Stufe 0 zurück statt Schwarz oder NaN zu liefern.
+            assertEquals(scene.sky[0], DayCycle.sky(id, Float.NaN))
+            assertEquals(DayCycle.veilColor(id, 0), DayCycle.veilColor(id, Float.NaN))
+            assertEquals(DayCycle.backdrop(id, 0), DayCycle.backdrop(id, Float.NaN))
+            assertEquals(DayCycle.cloud(id, 0), DayCycle.cloud(id, Float.NaN))
+            assertEquals(DayCycle.cloudLight(id, 0), DayCycle.cloudLight(id, Float.NaN))
+        }
+        assertEquals(0f, DayCycle.night(Float.NaN), 0f)
+        assertEquals(0f, DayCycle.veil(Float.NaN), 0f)
+    }
 }

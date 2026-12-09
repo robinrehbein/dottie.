@@ -29,6 +29,13 @@ internal class WearFx {
     var deathTime = -1f
         private set
 
+    /** Weich animierte Himmelsphase (0..6); negativ = beim Zeichnen direkt auf Zielstufe. */
+    var skyPhase = -1f
+        private set
+    private var skyStart = 0f
+    private var skyTarget = 0f
+    private var skyElapsed = SKY_TRANSITION_SECONDS
+
     /** Ein Frame von [dt] Sekunden. */
     fun step(dt: Float) {
         flashAlpha = (flashAlpha - dt * FLASH_FADE_PER_SECOND).coerceAtLeast(0f)
@@ -50,17 +57,48 @@ internal class WearFx {
         celebrateTime = CELEBRATE_SECONDS
     }
 
+    /** Führt [skyPhase] weich in Richtung [targetStage] (0..6). */
+    fun stepSky(targetStage: Int, dt: Float) {
+        val target = targetStage.coerceIn(0, 6).toFloat()
+        if (skyPhase < 0f) {
+            skyPhase = target
+            skyStart = target
+            skyTarget = target
+            skyElapsed = SKY_TRANSITION_SECONDS
+            return
+        }
+        if (target != skyTarget) {
+            skyStart = skyPhase
+            skyTarget = target
+            skyElapsed = 0f
+        }
+        if (skyPhase != skyTarget) {
+            val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
+            skyElapsed = (skyElapsed + safeDt).coerceAtMost(SKY_TRANSITION_SECONDS)
+            val p = (skyElapsed / SKY_TRANSITION_SECONDS).coerceIn(0f, 1f)
+            val ease = if (p < 0.5f) 4f * p * p * p else 1f - (-2f * p + 2f).let { it * it * it } / 2f
+            skyPhase = if (p >= 1f) skyTarget else skyStart + (skyTarget - skyStart) * ease
+        }
+    }
+
     /** Neuer Lauf oder App im Hintergrund: alles auf Anfang. */
     fun reset() {
         flashAlpha = 0f
         shakeTime = 0f
         celebrateTime = 0f
         deathTime = -1f
+        skyPhase = -1f
+        skyStart = 0f
+        skyTarget = 0f
+        skyElapsed = SKY_TRANSITION_SECONDS
     }
 
     companion object {
         /** Wie am Telefon (CELEBRATE_SECONDS in ui/.../world/Timing.kt). */
         const val CELEBRATE_SECONDS = 1.1f
+
+        /** Wie am Telefon (SKY_TRANSITION_SECONDS in ui/.../world/Timing.kt). */
+        const val SKY_TRANSITION_SECONDS = 1.6f
 
         /** Wie am Telefon (fx.shakeTime = 0.4f beim Tod). */
         const val SHAKE_SECONDS = 0.4f

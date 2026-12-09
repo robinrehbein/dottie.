@@ -100,6 +100,13 @@ object DayCycle {
     /** 0 = Tag, 1 = tiefe Nacht. */
     fun night(stage: Int): Float = NIGHT[stage.coerceIn(0, 6)]
 
+    /** Stufenlose Nachtstärke für weiche Übergänge (`phase` in 0..6). */
+    fun night(phase: Float): Float = samplePhase(
+        phase,
+        at = { NIGHT[it] },
+        mix = { a, b, t -> a + (b - a) * t }
+    )
+
     /** Himmelsstufen, in denen die Sonne tief am Horizont steht. */
     fun isDusk(stage: Int): Boolean = stage == 3 || stage == 4
 
@@ -109,8 +116,23 @@ object DayCycle {
     /** Deckkraft des Nachtschleiers über dem Vordergrund. */
     fun veil(stage: Int): Float = night(stage) * VEIL_MAX
 
+    /** Stufenlose Deckkraft des Nachtschleiers (`phase` in 0..6). */
+    fun veil(phase: Float): Float = night(phase) * VEIL_MAX
+
     /** Farbe des Nachtschleiers: der Himmel, zur Kontur hin abgedunkelt. */
     fun veilColor(id: SceneId, stage: Int): Long = veils[id.ordinal][stage.coerceIn(0, 6)]
+
+    /** Stufenlose Farbe des Nachtschleiers (`phase` in 0..6), in Oklab gemischt. */
+    fun veilColor(id: SceneId, phase: Float): Long {
+        val row = veils[id.ordinal]
+        return samplePhase(phase, at = { row[it] }, mix = BevelPaint::mix)
+    }
+
+    /** Himmelsfarbe bei stufenloser Phase (`phase` in 0..6), in Oklab gemischt. */
+    fun sky(id: SceneId, phase: Float): Long {
+        val sky = ScenePaint.of(id).sky
+        return samplePhase(phase, at = { sky[it] }, mix = BevelPaint::mix)
+    }
 
     /**
      * Die Farben der fernen Ebene ([Scene.backdrop]) in dieser Stufe, mit
@@ -119,8 +141,27 @@ object DayCycle {
      */
     fun backdrop(id: SceneId, stage: Int): List<Long> = backdrops[id.ordinal][stage.coerceIn(0, 6)]
 
+    /** Stufenlose Farben der fernen Ebene (`phase` in 0..6). */
+    fun backdrop(id: SceneId, phase: Float): List<Long> {
+        val b = ScenePaint.of(id).backdrop ?: return emptyList()
+        if (b.kind == BackdropKind.STERNENHIMMEL) return b.colors
+        val row = backdrops[id.ordinal]
+        return samplePhase(
+            phase,
+            at = { row[it] },
+            mix = { a, c, t -> List(a.size) { i -> BevelPaint.mix(a[i], c[i], t) } }
+        )
+    }
+
     /** Die Wolkenfarbe in dieser Stufe, oder null, wo es keine Wolken gibt. */
     fun cloud(id: SceneId, stage: Int): Long? = clouds[id.ordinal][stage.coerceIn(0, 6)]
+
+    /** Stufenlose Wolkenfarbe (`phase` in 0..6), oder null im Vakuum. */
+    fun cloud(id: SceneId, phase: Float): Long? {
+        val row = clouds[id.ordinal]
+        if (row[0] == null) return null
+        return samplePhase(phase, at = { row[it]!! }, mix = BevelPaint::mix)
+    }
 
     /**
      * Die Lichtkante der Wolken in dieser Stufe: am Tag Weiß, abends und
@@ -128,6 +169,27 @@ object DayCycle {
      * Nachtwolke leuchtete wie ein Rahmen.
      */
     fun cloudLight(id: SceneId, stage: Int): Long = cloudLights[id.ordinal][stage.coerceIn(0, 6)]
+
+    /** Stufenlose Lichtkante der Wolken (`phase` in 0..6). */
+    fun cloudLight(id: SceneId, phase: Float): Long {
+        val row = cloudLights[id.ordinal]
+        return samplePhase(phase, at = { row[it] }, mix = BevelPaint::mix)
+    }
+
+    private const val ENDPOINT_EPS = 0.0005f
+
+    private inline fun <T> samplePhase(
+        phase: Float,
+        at: (Int) -> T,
+        mix: (T, T, Float) -> T
+    ): T {
+        val p = if (phase.isNaN()) 0f else phase.coerceIn(0f, 6f)
+        val lo = p.toInt().coerceAtMost(5)
+        val t = p - lo
+        if (t <= ENDPOINT_EPS) return at(lo)
+        if (t >= 1f - ENDPOINT_EPS) return at(lo + 1)
+        return mix(at(lo), at(lo + 1), t)
+    }
 
     // ===== Sonne, Mond und Sterne (in jeder Welt dieselben) =====
 

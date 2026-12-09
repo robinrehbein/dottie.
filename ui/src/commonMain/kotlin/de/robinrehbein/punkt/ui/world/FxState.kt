@@ -41,6 +41,16 @@ class FxState {
 
     /** Sekunden seit dem Tod (Mario-Huepfer), negativ = kein Tod aktiv. */
     var deathTime = -1f
+
+    /**
+     * Weich animierte Himmelsphase (0..6); negativ = noch nicht
+     * initialisiert (springt beim Zeichnen direkt auf die Zielstufe,
+     * wichtig für Standbilder und Tests ohne Game-Loop).
+     */
+    var skyPhase = -1f
+    var skyStart = 0f
+    var skyTarget = 0f
+    var skyElapsed = SKY_TRANSITION_SECONDS
     // == AP-23 nebel ==
 
     /**
@@ -77,6 +87,10 @@ class FxState {
         tapEchoes.clear()
         // == /AP-22 ==
         deathTime = -1f
+        skyPhase = -1f
+        skyStart = 0f
+        skyTarget = 0f
+        skyElapsed = SKY_TRANSITION_SECONDS
         // == AP-23 nebel ==
         fogInTime = -1f
         fogOutTime = -1f
