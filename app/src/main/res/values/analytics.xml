@@ -27,8 +27,8 @@
      (docs/index.html) und die Angaben zur Datensicherheit in der Play
      Console nachziehen. -->
 <resources>
-    <string name="google_app_id" translatable="false"></string>
-    <string name="google_api_key" translatable="false"></string>
-    <string name="project_id" translatable="false"></string>
-    <string name="gcm_defaultSenderId" translatable="false"></string>
+    <string name="google_app_id" translatable="false">1:1008486915599:android:b1a1e64c30fe5b6ec14d7a</string>
+    <string name="google_api_key" translatable="false">AIzaSyBBpHLfyqjZB5Q89II6A8hzZtYnCPUPu20</string>
+    <string name="project_id" translatable="false">dottie-30c78</string>
+    <string name="gcm_defaultSenderId" translatable="false">1008486915599</string>
 </resources>
