@@ -100,10 +100,10 @@ fun DrawScope.drawTimingWorld(
         // welche sieben Töne das sind, sagt die Kulisse. Alles andere in
         // der Welt folgt dem Himmel über DayCycle: Dunst, Wolkentönung,
         // Sonne und Mond, Sterne, Lichter und der Schleier der Nacht.
-        val stage = SkinPaint.skyStage(game.score)
-        val night = DayCycle.night(stage)
+        val phase = if (fx.skyPhase >= 0f) fx.skyPhase else SkinPaint.skyStage(game.score).toFloat()
+        val night = DayCycle.night(phase)
         val time = game.elapsed
-        val sky = Color(kulisse.sky[stage])
+        val sky = Color(DayCycle.sky(scene, phase))
         drawRect(color = sky, topLeft = Offset(-40f, -40f), size = Size(w + 80f, h + 80f))
 
         val ring = ringGeometry(size)
@@ -112,18 +112,18 @@ fun DrawScope.drawTimingWorld(
         // Im WELTRAUM stehen eigene Sterne und keine Sonne.
         if (kulisse.backdrop?.kind != BackdropKind.STERNENHIMMEL) {
             drawNightStars(night, time, cell)
-            drawSkyBody(stage, sky, time, cell)
+            drawSkyBody(phase, sky, time, cell)
         }
         // Hinter allem: die ferne Ebene der Welt, im Dunst der Stufe.
-        drawBackdrop(kulisse.backdrop, DayCycle.backdrop(scene, stage), time, cell, night)
+        drawBackdrop(kulisse.backdrop, DayCycle.backdrop(scene, phase), time, cell, night)
         drawLife(kulisse.life, LifeLayer.HORIZONT, frame)
 
         // Wolken, im Vakuum keine — dann bleibt der Himmel leer, statt
         // graue Attrappen zu zeigen.
-        DayCycle.cloud(scene, stage)?.let { cloud ->
+        DayCycle.cloud(scene, phase)?.let { cloud ->
             drawClouds(
                 Color(cloud), time, cell, top = maxOf(frame.skyTop - h * 0.02f, 0f), bottom = frame.skyBottom,
-                light = Color(DayCycle.cloudLight(scene, stage))
+                light = Color(DayCycle.cloudLight(scene, phase))
             )
         }
         drawLife(kulisse.life, LifeLayer.HIMMEL, frame)
@@ -132,9 +132,9 @@ fun DrawScope.drawTimingWorld(
         // Nachts liegt ein Schleier darüber — als Farbfilter auf einer
         // Ebene, damit nur Gezeichnetes dunkler wird und nicht der Himmel
         // zwischen den Bäumen. Am Tag (Schleier 0) gibt es keine Ebene.
-        val veil = DayCycle.veil(stage)
+        val veil = DayCycle.veil(phase)
         if (veil > 0f) {
-            val tint = Color(DayCycle.veilColor(scene, stage))
+            val tint = Color(DayCycle.veilColor(scene, phase))
             val mod = Color(
                 red = 1f - veil * (1f - tint.red),
                 green = 1f - veil * (1f - tint.green),

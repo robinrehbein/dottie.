@@ -6,6 +6,9 @@ package de.robinrehbein.punkt.ui.world
 /** Dauer der Freischalt-Zelebration (goldener Ring + Schimmer). */
 const val CELEBRATE_SECONDS = 1.1f
 
+/** Dauer eines stufenlosen Himmelsübergangs von einer Stufe zur nächsten. */
+const val SKY_TRANSITION_SECONDS = 1.6f
+
 /**
  * Mario-Tod: Nach dem Todes-Freeze hüpft der Vogel mit dieser
  * Anfangsgeschwindigkeit nach oben und fällt dann mit der Gravitation

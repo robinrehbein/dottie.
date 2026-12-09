@@ -1082,4 +1082,31 @@ class ScenePaintTest {
             scene.life.forEach { l -> l.colors.forEach { assertEquals("$id: ${l.kind} deckend", 0xFFL, it ushr 24) } }
         }
     }
+
+    @Test
+    fun `stufenloser DayCycle stimmt an ganzen Stufen bitgenau und klemmt an den Raendern`() {
+        SceneId.entries.forEach { id ->
+            val scene = ScenePaint.of(id)
+            for (stage in 0..6) {
+                val p = stage.toFloat()
+                assertEquals("$id sky $stage", scene.sky[stage], DayCycle.sky(id, p))
+                assertEquals("$id night $stage", DayCycle.night(stage), DayCycle.night(p), 0f)
+                assertEquals("$id veil $stage", DayCycle.veil(stage), DayCycle.veil(p), 0f)
+                assertEquals("$id veilColor $stage", DayCycle.veilColor(id, stage), DayCycle.veilColor(id, p))
+                assertEquals("$id backdrop $stage", DayCycle.backdrop(id, stage), DayCycle.backdrop(id, p))
+                assertEquals("$id cloud $stage", DayCycle.cloud(id, stage), DayCycle.cloud(id, p))
+                assertEquals("$id cloudLight $stage", DayCycle.cloudLight(id, stage), DayCycle.cloudLight(id, p))
+            }
+            // Klemmen unter 0 und über 6
+            assertEquals(scene.sky[0], DayCycle.sky(id, -1.5f))
+            assertEquals(scene.sky[6], DayCycle.sky(id, 9.2f))
+            // Zwischenwert liegt zwischen den Stufen
+            val midSky = DayCycle.sky(id, 2.5f)
+            assertTrue("$id midSky deckend", midSky ushr 24 == 0xFFL)
+            assertTrue("$id midSky != 2", midSky != scene.sky[2])
+            assertTrue("$id midSky != 3", midSky != scene.sky[3])
+        }
+        assertEquals(0.5f, DayCycle.night(4.5f), 1e-5f)
+        assertEquals(0.5f * DayCycle.VEIL_MAX, DayCycle.veil(4.5f), 1e-5f)
+    }
 }

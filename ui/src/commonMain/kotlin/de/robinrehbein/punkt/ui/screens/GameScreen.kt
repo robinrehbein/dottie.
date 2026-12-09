@@ -133,6 +133,7 @@ import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
 import de.robinrehbein.punkt.ui.world.NOT_YET_SECONDS
 import de.robinrehbein.punkt.ui.world.addTapEcho
+import de.robinrehbein.punkt.ui.world.advanceSkyPhase
 import de.robinrehbein.punkt.ui.world.advanceStartCoach
 import de.robinrehbein.punkt.ui.world.drawNotYet
 import de.robinrehbein.punkt.ui.world.drawTapEchoes
@@ -672,6 +673,7 @@ private fun GameScreenContent(
                             newMedalThisRun = false
                             twistToExplain = null
                             fx.deathTime = -1f
+                            fx.skyPhase = -1f
                             // == AP-22 start ==
                             // Beim READY-Treffer spielt der Treffer-Ton,
                             // nicht zusätzlich der Start (Plan 8.5 AP-22).
@@ -867,6 +869,8 @@ private fun GameScreenContent(
                         else -> Unit
                     }
                 }
+
+                advanceSkyPhase(fx, game, dt)
 
                 // Rekord live feiern: In dem Moment, in dem der Lauf den
                 // alten Bestwert überholt — nicht erst beim Tod.

@@ -47,6 +47,10 @@ class FxStateTest {
         fx.trainingWheels = true
         // == /AP-22 ==
         fx.deathTime = 0.2f
+        fx.skyPhase = 3.4f
+        fx.skyStart = 3f
+        fx.skyTarget = 4f
+        fx.skyElapsed = 0.7f
         // == AP-23 nebel ==
         fx.fogInTime = 0.1f
         fx.fogOutTime = 0.2f
@@ -71,6 +75,9 @@ class FxStateTest {
         assertTrue(fx.trainingWheels)
         // == /AP-22 ==
         assertEquals(-1f, fx.deathTime, 0f)
+        assertTrue("Himmelsphase wieder uninitialisiert", fx.skyPhase < 0f)
+        assertEquals(0f, fx.skyStart, 0f)
+        assertEquals(0f, fx.skyTarget, 0f)
         // == AP-23 nebel ==
         assertTrue("Eintritts-Wölkchen bleibt", fx.fogInTime < 0f)
         assertTrue("Austritts-Wölkchen bleibt", fx.fogOutTime < 0f)
@@ -106,6 +113,7 @@ class FxStateTest {
         assertEquals(0f, fx.shakeTime, 0f)
         assertEquals(0f, fx.celebrateTime, 0f)
         assertEquals(-1f, fx.deathTime, 0f)
+        assertTrue(fx.skyPhase < 0f)
     }
 
     // == AP-23 nebel ==
