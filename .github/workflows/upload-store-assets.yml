@@ -1,0 +1,141 @@
+# Lädt alle Store-Einträge (5 Sprachen) sowie Feature Graphics, Phone-
+# und Wear-OS-Screenshots über die offizielle Google Play Developer API
+# hoch. Das bestehende App-Icon bleibt unverändert.
+name: Upload Store Assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      send_for_review:
+        description: Änderungs-Edit direkt zur Überprüfung einreichen
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bei Google Cloud anmelden
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/632961826833/locations/global/workloadIdentityPools/dottie-github-publishing/providers/github-dottie
+          service_account: dottie-play-publisher@dottie-play-publishing.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Store-Listings und Bilder hochladen
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          SEND_FOR_REVIEW: ${{ inputs.send_for_review || 'false' }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          PKG = "de.robinrehbein.pointless"
+          BASE = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PKG}"
+          UPLOAD = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}"
+          TOKEN = os.environ["ACCESS_TOKEN"]
+          SEND_FOR_REVIEW = os.environ.get("SEND_FOR_REVIEW", "false").lower() == "true"
+
+          LOCALES = [
+              ("de-DE", "de", Path("store/feature-graphic.png")),
+              ("en-US", "en", Path("store/feature-graphic-en.png")),
+              ("es-ES", "es", Path("store/feature-graphic-es.png")),
+              ("pt-BR", "pt", Path("store/feature-graphic-pt.png")),
+              ("fr-FR", "fr", Path("store/feature-graphic-fr.png")),
+          ]
+
+
+          def api_call(method: str, url: str, body=None, content_type: str = "application/json", allow_404: bool = False):
+              headers = {"Authorization": f"Bearer {TOKEN}"}
+              data = None
+              if isinstance(body, (bytes, bytearray)):
+                  data = bytes(body)
+                  headers["Content-Type"] = content_type
+              elif body is not None:
+                  data = json.dumps(body).encode("utf-8")
+                  headers["Content-Type"] = content_type
+              elif method == "POST":
+                  data = b""
+                  headers["Content-Length"] = "0"
+
+              req = urllib.request.Request(url, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as resp:
+                      raw = resp.read().decode("utf-8", errors="replace")
+                      return json.loads(raw) if raw else {}
+              except urllib.error.HTTPError as err:
+                  err_body = err.read().decode("utf-8", errors="replace")
+                  if allow_404 and err.code == 404:
+                      return None
+                  print(f"HTTP {err.code} on {method} {url}:\n{err_body}", file=sys.stderr)
+                  raise
+
+
+          def upload_image(edit_id: str, lang: str, image_type: str, path: Path):
+              png_bytes = path.read_bytes()
+              url = f"{UPLOAD}/edits/{edit_id}/listings/{lang}/{image_type}?uploadType=media"
+              api_call("POST", url, body=png_bytes, content_type="image/png")
+
+
+          edit = api_call("POST", f"{BASE}/edits", body={})
+          edit_id = edit["id"]
+          print(f"Created Play edit: {edit_id}")
+
+          counts = {"featureGraphic": 0, "phoneScreenshots": 0, "wearScreenshots": 0}
+
+          for lang, short, feature_path in LOCALES:
+              listing_dir = Path("store/listings") / lang
+              listing_payload = {
+                  "language": lang,
+                  "title": (listing_dir / "title.txt").read_text(encoding="utf-8").strip(),
+                  "shortDescription": (listing_dir / "short_description.txt").read_text(encoding="utf-8").strip(),
+                  "fullDescription": (listing_dir / "full_description.txt").read_text(encoding="utf-8").strip(),
+              }
+              api_call("PUT", f"{BASE}/edits/{edit_id}/listings/{lang}", body=listing_payload)
+              print(f"[{lang}] Listing synced")
+
+              api_call("DELETE", f"{BASE}/edits/{edit_id}/listings/{lang}/featureGraphic", allow_404=True)
+              upload_image(edit_id, lang, "featureGraphic", feature_path)
+              counts["featureGraphic"] += 1
+              print(f"[{lang}] Uploaded featureGraphic: {feature_path}")
+
+              api_call("DELETE", f"{BASE}/edits/{edit_id}/listings/{lang}/phoneScreenshots", allow_404=True)
+              phone_files = sorted((Path("store/screenshots") / short).glob("*.png"))
+              for p in phone_files:
+                  upload_image(edit_id, lang, "phoneScreenshots", p)
+                  counts["phoneScreenshots"] += 1
+              print(f"[{lang}] Uploaded {len(phone_files)} phoneScreenshots")
+
+              api_call("DELETE", f"{BASE}/edits/{edit_id}/listings/{lang}/wearScreenshots", allow_404=True)
+              wear_files = sorted((Path("store/screenshots/wear") / short).glob("*.png"))
+              for p in wear_files:
+                  upload_image(edit_id, lang, "wearScreenshots", p)
+                  counts["wearScreenshots"] += 1
+              print(f"[{lang}] Uploaded {len(wear_files)} wearScreenshots")
+
+          commit_flag = "false" if SEND_FOR_REVIEW else "true"
+          try:
+              res = api_call("POST", f"{BASE}/edits/{edit_id}:commit?changesNotSentForReview={commit_flag}")
+          except urllib.error.HTTPError as err:
+              if not SEND_FOR_REVIEW and err.code == 400:
+                  print("Retrying commit without changesNotSentForReview=true...", file=sys.stderr)
+                  res = api_call("POST", f"{BASE}/edits/{edit_id}:commit")
+              else:
+                  raise
+
+          total = sum(counts.values())
+          print(f"Committed edit {res.get('id', edit_id)} successfully! Counts: {counts} (total={total})")
+          PY
