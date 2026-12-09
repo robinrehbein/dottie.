@@ -5,11 +5,6 @@ name: Upload Store Assets
 
 on:
   workflow_dispatch:
-    inputs:
-      send_for_review:
-        description: Änderungs-Edit direkt zur Überprüfung einreichen
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -33,7 +28,6 @@ jobs:
       - name: Store-Listings und Bilder hochladen
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-          SEND_FOR_REVIEW: ${{ inputs.send_for_review || 'false' }}
         run: |
           python3 - <<'PY'
           import json
@@ -47,7 +41,6 @@ jobs:
           BASE = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PKG}"
           UPLOAD = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PKG}"
           TOKEN = os.environ["ACCESS_TOKEN"]
-          SEND_FOR_REVIEW = os.environ.get("SEND_FOR_REVIEW", "false").lower() == "true"
 
           LOCALES = [
               ("de-DE", "de", Path("store/feature-graphic.png")),
@@ -126,15 +119,7 @@ jobs:
                   counts["wearScreenshots"] += 1
               print(f"[{lang}] Uploaded {len(wear_files)} wearScreenshots")
 
-          commit_flag = "false" if SEND_FOR_REVIEW else "true"
-          try:
-              res = api_call("POST", f"{BASE}/edits/{edit_id}:commit?changesNotSentForReview={commit_flag}")
-          except urllib.error.HTTPError as err:
-              if not SEND_FOR_REVIEW and err.code == 400:
-                  print("Retrying commit without changesNotSentForReview=true...", file=sys.stderr)
-                  res = api_call("POST", f"{BASE}/edits/{edit_id}:commit")
-              else:
-                  raise
+          res = api_call("POST", f"{BASE}/edits/{edit_id}:commit")
 
           total = sum(counts.values())
           print(f"Committed edit {res.get('id', edit_id)} successfully! Counts: {counts} (total={total})")
