@@ -183,7 +183,7 @@ object DayCycle {
         at: (Int) -> T,
         mix: (T, T, Float) -> T
     ): T {
-        val p = phase.coerceIn(0f, 6f)
+        val p = if (phase.isNaN()) 0f else phase.coerceIn(0f, 6f)
         val lo = p.toInt().coerceAtMost(5)
         val t = p - lo
         if (t <= ENDPOINT_EPS) return at(lo)

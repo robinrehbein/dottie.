@@ -73,7 +73,8 @@ internal class WearFx {
             skyElapsed = 0f
         }
         if (skyPhase != skyTarget) {
-            skyElapsed = (skyElapsed + dt.coerceAtLeast(0f)).coerceAtMost(SKY_TRANSITION_SECONDS)
+            val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
+            skyElapsed = (skyElapsed + safeDt).coerceAtMost(SKY_TRANSITION_SECONDS)
             val p = (skyElapsed / SKY_TRANSITION_SECONDS).coerceIn(0f, 1f)
             val ease = if (p < 0.5f) 4f * p * p * p else 1f - (-2f * p + 2f).let { it * it * it } / 2f
             skyPhase = if (p >= 1f) skyTarget else skyStart + (skyTarget - skyStart) * ease

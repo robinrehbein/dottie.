@@ -1109,4 +1109,44 @@ class ScenePaintTest {
         assertEquals(0.5f, DayCycle.night(4.5f), 1e-5f)
         assertEquals(0.5f * DayCycle.VEIL_MAX, DayCycle.veil(4.5f), 1e-5f)
     }
+
+    @Test
+    fun `DayCycle mischt Zwischenphasen fuer Ebene, Wolken und Schleier und faengt NaN ab`() {
+        val midPhases = listOf(2.5f, 4.5f)
+        SceneId.entries.forEach { id ->
+            val scene = ScenePaint.of(id)
+            midPhases.forEach { p ->
+                val backdrop = DayCycle.backdrop(id, p)
+                val baseBackdrop = scene.backdrop?.colors.orEmpty()
+                assertEquals("$id backdrop size @ $p", baseBackdrop.size, backdrop.size)
+                if (scene.backdrop?.kind == BackdropKind.STERNENHIMMEL) {
+                    assertEquals("$id WELTRAUM Sterne unveraendert", baseBackdrop, backdrop)
+                }
+                backdrop.forEach { c -> assertEquals("$id backdrop deckend @ $p", 0xFFL, c ushr 24) }
+
+                val veil = DayCycle.veilColor(id, p)
+                assertEquals("$id veilColor deckend @ $p", 0xFFL, veil ushr 24)
+
+                val cloud = DayCycle.cloud(id, p)
+                if (scene.cloud == null) {
+                    assertNull("$id cloud null @ $p", cloud)
+                } else {
+                    assertNotNull("$id cloud != null @ $p", cloud)
+                    assertEquals("$id cloud deckend @ $p", 0xFFL, cloud!! ushr 24)
+                }
+
+                val cloudLight = DayCycle.cloudLight(id, p)
+                assertEquals("$id cloudLight deckend @ $p", 0xFFL, cloudLight ushr 24)
+            }
+
+            // NaN fällt sauber auf Stufe 0 zurück statt Schwarz oder NaN zu liefern.
+            assertEquals(scene.sky[0], DayCycle.sky(id, Float.NaN))
+            assertEquals(DayCycle.veilColor(id, 0), DayCycle.veilColor(id, Float.NaN))
+            assertEquals(DayCycle.backdrop(id, 0), DayCycle.backdrop(id, Float.NaN))
+            assertEquals(DayCycle.cloud(id, 0), DayCycle.cloud(id, Float.NaN))
+            assertEquals(DayCycle.cloudLight(id, 0), DayCycle.cloudLight(id, Float.NaN))
+        }
+        assertEquals(0f, DayCycle.night(Float.NaN), 0f)
+        assertEquals(0f, DayCycle.veil(Float.NaN), 0f)
+    }
 }

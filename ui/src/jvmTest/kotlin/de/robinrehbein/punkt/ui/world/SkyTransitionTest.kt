@@ -68,4 +68,18 @@ class SkyTransitionTest {
         advanceSkyPhase(fx, targetStage = 5, dt = SKY_TRANSITION_SECONDS / 2f)
         assertEquals(5f, fx.skyPhase, 1e-5f)
     }
+
+    @Test
+    fun `ungueltige dt-Werte vergiften skyPhase nicht`() {
+        val fx = FxState()
+        advanceSkyPhase(fx, targetStage = 0, dt = 0.016f)
+
+        advanceSkyPhase(fx, targetStage = 1, dt = Float.NaN)
+        advanceSkyPhase(fx, targetStage = 1, dt = Float.POSITIVE_INFINITY)
+        advanceSkyPhase(fx, targetStage = 1, dt = -1f)
+        assertEquals(0f, fx.skyPhase, 1e-5f)
+
+        advanceSkyPhase(fx, targetStage = 1, dt = SKY_TRANSITION_SECONDS)
+        assertEquals(1f, fx.skyPhase, 1e-5f)
+    }
 }

@@ -51,7 +51,8 @@ internal fun advanceSkyPhase(fx: FxState, targetStage: Int, dt: Float) {
         fx.skyElapsed = 0f
     }
     if (fx.skyPhase != fx.skyTarget) {
-        fx.skyElapsed = (fx.skyElapsed + dt.coerceAtLeast(0f)).coerceAtMost(SKY_TRANSITION_SECONDS)
+        val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
+        fx.skyElapsed = (fx.skyElapsed + safeDt).coerceAtMost(SKY_TRANSITION_SECONDS)
         val p = (fx.skyElapsed / SKY_TRANSITION_SECONDS).coerceIn(0f, 1f)
         fx.skyPhase = if (p >= 1f) fx.skyTarget else lerp(fx.skyStart, fx.skyTarget, easeInOutCubic(p))
     }
@@ -93,7 +94,7 @@ internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
  *   über die Dämmerung (Phase 2.0..2.8).
  * - Abendsonne taucht links hinter dem Horizont auf (Phase 2.2..3.0) und
  *   versinkt bis Phase 5.0 hinter der fernen Ebene.
- * - Vollmond steigt in der Nacht (Phase 4.25..5.45) oben links herauf.
+ * - Vollmond steigt in der Nacht (Phase 4.25..5.0) oben links herauf.
  *
  * Muss VOR der fernen Ebene gezeichnet werden, damit die Abendsonne
  * hinter Hügeln, Tafelbergen und Häusern versinkt.
@@ -174,7 +175,7 @@ internal fun DrawScope.drawSkyBody(phase: Float, sky: Color, time: Float, cell: 
         }
 
         if (phase > 4.25f) {
-            val mt = smoothstep(4.25f, 5.45f, phase)
+            val mt = smoothstep(4.25f, 5.0f, phase)
             if (mt > 0.005f) {
                 val cx = snap(w * 0.15f, cell)
                 val cy = lerp(h * 0.145f, h * 0.075f, mt).roundToInt().toFloat()
