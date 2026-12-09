@@ -1,6 +1,6 @@
-# Lädt alle Store-Einträge (5 Sprachen) sowie Feature Graphics, Phone-
-# und Wear-OS-Screenshots über die offizielle Google Play Developer API
-# hoch. Das bestehende App-Icon bleibt unverändert.
+# Lädt alle Store-Einträge (5 Sprachen) sowie App-Icon, Feature Graphics,
+# Phone- und Wear-OS-Screenshots über die offizielle Google Play Developer API
+# hoch.
 name: Upload Store Assets
 
 on:
@@ -87,7 +87,8 @@ jobs:
           edit_id = edit["id"]
           print(f"Created Play edit: {edit_id}")
 
-          counts = {"featureGraphic": 0, "phoneScreenshots": 0, "wearScreenshots": 0}
+          counts = {"icon": 0, "featureGraphic": 0, "phoneScreenshots": 0, "wearScreenshots": 0}
+          icon_path = Path("play_store_512.png")
 
           for lang, short, feature_path in LOCALES:
               listing_dir = Path("store/listings") / lang
@@ -99,6 +100,11 @@ jobs:
               }
               api_call("PUT", f"{BASE}/edits/{edit_id}/listings/{lang}", body=listing_payload)
               print(f"[{lang}] Listing synced")
+
+              api_call("DELETE", f"{BASE}/edits/{edit_id}/listings/{lang}/icon", allow_404=True)
+              upload_image(edit_id, lang, "icon", icon_path)
+              counts["icon"] += 1
+              print(f"[{lang}] Uploaded icon: {icon_path}")
 
               api_call("DELETE", f"{BASE}/edits/{edit_id}/listings/{lang}/featureGraphic", allow_404=True)
               upload_image(edit_id, lang, "featureGraphic", feature_path)
