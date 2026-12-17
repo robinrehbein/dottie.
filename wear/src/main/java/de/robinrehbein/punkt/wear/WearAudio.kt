@@ -65,12 +65,15 @@ class WearAudio(context: Context) {
             val dir = File(appContext.cacheDir, "sfx-v2").apply { mkdirs() }
             val ids = HashMap<SoundSetId, Map<String, Int>>()
             for (set in SoundSetId.entries) {
-                val effects = ChipSynth.effects(set)
+                val missing = WEAR_EFFECTS.any { name -> !File(dir, "${set.name}-$name.wav").exists() }
+                val effects = if (missing) ChipSynth.effects(set) else null
                 val proSet = HashMap<String, Int>()
                 for (name in WEAR_EFFECTS) {
-                    val samples = effects[name] ?: continue
                     val file = File(dir, "${set.name}-$name.wav")
-                    if (!file.exists()) file.writeBytes(ChipSynth.toWav(samples))
+                    if (!file.exists()) {
+                        val samples = effects?.get(name) ?: continue
+                        file.writeBytes(ChipSynth.toWav(samples))
+                    }
                     if (released) return@thread
                     proSet[name] = soundPool.load(file.path, 1)
                 }
