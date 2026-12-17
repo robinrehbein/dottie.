@@ -2,6 +2,8 @@ package de.robinrehbein.punkt
 
 import de.robinrehbein.punkt.ui.world.FxState
 import androidx.compose.ui.geometry.Offset
+import de.robinrehbein.punkt.ui.world.HitKind
+import de.robinrehbein.punkt.ui.world.addHitBurst
 import de.robinrehbein.punkt.ui.world.addTapEcho
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +46,7 @@ class FxStateTest {
         fx.handPressed = true
         fx.handEchoTime = 0.2f
         fx.addTapEcho(Offset(10f, 10f))
+        fx.addHitBurst(1.2f, HitKind.PERFECT, streak = 3)
         fx.trainingWheels = true
         // == /AP-22 ==
         fx.deathTime = 0.2f
@@ -71,6 +74,7 @@ class FxStateTest {
         assertFalse(fx.handPressed)
         assertTrue(fx.handEchoTime < 0f)
         assertTrue(fx.tapEchoes.isEmpty())
+        assertTrue(fx.hitBursts.isEmpty())
         // Die Stützräder sind eine Einstellung, kein Effekt: Sie bleiben.
         assertTrue(fx.trainingWheels)
         // == /AP-22 ==
@@ -98,6 +102,7 @@ class FxStateTest {
         assertFalse(fx.handPressed)
         assertTrue(fx.handEchoTime < 0f)
         assertTrue(fx.tapEchoes.isEmpty())
+        assertTrue(fx.hitBursts.isEmpty())
         assertFalse(fx.trainingWheels)
     }
     // == /AP-22 ==

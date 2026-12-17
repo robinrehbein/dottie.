@@ -166,6 +166,7 @@ fun DrawScope.drawTimingWorld(
         if (game.isDotVisible) {
             drawTimingDot(game, fx, cx, cy, radius, skin, hour, month)
         }
+        drawHitBursts(fx, cx, cy, radius, cell)
         // == AP-23 nebel ==
         // Die Nebelbank liegt über dem Vogel: Er gleitet an ihrer Kontur
         // hinein und heraus. Grenzen allein aus der Engine.
@@ -1313,7 +1314,7 @@ internal fun DrawScope.drawTimingDot(
     val px = cx + cos(game.angle) * radius + wobble
     // == /AP-31 ==
     var py = cy + sin(game.angle) * radius
-    val r = h * DOT_RADIUS_SHARE
+    val r = h * DOT_RADIUS_SHARE * dotHitScale(game)
 
     // In die Bomben getippt: Der Vogel steht den Todes-Freeze über im
     // Rahmen wie bei jedem Tod und platzt dann in Stücke (drawBirdBurst)

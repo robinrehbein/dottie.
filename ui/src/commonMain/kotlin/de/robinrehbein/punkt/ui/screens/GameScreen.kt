@@ -131,8 +131,11 @@ import de.robinrehbein.punkt.ui.world.FxState
 import de.robinrehbein.punkt.ui.world.OutlineColor
 import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
+import de.robinrehbein.punkt.ui.world.HitKind
 import de.robinrehbein.punkt.ui.world.NOT_YET_SECONDS
+import de.robinrehbein.punkt.ui.world.addHitBurst
 import de.robinrehbein.punkt.ui.world.addTapEcho
+import de.robinrehbein.punkt.ui.world.advanceHitBursts
 import de.robinrehbein.punkt.ui.world.advanceSkyPhase
 import de.robinrehbein.punkt.ui.world.advanceStartCoach
 import de.robinrehbein.punkt.ui.world.drawNotYet
@@ -645,6 +648,7 @@ private fun GameScreenContent(
         if (trainingWheels) nextGoal = null
         // == /AP-22 ==
         fx.celebrateTime = (fx.celebrateTime - dt).coerceAtLeast(0f)
+        advanceHitBursts(fx, dt)
         // == AP-23 nebel ==
         de.robinrehbein.punkt.ui.world.trackFog(fx, game, dt)
         showBlind = de.robinrehbein.punkt.ui.world.isBlindPopShown(game)
@@ -683,6 +687,7 @@ private fun GameScreenContent(
                     twistToExplain = null
                     fx.deathTime = -1f
                     fx.skyPhase = -1f
+                    fx.hitBursts.clear()
                     // == AP-22 start ==
                     // Beim READY-Treffer spielt der Treffer-Ton,
                     // nicht zusätzlich der Start (Plan 8.5 AP-22).
@@ -704,11 +709,20 @@ private fun GameScreenContent(
                 is GameEventHit -> {
                     feedback.score()
                     sounds.hit(game.score)
+                    fx.addHitBurst(
+                        angle = game.angle,
+                        kind = if (game.lastHitBlind) HitKind.BLIND else HitKind.NORMAL
+                    )
                     if (game.lastHitBlind) runState.blindHits++
                 }
                 is GameEventPerfectHit -> {
                     feedback.perfect()
                     sounds.perfect(game.perfectStreak)
+                    fx.addHitBurst(
+                        angle = game.angle,
+                        kind = HitKind.PERFECT,
+                        streak = game.perfectStreak
+                    )
                     perfectPoints = game.lastHitPoints
                     runState.maxPerfect = max(runState.maxPerfect, game.perfectStreak)
                     runState.perfectHits++
