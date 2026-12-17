@@ -324,7 +324,9 @@
     <string name="card_record">BEST: %1$d</string>
     <string name="card_challenge">CAN YOU BEAT IT?</string>
     <string name="share_text">%1$d points in DOTTIE. — can you beat that?</string>
+    <string name="share_text_one">1 point in DOTTIE. — can you beat that?</string>
     <string name="share_text_daily">Daily Challenge in DOTTIE.: %1$d points — can you beat that?</string>
+    <string name="share_text_daily_one">Daily Challenge in DOTTIE.: 1 point — can you beat that?</string>
     <string name="share_chooser">Share score</string>
 
     <!-- ab v2.36: Tagesaufgaben, Serien-Joker, Knapp-daneben, Erinnerungs-
@@ -381,6 +383,7 @@
     <string name="ctl_analytics">SHARE STATS</string>
 
     <string name="share_daily_streak">Streak: %1$d days</string>
+    <string name="share_daily_streak_one">Streak: 1 day</string>
     <string name="share_near_miss">Missed by 0.%1$ss</string>
     <string name="share_play_cta">Play DOTTIE.: %1$s</string>
     <string name="scene_pass_offer">TRY WORLD TODAY (AD)</string>

@@ -324,7 +324,9 @@
     <string name="card_record">REKORD: %1$d</string>
     <string name="card_challenge">SCHAFFST DU MEHR?</string>
     <string name="share_text">%1$d Punkte in DOTTIE. — schaffst du mehr?</string>
+    <string name="share_text_one">1 Punkt in DOTTIE. — schaffst du mehr?</string>
     <string name="share_text_daily">Daily Challenge in DOTTIE.: %1$d Punkte — schaffst du mehr?</string>
+    <string name="share_text_daily_one">Daily Challenge in DOTTIE.: 1 Punkt — schaffst du mehr?</string>
     <string name="share_chooser">Score teilen</string>
 
     <!-- ab v2.36: Tagesaufgaben, Serien-Joker, Knapp-daneben, Erinnerungs-
@@ -381,6 +383,7 @@
     <string name="ctl_analytics">STATISTIK TEILEN</string>
 
     <string name="share_daily_streak">Serie: %1$d Tage</string>
+    <string name="share_daily_streak_one">Serie: 1 Tag</string>
     <string name="share_near_miss">Um 0,%1$s s verfehlt</string>
     <string name="share_play_cta">Spiel DOTTIE.: %1$s</string>
     <string name="scene_pass_offer">WELT HEUTE PER SPOT TESTEN</string>

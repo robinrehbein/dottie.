@@ -104,10 +104,13 @@ import de.robinrehbein.punkt.ui.resources.perfect_plus
 import de.robinrehbein.punkt.ui.resources.ready_hint
 import de.robinrehbein.punkt.ui.resources.remove_ads_nudge
 import de.robinrehbein.punkt.ui.resources.share_daily_streak
+import de.robinrehbein.punkt.ui.resources.share_daily_streak_one
 import de.robinrehbein.punkt.ui.resources.share_near_miss
 import de.robinrehbein.punkt.ui.resources.share_play_cta
 import de.robinrehbein.punkt.ui.resources.share_text
 import de.robinrehbein.punkt.ui.resources.share_text_daily
+import de.robinrehbein.punkt.ui.resources.share_text_daily_one
+import de.robinrehbein.punkt.ui.resources.share_text_one
 import de.robinrehbein.punkt.ui.resources.start_not_yet
 import de.robinrehbein.punkt.ui.resources.analytics_ask_fine
 import de.robinrehbein.punkt.ui.resources.analytics_ask_no
@@ -1167,12 +1170,17 @@ private fun GameScreenContent(
                         stringResource(Res.string.card_daily_streak, dailyStreak)
                     else -> stringResource(Res.string.card_record, bestScore)
                 }
-                val shareBaseLine =
-                    if (dailyMode) stringResource(Res.string.share_text_daily, score)
-                    else stringResource(Res.string.share_text, score)
-                val shareStreakLine =
-                    if (dailyMode && dailyStreak > 0) stringResource(Res.string.share_daily_streak, dailyStreak)
-                    else null
+                val shareBaseLine = when {
+                    dailyMode && score == 1 -> stringResource(Res.string.share_text_daily_one)
+                    dailyMode -> stringResource(Res.string.share_text_daily, score)
+                    score == 1 -> stringResource(Res.string.share_text_one)
+                    else -> stringResource(Res.string.share_text, score)
+                }
+                val shareStreakLine = when {
+                    dailyMode && dailyStreak == 1 -> stringResource(Res.string.share_daily_streak_one)
+                    dailyMode && dailyStreak > 1 -> stringResource(Res.string.share_daily_streak, dailyStreak)
+                    else -> null
+                }
                 val shareNearMissLine = marginHundredths(deathCause, deathMissSeconds)?.let { hundredths ->
                     stringResource(Res.string.share_near_miss, hundredths)
                 }

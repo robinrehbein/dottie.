@@ -285,7 +285,9 @@
     <string name="card_record">RÉCORD: %1$d</string>
     <string name="card_challenge">¿PUEDES SUPERARLO?</string>
     <string name="share_text">%1$d puntos en DOTTIE. — ¿puedes superarlo?</string>
+    <string name="share_text_one">1 punto en DOTTIE. — ¿puedes superarlo?</string>
     <string name="share_text_daily">Reto Diario en DOTTIE.: %1$d puntos — ¿puedes superarlo?</string>
+    <string name="share_text_daily_one">Reto Diario en DOTTIE.: 1 punto — ¿puedes superarlo?</string>
     <string name="share_chooser">Compartir puntuación</string>
     <string name="skin_family_aufgaben">MISIONES</string>
     <string name="skin_sternchen">ESTRELLITA</string>
@@ -333,6 +335,7 @@
     <string name="analytics_ask_no">NO</string>
     <string name="ctl_analytics">COMPARTIR DATOS</string>
     <string name="share_daily_streak">Racha: %1$d días</string>
+    <string name="share_daily_streak_one">Racha: 1 día</string>
     <string name="share_near_miss">Fallado por 0,%1$s s</string>
     <string name="share_play_cta">Juega DOTTIE.: %1$s</string>
     <string name="scene_pass_offer">PROBAR MUNDO HOY (ANUNCIO)</string>
