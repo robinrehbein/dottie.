@@ -319,6 +319,7 @@ private fun GameScreenContent(
     var perfectPoints by remember { mutableIntStateOf(2) }
     var hitCalloutProgress by remember { mutableFloatStateOf(0f) }
     var bannerText by remember { mutableStateOf("") }
+    var bannerAlpha by remember { mutableFloatStateOf(1f) }
     var showHelp by remember { mutableStateOf(false) }
     var soundOn by remember { mutableStateOf(!store.soundMuted) }
     var dailyMode by remember { mutableStateOf(false) }
@@ -612,6 +613,7 @@ private fun GameScreenContent(
         bannerText = text
         bannerState.timeLeft = seconds
         bannerState.priority = priority
+        bannerAlpha = 1f
     }
 
     // == AP-14 bedienung ==
@@ -626,6 +628,7 @@ private fun GameScreenContent(
         fx.reset()
         bannerState.timeLeft = 0f
         bannerText = ""
+        bannerAlpha = 1f
         bannerState.lastStage = 0
         bannerState.recordCelebrated = false
     }
@@ -635,7 +638,11 @@ private fun GameScreenContent(
     // bei dt == 0f wird nur der Event-Puffer geleert — so kommen Ton und
     // Haptik noch im selben Touch-Event statt erst im naechsten Frame
     // (16-33 ms spaeter), genau wie auf der Uhr (WearGameController.tap).
-    fun stepFrame(dt: Float) {
+    // Wie TimingGame.update deckeln wir dt auf MAX_DELTA, damit Effekte,
+    // Banner, Himmel und Todes-Animation bei Frame-Spruengen oder nach dem
+    // Hintergrund nie vor der Physik weglaufen.
+    fun stepFrame(rawDt: Float) {
+        val dt = if (rawDt.isFinite()) rawDt.coerceIn(0f, TimingGame.MAX_DELTA) else 0f
         val events = game.update(dt)
         fx.flashAlpha = (fx.flashAlpha - dt * 3.5f).coerceAtLeast(0f)
         // == AP-11 todesursache ==
@@ -666,6 +673,9 @@ private fun GameScreenContent(
         bannerState.timeLeft = (bannerState.timeLeft - dt).coerceAtLeast(0f)
         if (bannerState.timeLeft <= 0f && bannerText.isNotEmpty()) {
             bannerText = ""
+            bannerAlpha = 1f
+        } else if (bannerText.isNotEmpty()) {
+            bannerAlpha = (bannerState.timeLeft / BANNER_FADE_SECONDS).coerceIn(0f, 1f)
         }
 
         var twistUnlockedThisFrame = false
@@ -678,6 +688,7 @@ private fun GameScreenContent(
                     bannerState.recordCelebrated = false
                     bannerState.timeLeft = 0f
                     bannerText = ""
+                    bannerAlpha = 1f
                     runState.maxPerfect = 0
                     runState.perfectHits = 0
                     runState.blindHits = 0
@@ -1128,6 +1139,7 @@ private fun GameScreenContent(
                     score = score,
                     daily = dailyMode,
                     banner = if (phase == GamePhase.RUNNING) bannerText else "",
+                    bannerAlpha = bannerAlpha,
                     // Die letzten Treffer vor dem Rekord bekommen einen
                     // Zähler. Erst ab Rekord 10: Darunter ist jeder zweite
                     // Lauf ein Rekord, und die Zeile wäre Dauerrauschen.

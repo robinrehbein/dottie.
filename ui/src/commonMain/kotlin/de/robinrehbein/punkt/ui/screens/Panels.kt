@@ -64,6 +64,9 @@ val ScoreShadowStyle: TextStyle
 
 // ===== Overlays =====
 
+/** Dauer des weichen Ausblendens der Lauf-Banner am Ende, wie auf der Uhr. */
+internal const val BANNER_FADE_SECONDS = 0.35f
+
 @Composable
 fun ScoreHud(
     score: Int,
@@ -76,7 +79,9 @@ fun ScoreHud(
      */
     recordHint: String = "",
     /** War der letzte Treffer PERFEKT? Gibt dem Score-Pop etwas mehr Schwung. */
-    perfect: Boolean = false
+    perfect: Boolean = false,
+    /** Deckkraft des laufenden Banners (blendet am Ende ueber BANNER_FADE_SECONDS aus). */
+    bannerAlpha: Float = 1f
 ) {
     val scoreScale = remember { Animatable(1f) }
     LaunchedEffect(score) {
@@ -88,6 +93,18 @@ fun ScoreHud(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
             )
+        }
+    }
+    val bannerScale = remember { Animatable(1f) }
+    LaunchedEffect(banner) {
+        if (banner.isNotEmpty()) {
+            bannerScale.snapTo(1.16f)
+            bannerScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+            )
+        } else {
+            bannerScale.snapTo(1f)
         }
     }
     Box(
@@ -130,7 +147,13 @@ fun ScoreHud(
                     fontSize = 30.sp,
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .graphicsLayer {
+                            scaleX = bannerScale.value
+                            scaleY = bannerScale.value
+                            alpha = bannerAlpha.coerceIn(0f, 1f)
+                        }
                 )
             }
         }

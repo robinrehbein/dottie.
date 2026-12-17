@@ -1,5 +1,8 @@
 package de.robinrehbein.punkt.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,11 +12,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -114,6 +120,14 @@ fun DeathCauseLabel(
     margin: String? = null
 ) {
     val text = deathCauseText(cause) ?: return
+    val pop = remember { Animatable(1.16f) }
+    LaunchedEffect(cause) {
+        pop.snapTo(1.16f)
+        pop.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)
+        )
+    }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val area = with(density) {
@@ -128,6 +142,10 @@ fun DeathCauseLabel(
                     y = with(density) { area.top.toDp() }
                 )
                 .width(with(density) { area.width.toDp() })
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                }
         ) {
             Text(
                 text = stringResource(text),
