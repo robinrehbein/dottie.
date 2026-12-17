@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -210,8 +209,8 @@ fun GameOverOverlay(
                                         medalName(next)
                                     ),
                                     fontFamily = Bytesized,
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF8A7F5A)
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF6E6342)
                                 )
                             }
                         }

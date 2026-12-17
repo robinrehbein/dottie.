@@ -83,6 +83,7 @@ import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.platform.GameFeedback
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import de.robinrehbein.punkt.ui.platform.PlatformBackHandler
+import de.robinrehbein.punkt.ui.platform.PlatformSystemBarsEffect
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.ShareRequest
 import de.robinrehbein.punkt.ui.platform.AnalyticsEvent
@@ -1431,6 +1432,17 @@ private fun GameScreenContent(
             phase = phase,
             showPrompt = prompt != null && phase == GamePhase.READY
         )
+        // Statusleisten-Symbole hell auf dunklen Overlays, WELTRAUM oder Nachthimmel.
+        val lightStatusIcons = showHelp ||
+            showSettings ||
+            showStats ||
+            showSkins ||
+            showDailyIntro ||
+            (prompt != null && phase == GamePhase.READY) ||
+            scene == SceneId.WELTRAUM ||
+            SkinPaint.skyStage(score) >= 4
+        PlatformSystemBarsEffect(lightIcons = lightStatusIcons)
+
         PlatformBackHandler(enabled = zurueck != BackAction.NOT_HANDLED) {
             when (zurueck) {
                 BackAction.CLOSE_HELP -> showHelp = false
