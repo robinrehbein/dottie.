@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import de.robinrehbein.punkt.game.BevelPaint
@@ -159,6 +160,7 @@ internal fun DrawScope.drawWearWorld(
             drawWearDot(game, cx, cy, radius, d, skin, hour, month, dotWobble)
         }
         if (fx != null) {
+            drawWearHitBursts(fx, cx, cy, radius, cell)
             if (fx.celebrateTime > 0f) drawWearBurst(fx.celebrateTime, cx, cy, radius, cell)
             drawWearTrapBoom(game, fx.deathTime, cx, cy, radius, cell)
         }
@@ -248,6 +250,80 @@ private fun DrawScope.drawWearTrapBoom(
 
 /** Funkenfarben der Bomben wie am Telefon (DotShade, Rauchgrau). */
 private val WearBoomOrange = Color(0xFFF5A623)
+private val WearHitGreen = Color(0xFFD8FFB0)
+private val WearHitGold = Color(0xFFFFF6B0)
+private val WearHitBlind = Color(0xFFE8F2FF)
+
+/** Kurzer Groessen-Impuls des Vogels nach einem Treffer wie am Telefon (HitFx.kt). */
+internal fun wearDotHitScale(game: TimingGame): Float {
+    if (game.phase != GamePhase.RUNNING || game.hits <= 0) return 1f
+    val t = game.timeSinceHit
+    if (!t.isFinite() || t < 0f || t >= WearFx.DOT_HIT_PULSE_SECONDS) return 1f
+    val q = (t / WearFx.DOT_HIT_PULSE_SECONDS).coerceIn(0f, 1f)
+    val decay = (1f - q) * (1f - q)
+    val peak = if (game.lastHitPerfect) 0.18f else 0.10f
+    return 1f + peak * decay
+}
+
+/** Kurze Pixel-Funken an der Trefferstelle auf der Uhr (wie drawHitBursts am Telefon). */
+private fun DrawScope.drawWearHitBursts(
+    fx: WearFx,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    cell: Float
+) {
+    if (fx.hitBursts.isEmpty()) return
+    val twoPi = 2f * PI.toFloat()
+    val stroke = Stroke(width = max(1f, cell))
+    for (i in fx.hitBursts.indices) {
+        val burst = fx.hitBursts[i]
+        val q = (burst.age / burst.duration()).coerceIn(0f, 1f)
+        if (q >= 1f) continue
+        val ease = 1f - (1f - q) * (1f - q)
+        val hx = cx + cos(burst.angle) * radius
+        val hy = cy + sin(burst.angle) * radius
+        val alpha = (1f - q).coerceIn(0f, 1f)
+        val count = when (burst.kind) {
+            WearHitKind.NORMAL -> 6
+            WearHitKind.PERFECT -> 8 + burst.streak.coerceIn(0, 4)
+            WearHitKind.BLIND -> 8
+        }
+        val ringShare = (q / 0.7f).coerceIn(0f, 1f)
+        if (ringShare < 1f) {
+            val side = (cell * (4f + ringShare * (if (burst.kind == WearHitKind.PERFECT) 7.5f else 5f))).roundToInt().toFloat()
+            val ringColor = when (burst.kind) {
+                WearHitKind.NORMAL -> WearHitGreen
+                WearHitKind.PERFECT -> WearHitGold
+                WearHitKind.BLIND -> WearHitBlind
+            }
+            drawRect(
+                color = ringColor.copy(alpha = (1f - ringShare) * 0.9f),
+                topLeft = Offset((hx - side / 2f).roundToInt().toFloat(), (hy - side / 2f).roundToInt().toFloat()),
+                size = Size(side, side),
+                style = stroke
+            )
+        }
+        val reach = if (burst.kind == WearHitKind.PERFECT) 10f else 7.5f
+        val s = max(1f, (cell * (1.8f - q * 0.9f)).roundToInt().toFloat())
+        for (k in 0 until count) {
+            val a = burst.angle + k.toFloat() / count * twoPi
+            val dist = cell * (2f + ease * reach)
+            val px = (hx + cos(a) * dist - s / 2f).roundToInt().toFloat()
+            val py = (hy + sin(a) * dist - s / 2f).roundToInt().toFloat()
+            val color = when (burst.kind) {
+                WearHitKind.NORMAL -> if (k % 2 == 0) WearHitGreen else WearGrassLight
+                WearHitKind.PERFECT -> when (k % 3) {
+                    0 -> Color.White
+                    1 -> WearDotShine
+                    else -> WearDotBody
+                }
+                WearHitKind.BLIND -> if (k % 2 == 0) Color.White else WearHitBlind
+            }
+            drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+        }
+    }
+}
 private val WearBoomSmoke = Color(0xFF8A8A8A)
 
 /**
@@ -662,7 +738,7 @@ private fun DrawScope.drawWearDot(
     month: Int,
     wobble: Float
 ) {
-    val r = minDimension * WEAR_DOT_RADIUS_SHARE
+    val r = minDimension * WEAR_DOT_RADIUS_SHARE * wearDotHitScale(game)
     val px = cx + cos(game.angle) * radius + wobble * (r * 2f) / WEAR_GRID
     var py = cy + sin(game.angle) * radius
 

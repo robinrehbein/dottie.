@@ -766,10 +766,19 @@ internal class WearGameController(context: Context) {
                 GameEventHit -> {
                     haptics.hit()
                     audio.hit(game.score)
+                    fx.hit(
+                        angle = game.angle,
+                        kind = if (game.lastHitBlind) WearHitKind.BLIND else WearHitKind.NORMAL
+                    )
                 }
                 GameEventPerfectHit -> {
                     haptics.perfectHit()
                     audio.perfect(game.perfectStreak)
+                    fx.hit(
+                        angle = game.angle,
+                        kind = WearHitKind.PERFECT,
+                        streak = game.perfectStreak
+                    )
                     runMaxPerfect = maxOf(runMaxPerfect, game.perfectStreak)
                 }
                 GameEventChainNext -> {

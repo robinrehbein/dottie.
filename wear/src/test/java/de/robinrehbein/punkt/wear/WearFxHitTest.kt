@@ -1,0 +1,48 @@
+package de.robinrehbein.punkt.wear
+
+import de.robinrehbein.punkt.game.TimingGame
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WearFxHitTest {
+
+    @Test
+    fun wearHitBurstsCapAdvanceAndReset() {
+        val fx = WearFx()
+        repeat(WearFx.MAX_HIT_BURSTS + 2) { i ->
+            fx.hit(i.toFloat(), WearHitKind.NORMAL)
+        }
+        assertEquals(WearFx.MAX_HIT_BURSTS, fx.hitBursts.size)
+        assertEquals(2f, fx.hitBursts.first().angle, 0f)
+
+        fx.step(Float.NaN)
+        fx.step(-0.1f)
+        assertEquals(WearFx.MAX_HIT_BURSTS, fx.hitBursts.size)
+
+        fx.step(WearFx.HIT_BURST_SECONDS + 0.01f)
+        assertTrue(fx.hitBursts.isEmpty())
+
+        fx.hit(1f, WearHitKind.PERFECT, streak = 10)
+        assertEquals(5, fx.hitBursts.single().streak)
+        fx.reset()
+        assertTrue(fx.hitBursts.isEmpty())
+    }
+
+    @Test
+    fun wearDotHitScalePulsesAndDecays() {
+        val game = TimingGame(Random(42))
+        assertEquals(1f, wearDotHitScale(game), 0f)
+
+        var steps = 0
+        while (!game.isInZone && steps++ < 500) game.update(0.016f)
+        assertTrue(game.isInZone)
+        game.tap()
+        game.update(0f)
+
+        assertTrue(wearDotHitScale(game) > 1.09f)
+        repeat(8) { game.update(0.02f) }
+        assertEquals(1f, wearDotHitScale(game), 0f)
+    }
+}

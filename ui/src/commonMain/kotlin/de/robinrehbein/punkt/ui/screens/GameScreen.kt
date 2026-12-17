@@ -3,7 +3,8 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -959,10 +960,16 @@ private fun GameScreenContent(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                detectTapGestures(onPress = { position ->
+                // Bewusst awaitFirstDown statt detectTapGestures(onPress):
+                // onPress startet eine Coroutine, die oft erst im naechsten
+                // UI-Tick laeuft — wie auf der Uhr (WearGameScreen) werten
+                // wir synchron im Touch-Event selbst. Knoepfe und Overlays
+                // verbrauchen ihr Aufsetzen im Main-Pass zuerst.
+                awaitEachGesture {
+                    val down = awaitFirstDown()
                     // == AP-22 start ==
                     // Jeder freie Tap hinterlässt ein Echo, in allen Phasen.
-                    fx.addTapEcho(position)
+                    fx.addTapEcho(down.position)
                     // == /AP-22 ==
                     // Seed und Tag für den aktuellen Modus setzen, bevor ein
                     // Tap einen Lauf startet: in READY nur, wenn er im Grün
@@ -975,7 +982,8 @@ private fun GameScreenContent(
                     }
                     game.tap()
                     stepFrame(0f)
-                })
+                    down.consume()
+                }
             }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {

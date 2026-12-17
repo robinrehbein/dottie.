@@ -11,6 +11,22 @@ import de.robinrehbein.punkt.game.TimingGame
  * Die Werte stammen vom Telefon (GameScreen, Timing.kt), damit sich ein
  * Tod auf beiden Geräten gleich anfühlt.
  */
+internal enum class WearHitKind { NORMAL, PERFECT, BLIND }
+
+internal class WearHitBurst(
+    val angle: Float,
+    val kind: WearHitKind,
+    val streak: Int = 0
+) {
+    var age: Float = 0f
+
+    fun duration(): Float = when (kind) {
+        WearHitKind.NORMAL -> WearFx.HIT_BURST_SECONDS
+        WearHitKind.PERFECT -> WearFx.PERFECT_BURST_SECONDS
+        WearHitKind.BLIND -> WearFx.BLIND_BURST_SECONDS
+    }
+}
+
 internal class WearFx {
 
     /** Deckkraft des weißen Blitzes, 1 im Todesmoment, fällt mit 3,5/s. */
@@ -29,6 +45,9 @@ internal class WearFx {
     var deathTime = -1f
         private set
 
+    /** Laufende Treffer-Impulse auf der Bahn, aeltestes zuerst. */
+    val hitBursts = ArrayList<WearHitBurst>()
+
     /** Weich animierte Himmelsphase (0..6); negativ = beim Zeichnen direkt auf Zielstufe. */
     var skyPhase = -1f
         private set
@@ -42,6 +61,20 @@ internal class WearFx {
         shakeTime = (shakeTime - dt).coerceAtLeast(0f)
         celebrateTime = (celebrateTime - dt).coerceAtLeast(0f)
         if (deathTime >= 0f) deathTime += dt
+        if (dt.isFinite() && dt > 0f) {
+            val iterator = hitBursts.iterator()
+            while (iterator.hasNext()) {
+                val burst = iterator.next()
+                burst.age += dt
+                if (burst.age >= burst.duration()) iterator.remove()
+            }
+        }
+    }
+
+    /** Treffer-Impuls an [angle] auf der Bahn (normal, PERFEKT oder BLIND). */
+    fun hit(angle: Float, kind: WearHitKind, streak: Int = 0) {
+        if (hitBursts.size >= MAX_HIT_BURSTS) hitBursts.removeAt(0)
+        hitBursts.add(WearHitBurst(angle = angle, kind = kind, streak = streak.coerceIn(0, 5)))
     }
 
     /** Tod: Blitz, Wackeln, Feier aus, Todesuhr läuft. */
@@ -87,6 +120,7 @@ internal class WearFx {
         shakeTime = 0f
         celebrateTime = 0f
         deathTime = -1f
+        hitBursts.clear()
         skyPhase = -1f
         skyStart = 0f
         skyTarget = 0f
@@ -120,5 +154,12 @@ internal class WearFx {
          * Telefon): das Ende des Freeze, zugleich mit dem Platzen des Vogels.
          */
         const val BOOM_DELAY = TimingGame.DEATH_FREEZE_SECONDS
+
+        /** Dauer der Treffer-Impulse wie am Telefon (HitFx.kt). */
+        const val HIT_BURST_SECONDS = 0.28f
+        const val PERFECT_BURST_SECONDS = 0.42f
+        const val BLIND_BURST_SECONDS = 0.34f
+        const val MAX_HIT_BURSTS = 4
+        const val DOT_HIT_PULSE_SECONDS = 0.14f
     }
 }
