@@ -106,8 +106,10 @@ internal fun DrawScope.drawSkyBody(phase: Float, sky: Color, time: Float, cell: 
     clipRect(left = -40f, top = -40f, right = w + 40f, bottom = groundY + cell * 2f) {
         if (phase < 2.85f) {
             val t = (phase / 2.8f).coerceIn(0f, 1f)
-            val cx = lerp(w * 0.85f, w * 0.91f, t).roundToInt().toFloat()
-            val cy = lerp(h * 0.075f, h * 0.19f, t).roundToInt().toFloat()
+            // Unterhalb des Einstellungs-Knopfs rechts oben und ueber der
+            // rechten Flanke des Rings — auch auf 720x1280 komplett frei.
+            val cx = lerp(w * 0.87f, w * 0.91f, t).roundToInt().toFloat()
+            val cy = lerp(h * 0.155f, h * 0.22f, t).roundToInt().toFloat()
             val alpha = if (phase <= 2f) 1f else 1f - smoothstep(2f, 2.8f, phase)
             if (alpha > 0.005f) {
                 val rayScale = if (phase <= 2f) lerp(1f, 0.7f, phase / 2f) else lerp(0.7f, 0.1f, (phase - 2f) / 0.8f)
