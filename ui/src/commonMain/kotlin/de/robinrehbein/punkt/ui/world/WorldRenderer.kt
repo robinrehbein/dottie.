@@ -164,6 +164,7 @@ fun DrawScope.drawTimingWorld(
         drawStartCoach(game, fx, cx, cy, radius, cell)
         // == /AP-22 ==
         if (game.isDotVisible) {
+            drawStreakShimmer(game, cx, cy, radius, cell)
             drawTimingDot(game, fx, cx, cy, radius, skin, hour, month)
         }
         drawHitBursts(fx, cx, cy, radius, cell)

@@ -86,6 +86,41 @@ fun dotHitScale(game: TimingGame): Float {
 }
 
 /**
+ * Goldener Serien-Schimmer hinter dem Vogel ab 2x PERFEKT in Folge:
+ * 2 bis 4 kleine Pixel-Funken laufen entlang der Bahn knapp hinter dem
+ * Vogel her — nie vor ihm, damit die Zielzone frei bleibt. Rein aus
+ * Winkel, Richtung und Uhr gerechnet, ohne Zufall und ohne Allokation.
+ */
+internal fun DrawScope.drawStreakShimmer(
+    game: TimingGame,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    cell: Float
+) {
+    if (game.phase != GamePhase.RUNNING || game.perfectStreak < 2) return
+    val count = game.perfectStreak.coerceIn(2, 4)
+    val t = game.elapsed
+    val s = max(1f, cell.roundToInt().toFloat())
+    for (k in 0 until count) {
+        val lag = (k + 1) * 0.085f + 0.03f * sin(t * 9f + k * 2.1f)
+        val a = game.angle - game.direction * lag
+        val radial = sin(t * 11f + k * 1.7f) * cell * (1.2f + k * 0.35f)
+        val px = (cx + cos(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
+        val py = (cy + sin(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
+        val twinkle = 0.55f + 0.45f * sin(t * 14f + k * 2.4f)
+        val alpha = (twinkle * (1f - k * 0.16f)).coerceIn(0.25f, 1f)
+        val color = when (k % 3) {
+            0 -> Color.White
+            1 -> DotShine
+            else -> DotBody
+        }
+        drawRect(color = OutlineColor.copy(alpha = alpha * 0.65f), topLeft = Offset(px - s * 0.5f, py - s * 0.5f), size = Size(s * 2f, s * 2f))
+        drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+    }
+}
+
+/**
  * Zeichnet alle aktiven Treffer-Impulse an ihrer Trefferstelle auf dem
  * Ring: ein wachsender Pixel-Rahmen plus ausstrahlende Pixel-Funken.
  */

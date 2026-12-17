@@ -157,6 +157,7 @@ internal fun DrawScope.drawWearWorld(
         // (Mario-Hüpfer in der DYING-Phase) — die Bahn bleibt leer, bis der
         // nächste Lauf startet. Am Phone regelt das fx.deathTime genauso.
         if (game.phase != GamePhase.OVER && game.isDotVisible) {
+            drawWearStreakShimmer(game, cx, cy, radius, cell)
             drawWearDot(game, cx, cy, radius, d, skin, hour, month, dotWobble)
         }
         if (fx != null) {
@@ -263,6 +264,35 @@ internal fun wearDotHitScale(game: TimingGame): Float {
     val decay = (1f - q) * (1f - q)
     val peak = if (game.lastHitPerfect) 0.18f else 0.10f
     return 1f + peak * decay
+}
+
+/** Goldener Serien-Schimmer hinter dem Vogel ab 2x PERFEKT in Folge (wie am Telefon). */
+private fun DrawScope.drawWearStreakShimmer(
+    game: TimingGame,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    cell: Float
+) {
+    if (game.phase != GamePhase.RUNNING || game.perfectStreak < 2) return
+    val count = game.perfectStreak.coerceIn(2, 4)
+    val t = game.elapsed
+    val s = max(1f, cell.roundToInt().toFloat())
+    for (k in 0 until count) {
+        val lag = (k + 1) * 0.085f + 0.03f * sin(t * 9f + k * 2.1f)
+        val a = game.angle - game.direction * lag
+        val radial = sin(t * 11f + k * 1.7f) * cell * (1.1f + k * 0.3f)
+        val px = (cx + cos(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
+        val py = (cy + sin(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
+        val twinkle = 0.55f + 0.45f * sin(t * 14f + k * 2.4f)
+        val alpha = (twinkle * (1f - k * 0.16f)).coerceIn(0.25f, 1f)
+        val color = when (k % 3) {
+            0 -> Color.White
+            1 -> WearDotShine
+            else -> WearDotBody
+        }
+        drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+    }
 }
 
 /** Kurze Pixel-Funken an der Trefferstelle auf der Uhr (wie drawHitBursts am Telefon). */

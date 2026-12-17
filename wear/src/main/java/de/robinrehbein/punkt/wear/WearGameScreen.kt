@@ -1,5 +1,8 @@
 package de.robinrehbein.punkt.wear
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -706,13 +709,29 @@ private fun WearRunningOverlay(
     perfectPoints: Int,
     deathCause: DeathCause
 ) {
+    val scoreScale = remember { Animatable(1f) }
+    LaunchedEffect(score) {
+        if (score <= 0) {
+            scoreScale.snapTo(1f)
+        } else {
+            scoreScale.snapTo(if (perfectPoints > 0) 1.20f else 1.12f)
+            scoreScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+            )
+        }
+    }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = score.toString(),
                 color = Color.White,
                 fontSize = 44.sp,
-                fontFamily = WearBytesized
+                fontFamily = WearBytesized,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scoreScale.value
+                    scaleY = scoreScale.value
+                }
             )
             // Dezenter Modus-Hinweis direkt unterm Score (wie ScoreHud am
             // Phone) — oben gehört der Platz dem Rekord-Banner, und am
