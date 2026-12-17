@@ -987,7 +987,7 @@ private fun GameScreenContent(
                     // liegt (sonst kommt NOCH NICHT, und der Lauf beginnt
                     // erst später), aus OVER immer (Sofort-Neustart).
                     if ((game.phase == GamePhase.READY && game.isInZone) ||
-                        game.phase == GamePhase.OVER
+                        (game.phase == GamePhase.OVER && game.elapsed >= TimingGame.RESTART_LOCK_SECONDS)
                     ) {
                         prepareRun()
                     }

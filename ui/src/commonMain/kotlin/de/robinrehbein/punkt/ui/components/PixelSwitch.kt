@@ -1,8 +1,5 @@
 package de.robinrehbein.punkt.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +20,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -107,13 +102,8 @@ fun PixelSwitchRow(
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(2.dp))
-        val progress by animateFloatAsState(
-            targetValue = if (checked) 1f else 0f,
-            animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-            label = "pixelSwitch"
-        )
         Canvas(modifier = Modifier.size(SWITCH_W, SWITCH_H)) {
-            drawPixelSwitch(progress)
+            drawPixelSwitch(checked)
         }
     }
 }
@@ -135,21 +125,18 @@ private val SwitchStrike = Color(0xFFE53935)
  * 52 × 26 mit 3er-Rand; der Knebel 16 × 16 steht 2 vom Rand, aus links
  * dunkel, an rechts weiß mit dunklem Rand.
  */
-private fun DrawScope.drawPixelSwitch(progress: Float) {
-    val p = progress.coerceIn(0f, 1f)
+private fun DrawScope.drawPixelSwitch(checked: Boolean) {
     val u = size.height / 26f
     val border = 3f * u
     drawRect(color = TextDark)
     drawRect(
-        color = lerp(SwitchOff, SwitchOn, p),
+        color = if (checked) SwitchOn else SwitchOff,
         topLeft = Offset(border, border),
         size = Size(size.width - 2f * border, size.height - 2f * border)
     )
     val knob = 16f * u
     val top = border + 2f * u
-    val offLeft = border + 2f * u
-    val onLeft = size.width - border - 2f * u - knob
-    val left = offLeft + (onLeft - offLeft) * p
+    val left = if (checked) size.width - border - 2f * u - knob else border + 2f * u
     drawRect(color = TextDark, topLeft = Offset(left, top), size = Size(knob, knob))
     // Der Knebel bekommt die Bevel-Kante, die Bahn bleibt flach — sie ist
     // eine Rinne, kein Knopf. An: Kante auf der weißen Fläche im Rand,
@@ -157,7 +144,7 @@ private fun DrawScope.drawPixelSwitch(progress: Float) {
     // ganz dunkel, die Kante liegt auf ihm selbst, und nur das Licht oben
     // links hebt ihn von der Bahn ab.
     val edge = 1.5f * u
-    if (p >= 0.5f) {
+    if (checked) {
         drawRect(
             color = Color.White,
             topLeft = Offset(left + border, top + border),
