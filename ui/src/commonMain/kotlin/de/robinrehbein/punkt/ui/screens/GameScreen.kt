@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -314,6 +316,7 @@ private fun GameScreenContent(
     var blindHits by remember { mutableIntStateOf(-1) }
     // == /AP-23 ==
     var perfectPoints by remember { mutableIntStateOf(2) }
+    var hitCalloutProgress by remember { mutableFloatStateOf(0f) }
     var bannerText by remember { mutableStateOf("") }
     var showHelp by remember { mutableStateOf(false) }
     var soundOn by remember { mutableStateOf(!store.soundMuted) }
@@ -930,8 +933,13 @@ private fun GameScreenContent(
 
         phase = game.phase
         score = game.score
-        showPerfect = game.lastHitPerfect && game.timeSinceHit < 0.6f &&
+        showPerfect = game.lastHitPerfect && game.timeSinceHit < HIT_CALLOUT_SECONDS &&
             game.phase == GamePhase.RUNNING
+        hitCalloutProgress = if (showPerfect || showBlind) {
+            (game.timeSinceHit / HIT_CALLOUT_SECONDS).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
         frameTick++
     }
 
@@ -984,7 +992,7 @@ private fun GameScreenContent(
         // == AP-23 nebel ==
         // BLIND! +1 am Ring, an der Trefferstelle (Plan 8.6 #1).
         if (showBlind) {
-            BlindPop(bonus = blindPoints, angle = blindAngle)
+            BlindPop(bonus = blindPoints, angle = blindAngle, progress = hitCalloutProgress)
         }
         // == /AP-23 ==
 
@@ -992,6 +1000,7 @@ private fun GameScreenContent(
         // 72% der Höhe, der Perfekt-Text sitzt knapp darunter — auf jedem
         // Display, statt auf festen dp-Werten.
         if (showPerfect) {
+            val motion = calloutMotion(hitCalloutProgress)
             Text(
                 text = stringResource(Res.string.perfect_plus, perfectPoints),
                 style = ScoreShadowStyle,
@@ -1000,6 +1009,12 @@ private fun GameScreenContent(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = maxHeight * 0.74f)
+                    .graphicsLayer {
+                        scaleX = motion.scale
+                        scaleY = motion.scale
+                        alpha = motion.alpha
+                        translationY = -18.dp.toPx() * motion.liftFraction
+                    }
             )
         }
         // == AP-11 todesursache ==
@@ -1110,7 +1125,8 @@ private fun GameScreenContent(
                     // Lauf ein Rekord, und die Zeile wäre Dauerrauschen.
                     recordHint = recordGap(bestScore, score)?.let {
                         if (phase == GamePhase.RUNNING) stringResource(Res.string.hud_record_in, it) else ""
-                    } ?: ""
+                    } ?: "",
+                    perfect = game.lastHitPerfect
                 )
             GamePhase.OVER -> {
                 // Die Texte der geteilten Karte werden hier gelesen und

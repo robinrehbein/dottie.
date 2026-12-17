@@ -8,8 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.ui.resources.Res
@@ -19,6 +21,35 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Kurze Pop- und Schwebe-Kurve fuer Treffer-Rufe (`PERFEKT! +n`, `BLIND! +1`).
+ *
+ * Bei `progress <= 0f` ruht der Ruf in voller Groesse und Deckkraft — so
+ * bleiben Standbilder und bestehende Tests unveraendert. Ueber `0..1`
+ * ploppt er knapp ein, steigt leicht auf und blendet im letzten Drittel aus.
+ */
+data class CalloutMotion(
+    val scale: Float,
+    val alpha: Float,
+    val liftFraction: Float
+)
+
+fun calloutMotion(progress: Float): CalloutMotion {
+    if (!progress.isFinite() || progress <= 0f) return CalloutMotion(1f, 1f, 0f)
+    val p = progress.coerceIn(0f, 1f)
+    val scale = when {
+        p < 0.16f -> 0.86f + (p / 0.16f) * 0.28f
+        p < 0.32f -> 1.14f - ((p - 0.16f) / 0.16f) * 0.14f
+        else -> 1f
+    }
+    val alpha = if (p <= 0.68f) 1f else (1f - (p - 0.68f) / 0.32f).coerceIn(0f, 1f)
+    val lift = 1f - (1f - p) * (1f - p)
+    return CalloutMotion(scale = scale, alpha = alpha, liftFraction = lift)
+}
+
+/** Sichtbarkeitsdauer der Treffer-Rufe in Sekunden. */
+internal const val HIT_CALLOUT_SECONDS = 0.6f
 
 /**
  * BLIND! +1 nach einem Treffer, solange der Punkt noch im Nebel steckte
@@ -38,7 +69,13 @@ import org.jetbrains.compose.resources.stringResource
  * @param angle der Winkel des Vogels beim Treffer, wie `TimingGame.angle`
  */
 @Composable
-fun BlindPop(bonus: Int, angle: Float, modifier: Modifier = Modifier) {
+fun BlindPop(
+    bonus: Int,
+    angle: Float,
+    modifier: Modifier = Modifier,
+    progress: Float = 0f
+) {
+    val motion = calloutMotion(progress)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val anchor = with(LocalDensity.current) {
             blindPopAnchor(Size(maxWidth.toPx(), maxHeight.toPx()), angle)
@@ -49,15 +86,22 @@ fun BlindPop(bonus: Int, angle: Float, modifier: Modifier = Modifier) {
             fontSize = 28.sp,
             color = BlindPopColor,
             // Mittig auf den Ankerpunkt setzen, ohne die Breite zu kennen.
-            modifier = Modifier.layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    placeable.place(
-                        (anchor.x - placeable.width / 2f).roundToInt(),
-                        (anchor.y - placeable.height / 2f).roundToInt()
-                    )
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeable.place(
+                            (anchor.x - placeable.width / 2f).roundToInt(),
+                            (anchor.y - placeable.height / 2f).roundToInt()
+                        )
+                    }
                 }
-            }
+                .graphicsLayer {
+                    scaleX = motion.scale
+                    scaleY = motion.scale
+                    alpha = motion.alpha
+                    translationY = -16.dp.toPx() * motion.liftFraction
+                }
         )
     }
 }

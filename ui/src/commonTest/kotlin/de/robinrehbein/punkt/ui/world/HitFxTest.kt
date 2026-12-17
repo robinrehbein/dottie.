@@ -64,13 +64,13 @@ class HitFxTest {
         val peak = dotHitScale(game)
         assertTrue(peak > 1.09f, "Expected hit pulse > 1.09, got $peak")
 
-        // Mid-decay is strictly between 1f and peak.
-        game.update(DOT_HIT_PULSE_SECONDS * 0.5f)
+        // Mid-decay is strictly between 1f and peak (step in <= MAX_DELTA frames).
+        repeat(3) { game.update(0.02f) }
         val mid = dotHitScale(game)
         assertTrue(mid > 1f && mid < peak, "Expected mid decay between 1 and $peak, got $mid")
 
         // Past pulse duration: settles back to 1f.
-        game.update(DOT_HIT_PULSE_SECONDS)
+        repeat(6) { game.update(0.02f) }
         assertEquals(1f, dotHitScale(game))
     }
 }
