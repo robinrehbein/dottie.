@@ -23,9 +23,23 @@ class IosFeedback : GameFeedback {
     private val notice = UINotificationFeedbackGenerator()
     private val selection = UISelectionFeedbackGenerator()
 
-    override fun score() = light.impactOccurred()
+    init {
+        // Taptic Engine vorwaermen, damit der erste Treffer ohne
+        // Aufwach-Verzoegerung ankommt.
+        light.prepare()
+        medium.prepare()
+        heavy.prepare()
+    }
 
-    override fun perfect() = medium.impactOccurred()
+    override fun score() {
+        light.impactOccurred()
+        light.prepare()
+    }
+
+    override fun perfect() {
+        medium.impactOccurred()
+        medium.prepare()
+    }
 
     override fun unlock() =
         notice.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)

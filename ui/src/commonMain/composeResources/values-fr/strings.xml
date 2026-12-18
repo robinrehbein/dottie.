@@ -285,7 +285,9 @@
     <string name="card_record">RECORD : %1$d</string>
     <string name="card_challenge">PEUX-TU FAIRE MIEUX ?</string>
     <string name="share_text">%1$d points sur DOTTIE. — peux-tu battre ça ?</string>
+    <string name="share_text_one">1 point sur DOTTIE. — peux-tu battre ça ?</string>
     <string name="share_text_daily">Défi du jour sur DOTTIE. : %1$d points — peux-tu battre ça ?</string>
+    <string name="share_text_daily_one">Défi du jour sur DOTTIE. : 1 point — peux-tu battre ça ?</string>
     <string name="share_chooser">Partager le score</string>
     <string name="skin_family_aufgaben">MISSIONS</string>
     <string name="skin_sternchen">ÉTOILETTE</string>
@@ -333,6 +335,7 @@
     <string name="analytics_ask_no">NON</string>
     <string name="ctl_analytics">PARTAGER STATS</string>
     <string name="share_daily_streak">Série : %1$d jours</string>
+    <string name="share_daily_streak_one">Série : 1 jour</string>
     <string name="share_near_miss">Raté à 0,%1$s s</string>
     <string name="share_play_cta">Joue à DOTTIE. : %1$s</string>
     <string name="scene_pass_offer">ESSAYER CE MONDE (PUB)</string>

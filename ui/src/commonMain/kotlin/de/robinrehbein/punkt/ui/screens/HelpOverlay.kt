@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
@@ -28,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.TrapPaint
 import de.robinrehbein.punkt.ui.components.MineIcon
+import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.help_line1
 import de.robinrehbein.punkt.ui.resources.help_line2
@@ -149,18 +153,22 @@ private fun StopHelpContent() {
     TwistHelpRow(
         Color(0xFFFF8A3C),
         stringResource(Res.string.twist_chain_title),
-        stringResource(Res.string.twist_chain_text)
+        stringResource(Res.string.twist_chain_text),
+        icon = { ChainIcon(Color(0xFFFF8A3C)) }
     )
-    // Die späten Twists (ab v2.36) in den Farben ihrer Bahn-Markierung.
+    // Die späten Twists (ab v2.36) in den Farben ihrer Bahn-Markierung,
+    // mit dem Pfeil aus der Bahn, damit man sie im Lauf sofort wiedererkennt.
     TwistHelpRow(
         Color(TrackMarks.face(TrackMark.ONWARD)),
         stringResource(Res.string.twist_mirror_title),
-        stringResource(Res.string.twist_mirror_text)
+        stringResource(Res.string.twist_mirror_text),
+        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.ONWARD))) }
     )
     TwistHelpRow(
         Color(TrackMarks.face(TrackMark.FAST)),
         stringResource(Res.string.twist_tempo_title),
-        stringResource(Res.string.twist_tempo_text)
+        stringResource(Res.string.twist_tempo_text),
+        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.FAST))) }
     )
 
     Spacer(modifier = Modifier.height(10.dp))
@@ -212,11 +220,7 @@ private fun TwistHelpRow(
         if (icon != null) {
             icon()
         } else {
-            Box(
-                modifier = Modifier
-                    .size(16.dp)
-                    .background(color)
-            )
+            TwistSwatchIcon(color)
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column {
@@ -233,5 +237,49 @@ private fun TwistHelpRow(
                 color = Color.White.copy(alpha = 0.85f)
             )
         }
+    }
+}
+
+/** Pixel-Block im Stil der Bahn als Symbol fuer Twists ohne eigenes Bild. */
+@Composable
+private fun TwistSwatchIcon(color: Color) {
+    Canvas(modifier = Modifier.size(16.dp)) {
+        val u = size.minDimension / 6f
+        drawRect(OutlineColor, Offset.Zero, size)
+        val inner = Size(size.width - u * 2f, size.height - u * 2f)
+        drawRect(color, Offset(u, u), inner)
+        drawFaceBevel(color, Offset(u, u), inner, edge = u)
+    }
+}
+
+/** Zwei versetzte Bloecke fuer KETTE (zwei Zonen nacheinander). */
+@Composable
+internal fun ChainIcon(color: Color) {
+    Canvas(modifier = Modifier.size(16.dp)) {
+        val u = size.minDimension / 8f
+        fun block(x: Float, y: Float) {
+            drawRect(OutlineColor, Offset(x, y), Size(u * 5f, u * 5f))
+            val inner = Size(u * 3f, u * 3f)
+            drawRect(color, Offset(x + u, y + u), inner)
+            drawFaceBevel(color, Offset(x + u, y + u), inner, edge = u)
+        }
+        block(0f, 0f)
+        block(u * 3f, u * 3f)
+    }
+}
+
+/** Bahn-Block mit Pfeil ">" fuer SPIEGEL und TEMPO (wie drawTrackMark). */
+@Composable
+internal fun TrackMarkHelpIcon(face: Color) {
+    Canvas(modifier = Modifier.size(16.dp)) {
+        val u = size.minDimension / 6f
+        drawRect(OutlineColor, Offset.Zero, size)
+        val inner = Size(size.width - u * 2f, size.height - u * 2f)
+        drawRect(face, Offset(u, u), inner)
+        drawFaceBevel(face, Offset(u, u), inner, edge = u)
+        // Pfeil ">" aus drei Pixeln mittig im Block.
+        drawRect(OutlineColor, Offset(u * 2f, u * 1.5f), Size(u, u))
+        drawRect(OutlineColor, Offset(u * 3f, u * 2.5f), Size(u, u))
+        drawRect(OutlineColor, Offset(u * 2f, u * 3.5f), Size(u, u))
     }
 }

@@ -37,6 +37,9 @@ class FxState {
 
     /** Die laufenden Tipp-Echos, ältestes zuerst. */
     val tapEchoes = ArrayList<TapEcho>()
+
+    /** Die laufenden Treffer-Impulse auf der Bahn, ältestes zuerst. */
+    val hitBursts = ArrayList<HitBurst>()
     // == /AP-22 ==
 
     /** Sekunden seit dem Tod (Mario-Huepfer), negativ = kein Tod aktiv. */
@@ -85,6 +88,7 @@ class FxState {
         handPressed = false
         handEchoTime = -1f
         tapEchoes.clear()
+        hitBursts.clear()
         // == /AP-22 ==
         deathTime = -1f
         skyPhase = -1f

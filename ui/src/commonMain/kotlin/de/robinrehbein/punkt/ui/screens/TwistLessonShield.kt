@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.punkt.game.TrackMark
+import de.robinrehbein.punkt.game.TrackMarks
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.components.MineIcon
 import de.robinrehbein.punkt.ui.components.UI_BEVEL_EDGE
@@ -59,9 +61,24 @@ internal fun TwistLessonShield(twist: Twist) {
             }
             .padding(horizontal = 12.dp, vertical = 7.dp)
     ) {
-        if (twist == Twist.FAKE) {
-            MineIcon(size = 16.dp)
-            Spacer(modifier = Modifier.width(8.dp))
+        when (twist) {
+            Twist.FAKE -> {
+                MineIcon(size = 16.dp)
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Twist.CHAIN -> {
+                ChainIcon(Color(0xFFFF8A3C))
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Twist.MIRROR -> {
+                TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.ONWARD)))
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Twist.TEMPO -> {
+                TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.FAST)))
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            else -> Unit
         }
         Text(
             text = twistLesson(twist),

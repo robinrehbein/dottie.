@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.play
 
 import android.app.Activity
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,11 +32,16 @@ class Leaderboards(private val activity: Activity?) {
     /** Einmal beim Start aufrufen; ohne echte IDs ein No-op. */
     fun connect() {
         if (!enabled || activity == null) return
-        PlayGamesSdk.initialize(activity)
-        PlayGames.getGamesSignInClient(activity).isAuthenticated
-            .addOnCompleteListener { task ->
-                available = task.isSuccessful && task.result.isAuthenticated
-            }
+        try {
+            PlayGamesSdk.initialize(activity)
+            PlayGames.getGamesSignInClient(activity).isAuthenticated
+                .addOnCompleteListener { task ->
+                    available = task.isSuccessful && task.result?.isAuthenticated == true
+                }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Play-Games-Start fehlgeschlagen", t)
+            available = false
+        }
     }
 
     /** Bester Lauf (STOPP gesamt). */
@@ -48,20 +54,33 @@ class Leaderboards(private val activity: Activity?) {
         if (!available || activity == null || score <= 0) return
         val id = activity.getString(idRes)
         if (id.isBlank()) return
-        PlayGames.getLeaderboardsClient(activity).submitScore(id, score.toLong())
+        try {
+            PlayGames.getLeaderboardsClient(activity).submitScore(id, score.toLong())
+        } catch (t: Throwable) {
+            Log.w(TAG, "Leaderboard-Submit fehlgeschlagen", t)
+        }
     }
 
     /** Oeffnet die Play-Games-Bestenlisten-UI. */
     fun show() {
         if (!available || activity == null) return
-        PlayGames.getLeaderboardsClient(activity).allLeaderboardsIntent
-            .addOnSuccessListener { intent ->
-                @Suppress("DEPRECATION")
-                activity.startActivityForResult(intent, RC_LEADERBOARD)
-            }
+        try {
+            PlayGames.getLeaderboardsClient(activity).allLeaderboardsIntent
+                .addOnSuccessListener { intent ->
+                    try {
+                        @Suppress("DEPRECATION")
+                        activity.startActivityForResult(intent, RC_LEADERBOARD)
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Leaderboard-Ansicht fehlgeschlagen", t)
+                    }
+                }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Leaderboard-Abfrage fehlgeschlagen", t)
+        }
     }
 
     private companion object {
         const val RC_LEADERBOARD = 9004
+        const val TAG = "Leaderboards"
     }
 }

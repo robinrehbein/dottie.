@@ -87,6 +87,16 @@ class GameStore(private val prefs: KeyValueStore) {
         get() = prefs.int(KEY_SEASON_EARNED, 0)
 
     /**
+     * Zählt jede Änderung an den lokalen Kauf-Spiegeln ([patronOwned],
+     * [adsRemoved]). Wie [syncRevision] ein Signal für die Oberfläche,
+     * damit ein Kauf oder Widerruf aus Play Billing noch in derselben
+     * Sitzung sichtbar wird — auch bei offenem Sammlungs- oder
+     * Game-Over-Overlay.
+     */
+    var entitlementRevision by mutableIntStateOf(0)
+        private set
+
+    /**
      * Gönner-Paket gekauft ("patron_pack"). Wie [adsRemoved] nur der
      * lokale Spiegel des Play-Kaufs, damit die drei Gönner-Skins beim
      * Start ohne Netz sofort dastehen.
@@ -94,7 +104,9 @@ class GameStore(private val prefs: KeyValueStore) {
     var patronOwned: Boolean
         get() = prefs.boolean(KEY_PATRON, false)
         set(value) {
+            if (value == patronOwned) return
             prefs.edit { putBoolean(KEY_PATRON, value) }
+            entitlementRevision++
         }
 
     /** Ton an/aus — überlebt App-Neustarts. */
@@ -156,7 +168,9 @@ class GameStore(private val prefs: KeyValueStore) {
     var adsRemoved: Boolean
         get() = prefs.boolean(KEY_ADS_REMOVED, false)
         set(value) {
+            if (value == adsRemoved) return
             prefs.edit { putBoolean(KEY_ADS_REMOVED, value) }
+            entitlementRevision++
         }
 
     /**

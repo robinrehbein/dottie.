@@ -1,5 +1,8 @@
 package de.robinrehbein.punkt.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +17,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,6 +64,9 @@ val ScoreShadowStyle: TextStyle
 
 // ===== Overlays =====
 
+/** Dauer des weichen Ausblendens der Lauf-Banner am Ende, wie auf der Uhr. */
+internal const val BANNER_FADE_SECONDS = 0.35f
+
 @Composable
 fun ScoreHud(
     score: Int,
@@ -68,8 +77,36 @@ fun ScoreHud(
      * Reichweite ist. Klein und ohne Farbe: Es soll die letzten Treffer
      * vor dem Rekord aufladen, nicht vom Ring ablenken.
      */
-    recordHint: String = ""
+    recordHint: String = "",
+    /** War der letzte Treffer PERFEKT? Gibt dem Score-Pop etwas mehr Schwung. */
+    perfect: Boolean = false,
+    /** Deckkraft des laufenden Banners (blendet am Ende ueber BANNER_FADE_SECONDS aus). */
+    bannerAlpha: Float = 1f
 ) {
+    val scoreScale = remember { Animatable(1f) }
+    LaunchedEffect(score) {
+        if (score <= 0) {
+            scoreScale.snapTo(1f)
+        } else {
+            scoreScale.snapTo(if (perfect) 1.22f else 1.12f)
+            scoreScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+    val bannerScale = remember { Animatable(1f) }
+    LaunchedEffect(banner) {
+        if (banner.isNotEmpty()) {
+            bannerScale.snapTo(1.16f)
+            bannerScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+            )
+        } else {
+            bannerScale.snapTo(1f)
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -86,7 +123,11 @@ fun ScoreHud(
                 style = ScoreShadowStyle,
                 fontSize = 72.sp,
                 color = Color.White,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scoreScale.value
+                    scaleY = scoreScale.value
+                }
             )
             if (recordHint.isNotEmpty()) {
                 Text(
@@ -106,7 +147,13 @@ fun ScoreHud(
                     fontSize = 30.sp,
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .graphicsLayer {
+                            scaleX = bannerScale.value
+                            scaleY = bannerScale.value
+                            alpha = bannerAlpha.coerceIn(0f, 1f)
+                        }
                 )
             }
         }

@@ -728,7 +728,8 @@ internal class WearGameController(context: Context) {
     }
 
     /** Ein Frame der Spiel-Loop; wird aus WearGameScreens LaunchedEffect gerufen. */
-    fun update(dt: Float) {
+    fun update(rawDt: Float) {
+        val dt = if (rawDt.isFinite()) rawDt.coerceIn(0f, TimingGame.MAX_DELTA) else 0f
         notYetTimeLeft = WearNotYet.after(notYetTimeLeft, dt)
         refreshClock()
         recordBannerTimeLeft = (recordBannerTimeLeft - dt).coerceAtLeast(0f)
@@ -766,10 +767,19 @@ internal class WearGameController(context: Context) {
                 GameEventHit -> {
                     haptics.hit()
                     audio.hit(game.score)
+                    fx.hit(
+                        angle = game.angle,
+                        kind = if (game.lastHitBlind) WearHitKind.BLIND else WearHitKind.NORMAL
+                    )
                 }
                 GameEventPerfectHit -> {
                     haptics.perfectHit()
                     audio.perfect(game.perfectStreak)
+                    fx.hit(
+                        angle = game.angle,
+                        kind = WearHitKind.PERFECT,
+                        streak = game.perfectStreak
+                    )
                     runMaxPerfect = maxOf(runMaxPerfect, game.perfectStreak)
                 }
                 GameEventChainNext -> {

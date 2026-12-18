@@ -1,12 +1,16 @@
 package de.robinrehbein.punkt.share
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.FileProvider
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * Die fertige Score-Karte aus der App herausreichen — mehr ist hier
@@ -24,27 +28,52 @@ import java.io.File
  */
 object ScoreCard {
 
+    private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "dottie-share-io").apply { isDaemon = true }
+    }
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     /**
-     * Schreibt die Karte in den Cache und öffnet den Share-Dialog.
+     * Schreibt die Karte im Hintergrund als PNG in den Cache und öffnet
+     * anschließend den Share-Dialog samt Vorschaubild (ab Android 10 via
+     * [ClipData]).
      *
      * Der Dateiname ist bewusst konstant: Es soll immer nur eine geteilte
      * Karte im Cache liegen, nicht eine je Lauf.
      */
     fun share(context: Context, image: ImageBitmap, text: String, chooserTitle: String) {
         val bitmap = image.asAndroidBitmap()
-        val dir = File(context.cacheDir, "share").apply { mkdirs() }
-        val file = File(dir, "punkt-score.png")
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val appContext = context.applicationContext
+        ioExecutor.execute {
+            val uri = try {
+                val dir = File(appContext.cacheDir, "share").apply { mkdirs() }
+                val file = File(dir, "punkt-score.png")
+                file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                FileProvider.getUriForFile(
+                    appContext, "${appContext.packageName}.fileprovider", file
+                )
+            } catch (_: Throwable) {
+                return@execute
+            }
 
-        val uri = FileProvider.getUriForFile(
-            context, "${context.packageName}.fileprovider", file
-        )
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, text)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            mainHandler.post {
+                try {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        // Ab Android 10 zeigt das System-Sharesheet die
+                        // Score-Karte als echtes Vorschaubild, wenn ClipData
+                        // den URI trägt.
+                        clipData = ClipData.newRawUri(null, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(send, chooserTitle))
+                } catch (_: Throwable) {
+                    // Kein geeignetes Ziel oder Activity bereits beendet —
+                    // still ignorieren statt abzustürzen.
+                }
+            }
         }
-        context.startActivity(Intent.createChooser(send, chooserTitle))
     }
 }

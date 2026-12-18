@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import java.io.File
+import kotlin.concurrent.thread
 
 /**
  * Chiptune-Soundeffekte für das Spiel — zur Laufzeit aus Rechteckwellen
@@ -13,11 +14,15 @@ import java.io.File
  * die Latenz für ein Timing-Spiel niedrig genug ist.
  *
  * Seit den Ton-Sets liegen ALLE Sets im Pool, nicht nur das gewählte:
- * Drei Sets sind zusammen keine 200 kB, und ein Wechsel muss sofort
- * hörbar sein — mit Nachladen käme die Hörprobe in der Auswahl erst,
- * wenn der Finger längst weg ist.
+ * Alle Sets sind zusammen klein, und ein Wechsel muss sofort hörbar sein —
+ * mit Nachladen käme die Hörprobe in der Auswahl erst, wenn der Finger
+ * längst weg ist. Synthese, Datei-I/O und das Laden laufen wie auf der Uhr
+ * (WearAudio) auf einem Hintergrund-Thread, damit der erste Frame ohne
+ * Start-Ruckler erscheint.
  */
 class GameAudio(context: Context) : GameSounds {
+
+    private val appContext = context.applicationContext
 
     private val soundPool = SoundPool.Builder()
         .setMaxStreams(4)
@@ -29,10 +34,15 @@ class GameAudio(context: Context) : GameSounds {
         )
         .build()
 
-    /** Ton-Set → Ereignisname → SoundPool-Id. */
-    private val soundIds: Map<SoundSetId, Map<String, Int>>
+    /** Ton-Set → Ereignisname → SoundPool-Id; der Lade-Thread befüllt die Map einmalig. */
+    @Volatile
+    private var soundIds: Map<SoundSetId, Map<String, Int>> = emptyMap()
+
+    @Volatile
+    private var released: Boolean = false
 
     /** Stumm geschaltet? Der Screen hält das mit dem GameStore synchron. */
+    @Volatile
     override var muted: Boolean = false
 
     /**
@@ -40,19 +50,35 @@ class GameAudio(context: Context) : GameSounds {
      * synchron; ein noch nicht verdientes Set kommt hier gar nicht an
      * (die Auswahl lässt es nicht antippen).
      */
+    @Volatile
     override var soundSet: SoundSetId = SoundSetId.KLASSIK
 
     init {
-        // Der Cache-Ordner ist versioniert: Ändert sich die Synthese,
-        // Namen hochzählen — sonst spielen alte Dateien weiter. v2 trennt
-        // die Sets in eigene Dateinamen.
-        val dir = File(context.cacheDir, "sfx-v2").apply { mkdirs() }
-        soundIds = SoundSetId.entries.associateWith { set ->
-            ChipSynth.effects(set).mapValues { (name, samples) ->
-                val file = File(dir, "${set.name}-$name.wav")
-                if (!file.exists()) file.writeBytes(ChipSynth.toWav(samples))
-                soundPool.load(file.path, 1)
+        thread(name = "phone-sfx-init", isDaemon = true) {
+            // Der Cache-Ordner ist versioniert: Ändert sich die Synthese,
+            // Namen hochzählen — sonst spielen alte Dateien weiter. v2 trennt
+            // die Sets in eigene Dateinamen.
+            val dir = File(appContext.cacheDir, "sfx-v2").apply { mkdirs() }
+            val ids = HashMap<SoundSetId, Map<String, Int>>()
+            for (set in SoundSetId.entries) {
+                val proSet = HashMap<String, Int>()
+                val missing = SoundBank.EVENTS.any { event ->
+                    !File(dir, "${set.name}-${event.name.lowercase()}.wav").exists()
+                }
+                val effects = if (missing) ChipSynth.effects(set) else null
+                for (event in SoundBank.EVENTS) {
+                    val name = event.name.lowercase()
+                    val file = File(dir, "${set.name}-$name.wav")
+                    if (!file.exists()) {
+                        val samples = effects?.get(name) ?: continue
+                        file.writeBytes(ChipSynth.toWav(samples))
+                    }
+                    if (released) return@thread
+                    proSet[name] = soundPool.load(file.path, 1)
+                }
+                ids[set] = proSet
             }
+            soundIds = ids
         }
     }
 
@@ -78,10 +104,13 @@ class GameAudio(context: Context) : GameSounds {
      */
     override fun preview(set: SoundSetId) = play("unlock", set = set)
 
-    override fun release() = soundPool.release()
+    override fun release() {
+        released = true
+        soundPool.release()
+    }
 
     private fun play(name: String, rate: Float = 1f, set: SoundSetId = soundSet) {
-        if (muted) return
+        if (muted || released) return
         val id = soundIds[set]?.get(name) ?: return
         soundPool.play(id, 1f, 1f, 1, 0, rate.coerceIn(0.5f, 2f))
     }

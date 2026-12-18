@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,7 @@ import de.robinrehbein.punkt.ui.resources.today_score
 import de.robinrehbein.punkt.ui.text.medalName
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import de.robinrehbein.punkt.ui.world.DotBody
+import de.robinrehbein.punkt.ui.world.OutlineColor
 import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.RecordRed
 import de.robinrehbein.punkt.ui.world.TextDark
@@ -207,8 +209,8 @@ fun GameOverOverlay(
                                         medalName(next)
                                     ),
                                     fontFamily = Bytesized,
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF8A7F5A)
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF6E6342)
                                 )
                             }
                         }
@@ -314,7 +316,10 @@ fun GameOverOverlay(
                         text = goalLabel(goal),
                         style = ScoreShadowStyle,
                         fontSize = 16.sp,
-                        color = Color.White
+                        color = Color.White,
+                        modifier = Modifier
+                            .background(OutlineColor.copy(alpha = 0.72f))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                     Spacer(modifier = Modifier.height(5.dp))
                     GoalBar(fraction = goal.fraction, modifier = Modifier.width(220.dp))

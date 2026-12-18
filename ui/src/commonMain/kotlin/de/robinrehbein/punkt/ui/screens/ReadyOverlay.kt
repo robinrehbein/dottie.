@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -193,13 +194,19 @@ fun ReadyOverlay(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 84.dp)
                 ) {
+                    // Dunkler Pixel-Untergrund wie bei den Schildern im
+                    // Game-Over: Die Zeile liegt ueber Grasnarbe, Huegeln
+                    // oder Schnee und bleibt so in jeder Welt klar lesbar.
                     Text(
                         text = goalHeadline(goal),
                         style = ScoreShadowStyle,
                         fontSize = 15.sp,
                         color = Color.White,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp)
+                        modifier = Modifier
+                            .padding(horizontal = 20.dp)
+                            .background(OutlineColor.copy(alpha = 0.72f))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                     Spacer(modifier = Modifier.height(5.dp))
                     GoalBar(fraction = goal.fraction, modifier = Modifier.width(244.dp))

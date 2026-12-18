@@ -3,7 +3,8 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -80,6 +83,7 @@ import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.platform.GameFeedback
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import de.robinrehbein.punkt.ui.platform.PlatformBackHandler
+import de.robinrehbein.punkt.ui.platform.PlatformSystemBarsEffect
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.ShareRequest
 import de.robinrehbein.punkt.ui.platform.AnalyticsEvent
@@ -100,10 +104,13 @@ import de.robinrehbein.punkt.ui.resources.perfect_plus
 import de.robinrehbein.punkt.ui.resources.ready_hint
 import de.robinrehbein.punkt.ui.resources.remove_ads_nudge
 import de.robinrehbein.punkt.ui.resources.share_daily_streak
+import de.robinrehbein.punkt.ui.resources.share_daily_streak_one
 import de.robinrehbein.punkt.ui.resources.share_near_miss
 import de.robinrehbein.punkt.ui.resources.share_play_cta
 import de.robinrehbein.punkt.ui.resources.share_text
 import de.robinrehbein.punkt.ui.resources.share_text_daily
+import de.robinrehbein.punkt.ui.resources.share_text_daily_one
+import de.robinrehbein.punkt.ui.resources.share_text_one
 import de.robinrehbein.punkt.ui.resources.start_not_yet
 import de.robinrehbein.punkt.ui.resources.analytics_ask_fine
 import de.robinrehbein.punkt.ui.resources.analytics_ask_no
@@ -131,8 +138,11 @@ import de.robinrehbein.punkt.ui.world.FxState
 import de.robinrehbein.punkt.ui.world.OutlineColor
 import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
+import de.robinrehbein.punkt.ui.world.HitKind
 import de.robinrehbein.punkt.ui.world.NOT_YET_SECONDS
+import de.robinrehbein.punkt.ui.world.addHitBurst
 import de.robinrehbein.punkt.ui.world.addTapEcho
+import de.robinrehbein.punkt.ui.world.advanceHitBursts
 import de.robinrehbein.punkt.ui.world.advanceSkyPhase
 import de.robinrehbein.punkt.ui.world.advanceStartCoach
 import de.robinrehbein.punkt.ui.world.drawNotYet
@@ -311,7 +321,9 @@ private fun GameScreenContent(
     var blindHits by remember { mutableIntStateOf(-1) }
     // == /AP-23 ==
     var perfectPoints by remember { mutableIntStateOf(2) }
+    var hitCalloutProgress by remember { mutableFloatStateOf(0f) }
     var bannerText by remember { mutableStateOf("") }
+    var bannerAlpha by remember { mutableFloatStateOf(1f) }
     var showHelp by remember { mutableStateOf(false) }
     var soundOn by remember { mutableStateOf(!store.soundMuted) }
     var dailyMode by remember { mutableStateOf(false) }
@@ -534,6 +546,18 @@ private fun GameScreenContent(
         }
     }
 
+    // Ein Play-Kauf oder Widerruf schreibt am Bildschirm vorbei in den
+    // Speicher (BillingManager). Ueber entitlementRevision ziehen Sammlung
+    // und Game-Over noch in derselben Sitzung nach, statt erst beim
+    // naechsten Start.
+    LaunchedEffect(store.entitlementRevision) {
+        if (store.entitlementRevision == 0) return@LaunchedEffect
+        patronOwned = store.patronOwned
+        adsRemoved = store.adsRemoved
+        refreshDayPasses(deviceCalendar().epochDay)
+        refreshCollection()
+    }
+
     // Ein Abgleich mit der Uhr schreibt am Bildschirm vorbei in den
     // Speicher — die Zustände oben lesen ihn nur beim Erzeugen. Also
     // alles Angezeigte nachziehen, sobald ein Merge etwas übernommen hat
@@ -593,6 +617,7 @@ private fun GameScreenContent(
         bannerText = text
         bannerState.timeLeft = seconds
         bannerState.priority = priority
+        bannerAlpha = 1f
     }
 
     // == AP-14 bedienung ==
@@ -607,10 +632,332 @@ private fun GameScreenContent(
         fx.reset()
         bannerState.timeLeft = 0f
         bannerText = ""
+        bannerAlpha = 1f
         bannerState.lastStage = 0
         bannerState.recordCelebrated = false
     }
     // == /AP-14 ==
+
+    // Ein Schritt der Spiel-Loop: bei dt > 0 laufen Physik und Uhren fort,
+    // bei dt == 0f wird nur der Event-Puffer geleert — so kommen Ton und
+    // Haptik noch im selben Touch-Event statt erst im naechsten Frame
+    // (16-33 ms spaeter), genau wie auf der Uhr (WearGameController.tap).
+    // Wie TimingGame.update deckeln wir dt auf MAX_DELTA, damit Effekte,
+    // Banner, Himmel und Todes-Animation bei Frame-Spruengen oder nach dem
+    // Hintergrund nie vor der Physik weglaufen.
+    fun stepFrame(rawDt: Float) {
+        val dt = if (rawDt.isFinite()) rawDt.coerceIn(0f, TimingGame.MAX_DELTA) else 0f
+        val events = game.update(dt)
+        fx.flashAlpha = (fx.flashAlpha - dt * 3.5f).coerceAtLeast(0f)
+        // == AP-11 todesursache ==
+        // Gleiche Werte lösen keine Neuzusammensetzung aus.
+        deathCause = game.lastDeathCause
+        // == /AP-11 ==
+        fx.shakeTime = (fx.shakeTime - dt).coerceAtLeast(0f)
+        // == AP-22 start ==
+        fx.trainingWheels = trainingWheels
+        advanceStartCoach(fx, game, dt)
+        // Die Zielzeile fällt während der Stützräder weg, auch im
+        // Game-Over (Plan 8.6 #7). Gleiche Werte lösen keine
+        // Neuzusammensetzung aus.
+        if (trainingWheels) nextGoal = null
+        // == /AP-22 ==
+        fx.celebrateTime = (fx.celebrateTime - dt).coerceAtLeast(0f)
+        advanceHitBursts(fx, dt)
+        // == AP-23 nebel ==
+        de.robinrehbein.punkt.ui.world.trackFog(fx, game, dt)
+        showBlind = de.robinrehbein.punkt.ui.world.isBlindPopShown(game)
+        if (showBlind && blindHits != game.hits) {
+            blindHits = game.hits
+            blindAngle = game.angle
+            blindPoints = blindBonusPoints(game)
+        }
+        // == /AP-23 ==
+        if (fx.deathTime >= 0f) fx.deathTime += dt
+        bannerState.timeLeft = (bannerState.timeLeft - dt).coerceAtLeast(0f)
+        if (bannerState.timeLeft <= 0f && bannerText.isNotEmpty()) {
+            bannerText = ""
+            bannerAlpha = 1f
+        } else if (bannerText.isNotEmpty()) {
+            bannerAlpha = (bannerState.timeLeft / BANNER_FADE_SECONDS).coerceIn(0f, 1f)
+        }
+
+        var twistUnlockedThisFrame = false
+        events.forEach { event ->
+            when (event) {
+                is GameEventStarted -> {
+                    // Auch beim Sofort-Neustart aus dem Game-Over:
+                    // Banner, Stufen-Zähler und Rekord-Feier auf Anfang.
+                    bannerState.lastStage = 0
+                    bannerState.recordCelebrated = false
+                    bannerState.timeLeft = 0f
+                    bannerText = ""
+                    bannerAlpha = 1f
+                    runState.maxPerfect = 0
+                    runState.perfectHits = 0
+                    runState.blindHits = 0
+                    missionsDoneThisRun = emptyList()
+                    missionsAllDoneThisRun = false
+                    jokerEarnedThisRun = false
+                    jokerUsedThisRun = false
+                    runState.unlockedTwists.clear()
+                    skinUnlockedThisRun = false
+                    newMedalThisRun = false
+                    twistToExplain = null
+                    fx.deathTime = -1f
+                    fx.skyPhase = -1f
+                    fx.hitBursts.clear()
+                    // == AP-22 start ==
+                    // Beim READY-Treffer spielt der Treffer-Ton,
+                    // nicht zusätzlich der Start (Plan 8.5 AP-22).
+                    // Der Sofort-Neustart aus dem Game-Over hat
+                    // keinen Treffer und behält den Start-Ton.
+                    if (events.none { it is GameEventHit || it is GameEventPerfectHit }) {
+                        sounds.start()
+                    }
+                    // == /AP-22 ==
+                }
+                // == AP-22 start ==
+                is GameEventNotYet -> {
+                    // Tap daneben im Startbildschirm: kostet nichts,
+                    // sagt aber „NOCH NICHT“ und tickt (Plan 3.1).
+                    fx.notYetTime = NOT_YET_SECONDS
+                    feedback.tap()
+                }
+                // == /AP-22 ==
+                is GameEventHit -> {
+                    feedback.score()
+                    sounds.hit(game.score)
+                    fx.addHitBurst(
+                        angle = game.angle,
+                        kind = if (game.lastHitBlind) HitKind.BLIND else HitKind.NORMAL
+                    )
+                    if (game.lastHitBlind) runState.blindHits++
+                }
+                is GameEventPerfectHit -> {
+                    feedback.perfect()
+                    sounds.perfect(game.perfectStreak)
+                    fx.addHitBurst(
+                        angle = game.angle,
+                        kind = HitKind.PERFECT,
+                        streak = game.perfectStreak
+                    )
+                    perfectPoints = game.lastHitPoints
+                    runState.maxPerfect = max(runState.maxPerfect, game.perfectStreak)
+                    runState.perfectHits++
+                }
+                is GameEventChainNext -> {
+                    showBanner(bannerChainText, 1.2f, priority = 1)
+                    sounds.chain()
+                }
+                is GameEventTwistUnlocked -> {
+                    twistUnlockedThisFrame = true
+                    // Kein Text mehr mitten im Lauf: Während der
+                    // Punkt kreist, klebt der Blick am Ring —
+                    // gelesen hat das Banner niemand, und für
+                    // Stammspieler war es in jedem Lauf dasselbe
+                    // Rauschen. Erklärt wird jetzt im Game-Over,
+                    // einmal je Twist (siehe TwistLessons).
+                    // Fanfare, Haptik und Konfetti bleiben: Die
+                    // brauchen keinen Blick, sie sagen "da war
+                    // gerade was" — und genau das stimmt.
+                    runState.unlockedTwists.add(event.twist)
+                    fx.celebrateTime = CELEBRATE_SECONDS
+                    feedback.unlock()
+                    sounds.unlock()
+                }
+                is GameEventDied -> {
+                    feedback.death()
+                    sounds.death()
+                    fx.flashAlpha = 1f
+                    fx.shakeTime = 0.4f
+                    fx.celebrateTime = 0f
+                    fx.deathTime = 0f
+                    // == AP-11 todesursache ==
+                    deathCause = game.lastDeathCause
+                    bombLesson = deathCause == de.robinrehbein.punkt.game.DeathCause.TRAP &&
+                        store.takeBombLesson()
+                    // == /AP-11 ==
+                    deathMissSeconds = game.lastMissSeconds
+                    deathMissNear = game.lastMissWasNear
+                    val previousBest = store.bestScore
+                    newMedalThisRun = MedalPaint.isUpgrade(game.score, previousBest)
+                    // Gezählt wird, was VERDIENT ist: Saison zählt
+                    // mit, Gönner nie — ein Kauf ist keine Leistung
+                    // und darf die Feier nicht auslösen.
+                    val earnedBefore = SkinPaint.earnedCount(store.stats())
+                    isNewRecord = store.submitRun(
+                        score = game.score,
+                        epochDay = runState.epochDay,
+                        month = runState.month,
+                        year = runState.year
+                    )
+                    if (store.runCount <= 5 && !store.earlyFunnelSent) {
+                        store.recordEarlyRun(game.score, game.lastDeathCause)
+                    }
+                    store.submitPerfectStreak(runState.maxPerfect)
+                    if (dailyMode) {
+                        val firstDailyToday = store.dailyDay != runState.epochDay
+                        store.submitDailyRun(runState.epochDay, game.score)
+                        dailyBestToday = store.dailyBestFor(runState.epochDay)
+                        dailyStreak = store.dailyStreak
+                        jokerUsedThisRun = store.lastDailyJokersUsed > 0
+                        hooks.onSubmitDaily(game.score)
+                        if (firstDailyToday) {
+                            track(
+                                Telemetry.dailyEnd(
+                                    game.score,
+                                    store.dailyStreak,
+                                    store.lastDailyJokersUsed
+                                )
+                            )
+                        }
+                    }
+                    hooks.onSubmitBest(game.score)
+                    // Tagesaufgaben vor der Skin-Prüfung: Die letzte
+                    // Aufgabe kann STERNCHEN, ORDEN oder POKAL
+                    // freischalten, und das soll dieses Game-Over feiern.
+                    val missions = store.submitMissionRun(
+                        runState.epochDay,
+                        RunFacts(
+                            score = game.score,
+                            perfectHits = runState.perfectHits,
+                            maxPerfectStreak = runState.maxPerfect,
+                            blindHits = runState.blindHits,
+                            daily = dailyMode
+                        )
+                    )
+                    missionDay = missions.day
+                    missionsDoneThisRun = missions.completed.map { missions.day.missions[it] }
+                    missionsAllDoneThisRun = missions.allDoneNow
+                    jokerEarnedThisRun = missions.jokerEarned
+                    jokers = store.streakJokers
+                    missions.completed.forEach { i ->
+                        track(
+                            Telemetry.missionDone(
+                                missions.day.missions[i],
+                                missions.day.tier,
+                                missions.allDoneNow
+                            )
+                        )
+                    }
+                    if (missions.jokerEarned) {
+                        track(Telemetry.jokerEarned("missions", store.streakJokers))
+                    }
+                    skinUnlockedThisRun =
+                        SkinPaint.earnedCount(store.stats()) > earnedBefore
+                    track(
+                        Telemetry.runEnd(
+                            score = game.score,
+                            hits = game.hits,
+                            cause = game.lastDeathCause,
+                            missSeconds = game.lastMissSeconds,
+                            daily = dailyMode,
+                            runNumber = store.runCount,
+                            bestBefore = previousBest,
+                            newRecord = isNewRecord,
+                            maxPerfectStreak = runState.maxPerfect,
+                            activeTwists = game.activeTwists.toSet(),
+                            skin = skin.name
+                        )
+                    )
+                    if (skinUnlockedThisRun) track(Telemetry.skinUnlocked(store.runCount))
+                    // Erst zählen, dann zielen: Der Balken im
+                    // Game-Over zeigt den Stand NACH diesem Lauf.
+                    nextGoal = Progress.nextGoal(
+                        stats = store.stats(),
+                        month = runState.month,
+                        seasonDays = store.seasonDaysFor(runState.month, runState.year)
+                    )
+                    taunt = taunter(game.score, previousBest, isNewRecord)
+                    bestScore = store.bestScore
+                    // Einer je Tod, einmal je Twist: der erste in
+                    // diesem Lauf freigeschaltete Twist, den noch
+                    // nie jemand erklärt bekommen hat. Der Rest
+                    // wartet auf die nächsten Tode — das Game-Over
+                    // bleibt ruhig. Die Daily zählt dabei wie
+                    // jeder andere Lauf.
+                    twistToExplain = store.twistToExplain(
+                        runState.unlockedTwists,
+                        diedInTrap = game.lastDeathCause == de.robinrehbein.punkt.game.DeathCause.TRAP
+                    )
+                    twistToExplain?.let { store.markTwistExplained(it) }
+                    // Jeder beendete Lauf ist ein moeglicher neuer
+                    // Stand fuer die Uhr. Ohne Aenderung ist der
+                    // Aufruf ein No-op.
+                    hooks.onPublishSync()
+                    if (isNewRecord && !bannerState.recordCelebrated) {
+                        feedback.newRecord()
+                    }
+                }
+                is GameEventSettled -> {
+                    feedback.thud()
+                    // Der Rekord-Jingle lief meist schon live im Lauf;
+                    // sonst (z. B. allererster Lauf) kommt er jetzt.
+                    if (isNewRecord && !bannerState.recordCelebrated) {
+                        sounds.newRecord()
+                    } else {
+                        sounds.thud()
+                    }
+                    // Tot ist tot: Jedes Game-Over ist endgültig, also
+                    // darf hier auch ein Interstitial kommen — wie oft,
+                    // entscheidet allein das Gate. Die Daily bleibt
+                    // ausgenommen, sie ist der ruhige Tageslauf.
+                    if (!dailyMode) {
+                        hooks.onRunEnded()
+                    }
+                    hooks.onRunMilestone(game.score, isNewRecord, dailyStreak, store.runCount)
+                }
+                else -> Unit
+            }
+        }
+
+        advanceSkyPhase(fx, game, dt)
+
+        // Rekord live feiern: In dem Moment, in dem der Lauf den
+        // alten Bestwert überholt — nicht erst beim Tod.
+        if (game.phase == GamePhase.RUNNING &&
+            !bannerState.recordCelebrated &&
+            bestScore > 0 && game.score > bestScore
+        ) {
+            bannerState.recordCelebrated = true
+            showBanner(bannerRecordText, 2.2f, priority = 2)
+            fx.celebrateTime = CELEBRATE_SECONDS
+            feedback.newRecord()
+            sounds.newRecord()
+        }
+
+        // Stufen-Feedback: jede 5er-Stufe färbt den Himmel um — das
+        // wird gefeiert, sofern nicht ohnehin gerade eine
+        // Twist-Freischaltung dieselbe Fanfare gespielt hat. Die
+        // fallen zwangsläufig zusammen (Twists kommen bei 5, 10,
+        // 15, 20, 25), und zweimal Konfetti in einem Frame ist
+        // keine doppelte Feier, sondern ein Fehler.
+        val stage = game.score / 5
+        if (game.phase == GamePhase.RUNNING && stage > bannerState.lastStage) {
+            bannerState.lastStage = stage
+            if (!twistUnlockedThisFrame) {
+                showBanner(bannerStageText, 1.6f, priority = 1)
+                fx.celebrateTime = CELEBRATE_SECONDS
+                feedback.unlock()
+                sounds.unlock()
+            }
+        }
+        if (game.phase == GamePhase.READY) {
+            bannerState.lastStage = 0
+        }
+
+        phase = game.phase
+        score = game.score
+        showPerfect = game.lastHitPerfect && game.timeSinceHit < HIT_CALLOUT_SECONDS &&
+            game.phase == GamePhase.RUNNING
+        hitCalloutProgress = if (showPerfect || showBlind) {
+            (game.timeSinceHit / HIT_CALLOUT_SECONDS).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        frameTick++
+    }
 
     // Game-Loop: ein Update pro gerendertem Frame.
     LaunchedEffect(Unit) {
@@ -619,297 +966,7 @@ private fun GameScreenContent(
             androidx.compose.runtime.withFrameNanos { now ->
                 val dt = if (lastFrameNanos == 0L) 0f else (now - lastFrameNanos) / 1_000_000_000f
                 lastFrameNanos = now
-
-                val events = game.update(dt)
-                fx.flashAlpha = (fx.flashAlpha - dt * 3.5f).coerceAtLeast(0f)
-                // == AP-11 todesursache ==
-                // Gleiche Werte lösen keine Neuzusammensetzung aus.
-                deathCause = game.lastDeathCause
-                // == /AP-11 ==
-                fx.shakeTime = (fx.shakeTime - dt).coerceAtLeast(0f)
-                // == AP-22 start ==
-                fx.trainingWheels = trainingWheels
-                advanceStartCoach(fx, game, dt)
-                // Die Zielzeile fällt während der Stützräder weg, auch im
-                // Game-Over (Plan 8.6 #7). Gleiche Werte lösen keine
-                // Neuzusammensetzung aus.
-                if (trainingWheels) nextGoal = null
-                // == /AP-22 ==
-                fx.celebrateTime = (fx.celebrateTime - dt).coerceAtLeast(0f)
-                // == AP-23 nebel ==
-                de.robinrehbein.punkt.ui.world.trackFog(fx, game, dt)
-                showBlind = de.robinrehbein.punkt.ui.world.isBlindPopShown(game)
-                if (showBlind && blindHits != game.hits) {
-                    blindHits = game.hits
-                    blindAngle = game.angle
-                    blindPoints = blindBonusPoints(game)
-                }
-                // == /AP-23 ==
-                if (fx.deathTime >= 0f) fx.deathTime += dt
-                bannerState.timeLeft = (bannerState.timeLeft - dt).coerceAtLeast(0f)
-                if (bannerState.timeLeft <= 0f && bannerText.isNotEmpty()) {
-                    bannerText = ""
-                }
-
-                var twistUnlockedThisFrame = false
-                events.forEach { event ->
-                    when (event) {
-                        is GameEventStarted -> {
-                            // Auch beim Sofort-Neustart aus dem Game-Over:
-                            // Banner, Stufen-Zähler und Rekord-Feier auf Anfang.
-                            bannerState.lastStage = 0
-                            bannerState.recordCelebrated = false
-                            bannerState.timeLeft = 0f
-                            bannerText = ""
-                            runState.maxPerfect = 0
-                            runState.perfectHits = 0
-                            runState.blindHits = 0
-                            missionsDoneThisRun = emptyList()
-                            missionsAllDoneThisRun = false
-                            jokerEarnedThisRun = false
-                            jokerUsedThisRun = false
-                            runState.unlockedTwists.clear()
-                            skinUnlockedThisRun = false
-                            newMedalThisRun = false
-                            twistToExplain = null
-                            fx.deathTime = -1f
-                            fx.skyPhase = -1f
-                            // == AP-22 start ==
-                            // Beim READY-Treffer spielt der Treffer-Ton,
-                            // nicht zusätzlich der Start (Plan 8.5 AP-22).
-                            // Der Sofort-Neustart aus dem Game-Over hat
-                            // keinen Treffer und behält den Start-Ton.
-                            if (events.none { it is GameEventHit || it is GameEventPerfectHit }) {
-                                sounds.start()
-                            }
-                            // == /AP-22 ==
-                        }
-                        // == AP-22 start ==
-                        is GameEventNotYet -> {
-                            // Tap daneben im Startbildschirm: kostet nichts,
-                            // sagt aber „NOCH NICHT“ und tickt (Plan 3.1).
-                            fx.notYetTime = NOT_YET_SECONDS
-                            feedback.tap()
-                        }
-                        // == /AP-22 ==
-                        is GameEventHit -> {
-                            feedback.score()
-                            sounds.hit(game.score)
-                            if (game.lastHitBlind) runState.blindHits++
-                        }
-                        is GameEventPerfectHit -> {
-                            feedback.perfect()
-                            sounds.perfect(game.perfectStreak)
-                            perfectPoints = game.lastHitPoints
-                            runState.maxPerfect = max(runState.maxPerfect, game.perfectStreak)
-                            runState.perfectHits++
-                        }
-                        is GameEventChainNext -> {
-                            showBanner(bannerChainText, 1.2f, priority = 1)
-                            sounds.chain()
-                        }
-                        is GameEventTwistUnlocked -> {
-                            twistUnlockedThisFrame = true
-                            // Kein Text mehr mitten im Lauf: Während der
-                            // Punkt kreist, klebt der Blick am Ring —
-                            // gelesen hat das Banner niemand, und für
-                            // Stammspieler war es in jedem Lauf dasselbe
-                            // Rauschen. Erklärt wird jetzt im Game-Over,
-                            // einmal je Twist (siehe TwistLessons).
-                            // Fanfare, Haptik und Konfetti bleiben: Die
-                            // brauchen keinen Blick, sie sagen "da war
-                            // gerade was" — und genau das stimmt.
-                            runState.unlockedTwists.add(event.twist)
-                            fx.celebrateTime = CELEBRATE_SECONDS
-                            feedback.unlock()
-                            sounds.unlock()
-                        }
-                        is GameEventDied -> {
-                            feedback.death()
-                            sounds.death()
-                            fx.flashAlpha = 1f
-                            fx.shakeTime = 0.4f
-                            fx.celebrateTime = 0f
-                            fx.deathTime = 0f
-                            // == AP-11 todesursache ==
-                            deathCause = game.lastDeathCause
-                            bombLesson = deathCause == de.robinrehbein.punkt.game.DeathCause.TRAP &&
-                                store.takeBombLesson()
-                            // == /AP-11 ==
-                            deathMissSeconds = game.lastMissSeconds
-                            deathMissNear = game.lastMissWasNear
-                            val previousBest = store.bestScore
-                            newMedalThisRun = MedalPaint.isUpgrade(game.score, previousBest)
-                            // Gezählt wird, was VERDIENT ist: Saison zählt
-                            // mit, Gönner nie — ein Kauf ist keine Leistung
-                            // und darf die Feier nicht auslösen.
-                            val earnedBefore = SkinPaint.earnedCount(store.stats())
-                            isNewRecord = store.submitRun(
-                                score = game.score,
-                                epochDay = runState.epochDay,
-                                month = runState.month,
-                                year = runState.year
-                            )
-                            if (store.runCount <= 5 && !store.earlyFunnelSent) {
-                                store.recordEarlyRun(game.score, game.lastDeathCause)
-                            }
-                            store.submitPerfectStreak(runState.maxPerfect)
-                            if (dailyMode) {
-                                val firstDailyToday = store.dailyDay != runState.epochDay
-                                store.submitDailyRun(runState.epochDay, game.score)
-                                dailyBestToday = store.dailyBestFor(runState.epochDay)
-                                dailyStreak = store.dailyStreak
-                                jokerUsedThisRun = store.lastDailyJokersUsed > 0
-                                hooks.onSubmitDaily(game.score)
-                                if (firstDailyToday) {
-                                    track(
-                                        Telemetry.dailyEnd(
-                                            game.score,
-                                            store.dailyStreak,
-                                            store.lastDailyJokersUsed
-                                        )
-                                    )
-                                }
-                            }
-                            hooks.onSubmitBest(game.score)
-                            // Tagesaufgaben vor der Skin-Prüfung: Die letzte
-                            // Aufgabe kann STERNCHEN, ORDEN oder POKAL
-                            // freischalten, und das soll dieses Game-Over feiern.
-                            val missions = store.submitMissionRun(
-                                runState.epochDay,
-                                RunFacts(
-                                    score = game.score,
-                                    perfectHits = runState.perfectHits,
-                                    maxPerfectStreak = runState.maxPerfect,
-                                    blindHits = runState.blindHits,
-                                    daily = dailyMode
-                                )
-                            )
-                            missionDay = missions.day
-                            missionsDoneThisRun = missions.completed.map { missions.day.missions[it] }
-                            missionsAllDoneThisRun = missions.allDoneNow
-                            jokerEarnedThisRun = missions.jokerEarned
-                            jokers = store.streakJokers
-                            missions.completed.forEach { i ->
-                                track(
-                                    Telemetry.missionDone(
-                                        missions.day.missions[i],
-                                        missions.day.tier,
-                                        missions.allDoneNow
-                                    )
-                                )
-                            }
-                            if (missions.jokerEarned) {
-                                track(Telemetry.jokerEarned("missions", store.streakJokers))
-                            }
-                            skinUnlockedThisRun =
-                                SkinPaint.earnedCount(store.stats()) > earnedBefore
-                            track(
-                                Telemetry.runEnd(
-                                    score = game.score,
-                                    hits = game.hits,
-                                    cause = game.lastDeathCause,
-                                    missSeconds = game.lastMissSeconds,
-                                    daily = dailyMode,
-                                    runNumber = store.runCount,
-                                    bestBefore = previousBest,
-                                    newRecord = isNewRecord,
-                                    maxPerfectStreak = runState.maxPerfect,
-                                    activeTwists = game.activeTwists.toSet(),
-                                    skin = skin.name
-                                )
-                            )
-                            if (skinUnlockedThisRun) track(Telemetry.skinUnlocked(store.runCount))
-                            // Erst zählen, dann zielen: Der Balken im
-                            // Game-Over zeigt den Stand NACH diesem Lauf.
-                            nextGoal = Progress.nextGoal(
-                                stats = store.stats(),
-                                month = runState.month,
-                                seasonDays = store.seasonDaysFor(runState.month, runState.year)
-                            )
-                            taunt = taunter(game.score, previousBest, isNewRecord)
-                            bestScore = store.bestScore
-                            // Einer je Tod, einmal je Twist: der erste in
-                            // diesem Lauf freigeschaltete Twist, den noch
-                            // nie jemand erklärt bekommen hat. Der Rest
-                            // wartet auf die nächsten Tode — das Game-Over
-                            // bleibt ruhig. Die Daily zählt dabei wie
-                            // jeder andere Lauf.
-                            twistToExplain = store.twistToExplain(
-                                runState.unlockedTwists,
-                                diedInTrap = game.lastDeathCause == de.robinrehbein.punkt.game.DeathCause.TRAP
-                            )
-                            twistToExplain?.let { store.markTwistExplained(it) }
-                            // Jeder beendete Lauf ist ein moeglicher neuer
-                            // Stand fuer die Uhr. Ohne Aenderung ist der
-                            // Aufruf ein No-op.
-                            hooks.onPublishSync()
-                            if (isNewRecord && !bannerState.recordCelebrated) {
-                                feedback.newRecord()
-                            }
-                        }
-                        is GameEventSettled -> {
-                            feedback.thud()
-                            // Der Rekord-Jingle lief meist schon live im Lauf;
-                            // sonst (z. B. allererster Lauf) kommt er jetzt.
-                            if (isNewRecord && !bannerState.recordCelebrated) {
-                                sounds.newRecord()
-                            } else {
-                                sounds.thud()
-                            }
-                            // Tot ist tot: Jedes Game-Over ist endgültig, also
-                            // darf hier auch ein Interstitial kommen — wie oft,
-                            // entscheidet allein das Gate. Die Daily bleibt
-                            // ausgenommen, sie ist der ruhige Tageslauf.
-                            if (!dailyMode) {
-                                hooks.onRunEnded()
-                            }
-                            hooks.onRunMilestone(game.score, isNewRecord, dailyStreak, store.runCount)
-                        }
-                        else -> Unit
-                    }
-                }
-
-                advanceSkyPhase(fx, game, dt)
-
-                // Rekord live feiern: In dem Moment, in dem der Lauf den
-                // alten Bestwert überholt — nicht erst beim Tod.
-                if (game.phase == GamePhase.RUNNING &&
-                    !bannerState.recordCelebrated &&
-                    bestScore > 0 && game.score > bestScore
-                ) {
-                    bannerState.recordCelebrated = true
-                    showBanner(bannerRecordText, 2.2f, priority = 2)
-                    fx.celebrateTime = CELEBRATE_SECONDS
-                    feedback.newRecord()
-                    sounds.newRecord()
-                }
-
-                // Stufen-Feedback: jede 5er-Stufe färbt den Himmel um — das
-                // wird gefeiert, sofern nicht ohnehin gerade eine
-                // Twist-Freischaltung dieselbe Fanfare gespielt hat. Die
-                // fallen zwangsläufig zusammen (Twists kommen bei 5, 10,
-                // 15, 20, 25), und zweimal Konfetti in einem Frame ist
-                // keine doppelte Feier, sondern ein Fehler.
-                val stage = game.score / 5
-                if (game.phase == GamePhase.RUNNING && stage > bannerState.lastStage) {
-                    bannerState.lastStage = stage
-                    if (!twistUnlockedThisFrame) {
-                        showBanner(bannerStageText, 1.6f, priority = 1)
-                        fx.celebrateTime = CELEBRATE_SECONDS
-                        feedback.unlock()
-                        sounds.unlock()
-                    }
-                }
-                if (game.phase == GamePhase.READY) {
-                    bannerState.lastStage = 0
-                }
-
-                phase = game.phase
-                score = game.score
-                showPerfect = game.lastHitPerfect && game.timeSinceHit < 0.6f &&
-                    game.phase == GamePhase.RUNNING
-                frameTick++
+                stepFrame(dt)
             }
         }
     }
@@ -918,22 +975,30 @@ private fun GameScreenContent(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                detectTapGestures(onPress = { position ->
+                // Bewusst awaitFirstDown statt detectTapGestures(onPress):
+                // onPress startet eine Coroutine, die oft erst im naechsten
+                // UI-Tick laeuft — wie auf der Uhr (WearGameScreen) werten
+                // wir synchron im Touch-Event selbst. Knoepfe und Overlays
+                // verbrauchen ihr Aufsetzen im Main-Pass zuerst.
+                awaitEachGesture {
+                    val down = awaitFirstDown()
                     // == AP-22 start ==
                     // Jeder freie Tap hinterlässt ein Echo, in allen Phasen.
-                    fx.addTapEcho(position)
+                    fx.addTapEcho(down.position)
                     // == /AP-22 ==
                     // Seed und Tag für den aktuellen Modus setzen, bevor ein
                     // Tap einen Lauf startet: in READY nur, wenn er im Grün
                     // liegt (sonst kommt NOCH NICHT, und der Lauf beginnt
                     // erst später), aus OVER immer (Sofort-Neustart).
                     if ((game.phase == GamePhase.READY && game.isInZone) ||
-                        game.phase == GamePhase.OVER
+                        (game.phase == GamePhase.OVER && game.elapsed >= TimingGame.RESTART_LOCK_SECONDS)
                     ) {
                         prepareRun()
                     }
                     game.tap()
-                })
+                    stepFrame(0f)
+                    down.consume()
+                }
             }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -950,7 +1015,7 @@ private fun GameScreenContent(
         // == AP-23 nebel ==
         // BLIND! +1 am Ring, an der Trefferstelle (Plan 8.6 #1).
         if (showBlind) {
-            BlindPop(bonus = blindPoints, angle = blindAngle)
+            BlindPop(bonus = blindPoints, angle = blindAngle, progress = hitCalloutProgress)
         }
         // == /AP-23 ==
 
@@ -958,6 +1023,7 @@ private fun GameScreenContent(
         // 72% der Höhe, der Perfekt-Text sitzt knapp darunter — auf jedem
         // Display, statt auf festen dp-Werten.
         if (showPerfect) {
+            val motion = calloutMotion(hitCalloutProgress)
             Text(
                 text = stringResource(Res.string.perfect_plus, perfectPoints),
                 style = ScoreShadowStyle,
@@ -966,6 +1032,12 @@ private fun GameScreenContent(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = maxHeight * 0.74f)
+                    .graphicsLayer {
+                        scaleX = motion.scale
+                        scaleY = motion.scale
+                        alpha = motion.alpha
+                        translationY = -18.dp.toPx() * motion.liftFraction
+                    }
             )
         }
         // == AP-11 todesursache ==
@@ -1071,12 +1143,14 @@ private fun GameScreenContent(
                     score = score,
                     daily = dailyMode,
                     banner = if (phase == GamePhase.RUNNING) bannerText else "",
+                    bannerAlpha = bannerAlpha,
                     // Die letzten Treffer vor dem Rekord bekommen einen
                     // Zähler. Erst ab Rekord 10: Darunter ist jeder zweite
                     // Lauf ein Rekord, und die Zeile wäre Dauerrauschen.
                     recordHint = recordGap(bestScore, score)?.let {
                         if (phase == GamePhase.RUNNING) stringResource(Res.string.hud_record_in, it) else ""
-                    } ?: ""
+                    } ?: "",
+                    perfect = game.lastHitPerfect
                 )
             GamePhase.OVER -> {
                 // Die Texte der geteilten Karte werden hier gelesen und
@@ -1096,12 +1170,17 @@ private fun GameScreenContent(
                         stringResource(Res.string.card_daily_streak, dailyStreak)
                     else -> stringResource(Res.string.card_record, bestScore)
                 }
-                val shareBaseLine =
-                    if (dailyMode) stringResource(Res.string.share_text_daily, score)
-                    else stringResource(Res.string.share_text, score)
-                val shareStreakLine =
-                    if (dailyMode && dailyStreak > 0) stringResource(Res.string.share_daily_streak, dailyStreak)
-                    else null
+                val shareBaseLine = when {
+                    dailyMode && score == 1 -> stringResource(Res.string.share_text_daily_one)
+                    dailyMode -> stringResource(Res.string.share_text_daily, score)
+                    score == 1 -> stringResource(Res.string.share_text_one)
+                    else -> stringResource(Res.string.share_text, score)
+                }
+                val shareStreakLine = when {
+                    dailyMode && dailyStreak == 1 -> stringResource(Res.string.share_daily_streak_one)
+                    dailyMode && dailyStreak > 1 -> stringResource(Res.string.share_daily_streak, dailyStreak)
+                    else -> null
+                }
                 val shareNearMissLine = marginHundredths(deathCause, deathMissSeconds)?.let { hundredths ->
                     stringResource(Res.string.share_near_miss, hundredths)
                 }
@@ -1361,6 +1440,17 @@ private fun GameScreenContent(
             phase = phase,
             showPrompt = prompt != null && phase == GamePhase.READY
         )
+        // Statusleisten-Symbole hell auf dunklen Overlays, WELTRAUM oder Nachthimmel.
+        val lightStatusIcons = showHelp ||
+            showSettings ||
+            showStats ||
+            showSkins ||
+            showDailyIntro ||
+            (prompt != null && phase == GamePhase.READY) ||
+            scene == SceneId.WELTRAUM ||
+            SkinPaint.skyStage(score) >= 4
+        PlatformSystemBarsEffect(lightIcons = lightStatusIcons)
+
         PlatformBackHandler(enabled = zurueck != BackAction.NOT_HANDLED) {
             when (zurueck) {
                 BackAction.CLOSE_HELP -> showHelp = false
