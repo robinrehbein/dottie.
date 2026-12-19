@@ -785,73 +785,61 @@ private fun ShowcaseInfo(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxWidth()
-            .height(INFO_HEIGHT)
-            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .padding(horizontal = 24.dp, vertical = 10.dp)
     ) {
-        // Die Texte bekommen, was der Knopf übrig lässt, und bleiben je
-        // eine Zeile: Mit großer Systemschrift drückten sie sonst den
-        // Knopf unter seine Schattenhöhe, und die App stürzte ab.
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clipToBounds()
-        ) {
-            Text(
-                text = name,
-                style = ScoreShadowStyle,
-                fontSize = 20.sp,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val status = when {
-                isSelected -> stringResource(Res.string.skin_selected)
-                onPass -> when (tab) {
-                    CollectionTab.WELT -> stringResource(Res.string.scene_pass_today)
-                    CollectionTab.TON -> stringResource(Res.string.sound_pass_today)
-                    else -> stringResource(Res.string.skin_pass_today)
-                }
-                open && tab == CollectionTab.RAHMEN -> stringResource(Res.string.frame_on_card)
-                open -> stringResource(Res.string.collection_unlocked)
-                else -> stringResource(Res.string.collection_locked) + (hint?.let { " · $it" } ?: "")
+        Text(
+            text = name,
+            style = ScoreShadowStyle,
+            fontSize = 20.sp,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        val status = when {
+            isSelected -> stringResource(Res.string.skin_selected)
+            onPass -> when (tab) {
+                CollectionTab.WELT -> stringResource(Res.string.scene_pass_today)
+                CollectionTab.TON -> stringResource(Res.string.sound_pass_today)
+                else -> stringResource(Res.string.skin_pass_today)
             }
-            Text(
-                text = status,
-                fontFamily = Bytesized,
-                fontSize = 14.sp,
-                color = when {
-                    isSelected -> DotBody
-                    onPass -> GrassLight
-                    open -> Color.White.copy(alpha = 0.75f)
-                    else -> Color.White.copy(alpha = 0.6f)
-                },
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val axis = axisText(progress.axis)
-            if (!progress.unlocked && axis != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GoalBar(fraction = progress.fraction, modifier = Modifier.width(120.dp), height = 10.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(
-                            Res.string.collection_progress,
-                            progress.current,
-                            progress.target,
-                            axis
-                        ),
-                        fontFamily = Bytesized,
-                        fontSize = 13.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+            open && tab == CollectionTab.RAHMEN -> stringResource(Res.string.frame_on_card)
+            open -> stringResource(Res.string.collection_unlocked)
+            else -> stringResource(Res.string.collection_locked) + (hint?.let { " · $it" } ?: "")
+        }
+        Text(
+            text = status,
+            fontFamily = Bytesized,
+            fontSize = 14.sp,
+            color = when {
+                isSelected -> DotBody
+                onPass -> GrassLight
+                open -> Color.White.copy(alpha = 0.75f)
+                else -> Color.White.copy(alpha = 0.6f)
+            },
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        val axis = axisText(progress.axis)
+        if (!progress.unlocked && axis != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GoalBar(fraction = progress.fraction, modifier = Modifier.width(120.dp), height = 10.dp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(
+                        Res.string.collection_progress,
+                        progress.current,
+                        progress.target,
+                        axis
+                    ),
+                    fontFamily = Bytesized,
+                    fontSize = 13.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
         // Der Spot macht einen gesperrten Skin, eine gesperrte Welt oder ein
@@ -861,6 +849,10 @@ private fun ShowcaseInfo(
             !SkinPaint.isPatron(viewSkin)
         val sceneSpotOffer = tab == CollectionTab.WELT && !open && adOfferReady
         val soundSpotOffer = tab == CollectionTab.TON && !open && adOfferReady
+        val hasAction = skinSpotOffer || sceneSpotOffer || soundSpotOffer || tab == CollectionTab.TON
+        if (hasAction) {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
         when {
             skinSpotOffer -> PixelButton(
                 text = stringResource(Res.string.skin_pass_offer),
@@ -918,14 +910,6 @@ private fun ShowcaseInfo(
         }
     }
 }
-
-/**
- * Name, Bedingung, Fortschritt und der passende Aktions-Knopf (bzw. bei
- * gesperrten Toenen Spot-Pass + Hoerprobe). Feste Hoehe, damit das Raster
- * beim Blaettern nicht springt und die Knoepfe auch bei grosser Systemschrift
- * ihre Hoehe behalten.
- */
-private val INFO_HEIGHT = 160.dp
 
 /** Worauf ein Balken zählt, als Wort — null, wo es nichts zu zählen gibt. */
 @Composable
