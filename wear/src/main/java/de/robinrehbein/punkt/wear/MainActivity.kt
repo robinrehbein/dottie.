@@ -94,12 +94,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        rotaryAccumulated = 0f
+        lastRotaryTapMs = 0L
+        consumedKey = KeyEvent.KEYCODE_UNKNOWN
         controller.onAppPaused()
     }
 
     override fun onDestroy() {
         // SoundPool freigeben (WearAudio) — Ein-Activity-App, Destroy = Ende.
-        if (::controller.isInitialized) controller.release()
+        if (::controller.isInitialized) {
+            controller.onStateChanged = null
+            controller.onNotYetTick = null
+            controller.release()
+        }
         if (::patron.isInitialized) patron.release()
         super.onDestroy()
     }
