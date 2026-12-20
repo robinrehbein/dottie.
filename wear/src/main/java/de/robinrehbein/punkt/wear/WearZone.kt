@@ -160,15 +160,17 @@ internal fun DrawScope.drawWearZoneBlock(block: WearZoneBlock, core: Boolean, mi
     if (motif == ZoneMotif.WIESE) {
         val f = n / 8f
         val leaf = if (core) WearGrassLeafCore else WearGrassLight
-        for ((a, b) in WEAR_ZONE_LEAVES) {
-            val col = (a * f).roundToInt()
-            val row = (b * f).roundToInt()
+        for (i in WEAR_ZONE_LEAVES.indices step 2) {
+            val col = (WEAR_ZONE_LEAVES[i] * f).roundToInt()
+            val row = (WEAR_ZONE_LEAVES[i + 1] * f).roundToInt()
             pixel(col, row, leaf)
             pixel(col + 1, row, leaf)
             pixel(col, row - 1, leaf)
         }
         val deep = if (core) WearGrassDark else WearGrassDeep
-        for ((a, b) in WEAR_ZONE_SPECKS) pixel((a * f).roundToInt(), (b * f).roundToInt(), deep)
+        for (i in WEAR_ZONE_SPECKS.indices step 2) {
+            pixel((WEAR_ZONE_SPECKS[i] * f).roundToInt(), (WEAR_ZONE_SPECKS[i + 1] * f).roundToInt(), deep)
+        }
     }
     val shade = if (core) WearGrassEdgeCore else WearGrassEdge
     val shine = if (core) WearGrassShineCore else WearGrassShine
@@ -186,7 +188,7 @@ internal fun DrawScope.drawWearZoneBlock(block: WearZoneBlock, core: Boolean, mi
 }
 
 /** Lage der Blätterbüschel auf der Grasfläche, in Achteln — wie ZONE_LEAVES am Telefon. */
-private val WEAR_ZONE_LEAVES = listOf(1 to 2, 4 to 1, 2 to 4)
+private val WEAR_ZONE_LEAVES = intArrayOf(1, 2, 4, 1, 2, 4)
 
 /** Lage der dunklen Tupfer, in Achteln — wie ZONE_SPECKS am Telefon. */
-private val WEAR_ZONE_SPECKS = listOf(4 to 4, 2 to 6, 5 to 2)
+private val WEAR_ZONE_SPECKS = intArrayOf(4, 4, 2, 6, 5, 2)

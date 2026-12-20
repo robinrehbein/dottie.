@@ -107,7 +107,8 @@ internal fun DrawScope.drawWearModeSwitch(m: WearTasterMetrics, activeRight: Boo
     drawWearPixelFrame(Offset.Zero, Size(w, h), m.border)
     val half = (w - m.border) / 2f
     val sunken = Color(BevelPaint.dark(WearPanelSand.toArgbLong()))
-    for (right in listOf(false, true)) {
+    for (side in 0..1) {
+        val right = side == 1
         val x = if (right) half else 0f
         val active = right == activeRight
         // Die Hälften teilen sich die Mittelstufe des Rahmens.

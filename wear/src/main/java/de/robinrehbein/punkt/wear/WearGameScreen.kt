@@ -374,7 +374,7 @@ private fun <T> WearPickerList(
                 )
             }
             if (top != null) item { top() }
-            items(entries.size) { index ->
+            items(entries.size, key = { index -> entries[index].toString() }) { index ->
                 val entry = entries[index]
                 row(entry, entry == selected)
             }
@@ -639,8 +639,11 @@ private fun WearIconButton(onTap: () -> Unit, icon: DrawScope.() -> Unit) {
                 detectTapGestures(
                     onPress = {
                         pressed = true
-                        tryAwaitRelease()
-                        pressed = false
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            pressed = false
+                        }
                     },
                     onTap = { onTap() }
                 )
@@ -912,15 +915,14 @@ private fun WearOverOverlay(
             // Erst nach RESTART_LOCK zeigen, sonst wirkt ein Wut-Tap direkt
             // nach dem Tod wie eine funktionslose Anzeige statt wie eine
             // echte Sperre. Ohne Blinken, wie im READY.
-            if (tapHintVisible) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.tap),
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontFamily = WearBytesized
-                )
-            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.tap),
+                color = Color.White,
+                fontSize = 16.sp,
+                fontFamily = WearBytesized,
+                modifier = Modifier.graphicsLayer { alpha = if (tapHintVisible) 1f else 0f }
+            )
             // Der Umschalter auch hier: Ein Tap in OVER startet sofort den
             // nächsten Lauf, zurück ins READY-Overlay führt sonst kein Weg —
             // ohne diese Zeile käme man aus der Daily nie zurück zu CLASSIC
