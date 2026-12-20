@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,7 +119,9 @@ fun MissionRows(day: MissionDay) {
                     fontFamily = Bytesized,
                     fontSize = 15.sp,
                     color = if (done) DotBody else Color.White,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
                 )
                 Text(
                     text = stringResource(Res.string.mission_progress, day.progress[i], mission.target),
@@ -186,16 +192,20 @@ fun AttentionBanner(text: String, onClick: () -> Unit) {
                 val b = 3.dp.toPx()
                 if (!pressed) drawRect(BannerEdge, topLeft = Offset(s, s), size = size)
                 drawRect(OutlineColor)
-                val innerTopLeft = Offset(b, b)
-                val innerSize = Size(size.width - 2 * b, size.height - 2 * b)
-                drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
-                drawFaceBevel(
-                    base = RecordRed,
-                    topLeft = innerTopLeft,
-                    size = innerSize,
-                    edge = UI_BEVEL_EDGE.toPx(),
-                    pressed = pressed
-                )
+                val innerW = size.width - 2 * b
+                val innerH = size.height - 2 * b
+                if (innerW > 0f && innerH > 0f) {
+                    val innerTopLeft = Offset(b, b)
+                    val innerSize = Size(innerW, innerH)
+                    drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
+                    drawFaceBevel(
+                        base = RecordRed,
+                        topLeft = innerTopLeft,
+                        size = innerSize,
+                        edge = UI_BEVEL_EDGE.toPx(),
+                        pressed = pressed
+                    )
+                }
             }
             .padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
@@ -239,7 +249,13 @@ fun PromptCard(
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Box(
+            modifier = Modifier
+                .padding(top = 72.dp, bottom = 24.dp, start = 24.dp, end = 24.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            val fontScale = LocalDensity.current.fontScale
+            val scale = fontScale.coerceAtMost(1.2f) / fontScale
             PixelPanel {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -251,7 +267,7 @@ fun PromptCard(
                     Text(
                         text = title,
                         fontFamily = Bytesized,
-                        fontSize = 26.sp,
+                        fontSize = (26f * scale).sp,
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
@@ -259,7 +275,7 @@ fun PromptCard(
                     Text(
                         text = text,
                         fontFamily = Bytesized,
-                        fontSize = 16.sp,
+                        fontSize = (16f * scale).sp,
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
@@ -268,33 +284,41 @@ fun PromptCard(
                         Text(
                             text = fine,
                             fontFamily = Bytesized,
-                            fontSize = 12.sp,
+                            fontSize = (12f * scale).sp,
                             color = TextDark.copy(alpha = 0.75f),
                             textAlign = TextAlign.Center
                         )
                     }
                     Spacer(modifier = Modifier.height(18.dp))
-                    PixelButton(
-                        text = yes,
-                        onClick = onYes,
-                        backgroundColor = DotBody,
-                        borderColor = TextDark,
-                        textColor = TextDark,
-                        width = 220.dp,
-                        height = 52.dp,
-                        borderWidth = 3.dp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    PixelButton(
-                        text = no,
-                        onClick = onNo,
-                        backgroundColor = PanelSand,
-                        borderColor = TextDark,
-                        textColor = TextDark,
-                        width = 220.dp,
-                        height = 44.dp,
-                        borderWidth = 3.dp
-                    )
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val buttonWidth = minOf(220.dp, (maxWidth - PIXEL_SHADOW).coerceAtLeast(160.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            PixelButton(
+                                text = yes,
+                                onClick = onYes,
+                                backgroundColor = DotBody,
+                                borderColor = TextDark,
+                                textColor = TextDark,
+                                width = buttonWidth,
+                                height = 52.dp,
+                                borderWidth = 3.dp
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            PixelButton(
+                                text = no,
+                                onClick = onNo,
+                                backgroundColor = PanelSand,
+                                borderColor = TextDark,
+                                textColor = TextDark,
+                                width = buttonWidth,
+                                height = 44.dp,
+                                borderWidth = 3.dp
+                            )
+                        }
+                    }
                 }
             }
         }

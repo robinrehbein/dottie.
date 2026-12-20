@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -146,13 +147,15 @@ fun StatsOverlay(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 32.dp)
         ) {
+            val fontScale = LocalDensity.current.fontScale
+            val titleSize = (32f * fontScale.coerceAtMost(1.2f) / fontScale).sp
             Text(
                 text = stringResource(Res.string.stats),
                 style = ScoreShadowStyle,
-                fontSize = 32.sp,
+                fontSize = titleSize,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(start = 64.dp, end = 64.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = 72.dp, end = 72.dp, bottom = 8.dp)
             )
 
             if (missionDay != null) {

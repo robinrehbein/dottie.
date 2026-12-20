@@ -3,26 +3,32 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.ui.components.CORNER_BUTTON_PADDING
 import de.robinrehbein.punkt.ui.components.OverlayCloseButton
+import de.robinrehbein.punkt.ui.components.PIXEL_SHADOW
 import de.robinrehbein.punkt.ui.components.PixelButton
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.ctl_close
@@ -90,7 +96,13 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
         // Seitenrand, damit die Karte auf schmalen Geräten nicht an den
         // Bildrand stößt. Nur um die Karte: Das X sitzt wie in jedem
         // Overlay an der Stelle der Einstellungen.
-        Box(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Box(
+            modifier = Modifier
+                .padding(top = 72.dp, bottom = 24.dp, start = 24.dp, end = 24.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            val fontScale = LocalDensity.current.fontScale
+            val scale = fontScale.coerceAtMost(1.2f) / fontScale
             PixelPanel {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -103,7 +115,7 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
                     Text(
                         text = stringResource(Res.string.daily_intro_title),
                         fontFamily = Bytesized,
-                        fontSize = 26.sp,
+                        fontSize = (26f * scale).sp,
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
@@ -111,7 +123,7 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
                     Text(
                         text = stringResource(Res.string.daily_intro_text),
                         fontFamily = Bytesized,
-                        fontSize = 17.sp,
+                        fontSize = (17f * scale).sp,
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
@@ -119,21 +131,27 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
                     Text(
                         text = stringResource(Res.string.daily_intro_how),
                         fontFamily = Bytesized,
-                        fontSize = 13.sp,
+                        fontSize = (13f * scale).sp,
                         color = TextDark.copy(alpha = 0.75f),
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(18.dp))
-                    PixelButton(
-                        text = stringResource(Res.string.daily_intro_start),
-                        onClick = onStart,
-                        backgroundColor = DotBody,
-                        borderColor = TextDark,
-                        textColor = TextDark,
-                        width = 200.dp,
-                        height = 52.dp,
-                        borderWidth = 3.dp
-                    )
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val buttonWidth = minOf(200.dp, (maxWidth - PIXEL_SHADOW).coerceAtLeast(160.dp))
+                        PixelButton(
+                            text = stringResource(Res.string.daily_intro_start),
+                            onClick = onStart,
+                            backgroundColor = DotBody,
+                            borderColor = TextDark,
+                            textColor = TextDark,
+                            width = buttonWidth,
+                            height = 52.dp,
+                            borderWidth = 3.dp
+                        )
+                    }
                 }
             }
         }

@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,13 +99,15 @@ internal fun SettingsOverlay(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 32.dp)
         ) {
+            val fontScale = LocalDensity.current.fontScale
+            val titleSize = (32f * fontScale.coerceAtMost(1.2f) / fontScale).sp
             Text(
                 text = stringResource(Res.string.settings),
                 style = ScoreShadowStyle,
-                fontSize = 32.sp,
+                fontSize = titleSize,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(start = 64.dp, end = 64.dp, bottom = 16.dp)
+                modifier = Modifier.padding(start = 72.dp, end = 72.dp, bottom = 16.dp)
             )
 
             // Schalter statt Zustands-Knöpfe (Plan 7.2): Die Beschriftung

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.DailyMissions
 import de.robinrehbein.punkt.game.GamePhase
+import de.robinrehbein.punkt.game.MissionDay
 import de.robinrehbein.punkt.game.Progress
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundSetId
@@ -638,6 +639,142 @@ class BedienungTest {
                     }
                     assertTrue(s.clickables().size >= 4, "Taster/Knöpfe fehlen für $locale: ${s.labels()}")
                 }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun frageKarteUndDailyIntroBleibenAufKleinemDisplayBedienbar() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)
+        try {
+            var promptClosed = 0
+            var promptYes = 0
+            var promptNo = 0
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                PromptCard(
+                    title = "STATISTIK HELFEN?",
+                    text = "DARF DOTTIE ANONYME SPIELDATEN SENDEN, UM DAS TIMING UND DIE TWISTS ZU VERBESSERN?",
+                    fine = "KEINE WERBE-ID, JEDERZEIT IN DEN EINSTELLUNGEN ABSCHALTBAR.",
+                    yes = "JA, HELFEN",
+                    onYes = { promptYes++ },
+                    no = "NEIN, DANKE",
+                    onNo = { promptNo++ },
+                    onClose = { promptClosed++ }
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "prompt-card-largefont.png"))
+                }
+                val titleNode = s.findText("STATISTIK HELFEN?")
+                    ?: error("Titel der Frage-Karte fehlt")
+                val yesNode = s.find("JA, HELFEN")
+                    ?: error("JA-Knopf fehlt in ${s.labels()}")
+                val noNode = s.find("NEIN, DANKE")
+                    ?: error("NEIN-Knopf fehlt in ${s.labels()}")
+                val closeNode = s.find("SCHLIESSEN")
+                    ?: error("Close-Knopf fehlt in ${s.labels()}")
+                assertTrue(
+                    yesNode.boundsInRoot.left >= 0f && yesNode.boundsInRoot.right <= width + 1f,
+                    "JA-Knopf außerhalb des Bildschirms: ${yesNode.boundsInRoot}"
+                )
+                assertTrue(
+                    noNode.boundsInRoot.left >= 0f && noNode.boundsInRoot.right <= width + 1f &&
+                        noNode.boundsInRoot.bottom <= height + 1f,
+                    "NEIN-Knopf nicht vollständig sichtbar: ${noNode.boundsInRoot}"
+                )
+                assertTrue(
+                    closeNode.boundsInRoot.bottom <= titleNode.boundsInRoot.top + 1f ||
+                        closeNode.boundsInRoot.left >= titleNode.boundsInRoot.right,
+                    "Close-Knopf überlappt Titel: close=${closeNode.boundsInRoot}, title=${titleNode.boundsInRoot}"
+                )
+                // Tap auf die Karte selbst schließt nicht.
+                s.tapAt(titleNode.boundsInRoot.center)
+                assertEquals(0, promptClosed)
+                // Tap außerhalb der Karte schließt.
+                s.tapAt(Offset(12f, height - 12f))
+                assertEquals(1, promptClosed)
+                // Tap auf X schließt.
+                s.tapAt(closeNode.boundsInRoot.center)
+                assertEquals(2, promptClosed)
+                // JA und NEIN sind bedienbar.
+                s.tapAt(yesNode.boundsInRoot.center)
+                assertEquals(1, promptYes)
+                s.tapAt(noNode.boundsInRoot.center)
+                assertEquals(1, promptNo)
+            }
+
+            var introClosed = 0
+            var introStart = 0
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                DailyIntroCard(
+                    onStart = { introStart++ },
+                    onClose = { introClosed++ }
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "daily-intro-largefont.png"))
+                }
+                val startNode = s.find("START")
+                    ?: error("START-Knopf fehlt in ${s.labels()}")
+                val closeNode = s.find("SCHLIESSEN")
+                    ?: error("Close-Knopf fehlt in ${s.labels()}")
+                val titleNode = s.findText("TAGESLAUF")
+                    ?: error("TAGESLAUF-Titel fehlt")
+                assertTrue(
+                    startNode.boundsInRoot.left >= 0f && startNode.boundsInRoot.right <= width + 1f,
+                    "START-Knopf außerhalb des Bildschirms: ${startNode.boundsInRoot}"
+                )
+                assertTrue(
+                    closeNode.boundsInRoot.bottom <= titleNode.boundsInRoot.top + 1f ||
+                        closeNode.boundsInRoot.left >= titleNode.boundsInRoot.right,
+                    "Close-Knopf überlappt Daily-Titel: close=${closeNode.boundsInRoot}, title=${titleNode.boundsInRoot}"
+                )
+                s.tapAt(titleNode.boundsInRoot.center)
+                assertEquals(0, introClosed)
+                s.tapAt(Offset(12f, height - 12f))
+                assertEquals(1, introClosed)
+                s.tapAt(closeNode.boundsInRoot.center)
+                assertEquals(2, introClosed)
+                s.tapAt(startNode.boundsInRoot.center)
+                assertEquals(1, introStart)
+            }
+
+            val day = MissionDay(epochDay = 20_621L, tier = 1, progress = listOf(1, 0, 2))
+            val stats = SkinStats(
+                bestScore = 30,
+                bestPerfectStreak = 0,
+                bestDailyStreak = 0,
+                runCount = 12,
+                totalScore = 150
+            )
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                StatsOverlay(
+                    stats = stats,
+                    goals = Progress.nextGoals(stats, month = 6, seasonDays = 0),
+                    onClose = {},
+                    missionDay = day,
+                    jokers = 1
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "stats-missions-largefont.png"))
+                }
+                val closeNode = s.find("SCHLIESSEN")
+                    ?: error("Close-Knopf in Statistik fehlt: ${s.labels()}")
+                val titleNode = s.findText("STATISTIK")
+                    ?: error("STATISTIK-Titel fehlt")
+                assertTrue(
+                    closeNode.boundsInRoot.left >= titleNode.boundsInRoot.right - 1f ||
+                        closeNode.boundsInRoot.bottom <= titleNode.boundsInRoot.top + 1f,
+                    "Close-Knopf überlappt STATISTIK-Titel: close=${closeNode.boundsInRoot}, title=${titleNode.boundsInRoot}"
+                )
             }
         } finally {
             Locale.setDefault(prevLocale)
