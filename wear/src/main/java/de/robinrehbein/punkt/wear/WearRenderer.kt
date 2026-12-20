@@ -147,7 +147,15 @@ internal fun DrawScope.drawWearWorld(
         val dotRadius = d * WEAR_DOT_RADIUS_SHARE
         val cell = wearCell(d)
         val trackOuter = radius + round(2f * PI.toFloat() * radius / WEAR_TRACK_SEGMENTS * WEAR_SEG_ZONE) / 2f
-        drawWearScenery(kulisse, game.elapsed, cx, cy, trackOuter, cell)
+        drawWearScenery(
+            kulisse,
+            game.elapsed,
+            cx,
+            cy,
+            trackOuter,
+            cell,
+            clipPathBuffer = fx?.obtainSceneryClipPath()
+        )
         drawWearTrack(
             game,
             cx,
@@ -709,13 +717,8 @@ private fun DrawScope.drawFogBand(
     val dark = Color(BevelPaint.fogTone(fog, BevelPaint.Edge.DARK, nearTop = false, speckle = false))
     val light = Color(BevelPaint.fogTone(fog, BevelPaint.Edge.LIGHT, nearTop = false, speckle = false))
     val lit = wearBevelFits(outer, outer, edge)
-    val layers = listOf(
-        outer to dark,
-        mid to Color(fog.mid),
-        core to Color(fog.inner)
-    )
-    for ((extent, color) in layers) {
-        if (extent <= 0f) continue
+    fun drawLayer(extent: Float, color: Color, withLight: Boolean) {
+        if (extent <= 0f) return
         for (a in angles) {
             val px = round(cx + cos(a) * radius)
             val py = round(cy + sin(a) * radius)
@@ -725,14 +728,17 @@ private fun DrawScope.drawFogBand(
                 size = Size(extent, extent)
             )
         }
-        if (extent == outer && lit) {
+        if (withLight && lit) {
             for (a in angles) {
                 val px = round(cx + cos(a) * radius)
                 val py = round(cy + sin(a) * radius)
-                wearCloudLight(light, Offset(px - outer / 2f, py - outer / 2f), Size(outer, outer), edge)
+                wearCloudLight(light, Offset(px - extent / 2f, py - extent / 2f), Size(extent, extent), edge)
             }
         }
     }
+    drawLayer(outer, dark, withLight = true)
+    drawLayer(mid, Color(fog.mid), withLight = false)
+    drawLayer(core, Color(fog.inner), withLight = false)
     // Partikel: im Kern, damit sie nie über den Rand ragen.
     val speck = Color(fog.speck)
     for (p in wearFogSpecks(game, angles, core / 2f - edge)) {

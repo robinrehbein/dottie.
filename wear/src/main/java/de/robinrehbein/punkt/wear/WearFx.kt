@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import androidx.compose.ui.graphics.Path
 import de.robinrehbein.punkt.game.TimingGame
 
 /**
@@ -58,6 +59,12 @@ internal class WearFx {
     private var skyStart = 0f
     private var skyTarget = 0f
     private var skyElapsed = SKY_TRANSITION_SECONDS
+
+    private var sceneryClipPath: Path? = null
+
+    /** Wiederverwendbarer Clip-Pfad fuer WearScenery (lazy, damit JVM-Tests ohne Android-Path laufen). */
+    internal fun obtainSceneryClipPath(): Path =
+        sceneryClipPath ?: Path().also { sceneryClipPath = it }
 
     /** Ein Frame von [dt] Sekunden. */
     fun step(dt: Float) {

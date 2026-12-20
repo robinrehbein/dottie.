@@ -75,7 +75,8 @@ internal fun DrawScope.drawWearScenery(
     cx: Float,
     cy: Float,
     trackOuter: Float,
-    cell: Float
+    cell: Float,
+    clipPathBuffer: Path? = null
 ) {
     val groundTop = wearGroundTop(cy, trackOuter, cell)
     // Sterne dürfen überall stehen — sie sind einzelne Pixel und liegen
@@ -83,23 +84,29 @@ internal fun DrawScope.drawWearScenery(
     if (scene.backdrop?.kind == BackdropKind.STERNENHIMMEL) {
         drawWearStarfield(scene.backdrop!!.colors, time, cell)
     }
-    val ring = Path().apply {
-        addOval(Rect(center = Offset(cx, cy), radius = trackOuter + cell))
-    }
-    clipPath(ring, clipOp = ClipOp.Difference) {
-        if (scene.backdrop?.kind == BackdropKind.GEBIRGE) {
-            drawWearMountains(scene.backdrop!!, time, groundTop, cell)
+    val hasMountains = scene.backdrop?.kind == BackdropKind.GEBIRGE
+    val cloudColor = scene.cloud
+    if (hasMountains || cloudColor != null) {
+        val ring = (clipPathBuffer ?: Path()).apply {
+            reset()
+            addOval(Rect(center = Offset(cx, cy), radius = trackOuter + cell))
         }
-        scene.cloud?.let { cloud ->
-            // Zwei Wolken im Streifen über dem Ring, in derselben Drift
-            // wie am Telefon; sie wickeln rechts wieder ein.
-            val w = size.width
-            val drift = time * size.height * 0.01f
-            val lap = w * 1.4f
-            val y = floor((cy - trackOuter) * 0.45f / cell) * cell
-            for (x0 in listOf(w * 0.3f, w * 1.0f)) {
-                val x = ((x0 - drift) % lap + lap) % lap - w * 0.2f
-                drawWearCloud(x, y, cell, Color(cloud))
+        clipPath(ring, clipOp = ClipOp.Difference) {
+            if (hasMountains) {
+                drawWearMountains(scene.backdrop!!, time, groundTop, cell)
+            }
+            cloudColor?.let { cloud ->
+                // Zwei Wolken im Streifen über dem Ring, in derselben Drift
+                // wie am Telefon; sie wickeln rechts wieder ein.
+                val w = size.width
+                val drift = time * size.height * 0.01f
+                val lap = w * 1.4f
+                val y = floor((cy - trackOuter) * 0.45f / cell) * cell
+                val c = Color(cloud)
+                val x1 = ((w * 0.3f - drift) % lap + lap) % lap - w * 0.2f
+                val x2 = ((w * 1.0f - drift) % lap + lap) % lap - w * 0.2f
+                drawWearCloud(x1, y, cell, c)
+                drawWearCloud(x2, y, cell, c)
             }
         }
     }
@@ -238,13 +245,19 @@ private const val WEAR_STAR_COUNT = 48
 private fun DrawScope.drawWearStarfield(colors: List<Long>, time: Float, cell: Float) {
     val w = size.width
     val h = size.height
-    val tones = listOf(Color(colors[0]), Color(colors[1]), Color(colors[2]))
+    val c0 = Color(colors[0])
+    val c1 = Color(colors[1])
+    val c2 = Color(colors[2])
     val drift = time * h * 0.002f
     for (i in 0 until WEAR_STAR_COUNT) {
         val x = ((wearHash(i * 2 + 1) * w - drift) % w + w) % w
         val y = wearHash(i * 2 + 2) * h
         val kind = wearHash(i + 7919)
-        val color = tones[(kind * 3f).toInt().coerceIn(0, 2)]
+        val color = when ((kind * 3f).toInt().coerceIn(0, 2)) {
+            0 -> c0
+            1 -> c1
+            else -> c2
+        }
         val speed = 1.1f + wearHash(i + 104729) * 2.2f
         val twinkle = 0.7f + 0.3f * sin(time * speed + wearHash(i + 1299709) * 6.28f)
         // Waagrecht auf ganze Pixel statt auf ganze Zellen: Die Sterne
@@ -269,7 +282,7 @@ private fun DrawScope.drawWearStarfield(colors: List<Long>, time: Float, cell: F
         for (k in 0 until 6) {
             val back = k * cell * 2f
             drawRect(
-                tones[0],
+                c0,
                 Offset((headX + back).roundToInt().toFloat(), (headY - back * 0.45f).roundToInt().toFloat()),
                 Size(cell, cell),
                 alpha = (1f - k / 6f) * (1f - q * 0.6f)

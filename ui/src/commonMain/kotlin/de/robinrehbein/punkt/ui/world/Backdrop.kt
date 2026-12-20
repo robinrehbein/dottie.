@@ -134,6 +134,7 @@ private fun nearHill(c: Int, h: Float): Float =
 /** Tafelberge: Breite als Anteil der Bildbreite, Höhe als Anteil der Bildhöhe. */
 private val MESA_W = floatArrayOf(0.2f, 0.12f, 0.26f, 0.15f)
 private val MESA_H = floatArrayOf(0.11f, 0.08f, 0.13f, 0.09f)
+private val ISLAND_TIER_WIDTHS = intArrayOf(24, 17, 10)
 
 /**
  * Tafelberge in drei Stufen, jede Stufe mit heller Gesteinsschicht an der
@@ -174,21 +175,27 @@ private fun DrawScope.drawMesa(
     val tiers = 3
     val hh = snap(height, cell)
     // Von unten nach oben: breiter Fuß, Mitte, Plateau.
-    val tierH = floatArrayOf(snap(hh * 0.3f, cell), snap(hh * 0.3f, cell), 0f)
-    tierH[2] = hh - tierH[0] - tierH[1]
+    val h0 = snap(hh * 0.3f, cell)
+    val h1 = snap(hh * 0.3f, cell)
+    val h2 = hh - h0 - h1
     var bottom = base
     for (t in 0 until tiers) {
+        val th = when (t) {
+            0 -> h0
+            1 -> h1
+            else -> h2
+        }
         val half = snap(width / 2f, cell) + cell * 2f * (tiers - 1 - t)
-        val top = bottom - tierH[t]
+        val top = bottom - th
         val left = cx - half
         val full = half * 2f
         val lit = snap(full * 0.7f, cell)
-        drawRect(body, Offset(left, top), Size(lit, tierH[t]))
-        drawRect(shade, Offset(left + lit, top), Size(full - lit, tierH[t]))
+        drawRect(body, Offset(left, top), Size(lit, th))
+        drawRect(shade, Offset(left + lit, top), Size(full - lit, th))
         drawRect(strata, Offset(left, top), Size(lit, cell))
         // Eine zweite, dünnere Schicht mitten in der Stufe.
-        if (tierH[t] >= cell * 5f) {
-            drawRect(strata, Offset(left + cell * 2f, top + snap(tierH[t] * 0.55f, cell)), Size(lit - cell * 4f, cell))
+        if (th >= cell * 5f) {
+            drawRect(strata, Offset(left + cell * 2f, top + snap(th * 0.55f, cell)), Size(lit - cell * 4f, cell))
         }
         bottom = top
     }
@@ -244,11 +251,10 @@ private fun DrawScope.drawFarIsland(
     val land = Color(colors[2])
     val landShade = Color(colors[3])
     // Drei Stufen, die unterste reicht unter die Horizontlinie.
-    val widths = intArrayOf(24, 17, 10)
     var top = horizon + cell
-    for (t in widths.indices) {
+    for (t in ISLAND_TIER_WIDTHS.indices) {
         top -= cell * 2f
-        val half = widths[t] / 2 * cell
+        val half = ISLAND_TIER_WIDTHS[t] / 2 * cell
         drawRect(land, Offset(x - half, top), Size(half * 1.4f, cell * 2f))
         drawRect(landShade, Offset(x - half + half * 1.4f, top), Size(half * 0.6f, cell * 2f))
     }

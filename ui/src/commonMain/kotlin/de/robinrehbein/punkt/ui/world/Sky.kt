@@ -26,6 +26,8 @@ import kotlin.math.sqrt
 /** Anzahl der Nachtsterne außerhalb des WELTRAUMs — weniger als dort (110). */
 private const val NIGHT_STARS = 46
 
+private val RAY_SIGNS = intArrayOf(-1, 1)
+
 /**
  * Führt die animierte Himmelsphase ([FxState.skyPhase]) weich in Richtung
  * der aktuellen Score-Stufe. Beim allerersten Frame (`skyPhase < 0`)
@@ -127,7 +129,7 @@ internal fun DrawScope.drawSkyBody(phase: Float, sky: Color, time: Float, cell: 
                     drawRect(sun, Offset(cx - gap - ray, cy - cell / 2f), Size(ray, cell), alpha = alpha)
                     drawRect(sun, Offset(cx + gap, cy - cell / 2f), Size(ray, cell), alpha = alpha)
                     val d = cell * (r + 1)
-                    for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) {
+                    for (sx in RAY_SIGNS) for (sy in RAY_SIGNS) {
                         drawRect(sun, Offset(cx + sx * d - cell / 2f, cy + sy * d - cell / 2f), Size(cell, cell), alpha = alpha)
                     }
                 }
