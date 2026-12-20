@@ -2,6 +2,8 @@ package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.punkt.ui.components.pixelButtonFontSize
+import de.robinrehbein.punkt.ui.components.pixelSwitchLabelSize
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -264,5 +266,36 @@ class OverlayTitleSizeTest {
             hintNarrow.value < maxHintNarrow && hintNarrow.value >= 11f / 1.5f,
             "Expected narrow record hint to shrink below $maxHintNarrow, got $hintNarrow"
         )
+    }
+
+    @Test
+    fun pixelButtonAndSwitchFitStandardAndNarrowViewports() {
+        assertEquals(16.sp, pixelButtonFontSize(290.dp, 40.dp, "WELT HEUTE PER SPOT TESTEN", fontScale = 1.0f))
+        assertEquals(16.sp, pixelButtonFontSize(276.dp, 48.dp, "HILFE", fontScale = 1.0f))
+
+        val maxNarrow = 16f * 1.2f / 1.2f
+        val ptOffer = pixelButtonFontSize(218.dp, 40.dp, "TESTAR MUNDO HOJE (ANÚNCIO)", fontScale = 1.2f)
+        assertTrue(
+            ptOffer.value < maxNarrow && ptOffer.value >= 10f / 1.2f,
+            "Expected narrow PT day-pass button to shrink cleanly, got $ptOffer"
+        )
+
+        val tallWordFit = pixelButtonFontSize(140.dp, 48.dp, "EINSTELLUNGEN", fontScale = 1.2f)
+        assertTrue(
+            tallWordFit.value < maxNarrow && tallWordFit.value >= 11f / 1.2f,
+            "Expected narrow multi-line button word fit to shrink cleanly, got $tallWordFit"
+        )
+
+        assertEquals(16.sp, pixelSwitchLabelSize(276.dp, hasIcon = true, label = "TON", fontScale = 1.0f))
+        assertEquals(16.sp, pixelSwitchLabelSize(276.dp, hasIcon = true, label = "COMPARTILHAR DADOS", fontScale = 1.0f))
+
+        val ptSwitch = pixelSwitchLabelSize(238.dp, hasIcon = true, label = "COMPARTILHAR DADOS", fontScale = 1.2f)
+        assertTrue(
+            ptSwitch.value < maxNarrow && ptSwitch.value >= 11f / 1.2f,
+            "Expected narrow PT switch label to shrink cleanly, got $ptSwitch"
+        )
+
+        assertEquals(16.sp, pixelButtonFontSize(290.dp, 40.dp, "HILFE", fontScale = 0f))
+        assertEquals(16.sp, pixelSwitchLabelSize(276.dp, hasIcon = false, label = "TON", fontScale = Float.NaN))
     }
 }

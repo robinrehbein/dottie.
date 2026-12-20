@@ -213,7 +213,8 @@ private fun SettingsLink(text: String, fontSize: Int, alpha: Float, onClick: () 
             .pixelPressable(onClick = onClick)
             .padding(horizontal = 16.dp)
     ) {
-        val fontScale = LocalDensity.current.fontScale
+        val rawFontScale = LocalDensity.current.fontScale
+        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
         val linkSize = (fontSize.toFloat() * fontScale.coerceAtMost(1.2f) / fontScale).sp
         Text(
             text = text,

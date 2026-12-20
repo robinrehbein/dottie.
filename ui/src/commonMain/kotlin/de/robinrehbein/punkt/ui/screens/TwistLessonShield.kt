@@ -81,7 +81,8 @@ internal fun TwistLessonShield(twist: Twist) {
             }
             else -> Unit
         }
-        val fontScale = LocalDensity.current.fontScale
+        val rawFontScale = LocalDensity.current.fontScale
+        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
         Text(
             text = twistLesson(twist),
             fontFamily = Bytesized,

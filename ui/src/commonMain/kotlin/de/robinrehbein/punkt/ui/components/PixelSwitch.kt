@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.ui.theme.Bytesized
@@ -48,6 +49,23 @@ import de.robinrehbein.punkt.ui.world.TextDark
  *   [PixelIcon.SPEAKER_ON] oder [PixelIcon.BELL_ON]. Es wird so gezeichnet,
  *   wie es übergeben wird; die Aus-Varianten streichen es durch.
  */
+internal fun pixelSwitchLabelSize(
+    rowWidth: Dp,
+    hasIcon: Boolean,
+    label: String,
+    fontScale: Float
+): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val cappedVisualSp = 16f * safeFontScale.coerceAtMost(1.2f)
+    val reservedDp = 98f + if (hasIcon) 34f else 0f
+    val availableDp = (rowWidth.value - reservedDp).coerceAtLeast(24f)
+    val longestWord = label.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val letterSpacingDp = 0.5f * safeFontScale
+    val usableDp = (availableDp - longestWord * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val fittedVisualSp = (usableDp / (longestWord * 0.52f)).coerceAtLeast(11f)
+    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+}
+
 @Composable
 fun PixelSwitchRow(
     label: String,
@@ -106,8 +124,7 @@ fun PixelSwitchRow(
                 drawPixelIcon(icon, TextDark, SwitchStrike, PanelSand)
             }
         }
-        val fontScale = LocalDensity.current.fontScale
-        val labelSize = (16f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+        val labelSize = pixelSwitchLabelSize(width, icon != null, label, LocalDensity.current.fontScale)
         Text(
             text = label,
             fontFamily = Bytesized,

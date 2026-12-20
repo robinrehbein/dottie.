@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.ui.theme.Bytesized
@@ -45,6 +46,31 @@ import kotlin.math.roundToInt
  * @param contentDescription Vorlesetext, falls [text] allein nicht reicht.
  * @param enabled Falsch: kein Tap, kein Einsinken, kein Tick.
  */
+internal fun pixelButtonFontSize(
+    width: Dp,
+    height: Dp,
+    text: String,
+    fontScale: Float
+): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val cappedVisualSp = 16f * safeFontScale.coerceAtMost(1.2f)
+    val availableDp = (width.value - 32f).coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeFontScale
+    val chars = text.length.coerceAtLeast(1)
+    if (height <= 44.dp) {
+        val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+        val fittedVisualSp = (usableDp / (chars * 0.52f)).coerceAtLeast(10f)
+        return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+    }
+    val longestWord = text.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val wordUsableDp = (availableDp - longestWord * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val wordFitVisualSp = wordUsableDp / (longestWord * 0.52f)
+    val twoLineUsableDp = (availableDp * 1.8f - chars * letterSpacingDp).coerceAtLeast(availableDp)
+    val twoLineFitVisualSp = twoLineUsableDp / (chars * 0.52f)
+    val fittedVisualSp = minOf(wordFitVisualSp, twoLineFitVisualSp).coerceAtLeast(11f)
+    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+}
+
 @Composable
 fun PixelButton(
     text: String,
@@ -64,9 +90,7 @@ fun PixelButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val cd = contentDescription
-    val fontScale = LocalDensity.current.fontScale
-    val clampedScale = fontScale.coerceAtMost(1.2f)
-    val labelSize = (16f * clampedScale / fontScale).sp
+    val labelSize = pixelButtonFontSize(width, height, text, LocalDensity.current.fontScale)
     Box(
         modifier = modifier
             .size(width + shadow, height + shadow)
@@ -120,7 +144,7 @@ fun PixelButton(
                 fontSize = labelSize,
                 color = textColor,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (height <= 44.dp) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )

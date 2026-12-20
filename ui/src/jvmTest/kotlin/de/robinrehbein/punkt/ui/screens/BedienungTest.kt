@@ -2499,6 +2499,87 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun einstellungenUndTagespassPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                SettingsOverlay(
+                    soundOn = true,
+                    onToggleSound = {},
+                    reminderOn = false,
+                    onToggleReminder = {},
+                    onHelp = {},
+                    onClose = {},
+                    reminderSupported = true,
+                    analyticsSupported = true,
+                    analyticsOn = false,
+                    onToggleAnalytics = {}
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "settings-narrow-pt.png"))
+                }
+                val analytics = s.findText("COMPARTILHAR DADOS")
+                    ?: error("COMPARTILHAR DADOS fehlt in ${s.labels()}")
+                assertTrue(
+                    analytics.boundsInRoot.left >= 0f && analytics.boundsInRoot.right <= narrowW + 1f,
+                    "COMPARTILHAR DADOS außerhalb: ${analytics.boundsInRoot}"
+                )
+                assertTrue(
+                    analytics.boundsInRoot.height < 56f * narrowDensity,
+                    "COMPARTILHAR DADOS zu hoch: ${analytics.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                CollectionOverlay(
+                    stats = SkinStats(bestScore = 5, bestPerfectStreak = 0, bestDailyStreak = 0, runCount = 2),
+                    selected = SkinId.KLASSIK,
+                    onSelect = {},
+                    selectedScene = SceneId.WIESE,
+                    onSelectScene = {},
+                    selectedSound = SoundSetId.KLASSIK,
+                    onSelectSound = {},
+                    onPreviewSound = {},
+                    selectedCardFrame = null,
+                    onSelectCardFrame = {},
+                    onClose = {},
+                    initialTab = CollectionTab.WELT,
+                    adOfferReady = true
+                )
+            }.use { s ->
+                s.step(0.1)
+                val desert = s.find("DESERTO") ?: s.findText("DESERTO")
+                    ?: error("DESERTO fehlt in ${s.labels()}")
+                s.tapAt(desert.boundsInRoot.center)
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-offer-narrow-pt.png"))
+                }
+                val offer = s.findText("TESTAR MUNDO HOJE (ANÚNCIO)")
+                    ?: error("TESTAR MUNDO HOJE (ANÚNCIO) fehlt in ${s.labels()}")
+                assertTrue(
+                    offer.boundsInRoot.height < 28f * narrowDensity,
+                    "Tagespass-Knopf umgebrochen: ${offer.boundsInRoot}"
+                )
+                assertTrue(
+                    offer.boundsInRoot.left >= 0f && offer.boundsInRoot.right <= narrowW + 1f,
+                    "Tagespass-Knopf außerhalb: ${offer.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

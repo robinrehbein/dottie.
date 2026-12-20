@@ -887,7 +887,8 @@ private fun ShowcaseInfo(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 10.dp)
     ) {
-        val fontScale = LocalDensity.current.fontScale
+        val rawFontScale = LocalDensity.current.fontScale
+        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
         val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Text(
             text = name,
@@ -909,21 +910,32 @@ private fun ShowcaseInfo(
             open -> stringResource(Res.string.collection_unlocked)
             else -> stringResource(Res.string.collection_locked) + (hint?.let { " · $it" } ?: "")
         }
-        val statusSize = (14f * textScale).sp
-        Text(
-            text = status,
-            fontFamily = Bytesized,
-            fontSize = statusSize,
-            color = when {
-                isSelected -> DotBody
-                onPass -> GrassLight
-                open -> Color.White.copy(alpha = 0.75f)
-                else -> Color.White.copy(alpha = 0.6f)
-            },
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            val statusSize = singleLineFitSize(
+                availableWidth = maxWidth,
+                text = status,
+                fontScale = rawFontScale,
+                baseSp = 14f,
+                minSp = 11f
+            )
+            Text(
+                text = status,
+                fontFamily = Bytesized,
+                fontSize = statusSize,
+                color = when {
+                    isSelected -> DotBody
+                    onPass -> GrassLight
+                    open -> Color.White.copy(alpha = 0.75f)
+                    else -> Color.White.copy(alpha = 0.6f)
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         val axis = axisText(progress.axis)
         if (!progress.unlocked && axis != null) {
             val progressTextSize = (13f * textScale).sp
@@ -1266,7 +1278,8 @@ internal fun NewBadge(modifier: Modifier = Modifier) {
             .background(RecordRed)
             .padding(horizontal = 3.dp)
     ) {
-        val fontScale = LocalDensity.current.fontScale
+        val rawFontScale = LocalDensity.current.fontScale
+        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
         Text(
             text = stringResource(Res.string.collection_new),
             fontFamily = Bytesized,
@@ -1322,7 +1335,8 @@ private fun PatronOffer(
     onPatron: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val fontScale = LocalDensity.current.fontScale
+        val rawFontScale = LocalDensity.current.fontScale
+        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
         val text = when {
             owned -> stringResource(Res.string.patron_owned)
             adsAlreadyRemoved -> stringResource(Res.string.patron_pack_skins_only, price)
