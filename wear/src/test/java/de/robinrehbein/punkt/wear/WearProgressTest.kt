@@ -168,4 +168,29 @@ class WearProgressTest {
         assertEquals(Int.MAX_VALUE, saturated.daysPlayed)
         assertEquals(oct(2).toEpochDay(), saturated.lastPlayedDay)
     }
+
+    @Test
+    fun `Rueckwaerts springende Uhr zaehlt Tage und Saison nicht doppelt`() {
+        val after = WearProgress()
+            .afterRun(5, oct(2))
+            .afterRun(4, oct(3))
+            // Rueckwaerts im selben Monat: Zaehler und Saison duerfen nicht steigen.
+            .afterRun(3, oct(2))
+            .afterRun(2, oct(3))
+        assertEquals(4, after.runCount)
+        assertEquals(14, after.totalScore)
+        assertEquals(2, after.daysPlayed)
+        assertEquals(oct(3).toEpochDay(), after.lastPlayedDay)
+        assertEquals(2, after.seasonDays)
+        assertEquals(2025 * 100 + 10, after.seasonWindow)
+
+        // Rueckwaerts in einen aelteren Saison-Monat: Oktober-Fenster bleibt erhalten.
+        val afterOldSeason = after.afterRun(1, LocalDate.of(2025, 2, 1))
+        assertEquals(5, afterOldSeason.runCount)
+        assertEquals(15, afterOldSeason.totalScore)
+        assertEquals(2, afterOldSeason.daysPlayed)
+        assertEquals(oct(3).toEpochDay(), afterOldSeason.lastPlayedDay)
+        assertEquals(2, afterOldSeason.seasonDays)
+        assertEquals(2025 * 100 + 10, afterOldSeason.seasonWindow)
+    }
 }

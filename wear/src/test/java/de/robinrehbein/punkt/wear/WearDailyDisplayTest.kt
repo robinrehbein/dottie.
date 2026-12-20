@@ -126,4 +126,18 @@ class WearDailyDisplayTest {
         )
         assertEquals(WearDailyRun.Update(writeDay = false, day = 100L, best = 15, streak = 2, bestStreak = 4), improved)
     }
+
+    @Test
+    fun dailyRunBackwardClockSkewPreservesStoredDayBestAndStreak() {
+        assertNull(
+            WearDailyRun.compute(
+                storedDay = 100L,
+                storedBest = 12,
+                storedStreak = 5,
+                storedBestStreak = 7,
+                epochDay = 99L,
+                score = 30
+            )
+        )
+    }
 }

@@ -582,7 +582,7 @@ class GameStore(private val prefs: KeyValueStore) {
 
                 // Ein neuer Kalendertag zählt genau einmal — gespeichert wird
                 // deshalb der Zähler UND der Tag, an dem er zuletzt stieg.
-                if (prefs.long(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE) != epochDay) {
+                if (epochDay > prefs.long(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE)) {
                     putInt(KEY_DAYS_PLAYED, (daysPlayed.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                     putLong(KEY_LAST_PLAYED_DAY, epochDay)
                 }
@@ -612,15 +612,19 @@ class GameStore(private val prefs: KeyValueStore) {
         year: Int
     ) {
         val season = Season.forMonth(month) ?: return
+        if (seasonEarned and season.bit != 0) return
         val window = year * 100 + month
-        val sameWindow = prefs.int(KEY_SEASON_WINDOW, 0) == window
+        val storedWindow = prefs.int(KEY_SEASON_WINDOW, 0)
+        if (window < storedWindow) return
+        val sameWindow = storedWindow == window
         val daysSoFar = if (sameWindow) prefs.int(KEY_SEASON_DAYS, 0) else 0
         val lastDay = if (sameWindow) {
             prefs.long(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
         } else {
             Long.MIN_VALUE
         }
-        val days = if (lastDay == epochDay) daysSoFar else daysSoFar + 1
+        if (sameWindow && epochDay <= lastDay) return
+        val days = daysSoFar + 1
 
         putInt(KEY_SEASON_WINDOW, window)
         putInt(KEY_SEASON_DAYS, days)
@@ -644,8 +648,10 @@ class GameStore(private val prefs: KeyValueStore) {
      */
     fun submitDailyRun(epochDay: Long, score: Int): Boolean {
         val safeScore = score.coerceAtLeast(0)
-        val firstRunToday = dailyDay != epochDay
         lastDailyJokersUsed = 0
+        val storedDay = dailyDay
+        if (storedDay > 0L && epochDay < storedDay) return false
+        val firstRunToday = storedDay != epochDay
         if (firstRunToday) {
             val jokers = streakJokers
             val step = DailyChallenge.nextStreak(

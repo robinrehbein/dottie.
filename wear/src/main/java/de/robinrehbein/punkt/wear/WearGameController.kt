@@ -1193,6 +1193,7 @@ internal object WearDailyRun {
         score: Int
     ): Update? {
         val safeScore = score.coerceAtLeast(0)
+        if (storedDay > 0L && epochDay < storedDay) return null
         if (storedDay != epochDay) {
             val streak = DailyChallenge.nextStreak(
                 lastPlayedEpochDay = storedDay,

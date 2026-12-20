@@ -200,4 +200,54 @@ class GameStoreRetentionTest {
         assertEquals(Int.MAX_VALUE, store.daysPlayed)
         assertEquals(1 shl 5, store.monthsPlayedMask)
     }
+
+    @Test
+    fun `rueckwaertsSpringendeUhrSchuetztTageSaisonUndDailySerie`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+        val feb1 = 20485L
+        val oct2 = 20728L
+        val oct3 = 20729L
+
+        store.submitRun(score = 5, epochDay = oct2, month = 10, year = 2026)
+        store.submitRun(score = 7, epochDay = oct3, month = 10, year = 2026)
+        assertEquals(2, store.daysPlayed)
+        assertEquals(2, store.seasonDaysFor(month = 10, year = 2026))
+        assertEquals(oct3, prefs.long("last_played_day", Long.MIN_VALUE))
+
+        // Rueckwaerts im selben Monat: Zaehler und Saison wachsen nicht doppelt.
+        store.submitRun(score = 3, epochDay = oct2, month = 10, year = 2026)
+        store.submitRun(score = 4, epochDay = oct3, month = 10, year = 2026)
+        assertEquals(4, store.runCount)
+        assertEquals(19, store.totalScore)
+        assertEquals(2, store.daysPlayed)
+        assertEquals(oct3, prefs.long("last_played_day", Long.MIN_VALUE))
+        assertEquals(2, store.seasonDaysFor(month = 10, year = 2026))
+
+        // Rueckwaerts in einen frueheren Saison-Monat: Oktober-Fenster bleibt stehen.
+        store.submitRun(score = 1, epochDay = feb1, month = 2, year = 2026)
+        assertEquals(5, store.runCount)
+        assertEquals(20, store.totalScore)
+        assertEquals(2, store.daysPlayed)
+        assertEquals(oct3, prefs.long("last_played_day", Long.MIN_VALUE))
+        assertEquals(2, store.seasonDaysFor(month = 10, year = 2026))
+        assertEquals(2026 * 100 + 10, prefs.int("season_window", 0))
+
+        // Daily-Serie, Tagesbest und Joker bleiben bei rueckwaerts gestellter Uhr unberuehrt.
+        store.addStreakJoker()
+        store.submitDailyRun(epochDay = oct2, score = 10)
+        store.submitDailyRun(epochDay = oct3, score = 14)
+        assertEquals(oct3, store.dailyDay)
+        assertEquals(14, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+        assertEquals(1, store.streakJokers)
+
+        assertFalse(store.submitDailyRun(epochDay = oct2, score = 99))
+        assertEquals(oct3, store.dailyDay)
+        assertEquals(14, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+        assertEquals(1, store.streakJokers)
+    }
 }
