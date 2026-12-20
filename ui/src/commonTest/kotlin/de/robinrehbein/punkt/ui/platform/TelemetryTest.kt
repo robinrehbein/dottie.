@@ -121,4 +121,22 @@ class TelemetryTest {
         store.recordEarlyRun(200, DeathCause.LATE)
         assertNull(store.consumeEarlyFunnelSummary())
     }
+
+    @Test
+    fun `run_end filtert nicht-finite und klemmt negative missSeconds`() {
+        listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY).forEach { bad ->
+            val e = Telemetry.runEnd(
+                score = 3, hits = 3, cause = DeathCause.EARLY, missSeconds = bad,
+                daily = false, runNumber = 2, bestBefore = 5, newRecord = false,
+                maxPerfectStreak = 0, activeTwists = emptySet(), skin = "KLASSIK"
+            )
+            assertFalse("miss_ms" in e.params, "Expected miss_ms omitted for $bad")
+        }
+        val neg = Telemetry.runEnd(
+            score = 3, hits = 3, cause = DeathCause.LATE, missSeconds = -0.02f,
+            daily = false, runNumber = 2, bestBefore = 5, newRecord = false,
+            maxPerfectStreak = 0, activeTwists = emptySet(), skin = "KLASSIK"
+        )
+        assertEquals(0L, neg.params["miss_ms"])
+    }
 }

@@ -323,7 +323,7 @@ fun PromptCard(
                                 borderColor = TextDark,
                                 textColor = TextDark,
                                 width = buttonWidth,
-                                height = 44.dp,
+                                height = 48.dp,
                                 borderWidth = 3.dp
                             )
                         }

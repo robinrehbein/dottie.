@@ -1477,7 +1477,7 @@ private fun GameScreenContent(
                             val heute = deviceCalendar().epochDay
                             jokers = store.streakJokers
                             dailyStreak = store.dailyStreakPreviewFor(heute)
-                            rescuable = hooks.adsEnabled && store.streakRescuableFor(heute)
+                            rescuable = currentHooks.adsEnabled && store.streakRescuableFor(heute)
                         }
                     },
                     no = stringResource(Res.string.rescue_no),
@@ -1739,8 +1739,10 @@ private fun GameScreenContent(
     }
 }
 
-internal fun clampedNotYetFontSizeSp(fontScale: Float): Float =
-    22f * fontScale.coerceAtMost(1.2f) / fontScale
+internal fun clampedNotYetFontSizeSp(fontScale: Float): Float {
+    val safe = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    return 22f * safe.coerceAtMost(1.2f) / safe
+}
 
 @Composable
 internal fun RemoveAdsNudgeBanner(
@@ -1760,7 +1762,7 @@ internal fun RemoveAdsNudgeBanner(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f, fill = false)
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .pixelPressable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
@@ -1776,7 +1778,7 @@ internal fun RemoveAdsNudgeBanner(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .pixelPressable(onClick = onDismiss)
                 .semantics { contentDescription = closeDescription }
         ) {
