@@ -6,7 +6,8 @@ import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.deviceCalendar
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSDateComponents
-import platform.Foundation.NSUserDefaults
+import platform.Foundation.NSLocale
+import platform.Foundation.preferredLanguages
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionSound
 import platform.UserNotifications.UNCalendarNotificationTrigger
@@ -191,26 +192,15 @@ class IosReminder(private val store: GameStore) {
 
     /**
      * Dieselben fuenf Sprachen wie Compose Resources (`de`, `en`, `es`,
-     * `fr`, `pt`), hier von Hand: Die Liste der bevorzugten Sprachen liegt
-     * in den Voreinstellungen (`AppleLanguages`), gelesen ueber denselben
-     * Weg wie der ganze Spielstand (siehe `IosKeyValueStore`). Der erste
+     * `fr`, `pt`), ueber [NSLocale.preferredLanguages]. Der erste
      * unterstuetzte Eintrag gewinnt, sonst Englisch.
      */
-    private fun reminderText(): Pair<String, String> {
-        val preferred = NSUserDefaults.standardUserDefaults
-            .stringArrayForKey(APPLE_LANGUAGES)
-            .orEmpty()
-        for (entry in preferred) {
-            val lang = entry?.toString()?.lowercase().orEmpty()
-            when {
-                lang.startsWith("de") -> return TITLE_DE to BODY_DE
-                lang.startsWith("es") -> return TITLE_ES to BODY_ES
-                lang.startsWith("fr") -> return TITLE_FR to BODY_FR
-                lang.startsWith("pt") -> return TITLE_PT to BODY_PT
-                lang.startsWith("en") -> return TITLE_EN to BODY_EN
-            }
-        }
-        return TITLE_EN to BODY_EN
+    private fun reminderText(): Pair<String, String> = when (resolveIosReminderLang(NSLocale.preferredLanguages)) {
+        "de" -> TITLE_DE to BODY_DE
+        "es" -> TITLE_ES to BODY_ES
+        "fr" -> TITLE_FR to BODY_FR
+        "pt" -> TITLE_PT to BODY_PT
+        else -> TITLE_EN to BODY_EN
     }
 
     private companion object {
@@ -225,8 +215,6 @@ class IosReminder(private val store: GameStore) {
          * mit NSInteger (64 Bit) rechnet.
          */
         const val REMINDER_HOUR = 18L
-
-        const val APPLE_LANGUAGES = "AppleLanguages"
 
         /**
          * Die Saetze der Benachrichtigung in allen fuenf App-Sprachen
@@ -260,3 +248,17 @@ class IosReminder(private val store: GameStore) {
         const val BODY_PT = "O padrão de hoje está pronto. Um toque decide."
     }
 }
+
+internal fun resolveIosReminderLang(preferredLanguages: List<*>): String {
+    for (entry in preferredLanguages) {
+        val lang = entry?.toString()?.lowercase()?.trim().orEmpty()
+        for (code in SUPPORTED_REMINDER_LANGS) {
+            if (lang == code || lang.startsWith("$code-") || lang.startsWith("${code}_")) {
+                return code
+            }
+        }
+    }
+    return "en"
+}
+
+private val SUPPORTED_REMINDER_LANGS = listOf("de", "es", "fr", "pt", "en")

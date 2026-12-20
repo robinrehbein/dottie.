@@ -35,6 +35,9 @@ import platform.darwin.dispatch_get_main_queue
  */
 object IosShare {
 
+    /** Nur vom Haupt-Thread gelesen/gesetzt: verhindert doppelte Präsentationen beim Doppeltippen. */
+    private var presenting = false
+
     /**
      * Zeigt das Teilen-Blatt ueber [presenter].
      *
@@ -44,17 +47,25 @@ object IosShare {
      * das man schon hat.
      */
     fun present(presenter: UIViewController, image: ImageBitmap, text: String) {
-        if (NSThread.isMainThread && (presenter.view.window == null || presenter.presentedViewController != null)) return
-        val png = pngBytes(image) ?: return
-        val daten = png.usePinned { fest ->
-            NSData.create(bytes = fest.addressOf(0), length = png.size.toULong())
+        if (NSThread.isMainThread) {
+            presentOnMain(presenter, image, text)
+        } else {
+            dispatch_async(dispatch_get_main_queue()) {
+                presentOnMain(presenter, image, text)
+            }
         }
-        val bild = UIImage(data = daten) ?: return
-        // Das Blatt darf nur vom Haupt-Thread aus praesentiert werden.
-        // Der Druck auf TEILEN kommt zwar von dort, aber das ist eine
-        // Annahme ueber Compose und keine Zusage — also ausdruecklich.
-        dispatch_async(dispatch_get_main_queue()) {
-            if (presenter.view.window == null || presenter.presentedViewController != null) return@dispatch_async
+    }
+
+    private fun presentOnMain(presenter: UIViewController, image: ImageBitmap, text: String) {
+        if (presenting || presenter.view.window == null || presenter.presentedViewController != null) return
+        presenting = true
+        try {
+            val png = pngBytes(image) ?: return
+            if (png.isEmpty()) return
+            val daten = png.usePinned { fest ->
+                NSData.create(bytes = fest.addressOf(0), length = png.size.toULong())
+            }
+            val bild = UIImage(data = daten) ?: return
             val teilen = UIActivityViewController(
                 activityItems = listOf(bild, text),
                 applicationActivities = null
@@ -68,6 +79,10 @@ object IosShare {
                 pop.permittedArrowDirections = 0uL
             }
             presenter.presentViewController(teilen, animated = true, completion = null)
+        } catch (_: Throwable) {
+            // Teilen ist Beiwerk — Fehler beim Kodieren oder Präsentieren dürfen die App nicht stoppen.
+        } finally {
+            presenting = false
         }
     }
 
