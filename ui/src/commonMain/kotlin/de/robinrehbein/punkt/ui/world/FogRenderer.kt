@@ -176,12 +176,17 @@ internal fun DrawScope.drawFogBank(
     val u = fogUnit(size.height)
     val unitAngle = u / radius
     val seed = fogSeed(game)
-    val balls = fogBalls(seed, from, to, unitAngle)
+    val firstRadius = FOG_BALL_MIN + fogNoise(seed, 0) * 1.5f
+    val lastRadius = FOG_BALL_MIN + fogNoise(seed, 1) * 1f
+    val first = from
+    val lastRel = max(first, to - (lastRadius - FOG_END_OVERHANG) * unitAngle)
+    val gaps = max(1, ceil((lastRel - first) / (FOG_BALL_SPACING * unitAngle)).toInt())
+    val ballCount = gaps + 1
     val grow = (game.zoneAge / FOG_ROLL_IN_SECONDS).coerceIn(0f, 1f)
 
     // Kugeln im Bild (Mitte x, Mitte y, Quadrat des Radius in Bildpunkten).
     // Beim Einrollen wachsen sie nacheinander vom Nebelanfang her.
-    val capacity = balls.size * 2
+    val capacity = ballCount * 2
     val circleX: FloatArray
     val circleY: FloatArray
     val circleR2: FloatArray
@@ -200,15 +205,26 @@ internal fun DrawScope.drawFogBank(
     var minY = Float.MAX_VALUE
     var maxX = -Float.MAX_VALUE
     var maxY = -Float.MAX_VALUE
-    val last = (balls.size - 1).coerceAtLeast(1)
-    for (i in balls.indices) {
-        val ball = balls[i]
+    val last = (ballCount - 1).coerceAtLeast(1)
+    for (i in 0 until ballCount) {
+        val ballRel = first + (lastRel - first) * i / gaps
+        val ballRadius = when (i) {
+            0 -> firstRadius
+            gaps -> lastRadius
+            else -> {
+                val middle = min(i, gaps - i).toFloat() / gaps * 2f
+                (FOG_BALL_MIN + middle * 1.8f + fogNoise(seed, i + 2) * 1.2f)
+                    .coerceAtMost(FOG_BALL_MAX)
+            }
+        }
         val scale = (grow * 2f - i.toFloat() / last).coerceIn(0f, 1f)
         if (scale <= 0f) continue
-        val a = game.zoneCenter + game.direction * ball.rel
-        val bx = cx + cos(a) * radius
-        val by = cy + sin(a) * radius
-        val br = ball.radius * u * scale
+        val a = game.zoneCenter + game.direction * ballRel
+        val cosA = cos(a)
+        val sinA = sin(a)
+        val bx = cx + cosA * radius
+        val by = cy + sinA * radius
+        val br = ballRadius * u * scale
         circleX[circleCount] = bx
         circleY[circleCount] = by
         circleR2[circleCount] = br * br
@@ -220,13 +236,13 @@ internal fun DrawScope.drawFogBank(
         // Kleine Bauschen obendrauf, abwechselnd außen und innen am Ring,
         // nicht an der letzten Kugel (dort liegt die Zone). Sie wabern
         // leicht; die tragenden Kugeln bleiben fest.
-        if (i < balls.size - 1) {
+        if (i < ballCount - 1) {
             val outside = (i + seed) % 2 == 0
             val wob = sin(game.elapsed * 2f + i * 1.7f) * 0.6f
-            val lift = (ball.radius * (if (outside) 0.8f else 0.7f) + wob) * if (outside) 1f else -1f
-            val small = ball.radius * (if (outside) 0.5f else 0.42f) + fogNoise(seed, i + 40) * 1.5f
-            val sx = bx + cos(a) * lift * u
-            val sy = by + sin(a) * lift * u
+            val lift = (ballRadius * (if (outside) 0.8f else 0.7f) + wob) * if (outside) 1f else -1f
+            val small = ballRadius * (if (outside) 0.5f else 0.42f) + fogNoise(seed, i + 40) * 1.5f
+            val sx = bx + cosA * lift * u
+            val sy = by + sinA * lift * u
             val sr = small * u * scale
             circleX[circleCount] = sx
             circleY[circleCount] = sy

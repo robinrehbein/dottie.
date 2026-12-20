@@ -318,4 +318,19 @@ class WearSceneryTest {
             assertEquals(wearHash(i + 1299709) * 6.28f, WEAR_STAR_PHASE[i], 0f)
         }
     }
+
+    @Test
+    fun `Wear Nebel-Bevel-Tabellen stimmen fuer alle Welten mit BevelPaint ueberein`() {
+        for (scene in SceneId.entries) {
+            val fog = ScenePaint.of(scene).fog
+            assertEquals(
+                Color(BevelPaint.fogTone(fog, BevelPaint.Edge.DARK, nearTop = false, speckle = false)),
+                WEAR_FOG_DARK[scene.ordinal]
+            )
+            assertEquals(
+                Color(BevelPaint.fogTone(fog, BevelPaint.Edge.LIGHT, nearTop = false, speckle = false)),
+                WEAR_FOG_LIGHT[scene.ordinal]
+            )
+        }
+    }
 }

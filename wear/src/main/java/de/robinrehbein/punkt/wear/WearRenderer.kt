@@ -191,7 +191,7 @@ internal fun DrawScope.drawWearWorld(
         // der Vogel nicht vom Band, sondern von der Engine (isDotVisible) —
         // das Band zeigt nur, wo das passiert. Farben und Partikel sind die
         // des Nebels der Welt (ScenePaint.of(scene).fog).
-        drawFogBand(game, cx, cy, radius, dotRadius, kulisse.fog, fx)
+        drawFogBand(game, cx, cy, radius, dotRadius, scene, kulisse.fog, fx)
         // In OVER ist der Vogel bereits unten aus dem Bild gefallen
         // (Mario-Hüpfer in der DYING-Phase) — die Bahn bleibt leer, bis der
         // nächste Lauf startet. Am Phone regelt das fx.deathTime genauso.
@@ -833,12 +833,23 @@ internal fun wearFogAngles(game: TimingGame, step: Float): List<Float> {
  * und die Flächenfarbe. Die Partikel (Pollen, Staub, Gischt, Schneekreuze, Ruß, Sterne)
  * liegen verstreut im Kern, ihre Lage hängt an der Zone ([wearFogSpecks]).
  */
+internal val WEAR_FOG_DARK: Array<Color> = Array(SceneId.entries.size) { idx ->
+    val f = ScenePaint.of(SceneId.entries[idx]).fog
+    Color(BevelPaint.fogTone(f, BevelPaint.Edge.DARK, nearTop = false, speckle = false))
+}
+
+internal val WEAR_FOG_LIGHT: Array<Color> = Array(SceneId.entries.size) { idx ->
+    val f = ScenePaint.of(SceneId.entries[idx]).fog
+    Color(BevelPaint.fogTone(f, BevelPaint.Edge.LIGHT, nearTop = false, speckle = false))
+}
+
 private fun DrawScope.drawFogBand(
     game: TimingGame,
     cx: Float,
     cy: Float,
     radius: Float,
     dotRadius: Float,
+    scene: SceneId,
     fog: FogPaint,
     fx: WearFx?
 ) {
@@ -884,8 +895,8 @@ private fun DrawScope.drawFogBand(
     // wählt BevelPaint.fogTone. Was davon im Innern des Bandes liegt,
     // decken die mittleren Blöcke danach wieder zu; übrig bleibt der
     // Rand, oben und links hell, unten und rechts dunkel.
-    val dark = Color(BevelPaint.fogTone(fog, BevelPaint.Edge.DARK, nearTop = false, speckle = false))
-    val light = Color(BevelPaint.fogTone(fog, BevelPaint.Edge.LIGHT, nearTop = false, speckle = false))
+    val dark = WEAR_FOG_DARK[scene.ordinal]
+    val light = WEAR_FOG_LIGHT[scene.ordinal]
     val lit = wearBevelFits(outer, outer, edge)
     drawWearFogLayer(xs, ys, count, outer, dark, light, edge, withLight = true, lit = lit)
     drawWearFogLayer(xs, ys, count, mid, Color(fog.mid), light, edge, withLight = false, lit = lit)
@@ -895,16 +906,19 @@ private fun DrawScope.drawFogBand(
     val reach = core / 2f - edge
     if (reach > 0f) {
         val seed = game.hits * 131
+        val crossH = Size(edge * 3f, edge)
+        val crossV = Size(edge, edge * 3f)
+        val dotSize = Size(edge, edge)
         for (i in 0 until count step 3) {
             val angle = angles[i]
             val offset = (wearHash(seed + i) * 2f - 1f) * reach
             val px = round(cx + cos(angle) * (radius + offset))
             val py = round(cy + sin(angle) * (radius + offset))
             if (fog.speckShape == FogSpeck.CROSS) {
-                drawRect(speck, Offset(px - edge * 1.5f, py - edge / 2f), Size(edge * 3f, edge))
-                drawRect(speck, Offset(px - edge / 2f, py - edge * 1.5f), Size(edge, edge * 3f))
+                drawRect(speck, Offset(px - edge * 1.5f, py - edge / 2f), crossH)
+                drawRect(speck, Offset(px - edge / 2f, py - edge * 1.5f), crossV)
             } else {
-                drawRect(speck, Offset(px - edge / 2f, py - edge / 2f), Size(edge, edge))
+                drawRect(speck, Offset(px - edge / 2f, py - edge / 2f), dotSize)
             }
         }
     }
