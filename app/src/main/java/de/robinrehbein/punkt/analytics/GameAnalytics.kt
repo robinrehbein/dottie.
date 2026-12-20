@@ -62,12 +62,16 @@ class GameAnalytics(context: Context, private val store: GameStore) {
      */
     fun setConsent(granted: Boolean) {
         val fa = firebase ?: return
-        if (granted) {
-            grantConsent(fa)
-            fa.setAnalyticsCollectionEnabled(true)
-        } else {
-            fa.setAnalyticsCollectionEnabled(false)
-            fa.resetAnalyticsData()
+        try {
+            if (granted) {
+                grantConsent(fa)
+                fa.setAnalyticsCollectionEnabled(true)
+            } else {
+                fa.setAnalyticsCollectionEnabled(false)
+                fa.resetAnalyticsData()
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Analytics-Einwilligung fehlgeschlagen", t)
         }
     }
 
@@ -86,7 +90,11 @@ class GameAnalytics(context: Context, private val store: GameStore) {
     fun log(event: AnalyticsEvent) {
         if (store.analyticsConsent != true) return
         val fa = firebase ?: return
-        fa.logEvent(event.name, event.params.toBundle())
+        try {
+            fa.logEvent(event.name, event.params.toBundle())
+        } catch (t: Throwable) {
+            Log.w(TAG, "Analytics-Ereignis fehlgeschlagen", t)
+        }
     }
 
     private fun Map<String, Any>.toBundle(): Bundle = Bundle().also { bundle ->
