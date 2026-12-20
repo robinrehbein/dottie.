@@ -170,8 +170,13 @@ private fun DrawScope.maskPass(
 ) {
     val width = rows[0].length
     val mid = (width - 1) / 2f
+    val g = if (grow) u else 0f
+    val cellHeight = u + g * 2f
+    val singleSize = Size(cellHeight, cellHeight)
+    val tintFinalAlpha = alpha * tintAlpha
     for (r in rows.indices) {
         val row = rows[r]
+        val rowTop = y + r * u - g
         var k = 0
         while (k < row.length) {
             val ch = row[k]
@@ -187,12 +192,15 @@ private fun DrawScope.maskPass(
             // Die Scherung hängt an der Spalte der Maske, nicht an der
             // gezeichneten: Gespiegelt bleibt die Nase vorn oben.
             val dy = if (shear == 0f) 0f else (shear * (k - mid)).roundToInt() * u
-            val g = if (grow) u else 0f
             val left = x + col * u - g
-            val top = y + r * u + dy - g
-            val size = Size((end - k) * u + g * 2f, u + g * 2f)
-            drawRect(color, Offset(left, top), size, alpha = alpha)
-            if (tint != null && tintAlpha > 0f) drawRect(tint, Offset(left, top), size, alpha = alpha * tintAlpha)
+            val top = rowTop + dy
+            val span = end - k
+            val rectSize = if (span == 1) singleSize else Size(span * u + g * 2f, cellHeight)
+            val topLeft = Offset(left, top)
+            drawRect(color, topLeft, rectSize, alpha = alpha)
+            if (tint != null && tintAlpha > 0f) {
+                drawRect(tint, topLeft, rectSize, alpha = tintFinalAlpha)
+            }
             k = end
         }
     }
@@ -472,6 +480,7 @@ private fun DrawScope.drawDolphinSplash(c: List<Long>, f: WorldFrame) {
     val dir = if (worldHash(cycle * 5 + 3) > 0.5f) 1f else -1f
     val span = w * 0.2f
     val foam = Color(c[3])
+    val cellSize = Size(cell, cell)
     for (end in 0..1) {
         val t0 = if (end == 0) 0.05f else DOLPHIN_JUMP * 0.95f
         val age = local - t0
@@ -481,7 +490,7 @@ private fun DrawScope.drawDolphinSplash(c: List<Long>, f: WorldFrame) {
         for (k in 0 until 5) {
             val ox = (k - 2) * cell * 1.5f * (1f + age * 2f)
             val oy = -age * cell * 14f * (1f - abs(k - 2) * 0.25f) + age * age * cell * 30f
-            drawRect(foam, Offset(px(sx + ox), px(f.groundY - cell * 2f + oy)), Size(cell, cell), alpha = fade)
+            drawRect(foam, Offset(px(sx + ox), px(f.groundY - cell * 2f + oy)), cellSize, alpha = fade)
         }
     }
 }
@@ -573,10 +582,13 @@ private fun DrawScope.drawPlane(c: List<Long>, f: WorldFrame) {
     // Kondensstreifen hinter dem Heck, am Tag.
     val trail = dayAlpha(f.night, 1.4f)
     if (trail > 0f) {
+        val trailColor = Color(c[0])
+        val len = cell * 6f
+        val trailSize = Size(len, cell)
+        val trailY = by + cell * 2f
         for (k in 0 until 8) {
-            val len = cell * 6f
             val tx = if (toLeft) bx + cell * 16f + k * len else bx - (k + 1) * len
-            drawRect(Color(c[0]), Offset(tx, by + cell * 2f), Size(len, cell), alpha = trail * 0.6f * (1f - k / 8f))
+            drawRect(trailColor, Offset(tx, trailY), trailSize, alpha = trail * 0.6f * (1f - k / 8f))
         }
     }
     mask(bx, by, cell, PLANE, c, flip = !toLeft, tint = f.sky, tintAlpha = f.night * 0.5f)
@@ -668,7 +680,9 @@ private fun DrawScope.drawPlanet(c: List<Long>, f: WorldFrame) {
     val moon = Color(c[5])
     if (sinTheta < 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
 
-    ringArc(cx, cy, rx, ry, cell, Color(c[3]), Color(c[4]), front = false)
+    val ringColor = Color(c[3])
+    val ringShadeColor = Color(c[4])
+    ringArc(cx, cy, rx, ry, cell, ringColor, ringShadeColor, front = false)
     val body = Color(c[0])
     val shade = Color(c[1])
     val band = Color(c[2])
@@ -682,7 +696,7 @@ private fun DrawScope.drawPlanet(c: List<Long>, f: WorldFrame) {
         drawRect(if (dy == -2 || dy == 1 || dy == 2) band else body, Offset(left, y), Size(lit, cell))
         drawRect(shade, Offset(left + lit, y), Size(full - lit, cell))
     }
-    ringArc(cx, cy, rx, ry, cell, Color(c[3]), Color(c[4]), front = true)
+    ringArc(cx, cy, rx, ry, cell, ringColor, ringShadeColor, front = true)
     if (sinTheta >= 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
 }
 
@@ -698,17 +712,19 @@ private fun DrawScope.ringArc(
     front: Boolean
 ) {
     val presetY = if (rx == 12 && ry == 3) PLANET_RING_Y else null
+    val cellSize = Size(cell, cell)
+    val halfCell = cell / 2f
     for (dx in -rx..rx) {
         val yy = presetY?.get(dx + rx) ?: run {
             val t = dx / rx.toFloat()
             (ry * sqrt((1f - t * t).coerceAtLeast(0f))).roundToInt()
         }
-        val x = cx + dx * cell - cell / 2f
+        val x = cx + dx * cell - halfCell
         if (front) {
-            drawRect(ring, Offset(x, cy + yy * cell - cell / 2f), Size(cell, cell))
-            drawRect(ringShade, Offset(x, cy + yy * cell + cell / 2f), Size(cell, cell))
+            drawRect(ring, Offset(x, cy + yy * cell - halfCell), cellSize)
+            drawRect(ringShade, Offset(x, cy + yy * cell + halfCell), cellSize)
         } else {
-            drawRect(ring, Offset(x, cy - yy * cell - cell / 2f), Size(cell, cell))
+            drawRect(ring, Offset(x, cy - yy * cell - halfCell), cellSize)
         }
     }
 }

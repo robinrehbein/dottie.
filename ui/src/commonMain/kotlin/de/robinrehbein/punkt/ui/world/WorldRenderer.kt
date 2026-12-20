@@ -593,11 +593,12 @@ internal fun DrawScope.drawPixelCactus(
     // Stacheln: einzelne helle Zellen, die links und rechts versetzt aus
     // der Kontur ragen.
     val spine = bevelLight(light.toArgbLong())
+    val cellSize = Size(cell, cell)
     var sy = groundY - stemH + cell * 3f
     var left = true
     while (sy < groundY - cell * 4f) {
         val sx = if (left) cx - stemW / 2f - cell * 2f else cx + stemW / 2f + cell
-        drawRect(spine, Offset(sx, sy), Size(cell, cell))
+        drawRect(spine, Offset(sx, sy), cellSize)
         sy += cell * 3f
         left = !left
     }
@@ -1972,8 +1973,10 @@ private fun DrawScope.drawDeathFrameRect(
     val left = px - half - inset
     val top = py - half - inset
     val side = (half + inset) * 2f
-    drawRect(color, Offset(left, top), Size(side, width))
-    drawRect(color, Offset(left, top + side - width), Size(side, width))
-    drawRect(color, Offset(left, top), Size(width, side))
-    drawRect(color, Offset(left + side - width, top), Size(width, side))
+    val horizSize = Size(side, width)
+    val vertSize = Size(width, side)
+    drawRect(color, Offset(left, top), horizSize)
+    drawRect(color, Offset(left, top + side - width), horizSize)
+    drawRect(color, Offset(left, top), vertSize)
+    drawRect(color, Offset(left + side - width, top), vertSize)
 }
