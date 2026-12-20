@@ -92,33 +92,33 @@ internal fun DrawScope.drawSteppedBevel(
     val obenLinks = if (pressed) dark else light
     val untenRechts = if (pressed) light else dark
 
-    fun strip(c: Color, x0: Float, y0: Float, x1: Float, y1: Float) {
-        if (x1 > x0 && y1 > y0) drawRect(c, Offset(x0, y0), Size(x1 - x0, y1 - y0))
-    }
-
     // Erst der Schatten: rechts ganz, unten nur dort, wo kein Nachbarband anschließt.
-    strip(untenRechts, narrowR - e, top, narrowR, midTop)
+    drawBevelStrip(untenRechts, narrowR - e, top, narrowR, midTop)
     forEachFreeSpan(narrowL, narrowR, wideL, wideR) { a, z ->
-        strip(untenRechts, a, midTop - e, z, midTop)
+        drawBevelStrip(untenRechts, a, midTop - e, z, midTop)
     }
-    strip(untenRechts, wideR - e, midTop, wideR, midBottom)
+    drawBevelStrip(untenRechts, wideR - e, midTop, wideR, midBottom)
     forEachFreeSpan(wideL, wideR, narrowL, narrowR) { a, z ->
-        strip(untenRechts, a, midBottom - e, z, midBottom)
+        drawBevelStrip(untenRechts, a, midBottom - e, z, midBottom)
     }
-    strip(untenRechts, narrowR - e, midBottom, narrowR, bottom)
-    strip(untenRechts, narrowL, bottom - e, narrowR, bottom)
+    drawBevelStrip(untenRechts, narrowR - e, midBottom, narrowR, bottom)
+    drawBevelStrip(untenRechts, narrowL, bottom - e, narrowR, bottom)
 
     // Dann das Licht darüber: links, oben nur dort, wo kein Nachbarband anschließt.
-    strip(obenLinks, narrowL, top, narrowL + e, if (wideL > narrowL) midTop - e else midTop)
-    strip(obenLinks, narrowL, top, narrowR - e, top + e)
-    strip(obenLinks, wideL, midTop, wideL + e, if (narrowL > wideL) midBottom - e else midBottom)
+    drawBevelStrip(obenLinks, narrowL, top, narrowL + e, if (wideL > narrowL) midTop - e else midTop)
+    drawBevelStrip(obenLinks, narrowL, top, narrowR - e, top + e)
+    drawBevelStrip(obenLinks, wideL, midTop, wideL + e, if (narrowL > wideL) midBottom - e else midBottom)
     forEachFreeSpan(wideL, wideR, narrowL, narrowR) { a, z ->
-        strip(obenLinks, a, midTop, if (z >= wideR) z - e else z, midTop + e)
+        drawBevelStrip(obenLinks, a, midTop, if (z >= wideR) z - e else z, midTop + e)
     }
-    strip(obenLinks, narrowL, midBottom, narrowL + e, bottom - e)
+    drawBevelStrip(obenLinks, narrowL, midBottom, narrowL + e, bottom - e)
     forEachFreeSpan(narrowL, narrowR, wideL, wideR) { a, z ->
-        strip(obenLinks, a, midBottom, if (z >= narrowR) z - e else z, midBottom + e)
+        drawBevelStrip(obenLinks, a, midBottom, if (z >= narrowR) z - e else z, midBottom + e)
     }
+}
+
+private fun DrawScope.drawBevelStrip(c: Color, x0: Float, y0: Float, x1: Float, y1: Float) {
+    if (x1 > x0 && y1 > y0) drawRect(c, Offset(x0, y0), Size(x1 - x0, y1 - y0))
 }
 
 private inline fun forEachFreeSpan(
@@ -169,20 +169,16 @@ internal fun DrawScope.drawBandBevel(
     val obenLinks = if (pressed) dark else light
     val untenRechts = if (pressed) light else dark
 
-    fun strip(c: Color, x0: Float, y0: Float, x1: Float, y1: Float) {
-        if (x1 > x0 && y1 > y0) drawRect(c, Offset(x0, y0), Size(x1 - x0, y1 - y0))
-    }
-
     // Erst der Schatten: rechts ganz, unten, wo nichts anschließt.
     for (i in bands.indices) {
         val b = bands[i]
-        strip(untenRechts, b.right - e, b.top, b.right, b.bottom)
+        drawBevelStrip(untenRechts, b.right - e, b.top, b.right, b.bottom)
         val unten = if (i + 1 < bands.size) bands[i + 1] else null
         if (unten == null) {
-            strip(untenRechts, b.left, b.bottom - e, b.right, b.bottom)
+            drawBevelStrip(untenRechts, b.left, b.bottom - e, b.right, b.bottom)
         } else {
             forEachFreeSpan(b.left, b.right, unten.left, unten.right) { a, z ->
-                strip(untenRechts, a, b.bottom - e, z, b.bottom)
+                drawBevelStrip(untenRechts, a, b.bottom - e, z, b.bottom)
             }
         }
     }
@@ -191,13 +187,13 @@ internal fun DrawScope.drawBandBevel(
         val b = bands[i]
         val unten = if (i + 1 < bands.size) bands[i + 1] else null
         val eckeUnten = unten == null || unten.left > b.left
-        strip(obenLinks, b.left, b.top, b.left + e, if (eckeUnten) b.bottom - e else b.bottom)
+        drawBevelStrip(obenLinks, b.left, b.top, b.left + e, if (eckeUnten) b.bottom - e else b.bottom)
         val oben = if (i > 0) bands[i - 1] else null
         if (oben == null) {
-            strip(obenLinks, b.left, b.top, b.right - e, b.top + e)
+            drawBevelStrip(obenLinks, b.left, b.top, b.right - e, b.top + e)
         } else {
             forEachFreeSpan(b.left, b.right, oben.left, oben.right) { a, z ->
-                strip(obenLinks, a, b.top, if (z >= b.right) z - e else z, b.top + e)
+                drawBevelStrip(obenLinks, a, b.top, if (z >= b.right) z - e else z, b.top + e)
             }
         }
     }

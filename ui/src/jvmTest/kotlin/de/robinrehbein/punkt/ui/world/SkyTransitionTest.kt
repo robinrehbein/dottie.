@@ -1,7 +1,10 @@
 package de.robinrehbein.punkt.ui.world
 
+import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -81,5 +84,29 @@ class SkyTransitionTest {
 
         advanceSkyPhase(fx, targetStage = 1, dt = SKY_TRANSITION_SECONDS)
         assertEquals(1f, fx.skyPhase, 1e-5f)
+    }
+
+    @Test
+    fun `Nachtschleier cached ColorFilter und Bounds bis zur Aenderung`() {
+        val fx = FxState()
+        val firstColor = Color(0.5f, 0.6f, 0.8f)
+        val secondColor = Color(0.3f, 0.4f, 0.7f)
+
+        val paint1 = fx.veilPaintFor(firstColor)
+        val filter1 = paint1.colorFilter
+        val paint2 = fx.veilPaintFor(firstColor)
+        assertSame(paint1, paint2)
+        assertSame(filter1, paint2.colorFilter)
+
+        val paint3 = fx.veilPaintFor(secondColor)
+        assertSame(paint1, paint3)
+        assertNotSame(filter1, paint3.colorFilter)
+
+        val bounds1 = fx.veilBoundsFor(-40f, 100f, 1120f, 2380f)
+        val bounds2 = fx.veilBoundsFor(-40f, 100f, 1120f, 2380f)
+        assertSame(bounds1, bounds2)
+
+        val bounds3 = fx.veilBoundsFor(-40f, 120f, 1120f, 2380f)
+        assertNotSame(bounds1, bounds3)
     }
 }

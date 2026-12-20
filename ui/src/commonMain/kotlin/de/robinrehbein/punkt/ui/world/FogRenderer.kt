@@ -189,16 +189,6 @@ internal fun DrawScope.drawFogBank(
     var minY = Float.MAX_VALUE
     var maxX = -Float.MAX_VALUE
     var maxY = -Float.MAX_VALUE
-    fun addCircle(cx0: Float, cy0: Float, r: Float) {
-        circleX[circleCount] = cx0
-        circleY[circleCount] = cy0
-        circleR2[circleCount] = r * r
-        circleCount++
-        minX = min(minX, cx0 - r)
-        maxX = max(maxX, cx0 + r)
-        minY = min(minY, cy0 - r)
-        maxY = max(maxY, cy0 + r)
-    }
     val last = (balls.size - 1).coerceAtLeast(1)
     for (i in balls.indices) {
         val ball = balls[i]
@@ -207,7 +197,15 @@ internal fun DrawScope.drawFogBank(
         val a = game.zoneCenter + game.direction * ball.rel
         val bx = cx + cos(a) * radius
         val by = cy + sin(a) * radius
-        addCircle(bx, by, ball.radius * u * scale)
+        val br = ball.radius * u * scale
+        circleX[circleCount] = bx
+        circleY[circleCount] = by
+        circleR2[circleCount] = br * br
+        circleCount++
+        minX = min(minX, bx - br)
+        maxX = max(maxX, bx + br)
+        minY = min(minY, by - br)
+        maxY = max(maxY, by + br)
         // Kleine Bauschen obendrauf, abwechselnd außen und innen am Ring,
         // nicht an der letzten Kugel (dort liegt die Zone). Sie wabern
         // leicht; die tragenden Kugeln bleiben fest.
@@ -216,11 +214,17 @@ internal fun DrawScope.drawFogBank(
             val wob = sin(game.elapsed * 2f + i * 1.7f) * 0.6f
             val lift = (ball.radius * (if (outside) 0.8f else 0.7f) + wob) * if (outside) 1f else -1f
             val small = ball.radius * (if (outside) 0.5f else 0.42f) + fogNoise(seed, i + 40) * 1.5f
-            addCircle(
-                bx + cos(a) * lift * u,
-                by + sin(a) * lift * u,
-                small * u * scale
-            )
+            val sx = bx + cos(a) * lift * u
+            val sy = by + sin(a) * lift * u
+            val sr = small * u * scale
+            circleX[circleCount] = sx
+            circleY[circleCount] = sy
+            circleR2[circleCount] = sr * sr
+            circleCount++
+            minX = min(minX, sx - sr)
+            maxX = max(maxX, sx + sr)
+            minY = min(minY, sy - sr)
+            maxY = max(maxY, sy + sr)
         }
     }
     if (circleCount == 0) return
@@ -256,61 +260,41 @@ internal fun DrawScope.drawFogBank(
             }
         }
     }
-    fun isOn(col: Int, row: Int) = col in 0 until cols && row in 0 until rows && on[row * cols + col]
-
-    // Bevel wie bei den Himmelswolken: Licht oben und links, Schatten
-    // unten und rechts (an der Unterseite auch links, wie in drawCloud),
-    // je eine Rasterzelle breit, innen ein ruhiges Schachbrett. Die Töne
-    // wählt BevelPaint.fogTone aus den Farben der Welt (Wiese: Himmelblau,
-    // Meer: Gischt mit Schaumkrone, Berg: Schnee …); schmale Zipfel unter
-    // drei Zellen bleiben flach (BevelPaint.maskEdge).
-    fun shade(col: Int, row: Int): Color {
-        val edge = BevelPaint.maskEdge(col, row, cloud = true) { c, r -> isOn(c, r) }
-        val nearTop = !isOn(col, row - 1) || !isOn(col, row - 2)
-        val speckle = (gx0 + col + gy0 + row).mod(4) == 0
-        return Color(BevelPaint.fogTone(fog, edge, nearTop, speckle))
-    }
-
-    // Zeilenweise, gleiche Farben am Stück: ein Rechteck je Lauf. Die
-    // Kanten liegen auf ganzen Bildpunkten — sonst glätten die Nähte
-    // zwischen zwei Läufen, und der Vogel schimmerte durch die Wolke.
-    fun edgeX(col: Int) = round(ax + (gx0 + col) * g)
-    fun edgeY(row: Int) = round(ay + (gy0 + row) * g)
 
     // Erst der Umriss: jede Rasterzelle um eine halbe Zelle größer in
     // OutlineColor, wie bei allen Pixelformen der Welt. Die Flächen
     // darüber lassen davon nur den Rand außen stehen.
     val o = round(cell * 0.5f)
     for (row in 0 until rows) {
-        val top = edgeY(row) - o
-        val bot = edgeY(row + 1) + o
+        val top = fogEdge(ay, gy0, row, g) - o
+        val bot = fogEdge(ay, gy0, row + 1, g) + o
         var col = 0
         while (col < cols) {
-            if (!isOn(col, row)) { col++; continue }
+            if (!fogMaskOn(on, cols, rows, col, row)) { col++; continue }
             var end = col + 1
-            while (end < cols && isOn(end, row)) end++
-            val left = edgeX(col) - o
+            while (end < cols && fogMaskOn(on, cols, rows, end, row)) end++
+            val left = fogEdge(ax, gx0, col, g) - o
             drawRect(
                 color = OutlineColor,
                 topLeft = Offset(left, top),
-                size = Size(edgeX(end) + o - left, bot - top)
+                size = Size(fogEdge(ax, gx0, end, g) + o - left, bot - top)
             )
             col = end
         }
     }
 
     for (row in 0 until rows) {
-        val top = edgeY(row)
-        val bot = edgeY(row + 1)
+        val top = fogEdge(ay, gy0, row, g)
+        val bot = fogEdge(ay, gy0, row + 1, g)
         var col = 0
         var cachedCol = -1
         var cachedColor = Color.Transparent
         while (col < cols) {
-            if (!isOn(col, row)) { col++; continue }
-            val color = if (col == cachedCol) cachedColor else shade(col, row)
+            if (!fogMaskOn(on, cols, rows, col, row)) { col++; continue }
+            val color = if (col == cachedCol) cachedColor else fogCellColor(on, cols, rows, gx0, gy0, fog, col, row)
             var end = col + 1
-            while (end < cols && isOn(end, row)) {
-                val next = shade(end, row)
+            while (end < cols && fogMaskOn(on, cols, rows, end, row)) {
+                val next = fogCellColor(on, cols, rows, gx0, gy0, fog, end, row)
                 if (next != color) {
                     cachedCol = end
                     cachedColor = next
@@ -318,11 +302,11 @@ internal fun DrawScope.drawFogBank(
                 }
                 end++
             }
-            val left = edgeX(col)
+            val left = fogEdge(ax, gx0, col, g)
             drawRect(
                 color = color,
                 topLeft = Offset(left, top),
-                size = Size(edgeX(end) - left, bot - top)
+                size = Size(fogEdge(ax, gx0, end, g) - left, bot - top)
             )
             col = end
         }
@@ -337,8 +321,9 @@ internal fun DrawScope.drawFogBank(
     var placedCount = 0
     for (row in 1 until rows - 1) {
         for (col in 1 until cols - 1) {
-            if (!isOn(col, row) || !isOn(col - 1, row) || !isOn(col + 1, row) ||
-                !isOn(col, row - 1) || !isOn(col, row + 1)
+            if (!fogMaskOn(on, cols, rows, col, row) || !fogMaskOn(on, cols, rows, col - 1, row) ||
+                !fogMaskOn(on, cols, rows, col + 1, row) || !fogMaskOn(on, cols, rows, col, row - 1) ||
+                !fogMaskOn(on, cols, rows, col, row + 1)
             ) continue
             if (fogNoise(seed + 99, (gx0 + col) * 131 + (gy0 + row)) > 0.1f) continue
             val mx = ax + (gx0 + col + 0.5f) * g
@@ -377,6 +362,31 @@ internal fun DrawScope.drawFogBank(
         }
     }
 }
+
+/** Prüft, ob die Rasterzelle ([col], [row]) innerhalb der Nebelmaske liegt. */
+private fun fogMaskOn(on: BooleanArray, cols: Int, rows: Int, col: Int, row: Int): Boolean =
+    col in 0 until cols && row in 0 until rows && on[row * cols + col]
+
+/** Bevel-Farbe einer Nebelzelle (analog Himmelswolken, ohne Lambda-Allokation dank inline maskEdge). */
+private fun fogCellColor(
+    on: BooleanArray,
+    cols: Int,
+    rows: Int,
+    gx0: Int,
+    gy0: Int,
+    fog: FogPaint,
+    col: Int,
+    row: Int
+): Color {
+    val edge = BevelPaint.maskEdge(col, row, cloud = true) { c, r -> fogMaskOn(on, cols, rows, c, r) }
+    val nearTop = !fogMaskOn(on, cols, rows, col, row - 1) || !fogMaskOn(on, cols, rows, col, row - 2)
+    val speckle = (gx0 + col + gy0 + row).mod(4) == 0
+    return Color(BevelPaint.fogTone(fog, edge, nearTop, speckle))
+}
+
+/** Gerundete Kante einer Rasterzelle — verhindert geglättete Nähte zwischen Läufen. */
+private fun fogEdge(anchor: Float, origin: Int, index: Int, grid: Float): Float =
+    round(anchor + (origin + index) * grid)
 
 /** Ein Partikel, Kanten auf ganzen Bildpunkten wie die Wolke darunter. */
 private fun DrawScope.drawFogSpeck(color: Color, x: Float, y: Float, w: Float, h: Float) {

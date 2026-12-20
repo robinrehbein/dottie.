@@ -1,5 +1,9 @@
 package de.robinrehbein.punkt.ui.world
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.Stroke
 
@@ -43,6 +47,31 @@ class FxState {
 
     /** Wiederverwendetes Paint für den Nachtschleier — keine Allokation pro Frame. */
     internal val veilPaint = Paint()
+    private var hasVeilColor = false
+    private var cachedVeilColor = Color.Unspecified
+    private var cachedVeilBounds: Rect? = null
+
+    internal fun veilPaintFor(mod: Color): Paint {
+        if (!hasVeilColor || cachedVeilColor != mod) {
+            cachedVeilColor = mod
+            hasVeilColor = true
+            veilPaint.colorFilter = ColorFilter.tint(mod, BlendMode.Modulate)
+        }
+        return veilPaint
+    }
+
+    internal fun veilBoundsFor(left: Float, top: Float, right: Float, bottom: Float): Rect {
+        val current = cachedVeilBounds
+        if (current != null &&
+            current.left == left &&
+            current.top == top &&
+            current.right == right &&
+            current.bottom == bottom
+        ) {
+            return current
+        }
+        return Rect(left, top, right, bottom).also { cachedVeilBounds = it }
+    }
 
     private var cachedStrokeWidth = -1f
     private var cachedStroke: Stroke? = null

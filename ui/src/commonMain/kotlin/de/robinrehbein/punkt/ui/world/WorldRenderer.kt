@@ -2,9 +2,7 @@ package de.robinrehbein.punkt.ui.world
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -139,10 +137,9 @@ fun DrawScope.drawTimingWorld(
                 green = 1f - veil * (1f - tint.green),
                 blue = 1f - veil * (1f - tint.blue)
             )
-            fx.veilPaint.colorFilter = ColorFilter.tint(mod, BlendMode.Modulate)
             drawContext.canvas.saveLayer(
-                androidx.compose.ui.geometry.Rect(-40f, frame.bandTop - h * 0.2f, w + 40f, h + 40f),
-                fx.veilPaint
+                fx.veilBoundsFor(-40f, frame.bandTop - h * 0.2f, w + 40f, h + 40f),
+                fx.veilPaintFor(mod)
             )
         }
         drawScenery(game, cell, kulisse.props, night)
