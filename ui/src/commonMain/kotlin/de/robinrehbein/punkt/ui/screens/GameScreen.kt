@@ -1678,7 +1678,7 @@ private fun GameScreenContent(
 }
 
 @Composable
-private fun RemoveAdsNudgeBanner(
+internal fun RemoveAdsNudgeBanner(
     text: String,
     closeDescription: String,
     onClick: () -> Unit,
@@ -1694,6 +1694,7 @@ private fun RemoveAdsNudgeBanner(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
+                .weight(1f, fill = false)
                 .heightIn(min = 44.dp)
                 .pixelPressable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp)

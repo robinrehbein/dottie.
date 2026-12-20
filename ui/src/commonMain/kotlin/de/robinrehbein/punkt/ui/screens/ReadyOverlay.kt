@@ -391,6 +391,7 @@ internal fun Taster(
             contentAlignment = Alignment.Center
         ) {
             val size = when {
+                text.length >= 12 && maxWidth < 130.dp -> 11.sp
                 text.length >= 10 && maxWidth < 150.dp -> 12.sp
                 text.length >= 9 && maxWidth < 130.dp -> 13.sp
                 else -> 16.sp

@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -303,14 +304,18 @@ fun CollectionOverlay(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = CORNER_BUTTON_PADDING)
+                        .padding(start = 72.dp, end = 72.dp, top = CORNER_BUTTON_PADDING)
                         .height(48.dp)
                 ) {
                     Text(
                         text = stringResource(Res.string.collection),
                         style = ScoreShadowStyle,
                         fontSize = 28.sp,
-                        color = Color.White
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1011,6 +1016,12 @@ private fun CollectionTabs(
             val active = t == current
             val hasNew = newKeys.any { it.startsWith(prefix) }
             val ink = if (active) TextDark else PanelSand
+            val fontScale = LocalDensity.current.fontScale
+            val clampedScale = fontScale.coerceAtMost(1.15f)
+            val labelSize = ((if (label.length >= 7 && hasNew) 12f else 13f) * clampedScale / fontScale).sp
+            val countSize = (11f * clampedScale / fontScale).sp
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1018,22 +1029,36 @@ private fun CollectionTabs(
                     .background(if (active) PanelSand else TileBackground)
                     .drawBehind {
                         if (active) {
-                            drawSandBevel(Offset.Zero, size, edge = TAB_BORDER.toPx() / 2f)
+                            drawSandBevel(
+                                Offset.Zero,
+                                size,
+                                edge = TAB_BORDER.toPx() / 2f,
+                                pressed = pressed
+                            )
+                        } else if (pressed) {
+                            drawRect(color = OutlineColor.copy(alpha = 0.2f))
                         }
                     }
-                    .pixelPressable(role = Role.Tab) { onTab(t) }
+                    .pixelPressable(role = Role.Tab, interactionSource = interactionSource) { onTab(t) }
                     .semantics { selected = active },
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     // Der rote Punkt steht direkt hinter dem Wort, nicht
                     // lose in der Ecke.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 3.dp)
+                    ) {
                         Text(
                             text = label,
                             fontFamily = Bytesized,
-                            fontSize = 13.sp,
-                            color = ink
+                            fontSize = labelSize,
+                            color = ink,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         if (hasNew) {
                             Spacer(modifier = Modifier.width(5.dp))
@@ -1044,8 +1069,10 @@ private fun CollectionTabs(
                     Text(
                         text = "$count/$total",
                         fontFamily = Bytesized,
-                        fontSize = 11.sp,
-                        color = ink.copy(alpha = if (active) 0.7f else 0.6f)
+                        fontSize = countSize,
+                        color = ink.copy(alpha = if (active) 0.7f else 0.6f),
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

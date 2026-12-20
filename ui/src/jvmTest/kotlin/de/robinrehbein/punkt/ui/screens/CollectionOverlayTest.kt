@@ -7,6 +7,7 @@ import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.ui.data.CollectionSeen
+import java.io.File
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -263,6 +264,41 @@ class CollectionOverlayTest {
             s.step(0.5)
             assertTrue(s.find("VOGEL") != null)
             assertEquals(0, calls.closed)
+        }
+    }
+
+    @Test
+    fun portugiesischeReiterUndTitelUeberstehenGrosseSchrift() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            val calls = Calls()
+            val newKeys = setOf(
+                CollectionSeen.key(SkinId.MINZE),
+                CollectionSeen.key(SceneId.WUESTE),
+                CollectionSeen.key(SoundSetId.GLOCKE),
+                CollectionSeen.key(CardFrame.ZINNEN)
+            )
+            scene(calls, newKeys = newKeys, fontScale = 1.5f).use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-pt-largefont.png"))
+                }
+                s.tap("MUNDO")
+                s.tap("SOM")
+                s.tap("MOLDURA")
+                val closeNode = s.find("FECHAR")
+                    ?: error("Schließen-Knopf fehlt in ${s.labels()}")
+                assertTrue(
+                    closeNode.boundsInRoot.right <= width + 1f,
+                    "X-Knopf abgeschnitten: ${closeNode.boundsInRoot}"
+                )
+                s.tapAt(closeNode.boundsInRoot.center)
+                assertEquals(1, calls.closed)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
         }
     }
 }

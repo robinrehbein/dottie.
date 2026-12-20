@@ -40,6 +40,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
@@ -509,6 +510,92 @@ class BedienungTest {
             if (shotDir != null) {
                 s.save(File(shotDir, "ready-streak-123.png"))
             }
+        }
+    }
+
+    @Test
+    fun removeAdsNudgeUeberstehtGrosseSchrift() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        var dismissed = 0
+        ProbeScene(width, height, density, fontScale = 1.5f) {
+            Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                GameOverOverlay(
+                    score = 18,
+                    bestScore = 25,
+                    isNewRecord = false,
+                    taunt = "FAST!",
+                    daily = false,
+                    dailyBest = 0,
+                    dailyStreak = 0,
+                    skinUnlocked = false,
+                    newMedal = false,
+                    newTwist = null,
+                    goal = null,
+                    onShare = {},
+                    onMenu = {},
+                    removeAdsNudge = {
+                        RemoveAdsNudgeBanner(
+                            text = "WERBUNG ENTFERNEN — 2,99 €",
+                            closeDescription = "SCHLIESSEN",
+                            onClick = {},
+                            onDismiss = { dismissed++ }
+                        )
+                    }
+                )
+            }
+        }.use { s ->
+            s.step(1.2)
+            val closeNode = s.find("SCHLIESSEN")
+                ?: error("Close-Knopf im Nudge-Banner fehlt: ${s.labels()}")
+            assertTrue(
+                closeNode.boundsInRoot.right <= width + 1f && closeNode.boundsInRoot.left >= 0f,
+                "Close-Knopf außerhalb des Bildschirms: ${closeNode.boundsInRoot}"
+            )
+            if (shotDir != null) {
+                s.save(File(shotDir, "gameover-nudge-largefont.png"))
+            }
+            s.tapAt(closeNode.boundsInRoot.center)
+            s.step(0.1)
+            assertEquals(1, dismissed)
+        }
+    }
+
+    @Test
+    fun tasterLeisteInSpanischUndFranzoesisch() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            val cases = listOf(
+                Triple(Locale.forLanguageTag("es-ES"), 14 to 3, "ready-es.png"),
+                Triple(Locale.forLanguageTag("fr-FR"), 7 to 2, "ready-fr.png")
+            )
+            for ((locale, badges, fileName) in cases) {
+                Locale.setDefault(locale)
+                ProbeScene(width, height, density) {
+                    Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                        ReadyOverlay(
+                            bestScore = 45,
+                            hint = if (locale.language == "es") "TOCA EN VERDE" else "TAPE EN VERT",
+                            dailyStreak = badges.first,
+                            goal = null,
+                            onDaily = {},
+                            onSkins = {},
+                            onStats = {},
+                            onSettings = {},
+                            dailyArmed = true,
+                            missionsOpen = badges.second
+                        )
+                    }
+                }.use { s ->
+                    s.step(0.1)
+                    if (shotDir != null) {
+                        s.save(File(shotDir, fileName))
+                    }
+                    assertTrue(s.clickables().size >= 4, "Taster/Knöpfe fehlen für $locale: ${s.labels()}")
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
         }
     }
 
