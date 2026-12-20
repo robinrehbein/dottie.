@@ -73,11 +73,13 @@ fun FxState.addTapEcho(position: Offset) {
  */
 fun advanceStartCoach(fx: FxState, game: TimingGame, dt: Float) {
     fx.notYetTime = (fx.notYetTime - dt).coerceAtLeast(0f)
-    val iterator = fx.tapEchoes.iterator()
-    while (iterator.hasNext()) {
-        val echo = iterator.next()
-        echo.age += dt
-        if (echo.age > TAP_ECHO_SECONDS) iterator.remove()
+    if (fx.tapEchoes.isNotEmpty()) {
+        val iterator = fx.tapEchoes.iterator()
+        while (iterator.hasNext()) {
+            val echo = iterator.next()
+            echo.age += dt
+            if (echo.age > TAP_ECHO_SECONDS) iterator.remove()
+        }
     }
     if (fx.handEchoTime >= 0f) {
         fx.handEchoTime += dt

@@ -922,9 +922,11 @@ internal fun DrawScope.drawTrack(
     // Minen in fester Größe je Bildschirm, so groß, dass sie sich und den
     // Sand daneben in keiner Falle berühren (trapMinePixel). Sie liegen im
     // Takt der Blöcke auf den Plätzen, die die Falle frei lässt.
-    val trap = trapLayout(game, segments, zoneHalf, radius, cell)
-    val minePx = trap.px
-    val mines = trap.mines
+    val hasFake = game.hasFakeZone
+    val trap = if (hasFake) trapLayout(game, segments, zoneHalf, radius, cell) else null
+    val minePx = trap?.px ?: 0
+    val mineRedPx = trap?.redPx ?: 0
+    val mines = trap?.mines ?: emptyList()
     val mineCenters = if (mines.isEmpty()) {
         emptyList()
     } else {
@@ -945,7 +947,6 @@ internal fun DrawScope.drawTrack(
             size = Size(b.outer + 2f * b.unit, b.outer + 2f * b.unit)
         )
     }
-    val hasFake = game.hasFakeZone
     val fakeHalf = if (hasFake) game.fakeZoneHalf() else 0f
     for (k in 0 until segments) {
         val a = trackSlotAngle(k, segments)
@@ -998,12 +999,16 @@ internal fun DrawScope.drawTrack(
     // Benachbarte Minen teilen sich ihren Rand, die Kugeln berühren sich
     // nie (trapMinePixel).
     // Rote Minen sind immer eine Pixelstufe größer (trapLayout).
-    fun pxOf(mine: TrapMine) = if (mine.red) trap.redPx else minePx
-    for ((i, c) in mineCenters.withIndex()) {
-        drawMineRim(c.x, c.y, pxOf(mines[i]))
-    }
-    for ((i, mine) in mines.withIndex()) {
-        drawMineBody(mineCenters[i].x, mineCenters[i].y, pxOf(mine), mine.red)
+    if (mines.isNotEmpty()) {
+        for (i in mines.indices) {
+            val c = mineCenters[i]
+            drawMineRim(c.x, c.y, if (mines[i].red) mineRedPx else minePx)
+        }
+        for (i in mines.indices) {
+            val mine = mines[i]
+            val c = mineCenters[i]
+            drawMineBody(c.x, c.y, if (mine.red) mineRedPx else minePx, mine.red)
+        }
     }
 }
 

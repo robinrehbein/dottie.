@@ -266,10 +266,12 @@ internal fun trapLayout(
     radius: Float,
     cell: Float
 ): TrapLayout {
-    val (px, fits) = trapMineFit(segments, radius, cell)
-    val minPitch = if (fits) 0f else chordToSlots(mineMineDistance(px) + 0.25f, radius, segments)
-    val endGap = trapEndGap(px, radius, cell, segments)
-    return TrapLayout(trapMines(game, segments, zoneHalf, endGap, minPitch), px, px + 1)
+    ensureTrapMineFit(segments, radius, cell)
+    return TrapLayout(
+        trapMines(game, segments, zoneHalf, cachedFitEndGap, cachedFitMinPitch),
+        cachedFitPx,
+        cachedFitPx + 1
+    )
 }
 
 /**
@@ -286,13 +288,14 @@ internal fun trapLayout(
  * wechselte sie von Runde zu Runde, und unter PULS schrumpfte sie auf
  * wenige Pixel. Die Falle atmet heute nicht mehr ([TimingGame.fakeZoneHalf]).
  */
-internal fun trapMinePixel(segments: Int, radius: Float, cell: Float): Int =
-    trapMineFit(segments, radius, cell).first
+internal fun trapMinePixel(segments: Int, radius: Float, cell: Float): Int {
+    ensureTrapMineFit(segments, radius, cell)
+    return cachedFitPx
+}
 
-/** [trapMinePixel] und ob die Minen dieser Größe überall hineinpassen. */
-private fun trapMineFit(segments: Int, radius: Float, cell: Float): Pair<Int, Boolean> {
-    val key = Triple(segments, radius, cell)
-    fixedPxCache?.let { (k, v) -> if (k == key) return v }
+/** Berechnet [trapMinePixel] samt Randabständen und legt sie in primitiven Feldern ab. */
+private fun ensureTrapMineFit(segments: Int, radius: Float, cell: Float) {
+    if (segments == cachedFitSegments && radius == cachedFitRadius && cell == cachedFitCell) return
     val slot = 2f * PI.toFloat() / segments
     fun chord(slots: Float): Float = 2f * radius * sin(abs(slots) * slot / 2f)
     val faceHalf = sandBlock(0f, 0f, cell).inner / 2f
@@ -322,13 +325,22 @@ private fun trapMineFit(segments: Int, radius: Float, cell: Float): Pair<Int, Bo
     }
     var px = minePixel(cell)
     while (px > 1 && !fits(px)) px--
-    val result = px to (px > 1 || fits(1))
-    fixedPxCache = key to result
-    return result
+    val fitsEverywhere = px > 1 || fits(1)
+    cachedFitSegments = segments
+    cachedFitRadius = radius
+    cachedFitCell = cell
+    cachedFitPx = px
+    cachedFitEndGap = trapEndGap(px, radius, cell, segments)
+    cachedFitMinPitch = if (fitsEverywhere) 0f else chordToSlots(mineMineDistance(px) + 0.25f, radius, segments)
 }
 
-/** Letztes Ergebnis von [trapMineFit]: Die Bahn ändert sich nur mit der Bildgröße. */
-private var fixedPxCache: Pair<Triple<Int, Float, Float>, Pair<Int, Boolean>>? = null
+/** Letztes Ergebnis von [ensureTrapMineFit]: Die Bahn ändert sich nur mit der Bildgröße. */
+private var cachedFitSegments = -1
+private var cachedFitRadius = Float.NaN
+private var cachedFitCell = Float.NaN
+private var cachedFitPx = 1
+private var cachedFitEndGap = 0f
+private var cachedFitMinPitch = 0f
 
 /** Lagen der Falle zwischen zwei Blöcken, die [trapMinePixel] prüft. */
 private const val FIXED_PX_OFFSETS = 12
