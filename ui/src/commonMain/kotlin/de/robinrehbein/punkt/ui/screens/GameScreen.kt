@@ -83,6 +83,8 @@ import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.platform.GameFeedback
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import de.robinrehbein.punkt.ui.platform.PlatformBackHandler
+import de.robinrehbein.punkt.ui.platform.PlatformKeepScreenOnEffect
+import de.robinrehbein.punkt.ui.platform.PlatformPauseEffect
 import de.robinrehbein.punkt.ui.platform.PlatformSystemBarsEffect
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.ShareRequest
@@ -1461,6 +1463,26 @@ private fun GameScreenContent(
             scene == SceneId.WELTRAUM ||
             SkinPaint.skyStage(score) >= 4
         PlatformSystemBarsEffect(lightIcons = lightStatusIcons)
+        PlatformKeepScreenOnEffect(keepOn = phase == GamePhase.RUNNING || phase == GamePhase.DYING)
+        PlatformPauseEffect(
+            onPause = {
+                sounds.pause()
+                if (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) {
+                    game.reset()
+                    fx.reset()
+                    phase = GamePhase.READY
+                    score = 0
+                    bannerState.timeLeft = 0f
+                    bannerText = ""
+                    bannerAlpha = 1f
+                    bannerState.lastStage = 0
+                    bannerState.recordCelebrated = false
+                    showPerfect = false
+                    showBlind = false
+                }
+            },
+            onResume = { sounds.resume() }
+        )
 
         PlatformBackHandler(enabled = zurueck != BackAction.NOT_HANDLED) {
             when (zurueck) {
