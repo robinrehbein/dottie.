@@ -184,7 +184,8 @@ internal fun DrawScope.drawWearWorld(
             radius,
             scene,
             zoneScale = WearFx.zoneSpawnScale(fx?.zoneSpawnAge ?: -1f),
-            beckonZone = notYetBeckonZone
+            beckonZone = notYetBeckonZone,
+            fx = fx
         )
         // Die Nebelbank liegt über der Bahn und unter dem Vogel. Verdeckt wird
         // der Vogel nicht vom Band, sondern von der Engine (isDotVisible) —
@@ -266,10 +267,9 @@ private fun DrawScope.drawWearTrapBoom(
     val x = cx + cos(game.angle) * radius
     val y = cy + sin(game.angle) * radius
     val q = (t / WearFx.BOOM_SECONDS).coerceIn(0f, 1f)
-    val sparks = 20
+    val sparks = WEAR_TRAP_BOOM_SPARKS
     for (i in 0 until sparks) {
         val odd = i % 2 == 1
-        val a = i.toFloat() / sparks * (2f * PI.toFloat()) + (if (odd) 0.2f else 0f)
         val dist = cell * (3f + q * (if (odd) 11f else 15f))
         val s = max(1f, (cell * (4.5f - q * 2.5f)).roundToInt().toFloat())
         val color = if (q < 0.5f) {
@@ -280,8 +280,8 @@ private fun DrawScope.drawWearTrapBoom(
         drawRect(
             color = color,
             topLeft = Offset(
-                (x + cos(a) * dist - s / 2f).roundToInt().toFloat(),
-                (y + sin(a) * dist - s / 2f).roundToInt().toFloat()
+                (x + WEAR_TRAP_BOOM_COS[i] * dist - s / 2f).roundToInt().toFloat(),
+                (y + WEAR_TRAP_BOOM_SIN[i] * dist - s / 2f).roundToInt().toFloat()
             ),
             size = Size(s, s)
         )
@@ -290,6 +290,16 @@ private fun DrawScope.drawWearTrapBoom(
     if (core >= 1f) {
         drawRect(WearDotShine, Offset((x - core / 2f).roundToInt().toFloat(), (y - core / 2f).roundToInt().toFloat()), Size(core, core))
     }
+}
+
+internal const val WEAR_TRAP_BOOM_SPARKS = 20
+
+internal val WEAR_TRAP_BOOM_COS = FloatArray(WEAR_TRAP_BOOM_SPARKS) { i ->
+    cos(i.toFloat() / WEAR_TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (i % 2 == 1) 0.2f else 0f))
+}
+
+internal val WEAR_TRAP_BOOM_SIN = FloatArray(WEAR_TRAP_BOOM_SPARKS) { i ->
+    sin(i.toFloat() / WEAR_TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (i % 2 == 1) 0.2f else 0f))
 }
 
 /** Funkenfarben der Bomben wie am Telefon (DotShade, Rauchgrau). */
@@ -433,7 +443,8 @@ private fun DrawScope.drawWearTrack(
     radius: Float,
     scene: SceneId,
     zoneScale: Float = 1f,
-    beckonZone: Boolean = false
+    beckonZone: Boolean = false,
+    fx: WearFx? = null
 ) {
     val segments = WEAR_TRACK_SEGMENTS
     // Abstand zwischen zwei Segment-Mittelpunkten. Auf ganze Pixel
@@ -455,12 +466,28 @@ private fun DrawScope.drawWearTrack(
     val fakeHalf = game.fakeZoneHalf()
     val hasFake = game.hasFakeZone
     val mines = if (hasFake) wearTrapMines(game, segments, zoneHalf) else emptyList()
-    val minePx = if (mines.isNotEmpty()) wearMinePixel(wearMineDistance(game, segments, radius), zoneOuter) else 0
-    val mineHalf = if (mines.isNotEmpty()) wearMineHalfExtent(minePx) else 0f
-    val mineCenters = if (mines.isEmpty()) {
-        emptyList()
+    val mineCount = mines.size
+    val minePx = if (mineCount > 0) wearMinePixel(wearMineDistance(game, segments, radius), zoneOuter) else 0
+    val mineHalf = if (mineCount > 0) wearMineHalfExtent(minePx) else 0f
+    val mineX: FloatArray
+    val mineY: FloatArray
+    if (mineCount == 0) {
+        mineX = EMPTY_WEAR_FLOATS
+        mineY = EMPTY_WEAR_FLOATS
     } else {
-        mines.map { Offset(cx + cos(it.angle) * radius, cy + sin(it.angle) * radius) }
+        if (fx != null) {
+            fx.ensureMineBuffers(mineCount)
+            mineX = fx.mineXBuffer()
+            mineY = fx.mineYBuffer()
+        } else {
+            mineX = FloatArray(mineCount)
+            mineY = FloatArray(mineCount)
+        }
+        for (i in 0 until mineCount) {
+            val angle = mines[i].angle
+            mineX[i] = cx + cos(angle) * radius
+            mineY[i] = cy + sin(angle) * radius
+        }
     }
 
     for (k in 0 until segments) {
@@ -482,7 +509,7 @@ private fun DrawScope.drawWearTrack(
         val outer = neutralOuter
         // Die Minen liegen nicht auf dem Segment-Raster: Ein Sandblock,
         // den eine Mine berühren würde, bleibt ebenfalls frei.
-        if (mineCenters.isNotEmpty() && wearBlockHitsMine(px, py, outer / 2f, mineCenters, mineHalf)) continue
+        if (mineCount > 0 && wearBlockHitsMine(px, py, outer / 2f, mineX, mineY, mineCount, mineHalf)) continue
         val inner = neutralInner
 
         drawRect(
@@ -519,16 +546,14 @@ private fun DrawScope.drawWearTrack(
 
     // Erst alle Ränder, dann alle Kugeln: Benachbarte Minen teilen sich
     // ihren Rand, die Kugeln berühren sich nie (wearMinePixel).
-    if (mines.isNotEmpty()) {
-        for (i in mineCenters.indices) {
-            val c = mineCenters[i]
-            drawWearMine(c.x, c.y, minePx, rimOnly = true)
+    if (mineCount > 0) {
+        for (i in 0 until mineCount) {
+            drawWearMine(mineX[i], mineY[i], minePx, rimOnly = true)
         }
         // Das Lauflicht läuft nur, solange der Lauf läuft — im Todes-Freeze
         // bleibt es stehen, weil die Zonenuhr steht.
-        for (i in mines.indices) {
-            val c = mineCenters[i]
-            drawWearMine(c.x, c.y, minePx, rimOnly = false, red = mines[i].red)
+        for (i in 0 until mineCount) {
+            drawWearMine(mineX[i], mineY[i], minePx, rimOnly = false, red = mines[i].red)
         }
     }
 }
@@ -666,6 +691,24 @@ internal fun wearBlockHitsMine(
     }
     return false
 }
+
+internal fun wearBlockHitsMine(
+    bx: Float,
+    by: Float,
+    blockHalf: Float,
+    mineX: FloatArray,
+    mineY: FloatArray,
+    mineCount: Int,
+    mineHalf: Float
+): Boolean {
+    val reach = blockHalf + mineHalf + 1f
+    for (i in 0 until mineCount) {
+        if (abs(mineX[i] - bx) < reach && abs(mineY[i] - by) < reach) return true
+    }
+    return false
+}
+
+private val EMPTY_WEAR_FLOATS = FloatArray(0)
 
 /**
  * Eine Mine aus [TrapPaint.MINE], mittig auf ([cx], [cy]). [rimOnly]: nur

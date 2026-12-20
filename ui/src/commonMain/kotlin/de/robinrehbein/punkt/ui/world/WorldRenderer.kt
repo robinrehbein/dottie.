@@ -178,7 +178,7 @@ fun DrawScope.drawTimingWorld(
         // == AP-23 nebel ==
         // Die Nebelbank liegt über dem Vogel: Er gleitet an ihrer Kontur
         // hinein und heraus. Grenzen allein aus der Engine.
-        drawFogBank(game, cx, cy, radius, game.fogStart(), game.fogEnd(), kulisse.fog)
+        drawFogBank(game, cx, cy, radius, game.fogStart(), game.fogEnd(), kulisse.fog, fx)
         drawFogPuffs(game, fx, cx, cy, radius, kulisse.fog)
         // == /AP-23 ==
         if (fx.celebrateTime > 0f) {

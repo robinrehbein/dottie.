@@ -98,6 +98,19 @@ internal class WearFx {
     internal fun fogYBuffer(): FloatArray = fogYs
     internal fun fogAngleBuffer(): FloatArray = fogAngles
 
+    private var mineXs = FloatArray(0)
+    private var mineYs = FloatArray(0)
+
+    internal fun ensureMineBuffers(size: Int) {
+        if (mineXs.size < size) {
+            mineXs = FloatArray(size)
+            mineYs = FloatArray(size)
+        }
+    }
+
+    internal fun mineXBuffer(): FloatArray = mineXs
+    internal fun mineYBuffer(): FloatArray = mineYs
+
     private var cachedBirdSkin: SkinId? = null
     private var cachedBirdFrameKey: Int = Int.MIN_VALUE
     private var cachedBirdShine: Long = 0L

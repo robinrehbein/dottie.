@@ -20,6 +20,12 @@ import de.robinrehbein.punkt.game.BevelPaint
 
 /** Grundfarbe aller Taster und Panels, wie PanelSand am Telefon. */
 internal val WearPanelSand = Color(0xFFDED895)
+private val WearPanelSandLight = Color(BevelPaint.light(0xFFDED895L))
+private val WearPanelSandDark = Color(BevelPaint.dark(0xFFDED895L))
+private val WearPanelSunkenArgb = BevelPaint.dark(0xFFDED895L)
+private val WearPanelSunken = Color(WearPanelSunkenArgb)
+private val WearPanelSunkenLight = Color(BevelPaint.light(WearPanelSunkenArgb))
+private val WearPanelSunkenDark = Color(BevelPaint.dark(WearPanelSunkenArgb))
 
 /** Schrift und Symbole auf Sand, wie TextDark am Telefon. */
 internal val WearTextDark = WearOutlineColor
@@ -65,8 +71,16 @@ internal fun DrawScope.drawWearTasterFace(
     val inner = Offset(topLeft.x + m.border, topLeft.y + m.border)
     val innerSize = Size(size.width - 2 * m.border, size.height - 2 * m.border)
     if (innerSize.width <= 0f || innerSize.height <= 0f) return
-    val light = Color(BevelPaint.light(face.toArgbLong()))
-    val dark = Color(BevelPaint.dark(face.toArgbLong()))
+    val light: Color
+    val dark: Color
+    if (face == WearPanelSand) {
+        light = WearPanelSandLight
+        dark = WearPanelSandDark
+    } else {
+        val argb = face.toArgbLong()
+        light = Color(BevelPaint.light(argb))
+        dark = Color(BevelPaint.dark(argb))
+    }
     wearBevelRect(
         face,
         inner,
@@ -107,7 +121,6 @@ internal fun DrawScope.drawWearModeSwitch(m: WearTasterMetrics, activeRight: Boo
     drawWearPixelFrame(Offset(m.shadow, m.shadow), Size(w, h), m.border, WearTasterShadow)
     drawWearPixelFrame(Offset.Zero, Size(w, h), m.border)
     val half = (w - m.border) / 2f
-    val sunken = Color(BevelPaint.dark(WearPanelSand.toArgbLong()))
     for (side in 0..1) {
         val right = side == 1
         val x = if (right) half else 0f
@@ -115,9 +128,9 @@ internal fun DrawScope.drawWearModeSwitch(m: WearTasterMetrics, activeRight: Boo
         // Die Hälften teilen sich die Mittelstufe des Rahmens.
         val topLeft = Offset(x + m.border, m.border)
         val faceSize = Size(half - m.border, h - 2 * m.border)
-        val face = if (active) WearPanelSand else sunken
-        val light = Color(BevelPaint.light(face.toArgbLong()))
-        val dark = Color(BevelPaint.dark(face.toArgbLong()))
+        val face = if (active) WearPanelSand else WearPanelSunken
+        val light = if (active) WearPanelSandLight else WearPanelSunkenLight
+        val dark = if (active) WearPanelSandDark else WearPanelSunkenDark
         wearBevelRect(
             face,
             topLeft,

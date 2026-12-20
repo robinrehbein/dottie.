@@ -7,7 +7,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.ui.world.bevelDark
+import de.robinrehbein.punkt.ui.world.bevelLight
 import de.robinrehbein.punkt.ui.world.toArgbLong
 import kotlin.math.roundToInt
 
@@ -43,8 +44,9 @@ internal fun DrawScope.drawFaceBevel(
 ) {
     val e = edge.roundToInt().coerceAtLeast(1).toFloat()
     if (size.height < e * 3f || size.width < e * 3f) return
-    val light = Color(BevelPaint.light(base.toArgbLong()))
-    val dark = Color(BevelPaint.dark(base.toArgbLong()))
+    val argb = base.toArgbLong()
+    val light = bevelLight(argb)
+    val dark = bevelDark(argb)
     val obenLinks = if (pressed) dark else light
     val untenRechts = if (pressed) light else dark
     val x0 = topLeft.x
@@ -87,8 +89,9 @@ internal fun DrawScope.drawSteppedBevel(
     val hoehe = bottom - top
     val breite = maxOf(narrowR - narrowL, wideR - wideL)
     if (hoehe < e * 3f || breite < e * 3f) return
-    val light = Color(BevelPaint.light(base.toArgbLong()))
-    val dark = Color(BevelPaint.dark(base.toArgbLong()))
+    val argb = base.toArgbLong()
+    val light = bevelLight(argb)
+    val dark = bevelDark(argb)
     val obenLinks = if (pressed) dark else light
     val untenRechts = if (pressed) light else dark
 
@@ -162,8 +165,9 @@ internal fun DrawScope.drawBandBevel(
         if (w > breite) breite = w
     }
     if (hoehe < e * 3f || breite < e * 3f) return
-    val light = Color(BevelPaint.light(base.toArgbLong()))
-    val dark = Color(BevelPaint.dark(base.toArgbLong()))
+    val argb = base.toArgbLong()
+    val light = bevelLight(argb)
+    val dark = bevelDark(argb)
     // Gedrückt tauschen nur die Farben, die Reihenfolge bleibt: oben und
     // links liegt zuletzt oben.
     val obenLinks = if (pressed) dark else light

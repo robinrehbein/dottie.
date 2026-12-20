@@ -1,5 +1,7 @@
 package de.robinrehbein.punkt.wear
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
@@ -15,8 +17,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.round
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -237,5 +241,45 @@ class WearSceneryTest {
         val day12 = fx.birdCellsFor(WearDotSkin.TAGESZEIT.id, base, WearDotSkin.TAGESZEIT.shineArgb(base)).clone()
         val day23 = fx.birdCellsFor(WearDotSkin.TAGESZEIT.id, base.copy(hour = 23), WearDotSkin.TAGESZEIT.shineArgb(base))
         assertNotEquals(day12.toList(), day23.toList())
+    }
+
+    @Test
+    fun `WearScenery Paletten Boom-Tabellen und primitive Minenkollision stimmen exakt`() {
+        for (sceneId in SceneId.entries) {
+            val scene = ScenePaint.of(sceneId)
+            scene.cloud?.let { cloud ->
+                assertEquals(Color(BevelPaint.cloudShade(cloud)), wearCloudShade(cloud))
+            }
+            scene.ground?.let { ground ->
+                assertEquals(Color(BevelPaint.light(ground.turfDark)), wearTurfLightEdge(ground.turfDark))
+                assertEquals(Color(BevelPaint.light(ground.turfLight)), wearTurfLightEdge(ground.turfLight))
+            }
+        }
+        val unlisted = 0xFF224466L
+        assertEquals(Color(BevelPaint.cloudShade(unlisted)), wearCloudShade(unlisted))
+        assertEquals(Color(BevelPaint.light(unlisted)), wearTurfLightEdge(unlisted))
+
+        for (i in 0 until WEAR_TRAP_BOOM_SPARKS) {
+            val angle = i.toFloat() / WEAR_TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (i % 2 == 1) 0.2f else 0f)
+            assertEquals(cos(angle), WEAR_TRAP_BOOM_COS[i], 1e-6f)
+            assertEquals(sin(angle), WEAR_TRAP_BOOM_SIN[i], 1e-6f)
+        }
+
+        val centers = listOf(Offset(100f, 100f), Offset(180f, 95f), Offset(260f, 140f))
+        val xs = FloatArray(centers.size) { centers[it].x }
+        val ys = FloatArray(centers.size) { centers[it].y }
+        val tests = listOf(
+            Offset(105f, 105f),
+            Offset(130f, 100f),
+            Offset(180f, 95f),
+            Offset(220f, 140f),
+            Offset(0f, 0f)
+        )
+        for (p in tests) {
+            assertEquals(
+                wearBlockHitsMine(p.x, p.y, 10f, centers, 12f),
+                wearBlockHitsMine(p.x, p.y, 10f, xs, ys, centers.size, 12f)
+            )
+        }
     }
 }

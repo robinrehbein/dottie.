@@ -44,6 +44,13 @@ private object BevelPaletteInit {
                 unique.add(ground.turfLight)
             }
         }
+        unique.add(PanelSand.toArgbLong())
+        unique.add(DotBody.toArgbLong())
+        unique.add(OutlineColor.toArgbLong())
+        unique.add(0xFFFFFFFFL)
+        unique.add(0xFF74BF2EL)
+        unique.add(0xFFB9B28AL)
+        unique.add(0xFFE53935L)
         val sorted = unique.toLongArray().also { it.sort() }
         keys = sorted
         lights = LongArray(sorted.size) { BevelPaint.light(sorted[it]) }

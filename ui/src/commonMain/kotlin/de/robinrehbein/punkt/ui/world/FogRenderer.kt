@@ -169,7 +169,8 @@ internal fun DrawScope.drawFogBank(
     radius: Float,
     from: Float,
     to: Float,
-    fog: FogPaint
+    fog: FogPaint,
+    fx: FxState? = null
 ) {
     if (!isFogShown(game)) return
     val u = fogUnit(size.height)
@@ -181,9 +182,19 @@ internal fun DrawScope.drawFogBank(
     // Kugeln im Bild (Mitte x, Mitte y, Quadrat des Radius in Bildpunkten).
     // Beim Einrollen wachsen sie nacheinander vom Nebelanfang her.
     val capacity = balls.size * 2
-    val circleX = FloatArray(capacity)
-    val circleY = FloatArray(capacity)
-    val circleR2 = FloatArray(capacity)
+    val circleX: FloatArray
+    val circleY: FloatArray
+    val circleR2: FloatArray
+    if (fx != null) {
+        fx.ensureFogCircleBuffers(capacity)
+        circleX = fx.fogCircleXBuffer()
+        circleY = fx.fogCircleYBuffer()
+        circleR2 = fx.fogCircleR2Buffer()
+    } else {
+        circleX = FloatArray(capacity)
+        circleY = FloatArray(capacity)
+        circleR2 = FloatArray(capacity)
+    }
     var circleCount = 0
     var minX = Float.MAX_VALUE
     var minY = Float.MAX_VALUE
@@ -242,7 +253,8 @@ internal fun DrawScope.drawFogBank(
     val gy0 = floor((minY - ay) / g).toInt() - 1
     val cols = floor((maxX - ax) / g).toInt() + 2 - gx0
     val rows = floor((maxY - ay) / g).toInt() + 2 - gy0
-    val on = BooleanArray(cols * rows)
+    val maskSize = cols * rows
+    val on = fx?.obtainFogMask(maskSize) ?: BooleanArray(maskSize)
     for (row in 0 until rows) {
         val py = ay + (gy0 + row + 0.5f) * g
         val rowOffset = row * cols
@@ -316,8 +328,8 @@ internal fun DrawScope.drawFogBank(
     // nie am Rand — dort stünden sie wie Löcher in der Kontur. Welche
     // Zelle eines trägt, sagt fogNoise: dieselbe Wolke, dieselben Körner.
     val speck = Color(fog.speck)
-    var placedCols: IntArray? = null
-    var placedRows: IntArray? = null
+    var placedCols: IntArray? = if (fx != null && fog.speckShape == FogSpeck.CROSS) fx.obtainFogPlacedCols(32) else null
+    var placedRows: IntArray? = if (fx != null && fog.speckShape == FogSpeck.CROSS) fx.obtainFogPlacedRows(32) else null
     var placedCount = 0
     for (row in 1 until rows - 1) {
         for (col in 1 until cols - 1) {
@@ -342,15 +354,20 @@ internal fun DrawScope.drawFogBank(
                         }
                     }
                     if (tooClose) continue
-                    val targetCols = if (placedCount == pCols.size) {
-                        pCols.copyOf(pCols.size * 2).also { placedCols = it }
+                    val targetCols: IntArray
+                    val targetRows: IntArray
+                    if (placedCount == pCols.size) {
+                        if (fx != null) {
+                            fx.growFogPlacedBuffers(placedCount)
+                            targetCols = fx.obtainFogPlacedCols(placedCount + 1).also { placedCols = it }
+                            targetRows = fx.obtainFogPlacedRows(placedCount + 1).also { placedRows = it }
+                        } else {
+                            targetCols = pCols.copyOf(pCols.size * 2).also { placedCols = it }
+                            targetRows = pRows.copyOf(pRows.size * 2).also { placedRows = it }
+                        }
                     } else {
-                        pCols
-                    }
-                    val targetRows = if (placedCount == pRows.size) {
-                        pRows.copyOf(pRows.size * 2).also { placedRows = it }
-                    } else {
-                        pRows
+                        targetCols = pCols
+                        targetRows = pRows
                     }
                     targetCols[placedCount] = col
                     targetRows[placedCount] = row
@@ -458,9 +475,8 @@ private fun DrawScope.drawFogPuff(
     val side = u * 1.6f * (1f - q)
     if (side <= 0f) return
     for (k in 0 until FOG_PUFF_COUNT) {
-        val a = (k + 0.5f) / FOG_PUFF_COUNT * 2f * PI.toFloat()
-        val x = px + cos(a) * distance
-        val y = py + sin(a) * distance
+        val x = px + FOG_PUFF_COS[k] * distance
+        val y = py + FOG_PUFF_SIN[k] * distance
         drawRect(
             color = OutlineColor,
             topLeft = Offset(x - side / 2f - u * 0.25f, y - side / 2f - u * 0.25f),
@@ -474,6 +490,14 @@ private fun DrawScope.drawFogPuff(
             alpha = 1f - q
         )
     }
+}
+
+internal val FOG_PUFF_COS = FloatArray(FOG_PUFF_COUNT) { k ->
+    cos((k + 0.5f) / FOG_PUFF_COUNT * 2f * PI.toFloat())
+}
+
+internal val FOG_PUFF_SIN = FloatArray(FOG_PUFF_COUNT) { k ->
+    sin((k + 0.5f) / FOG_PUFF_COUNT * 2f * PI.toFloat())
 }
 
 /**

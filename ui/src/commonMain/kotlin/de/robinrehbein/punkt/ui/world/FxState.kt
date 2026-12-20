@@ -141,6 +141,52 @@ class FxState {
 
     /** War der Punkt im letzten Frame im Nebel? 1 = ja, 0 = nein, -1 = unbekannt. */
     var fogWasIn = -1
+
+    private var fogCircleX = FloatArray(0)
+    private var fogCircleY = FloatArray(0)
+    private var fogCircleR2 = FloatArray(0)
+    private var fogMask = BooleanArray(0)
+    private var fogPlacedCols = IntArray(32)
+    private var fogPlacedRows = IntArray(32)
+
+    internal fun ensureFogCircleBuffers(capacity: Int) {
+        if (fogCircleX.size < capacity) {
+            fogCircleX = FloatArray(capacity)
+            fogCircleY = FloatArray(capacity)
+            fogCircleR2 = FloatArray(capacity)
+        }
+    }
+
+    internal fun fogCircleXBuffer(): FloatArray = fogCircleX
+    internal fun fogCircleYBuffer(): FloatArray = fogCircleY
+    internal fun fogCircleR2Buffer(): FloatArray = fogCircleR2
+
+    internal fun obtainFogMask(size: Int): BooleanArray {
+        val current = fogMask
+        val mask = if (current.size < size) BooleanArray(size).also { fogMask = it } else current
+        mask.fill(false, 0, size)
+        return mask
+    }
+
+    internal fun obtainFogPlacedCols(minCapacity: Int): IntArray {
+        if (fogPlacedCols.size < minCapacity) {
+            fogPlacedCols = fogPlacedCols.copyOf(maxOf(minCapacity, fogPlacedCols.size * 2))
+        }
+        return fogPlacedCols
+    }
+
+    internal fun obtainFogPlacedRows(minCapacity: Int): IntArray {
+        if (fogPlacedRows.size < minCapacity) {
+            fogPlacedRows = fogPlacedRows.copyOf(maxOf(minCapacity, fogPlacedRows.size * 2))
+        }
+        return fogPlacedRows
+    }
+
+    internal fun growFogPlacedBuffers(count: Int) {
+        val newSize = maxOf(count + 1, fogPlacedCols.size * 2)
+        fogPlacedCols = fogPlacedCols.copyOf(newSize)
+        fogPlacedRows = fogPlacedRows.copyOf(newSize)
+    }
     // == /AP-23 ==
 
     /**

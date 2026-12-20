@@ -4,11 +4,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.Ground
 import de.robinrehbein.punkt.game.GroundPaint
 import de.robinrehbein.punkt.game.GroundStyle
 import de.robinrehbein.punkt.game.PropSprites
+import de.robinrehbein.punkt.game.SceneId
+import de.robinrehbein.punkt.game.ScenePaint
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -63,18 +64,10 @@ private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
     val toothW = c * 5f
     val turfLight = Color(ground.turfLight)
     val turfDark = Color(ground.turfDark)
-    if (cachedTurfLightArgb != ground.turfLight || cachedTurfDarkArgb != ground.turfDark) {
-        cachedTurfLightArgb = ground.turfLight
-        cachedTurfDarkArgb = ground.turfDark
-        cachedLightEdgeLight = Color(BevelPaint.light(ground.turfLight))
-        cachedLightEdgeDark = Color(GroundPaint.turfShade(ground.turfLight))
-        cachedDarkEdgeLight = Color(BevelPaint.light(ground.turfDark))
-        cachedDarkEdgeDark = Color(GroundPaint.turfShade(ground.turfDark))
-    }
-    val lightEdgeLight = cachedLightEdgeLight
-    val lightEdgeDark = cachedLightEdgeDark
-    val darkEdgeLight = cachedDarkEdgeLight
-    val darkEdgeDark = cachedDarkEdgeDark
+    val lightEdgeLight = bevelLight(ground.turfLight)
+    val lightEdgeDark = turfShadeColor(ground.turfLight)
+    val darkEdgeLight = bevelLight(ground.turfDark)
+    val darkEdgeDark = turfShadeColor(ground.turfDark)
     var x = 0f
     var k = 0
     while (x < w) {
@@ -98,12 +91,38 @@ private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
 }
 
-private var cachedTurfLightArgb = -1L
-private var cachedTurfDarkArgb = -1L
-private var cachedLightEdgeLight = Color.Unspecified
-private var cachedLightEdgeDark = Color.Unspecified
-private var cachedDarkEdgeLight = Color.Unspecified
-private var cachedDarkEdgeDark = Color.Unspecified
+private object TurfShadePalette {
+    val keys: LongArray
+    val shades: LongArray
+
+    init {
+        val unique = HashSet<Long>(16)
+        for (sceneId in SceneId.entries) {
+            ScenePaint.of(sceneId).ground?.let { ground ->
+                unique.add(ground.turfLight)
+                unique.add(ground.turfDark)
+            }
+        }
+        keys = unique.toLongArray().also { it.sort() }
+        shades = LongArray(keys.size) { GroundPaint.turfShade(keys[it]) }
+    }
+}
+
+private fun turfShadeColor(argb: Long): Color {
+    val keys = TurfShadePalette.keys
+    var lo = 0
+    var hi = keys.size - 1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val v = keys[mid]
+        when {
+            v < argb -> lo = mid + 1
+            v > argb -> hi = mid - 1
+            else -> return Color(TurfShadePalette.shades[mid])
+        }
+    }
+    return Color(GroundPaint.turfShade(argb))
+}
 
 private val DunePebbleLight = Color(GroundPaint.DUNE_PEBBLE_LIGHT)
 private val DunePebbleBody = Color(GroundPaint.DUNE_PEBBLE_BODY)
@@ -177,6 +196,18 @@ private fun DrawScope.drawDuneGround(c: Float, top: Float, ground: Ground) {
 }
 
 /** Luftblasen im MEER: Anteil der Breite und Zellen unter der Bodenkante, wie [DunePebbleX]. */
+internal val WAVE_BUBBLE_OFFSETS: IntArray = buildList {
+    for (yy in -2..2) {
+        for (xx in -2..2) {
+            val d = hypot(xx.toFloat(), yy.toFloat())
+            if (d in 1.5f..2.4f) {
+                add(xx)
+                add(yy)
+            }
+        }
+    }
+}.toIntArray()
+
 private val BubbleX = floatArrayOf(0.13f, 0.33f, 0.57f, 0.78f)
 private val BubbleY = intArrayOf(25, 13, 28, 16)
 
@@ -213,9 +244,12 @@ private fun DrawScope.drawWaveGround(c: Float, top: Float, ground: Ground) {
     for (i in BubbleX.indices) {
         val bx = snap(BubbleX[i] * w, c)
         val by = top + c * BubbleY[i]
-        for (yy in -2..2) for (xx in -2..2) {
-            val d = hypot(xx.toFloat(), yy.toFloat())
-            if (d in 1.5f..2.4f) drawRect(spray, Offset(bx + xx * c, by + yy * c), Size(c, c))
+        var idx = 0
+        while (idx < WAVE_BUBBLE_OFFSETS.size) {
+            val xx = WAVE_BUBBLE_OFFSETS[idx]
+            val yy = WAVE_BUBBLE_OFFSETS[idx + 1]
+            drawRect(spray, Offset(bx + xx * c, by + yy * c), Size(c, c))
+            idx += 2
         }
         drawRect(foam, Offset(bx - c, by - c), Size(c, c))
         drawRect(spray, Offset(bx + c * 4, by - c * 6), Size(c * 2, c * 2))

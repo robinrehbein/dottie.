@@ -11,6 +11,7 @@ import de.robinrehbein.punkt.game.SkinState
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -181,5 +182,39 @@ class PixelCircleMaskTest {
         val rb0 = fx.birdCellsFor(SkinId.REGENBOGEN, baseState, SkinPaint.shine(SkinId.REGENBOGEN, baseState)).clone()
         val rbStep = fx.birdCellsFor(SkinId.REGENBOGEN, baseState.copy(elapsed = 0.5f), SkinPaint.shine(SkinId.REGENBOGEN, baseState))
         assertNotEquals(rb0.toList(), rbStep.toList())
+    }
+
+    @Test
+    fun `Nebel-Puff Wellenblasen und UI-Bevel-Tabellen stimmen exakt`() {
+        for (k in 0 until FOG_PUFF_COUNT) {
+            val angle = (k + 0.5f) / FOG_PUFF_COUNT * 2f * PI.toFloat()
+            assertEquals(cos(angle), FOG_PUFF_COS[k], 1e-6f)
+            assertEquals(sin(angle), FOG_PUFF_SIN[k], 1e-6f)
+        }
+        val expectedBubbles = buildList {
+            for (yy in -2..2) {
+                for (xx in -2..2) {
+                    if (hypot(xx.toFloat(), yy.toFloat()) in 1.5f..2.4f) {
+                        add(xx)
+                        add(yy)
+                    }
+                }
+            }
+        }.toIntArray()
+        assertEquals(expectedBubbles.toList(), WAVE_BUBBLE_OFFSETS.toList())
+
+        val uiColors = longArrayOf(
+            PanelSand.toArgbLong(),
+            DotBody.toArgbLong(),
+            OutlineColor.toArgbLong(),
+            0xFFFFFFFFL,
+            0xFF74BF2EL,
+            0xFFB9B28AL,
+            0xFFE53935L
+        )
+        for (argb in uiColors) {
+            assertEquals(Color(BevelPaint.light(argb)), bevelLight(argb), "light mismatch for $argb")
+            assertEquals(Color(BevelPaint.dark(argb)), bevelDark(argb), "dark mismatch for $argb")
+        }
     }
 }

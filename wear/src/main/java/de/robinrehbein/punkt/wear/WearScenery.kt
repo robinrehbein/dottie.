@@ -13,6 +13,8 @@ import de.robinrehbein.punkt.game.BackdropKind
 import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.Ground
 import de.robinrehbein.punkt.game.Scene
+import de.robinrehbein.punkt.game.SceneId
+import de.robinrehbein.punkt.game.ScenePaint
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -103,7 +105,7 @@ internal fun DrawScope.drawWearScenery(
                 val lap = w * 1.4f
                 val y = floor((cy - trackOuter) * 0.45f / cell) * cell
                 val c = Color(cloud)
-                val shade = Color(BevelPaint.cloudShade(cloud))
+                val shade = wearCloudShade(cloud)
                 val x1 = ((w * 0.3f - drift) % lap + lap) % lap - w * 0.2f
                 val x2 = ((w * 1.0f - drift) % lap + lap) % lap - w * 0.2f
                 drawWearCloud(x1, y, cell, c, shade)
@@ -153,14 +155,8 @@ private fun DrawScope.drawWearGround(ground: Ground, top: Float, cell: Float) {
     drawRect(color = Color(ground.turfDark), topLeft = Offset(0f, top), size = Size(w, cell * 3))
     val tooth = cell * 3f
     val turfLight = Color(ground.turfLight)
-    if (cachedWearTurfDarkArgb != ground.turfDark || cachedWearTurfLightArgb != ground.turfLight) {
-        cachedWearTurfDarkArgb = ground.turfDark
-        cachedWearTurfLightArgb = ground.turfLight
-        cachedWearTurfDarkEdge = Color(BevelPaint.light(ground.turfDark))
-        cachedWearTurfLightEdge = Color(BevelPaint.light(ground.turfLight))
-    }
-    drawRect(color = cachedWearTurfDarkEdge, topLeft = Offset(0f, top), size = Size(w, cell))
-    val toothEdge = cachedWearTurfLightEdge
+    drawRect(color = wearTurfLightEdge(ground.turfDark), topLeft = Offset(0f, top), size = Size(w, cell))
+    val toothEdge = wearTurfLightEdge(ground.turfLight)
     var x = 0f
     while (x < w) {
         drawRect(color = turfLight, topLeft = Offset(x, top), size = Size(tooth, cell * 2))
@@ -170,10 +166,54 @@ private fun DrawScope.drawWearGround(ground: Ground, top: Float, cell: Float) {
     drawRect(color = WearOutlineColor, topLeft = Offset(0f, top - cell), size = Size(w, cell))
 }
 
-private var cachedWearTurfDarkArgb = -1L
-private var cachedWearTurfLightArgb = -1L
-private var cachedWearTurfDarkEdge = Color.Unspecified
-private var cachedWearTurfLightEdge = Color.Unspecified
+private object WearSceneryPalette {
+    val cloudKeys: LongArray
+    val cloudShades: LongArray
+    val turfKeys: LongArray
+    val turfEdges: LongArray
+
+    init {
+        val clouds = HashSet<Long>(16)
+        val turfs = HashSet<Long>(16)
+        for (sceneId in SceneId.entries) {
+            val scene = ScenePaint.of(sceneId)
+            scene.cloud?.let { clouds.add(it) }
+            scene.ground?.let {
+                turfs.add(it.turfDark)
+                turfs.add(it.turfLight)
+            }
+        }
+        cloudKeys = clouds.toLongArray().also { it.sort() }
+        cloudShades = LongArray(cloudKeys.size) { BevelPaint.cloudShade(cloudKeys[it]) }
+        turfKeys = turfs.toLongArray().also { it.sort() }
+        turfEdges = LongArray(turfKeys.size) { BevelPaint.light(turfKeys[it]) }
+    }
+}
+
+private fun wearBinarySearch(keys: LongArray, target: Long): Int {
+    var lo = 0
+    var hi = keys.size - 1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val v = keys[mid]
+        when {
+            v < target -> lo = mid + 1
+            v > target -> hi = mid - 1
+            else -> return mid
+        }
+    }
+    return -1
+}
+
+internal fun wearCloudShade(cloudArgb: Long): Color {
+    val idx = wearBinarySearch(WearSceneryPalette.cloudKeys, cloudArgb)
+    return Color(if (idx >= 0) WearSceneryPalette.cloudShades[idx] else BevelPaint.cloudShade(cloudArgb))
+}
+
+internal fun wearTurfLightEdge(turfArgb: Long): Color {
+    val idx = wearBinarySearch(WearSceneryPalette.turfKeys, turfArgb)
+    return Color(if (idx >= 0) WearSceneryPalette.turfEdges[idx] else BevelPaint.light(turfArgb))
+}
 
 // ===== Gebirge (BERG) =====
 
