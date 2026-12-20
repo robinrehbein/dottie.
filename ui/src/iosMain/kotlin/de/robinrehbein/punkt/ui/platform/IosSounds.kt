@@ -34,40 +34,18 @@ class IosSounds : GameSounds {
 
     override var muted: Boolean = false
     override var soundSet: SoundSetId = SoundSetId.KLASSIK
-
-    /** Ton-Set -> Name -> Spieler. */
-    private val players: Map<SoundSetId, Map<String, AVAudioPlayer>> = buildMap {
-        SoundBank.ORDER.forEach { set ->
-            put(set, buildMap {
-                SoundBank.EVENTS.forEach { event ->
-                    if (event != SoundEvent.HIT && event != SoundEvent.PERFECT) {
-                        player(ChipSynth.render(SoundBank.voice(set, event)))
-                            ?.let { put(event.name.lowercase(), it) }
-                    }
-                }
-                // Treffer-Blip: fuenf Pentatonik-Stufen (score % 5).
-                for (step in 0 until 5) {
-                    val samples = ChipSynth.render(
-                        SoundBank.voice(set, SoundEvent.HIT), ChipSynth.hitRate(step)
-                    )
-                    player(samples)?.let { put("hit$step", it) }
-                }
-                // Muenz-Sound: fuenf Serien-Stufen (Deckel bei 5).
-                for (streak in 1..5) {
-                    val samples = ChipSynth.render(
-                        SoundBank.voice(set, SoundEvent.PERFECT), ChipSynth.perfectRate(streak)
-                    )
-                    player(samples)?.let { put("perfect$streak", it) }
-                }
-            })
+        set(value) {
+            field = value
+            if (!muted) playersFor(value)
         }
-    }
+
+    /** Ton-Set -> Name -> Spieler; je Set erst beim ersten Bedarf synthetisiert. */
+    private val players = mutableMapOf<SoundSetId, Map<String, AVAudioPlayer>>()
 
     init {
         // Ambient: Das Spiel unterbricht keine laufende Musik.
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null)
         AVAudioSession.sharedInstance().setActive(true, null)
-        players.values.forEach { set -> set.values.forEach { it.prepareToPlay() } }
     }
 
     override fun start() = play("start")
@@ -90,15 +68,46 @@ class IosSounds : GameSounds {
 
     override fun resume() {
         AVAudioSession.sharedInstance().setActive(true, null)
+        if (!muted) {
+            players[soundSet]?.values?.forEach { it.prepareToPlay() }
+        }
     }
 
     override fun release() {
         players.values.forEach { entries -> entries.values.forEach { it.stop() } }
     }
 
+    private fun playersFor(set: SoundSetId): Map<String, AVAudioPlayer> =
+        players.getOrPut(set) {
+            buildMap {
+                SoundBank.EVENTS.forEach { event ->
+                    if (event != SoundEvent.HIT && event != SoundEvent.PERFECT) {
+                        player(ChipSynth.render(SoundBank.voice(set, event)))
+                            ?.let { put(event.name.lowercase(), it) }
+                    }
+                }
+                // Treffer-Blip: fuenf Pentatonik-Stufen (score % 5).
+                for (step in 0 until 5) {
+                    val samples = ChipSynth.render(
+                        SoundBank.voice(set, SoundEvent.HIT), ChipSynth.hitRate(step)
+                    )
+                    player(samples)?.let { put("hit$step", it) }
+                }
+                // Muenz-Sound: fuenf Serien-Stufen (Deckel bei 5).
+                for (streak in 1..5) {
+                    val samples = ChipSynth.render(
+                        SoundBank.voice(set, SoundEvent.PERFECT), ChipSynth.perfectRate(streak)
+                    )
+                    player(samples)?.let { put("perfect$streak", it) }
+                }
+            }.also { built ->
+                built.values.forEach { it.prepareToPlay() }
+            }
+        }
+
     private fun play(name: String, set: SoundSetId? = null) {
         if (muted) return
-        val spieler = players[set ?: soundSet]?.get(name) ?: return
+        val spieler = playersFor(set ?: soundSet)[name] ?: return
         // Zuruecksetzen statt neu bauen: Ein zweiter Treffer waehrend des
         // ersten soll den Klang neu ansetzen, nicht verschlucken.
         spieler.currentTime = 0.0
@@ -107,6 +116,7 @@ class IosSounds : GameSounds {
 
     private fun MutableMap<String, AVAudioPlayer>.player(samples: FloatArray): AVAudioPlayer? {
         val wav = ChipSynth.toWav(samples)
+        if (wav.isEmpty()) return null
         val daten = wav.usePinned { pinned ->
             NSData.create(bytes = pinned.addressOf(0), length = wav.size.toULong())
         }
