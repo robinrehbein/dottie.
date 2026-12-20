@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import de.robinrehbein.punkt.game.BevelPaint
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -47,23 +46,23 @@ internal fun DrawScope.drawPixelIsland(
     }
 
     val sandArgb = sand.toArgbLong()
-    val sandLight = Color(BevelPaint.light(sandArgb))
-    val sandDark = Color(BevelPaint.dark(sandArgb))
+    val sandLight = bevelLight(sandArgb)
+    val sandDark = bevelDark(sandArgb)
     val sandShadeArgb = sandShade.toArgbLong()
-    val sandShadeLight = Color(BevelPaint.light(sandShadeArgb))
-    val sandShadeDark = Color(BevelPaint.dark(sandShadeArgb))
+    val sandShadeLight = bevelLight(sandShadeArgb)
+    val sandShadeDark = bevelDark(sandShadeArgb)
     val frondDarkArgb = frondDark.toArgbLong()
-    val frondDarkLight = Color(BevelPaint.light(frondDarkArgb))
-    val frondDarkDark = Color(BevelPaint.dark(frondDarkArgb))
+    val frondDarkLight = bevelLight(frondDarkArgb)
+    val frondDarkDark = bevelDark(frondDarkArgb)
     val frondArgb = frond.toArgbLong()
-    val frondLight = Color(BevelPaint.light(frondArgb))
-    val frondDark2 = Color(BevelPaint.dark(frondArgb))
+    val frondLight = bevelLight(frondArgb)
+    val frondDark2 = bevelDark(frondArgb)
     val trunkArgb = trunk.toArgbLong()
-    val trunkLight = Color(BevelPaint.light(trunkArgb))
-    val trunkDark = Color(BevelPaint.dark(trunkArgb))
+    val trunkLight = bevelLight(trunkArgb)
+    val trunkDark = bevelDark(trunkArgb)
     val trunkShadeArgb = trunkShade.toArgbLong()
-    val trunkShadeLight = Color(BevelPaint.light(trunkShadeArgb))
-    val trunkShadeDark = Color(BevelPaint.dark(trunkShadeArgb))
+    val trunkShadeLight = bevelLight(trunkShadeArgb)
+    val trunkShadeDark = bevelDark(trunkShadeArgb)
 
     // Palmen hinter dem obersten Sand, ihre Füße stecken im Hügel.
     val crest = top + snapUp(s * 0.08f, cell)

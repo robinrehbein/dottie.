@@ -379,8 +379,8 @@ private fun DrawScope.drawTreeCrownLayer(
         size = Size(lw + cell * 2f, lh + cell * 2f)
     )
     val argb = color.toArgbLong()
-    val leaf = Color(BevelPaint.light(argb))
-    val dark = Color(BevelPaint.dark(argb))
+    val leaf = bevelLight(argb)
+    val dark = bevelDark(argb)
     bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell, leaf, dark)
     // Laub: zwei helle Tupfer je Lage, gegeneinander versetzt, damit
     // die Krone nicht wie drei glatte Kästen aussieht.
@@ -505,8 +505,8 @@ internal fun DrawScope.drawPixelFlower(
     // Blüte: Plus aus vier Blütenblättern um die helle Mitte
     val u = s * 0.38f
     val petalArgb = petal.toArgbLong()
-    val petalLight = Color(BevelPaint.light(petalArgb))
-    val petalDark = Color(BevelPaint.dark(petalArgb))
+    val petalLight = bevelLight(petalArgb)
+    val petalDark = bevelDark(petalArgb)
     drawFlowerBlock(bx - u / 2f, by - u * 1.5f, u, cell, petal, petalLight, petalDark) // oben
     drawFlowerBlock(bx - u * 1.5f, by - u / 2f, u, cell, petal, petalLight, petalDark) // links
     drawFlowerBlock(bx + u / 2f, by - u / 2f, u, cell, petal, petalLight, petalDark)   // rechts
@@ -568,8 +568,8 @@ internal fun DrawScope.drawPixelCactus(
     drawRect(OutlineColor, Offset(rArmX - cell, rightY - cell), Size(s * 0.75f + pad, armW + pad))
     drawRect(OutlineColor, Offset(rArmVertX - cell, rightY - s * 0.38f - cell), Size(armW + pad, rArmH + pad))
     val bodyArgb = body.toArgbLong()
-    val bodyLight = Color(BevelPaint.light(bodyArgb))
-    val bodyDark = Color(BevelPaint.dark(bodyArgb))
+    val bodyLight = bevelLight(bodyArgb)
+    val bodyDark = bevelDark(bodyArgb)
     bevelRect(body, Offset(stemX, stemY), Size(stemW, stemH), cell, bodyLight, bodyDark)
     bevelRect(body, Offset(lArmX, leftY), Size(s * 0.75f, armW), cell, bodyLight, bodyDark)
     bevelRect(body, Offset(lArmX, leftY - s * 0.45f), Size(armW, lArmH), cell, bodyLight, bodyDark)
@@ -589,7 +589,7 @@ internal fun DrawScope.drawPixelCactus(
     )
     // Stacheln: einzelne helle Zellen, die links und rechts versetzt aus
     // der Kontur ragen.
-    val spine = Color(BevelPaint.light(light.toArgbLong()))
+    val spine = bevelLight(light.toArgbLong())
     var sy = groundY - stemH + cell * 3f
     var left = true
     while (sy < groundY - cell * 4f) {
@@ -697,8 +697,8 @@ internal fun DrawScope.drawPixelFir(
     layerTop -= h0
     drawFirLayerRect(cx, layerTop, 0, s * 1.50f, h0, sway, cell, dark, snow)
     val bodyArgb = body.toArgbLong()
-    val bodyLight = Color(BevelPaint.light(bodyArgb))
-    val bodyDark = Color(BevelPaint.dark(bodyArgb))
+    val bodyLight = bevelLight(bodyArgb)
+    val bodyDark = bevelDark(bodyArgb)
     val h1 = s * 0.38f
     layerTop -= h1
     drawFirLayerRect(cx, layerTop, 1, s * 1.05f, h1, sway, cell, body, snow, bodyLight, bodyDark)
@@ -921,17 +921,17 @@ internal fun DrawScope.drawBlockParts(
         )
     }
     val darkArgb = dark.toArgbLong()
-    val darkLight = Color(BevelPaint.light(darkArgb))
-    val darkDark = Color(BevelPaint.dark(darkArgb))
+    val darkLight = bevelLight(darkArgb)
+    val darkDark = bevelDark(darkArgb)
     val bodyArgb = body.toArgbLong()
-    val bodyLight = Color(BevelPaint.light(bodyArgb))
-    val bodyDark = Color(BevelPaint.dark(bodyArgb))
+    val bodyLight = bevelLight(bodyArgb)
+    val bodyDark = bevelDark(bodyArgb)
     val lightArgb = light.toArgbLong()
-    val lightLight = Color(BevelPaint.light(lightArgb))
-    val lightDark = Color(BevelPaint.dark(lightArgb))
+    val lightLight = bevelLight(lightArgb)
+    val lightDark = bevelDark(lightArgb)
     val accentArgb = accent.toArgbLong()
-    val accentLight = Color(BevelPaint.light(accentArgb))
-    val accentDark = Color(BevelPaint.dark(accentArgb))
+    val accentLight = bevelLight(accentArgb)
+    val accentDark = bevelDark(accentArgb)
     for (i in parts.indices) {
         val p = parts[i]
         val px = cx + sway * (0.15f + 0.25f * p.y) + p.x * s
@@ -1013,6 +1013,12 @@ internal fun DrawScope.drawTrack(
         )
     }
     val fakeHalf = if (hasFake) game.fakeZoneHalf() else 0f
+    val sandUnitInt = trackUnit(cell)
+    val sandUnits = floor(cell * 3f / sandUnitInt + 1e-4f).toInt().coerceAtLeast(3)
+    val sandOuter = (sandUnits * sandUnitInt).toFloat()
+    val sandHalfOuter = sandOuter / 2f
+    val sandUnit = sandUnitInt.toFloat()
+    val sandInner = sandOuter - 2f * sandUnit
     for (k in 0 until segments) {
         val a = TRACK_ANGLES[k]
         val px = cx + TRACK_COS[k] * radius
@@ -1033,25 +1039,28 @@ internal fun DrawScope.drawTrack(
         // Liegt die Falle auf der Zone, gewinnt die Zone: Grün bleibt Grün.
         if (inFake) continue
 
-        val b = sandBlock(px, py, cell)
+        val bLeft = (((px - sandHalfOuter) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+        val bTop = (((py - sandHalfOuter) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
         // Nur im Notfall (winzige Bahn unter PULS, siehe trapChain) reicht
         // eine Mine an den Sand heran; dann bleibt dieser Block frei.
         // Gemessen an der gerundeten Lage, die wirklich gezeichnet wird.
         if (mineCount > 0) {
+            val bCenterX = bLeft + sandHalfOuter
+            val bCenterY = bTop + sandHalfOuter
             var underMine = false
             for (m in 0 until mineCount) {
-                if (mineTouchesBlock(mineX[m] - b.centerX, mineY[m] - b.centerY, minePx, b.outer / 2f)) {
+                if (mineTouchesBlock(mineX[m] - bCenterX, mineY[m] - bCenterY, minePx, sandHalfOuter)) {
                     underMine = true
                     break
                 }
             }
             if (underMine) continue
         }
-        drawTrackBlock(b, style)
+        drawTrackBlock(bLeft, bTop, sandOuter, sandUnit, style)
         // SPIEGEL und TEMPO zeigen sich auf der Bahn, bevor sie wirken
         // (ab v2.36, siehe LateTwistMarks.kt).
         TrackMarks.at(game, a, segments)?.let { mark ->
-            drawTrackMark(b, mark, travelOctant(a, game.direction))
+            drawTrackMark(bLeft + sandUnit, bTop + sandUnit, sandInner, sandUnit, mark, travelOctant(a, game.direction))
         }
     }
 
@@ -1089,11 +1098,15 @@ internal fun DrawScope.drawTrack(
  * Mitte, und ein halbes Rasterpixel läse sich unscharf.
  */
 internal fun DrawScope.drawTrackBlock(b: TrackBlock, style: TrackStyle) {
-    drawRect(color = OutlineColor, topLeft = Offset(b.left, b.top), size = Size(b.outer, b.outer))
-    val l = b.faceLeft
-    val t = b.faceTop
-    val s = b.inner
-    val e = b.unit
+    drawTrackBlock(b.left, b.top, b.outer, b.unit, style)
+}
+
+private fun DrawScope.drawTrackBlock(left: Float, top: Float, outer: Float, unit: Float, style: TrackStyle) {
+    drawRect(color = OutlineColor, topLeft = Offset(left, top), size = Size(outer, outer))
+    val l = left + unit
+    val t = top + unit
+    val s = outer - 2f * unit
+    val e = unit
     bevelRect(Color(style.block), Offset(l, t), Size(s, s), e, Color(style.light), Color(style.dark))
     // GLATT hat keinen Akzent (durchsichtig) — dort bleibt die Fläche leer.
     if (style.pattern == BlockPattern.GLATT) return

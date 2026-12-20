@@ -28,6 +28,20 @@ private const val NIGHT_STARS = 46
 
 private val RAY_SIGNS = intArrayOf(-1, 1)
 
+private val DAY_SUN_LONG = LongArray(3) { stage ->
+    BevelPaint.mix(DayCycle.SUN, DayCycle.SUN_LOW, (stage / 2.5f).coerceIn(0f, 1f) * 0.7f)
+}
+internal val DAY_SUN_COLOR = Array(3) { stage -> Color(DAY_SUN_LONG[stage]) }
+internal val DAY_SUN_SHADE = Array(3) { stage -> Color(BevelPaint.mix(DAY_SUN_LONG[stage], DayCycle.SUN_SHADE, 0.5f)) }
+internal val DAY_SUN_LIGHT = Array(3) { stage -> Color(BevelPaint.mix(DAY_SUN_LONG[stage], DayCycle.SUN_LIGHT, 0.7f)) }
+
+internal val PIXEL_DISC_HALVES: Array<IntArray> = Array(13) { r ->
+    IntArray(2 * r + 1) { idx ->
+        val dy = idx - r
+        floor(sqrt((r + 0.5f) * (r + 0.5f) - dy * dy.toFloat())).toInt()
+    }
+}
+
 /**
  * Führt die animierte Himmelsphase ([FxState.skyPhase]) weich in Richtung
  * der aktuellen Score-Stufe. Beim allerersten Frame (`skyPhase < 0`)
@@ -116,10 +130,32 @@ internal fun DrawScope.drawSkyBody(phase: Float, sky: Color, time: Float, cell: 
             val alpha = if (phase <= 2f) 1f else 1f - smoothstep(2f, 2.8f, phase)
             if (alpha > 0.005f) {
                 val rayScale = if (phase <= 2f) lerp(1f, 0.7f, phase / 2f) else lerp(0.7f, 0.1f, (phase - 2f) / 0.8f)
-                val sunLong = BevelPaint.mix(DayCycle.SUN, DayCycle.SUN_LOW, (phase / 2.5f).coerceIn(0f, 1f) * 0.7f)
-                val sun = Color(sunLong)
-                val shade = Color(BevelPaint.mix(sunLong, DayCycle.SUN_SHADE, 0.5f))
-                val light = Color(BevelPaint.mix(sunLong, DayCycle.SUN_LIGHT, 0.7f))
+                val sun: Color
+                val shade: Color
+                val light: Color
+                when (phase) {
+                    0f -> {
+                        sun = DAY_SUN_COLOR[0]
+                        shade = DAY_SUN_SHADE[0]
+                        light = DAY_SUN_LIGHT[0]
+                    }
+                    1f -> {
+                        sun = DAY_SUN_COLOR[1]
+                        shade = DAY_SUN_SHADE[1]
+                        light = DAY_SUN_LIGHT[1]
+                    }
+                    2f -> {
+                        sun = DAY_SUN_COLOR[2]
+                        shade = DAY_SUN_SHADE[2]
+                        light = DAY_SUN_LIGHT[2]
+                    }
+                    else -> {
+                        val sunLong = BevelPaint.mix(DayCycle.SUN, DayCycle.SUN_LOW, (phase / 2.5f).coerceIn(0f, 1f) * 0.7f)
+                        sun = Color(sunLong)
+                        shade = Color(BevelPaint.mix(sunLong, DayCycle.SUN_SHADE, 0.5f))
+                        light = Color(BevelPaint.mix(sunLong, DayCycle.SUN_LIGHT, 0.7f))
+                    }
+                }
                 val r = 4
                 if (rayScale > 0.05f) {
                     val ray = cell * (2f + (sin(time * 1.6f) > 0f).toFloat()) * rayScale
@@ -216,8 +252,9 @@ private fun Boolean.toFloat(): Float = if (this) 1f else 0f
  * als ein Rechteck — eine Scheibe sind so 2r+1 Rechtecke.
  */
 internal fun DrawScope.pixelDisc(cx: Float, cy: Float, r: Int, cell: Float, color: Color, alpha: Float = 1f) {
+    val halves = if (r in PIXEL_DISC_HALVES.indices) PIXEL_DISC_HALVES[r] else null
     for (dy in -r..r) {
-        val half = floor(sqrt((r + 0.5f) * (r + 0.5f) - dy * dy.toFloat())).toInt()
+        val half = halves?.get(dy + r) ?: floor(sqrt((r + 0.5f) * (r + 0.5f) - dy * dy.toFloat())).toInt()
         drawRect(
             color,
             Offset(cx - half * cell, cy + dy * cell - cell / 2f),

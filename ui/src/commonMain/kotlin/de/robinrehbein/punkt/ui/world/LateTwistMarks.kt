@@ -94,6 +94,17 @@ private val SlowDark = Color(BevelPaint.dark(TrackMarks.face(TrackMark.SLOW)))
  * Fläche in der Farbe der Markierung, darauf das Zeichen in Umrissfarbe.
  */
 internal fun DrawScope.drawTrackMark(b: TrackBlock, mark: TrackMark, octant: Int) {
+    drawTrackMark(b.faceLeft, b.faceTop, b.inner, b.unit, mark, octant)
+}
+
+internal fun DrawScope.drawTrackMark(
+    faceLeft: Float,
+    faceTop: Float,
+    inner: Float,
+    unit: Float,
+    mark: TrackMark,
+    octant: Int
+) {
     val face: Color
     val light: Color
     val dark: Color
@@ -114,13 +125,13 @@ internal fun DrawScope.drawTrackMark(b: TrackBlock, mark: TrackMark, octant: Int
             dark = SlowDark
         }
     }
-    val e = b.unit
-    bevelRect(face, Offset(b.faceLeft, b.faceTop), Size(b.inner, b.inner), e, light, dark)
+    val e = unit
+    bevelRect(face, Offset(faceLeft, faceTop), Size(inner, inner), e, light, dark)
     val packed = if (mark == TrackMark.SLOW) PauseCellsPacked else arrowCellsPacked(octant)
     // Das Zeichen ist drei Stufen breit, die Fläche meist vier: Es rückt
     // eine Stufe in die Richtung, in die es zeigt, damit die Spitze vorn
     // liegt und nichts zwischen zwei Rasterstufen fällt.
-    val n = (b.inner / e).roundToInt()
+    val n = (inner / e).roundToInt()
     val spare = (n - 3).coerceAtLeast(0)
     val dx = if (spare > 0 && (octant == 7 || octant == 0 || octant == 1)) spare else 0
     val dy = if (spare > 0 && octant in 1..3) spare else 0
@@ -130,7 +141,7 @@ internal fun DrawScope.drawTrackMark(b: TrackBlock, mark: TrackMark, octant: Int
         val y = packed[i + 1]
         drawRect(
             color = OutlineColor,
-            topLeft = Offset(b.faceLeft + (x + dx) * e, b.faceTop + (y + dy) * e),
+            topLeft = Offset(faceLeft + (x + dx) * e, faceTop + (y + dy) * e),
             size = Size(e, e)
         )
         i += 2

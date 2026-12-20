@@ -487,6 +487,9 @@ private fun DrawScope.drawSnow(c: List<Long>, f: WorldFrame) {
     val cell = f.cell
     val fall = f.groundY + cell * 4f
     val inner = f.ring.radius + cell * 6f
+    val innerSq = inner * inner
+    val snowNear = Color(c[0])
+    val snowFar = Color(c[1])
     for (i in 0 until 70) {
         val near = i % 3 == 0
         val v = size.height * (if (near) 0.05f else 0.022f) * (0.8f + 0.4f * worldHash(i * 3 + 700))
@@ -497,11 +500,11 @@ private fun DrawScope.drawSnow(c: List<Long>, f: WorldFrame) {
         val x = ((worldHash(i * 3 + 702) * w + sway - wind) % w + w) % w
         val dx = x - f.ring.cx
         val dy = y - f.ring.cy
-        val damp = if (dx * dx + dy * dy < inner * inner) 0.5f else 1f
+        val damp = if (dx * dx + dy * dy < innerSq) 0.5f else 1f
         if (near) {
-            drawRect(Color(c[0]), Offset(px(x), px(y)), Size(cell * 2f, cell * 2f), alpha = 0.9f * damp)
+            drawRect(snowNear, Offset(px(x), px(y)), Size(cell * 2f, cell * 2f), alpha = 0.9f * damp)
         } else {
-            drawRect(Color(c[1]), Offset(px(x), px(y)), Size(cell, cell), alpha = 0.6f * damp)
+            drawRect(snowFar, Offset(px(x), px(y)), Size(cell, cell), alpha = 0.6f * damp)
         }
     }
 }
@@ -613,6 +616,12 @@ private fun DrawScope.drawCars(c: List<Long>, f: WorldFrame, lights: Boolean) {
  * Ring als flache Ellipse — hinten verdeckt vom Planeten, vorn davor. Ein
  * kleiner Mond umrundet ihn.
  */
+internal val PLANET_RING_Y = IntArray(25) { idx ->
+    val dx = idx - 12
+    val t = dx / 12f
+    (3 * sqrt((1f - t * t).coerceAtLeast(0f))).roundToInt()
+}
+
 private fun DrawScope.drawPlanet(c: List<Long>, f: WorldFrame) {
     val w = size.width
     val cell = f.cell
@@ -622,17 +631,19 @@ private fun DrawScope.drawPlanet(c: List<Long>, f: WorldFrame) {
     val rx = 12
     val ry = 3
     val theta = f.time * 0.45f
+    val sinTheta = sin(theta)
     val moonX = px(cx + cos(theta) * cell * (rx + 2))
-    val moonY = px(cy + sin(theta) * cell * (ry + 3))
+    val moonY = px(cy + sinTheta * cell * (ry + 3))
     val moon = Color(c[5])
-    if (sin(theta) < 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
+    if (sinTheta < 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
 
     ringArc(cx, cy, rx, ry, cell, Color(c[3]), Color(c[4]), front = false)
     val body = Color(c[0])
     val shade = Color(c[1])
     val band = Color(c[2])
+    val discHalves = PIXEL_DISC_HALVES[r]
     for (dy in -r..r) {
-        val half = floor(sqrt((r + 0.5f) * (r + 0.5f) - dy * dy.toFloat())).toInt()
+        val half = discHalves[dy + r]
         val left = cx - half * cell
         val full = (half * 2 + 1) * cell
         val lit = snapTo(full * 0.68f, cell)
@@ -641,7 +652,7 @@ private fun DrawScope.drawPlanet(c: List<Long>, f: WorldFrame) {
         drawRect(shade, Offset(left + lit, y), Size(full - lit, cell))
     }
     ringArc(cx, cy, rx, ry, cell, Color(c[3]), Color(c[4]), front = true)
-    if (sin(theta) >= 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
+    if (sinTheta >= 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
 }
 
 /** Eine Hälfte des Planetenrings: hinten die obere, vorn die untere. */
@@ -655,9 +666,12 @@ private fun DrawScope.ringArc(
     ringShade: Color,
     front: Boolean
 ) {
+    val presetY = if (rx == 12 && ry == 3) PLANET_RING_Y else null
     for (dx in -rx..rx) {
-        val t = dx / rx.toFloat()
-        val yy = (ry * sqrt((1f - t * t).coerceAtLeast(0f))).roundToInt()
+        val yy = presetY?.get(dx + rx) ?: run {
+            val t = dx / rx.toFloat()
+            (ry * sqrt((1f - t * t).coerceAtLeast(0f))).roundToInt()
+        }
         val x = cx + dx * cell - cell / 2f
         if (front) {
             drawRect(ring, Offset(x, cy + yy * cell - cell / 2f), Size(cell, cell))

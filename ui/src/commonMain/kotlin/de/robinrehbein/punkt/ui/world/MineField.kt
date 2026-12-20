@@ -493,7 +493,6 @@ internal fun DrawScope.drawTrapBoom(
     val q = (t / TRAP_BOOM_SECONDS).coerceIn(0f, 1f)
     for (i in 0 until TRAP_BOOM_SPARKS) {
         val odd = i % 2 == 1
-        val a = i.toFloat() / TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (odd) 0.2f else 0f)
         val d = cell * (3f + q * (if (odd) 11f else 15f))
         val s = max(1f, (cell * (4.5f - q * 2.5f)).roundToInt().toFloat())
         val color = if (q < 0.5f) {
@@ -504,8 +503,8 @@ internal fun DrawScope.drawTrapBoom(
         drawRect(
             color = color,
             topLeft = Offset(
-                (x + cos(a) * d - s / 2f).roundToInt().toFloat(),
-                (y + sin(a) * d - s / 2f).roundToInt().toFloat()
+                (x + TRAP_BOOM_COS[i] * d - s / 2f).roundToInt().toFloat(),
+                (y + TRAP_BOOM_SIN[i] * d - s / 2f).roundToInt().toFloat()
             ),
             size = Size(s, s)
         )
@@ -518,6 +517,14 @@ internal fun DrawScope.drawTrapBoom(
             size = Size(core, core)
         )
     }
+}
+
+internal val TRAP_BOOM_COS = FloatArray(TRAP_BOOM_SPARKS) { i ->
+    cos(i.toFloat() / TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (i % 2 == 1) 0.2f else 0f))
+}
+
+internal val TRAP_BOOM_SIN = FloatArray(TRAP_BOOM_SPARKS) { i ->
+    sin(i.toFloat() / TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (i % 2 == 1) 0.2f else 0f))
 }
 
 private val BoomYellow = DotBody
