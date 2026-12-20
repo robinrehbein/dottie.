@@ -128,4 +128,31 @@ class OverlayTitleSizeTest {
         assertEquals(16.sp, zero)
         assertEquals(16.sp, nan)
     }
+
+    @Test
+    fun singleLineFitSizeKeepsStandardAndFitsNarrowViewport() {
+        val causeStd = singleLineFitSize(availableWidth = 331.dp, text = "TARDE DEMAIS", fontScale = 1.0f, baseSp = 36f, minSp = 20f)
+        val gameOverStd = singleLineFitSize(availableWidth = 328.dp, text = "GAME OVER", fontScale = 1.0f, baseSp = 48f, minSp = 22f)
+        val perfectStd = singleLineFitSize(availableWidth = 328.dp, text = "¡PERFECTO! +2", fontScale = 1.0f, baseSp = 28f, minSp = 18f)
+        assertEquals(36.sp, causeStd)
+        assertEquals(48.sp, gameOverStd)
+        assertEquals(28.sp, perfectStd)
+
+        val causeLarge = singleLineFitSize(availableWidth = 331.dp, text = "TARDE DEMAIS", fontScale = 1.5f, baseSp = 36f, minSp = 20f)
+        val gameOverLarge = singleLineFitSize(availableWidth = 328.dp, text = "GAME OVER", fontScale = 1.5f, baseSp = 48f, minSp = 22f)
+        val perfectLarge = singleLineFitSize(availableWidth = 328.dp, text = "¡PERFECTO! +2", fontScale = 1.5f, baseSp = 28f, minSp = 18f)
+        assertTrue(abs(causeLarge.value - (36f * 1.2f / 1.5f)) < 0.01f, "Expected capped 36*1.2/1.5, got $causeLarge")
+        assertTrue(abs(gameOverLarge.value - (48f * 1.2f / 1.5f)) < 0.01f, "Expected capped 48*1.2/1.5, got $gameOverLarge")
+        assertTrue(abs(perfectLarge.value - (28f * 1.2f / 1.5f)) < 0.01f, "Expected capped 28*1.2/1.5, got $perfectLarge")
+
+        val causeNarrow = singleLineFitSize(availableWidth = 248.dp, text = "TARDE DEMAIS", fontScale = 1.5f, baseSp = 36f, minSp = 20f)
+        val gameOverNarrow = singleLineFitSize(availableWidth = 238.dp, text = "GAME OVER", fontScale = 1.5f, baseSp = 48f, minSp = 22f)
+        val perfectNarrow = singleLineFitSize(availableWidth = 238.dp, text = "¡PERFECTO! +10", fontScale = 1.5f, baseSp = 28f, minSp = 18f)
+        assertTrue(causeNarrow.value < causeLarge.value && causeNarrow.value >= 20f / 1.5f, "Got $causeNarrow")
+        assertTrue(gameOverNarrow.value < gameOverLarge.value && gameOverNarrow.value >= 22f / 1.5f, "Got $gameOverNarrow")
+        assertTrue(perfectNarrow.value < perfectLarge.value && perfectNarrow.value >= 18f / 1.5f, "Got $perfectNarrow")
+
+        assertEquals(36.sp, singleLineFitSize(availableWidth = 331.dp, text = "TARDE DEMAIS", fontScale = 0f, baseSp = 36f, minSp = 20f))
+        assertEquals(48.sp, singleLineFitSize(availableWidth = 328.dp, text = "GAME OVER", fontScale = Float.NaN, baseSp = 48f, minSp = 22f))
+    }
 }

@@ -1138,10 +1138,17 @@ private fun GameScreenContent(
         // 72% der Höhe, der Perfekt-Text sitzt knapp darunter — auf jedem
         // Display, statt auf festen dp-Werten.
         if (showPerfect) {
+            val perfectText = stringResource(Res.string.perfect_plus, perfectPoints)
             Text(
-                text = stringResource(Res.string.perfect_plus, perfectPoints),
+                text = perfectText,
                 style = ScoreShadowStyle,
-                fontSize = (28f * density.fontScale.coerceAtMost(1.2f) / density.fontScale).sp,
+                fontSize = singleLineFitSize(
+                    availableWidth = maxWidth - 32.dp,
+                    text = perfectText,
+                    fontScale = density.fontScale,
+                    baseSp = 28f,
+                    minSp = 18f
+                ),
                 color = Color(0xFFFFE95E),
                 textAlign = TextAlign.Center,
                 modifier = Modifier

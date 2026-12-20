@@ -2109,6 +2109,97 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun todesursacheUndGameOverPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.5f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            val game = TimingGame(Random(SEED))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(game, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    DeathCauseLabel(
+                        cause = DeathCause.LATE,
+                        bombLesson = false,
+                        margin = "POR POUCO! 0,03 S"
+                    )
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "death-cause-narrow-pt.png"))
+                }
+                val label = s.findText("TARDE DEMAIS") ?: error("TARDE DEMAIS fehlt in ${s.labels()}")
+                val margin = s.findText("POR POUCO! 0,03 S") ?: error("Abstand fehlt in ${s.labels()}")
+                assertTrue(
+                    label.boundsInRoot.height < 64f * narrowDensity,
+                    "TARDE DEMAIS umgebrochen: ${label.boundsInRoot}"
+                )
+                assertTrue(
+                    label.boundsInRoot.left >= 0f && label.boundsInRoot.right <= narrowW + 1f,
+                    "TARDE DEMAIS außerhalb: ${label.boundsInRoot}"
+                )
+                assertTrue(
+                    margin.boundsInRoot.bottom <= narrowH - 12f * narrowDensity,
+                    "Abstand zu weit unten: ${margin.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                    GameOverOverlay(
+                        score = 18,
+                        bestScore = 24,
+                        isNewRecord = false,
+                        taunt = "QUASE!",
+                        daily = false,
+                        dailyBest = 0,
+                        dailyStreak = 0,
+                        skinUnlocked = false,
+                        newMedal = false,
+                        newTwist = Twist.TEMPO,
+                        goal = null,
+                        onShare = {},
+                        onMenu = {},
+                        cause = {
+                            DeathCauseSmall(cause = DeathCause.LATE, margin = "POR POUCO! 0,03 S")
+                        }
+                    )
+                }
+            }.use { s ->
+                s.step(1.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-narrow-pt.png"))
+                }
+                val title = s.findText("GAME OVER") ?: error("GAME OVER fehlt in ${s.labels()}")
+                val share = s.find("COMPARTILHAR") ?: error("COMPARTILHAR fehlt in ${s.labels()}")
+                val menu = s.find("MENU") ?: error("MENU fehlt in ${s.labels()}")
+                assertTrue(
+                    title.boundsInRoot.height < 76f * narrowDensity,
+                    "GAME OVER umgebrochen: ${title.boundsInRoot}"
+                )
+                assertTrue(
+                    title.boundsInRoot.left >= 0f && title.boundsInRoot.right <= narrowW + 1f,
+                    "GAME OVER außerhalb: ${title.boundsInRoot}"
+                )
+                assertTrue(
+                    share.boundsInRoot.left >= -1f && share.boundsInRoot.right <= narrowW + 1f &&
+                        menu.boundsInRoot.left >= -1f && menu.boundsInRoot.right <= narrowW + 1f,
+                    "Game-Over-Leiste außerhalb: share=${share.boundsInRoot}, menu=${menu.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

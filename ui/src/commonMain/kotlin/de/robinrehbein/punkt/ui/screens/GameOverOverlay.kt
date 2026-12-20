@@ -170,12 +170,20 @@ fun GameOverOverlay(
                     .verticalScroll(rememberScrollState())
                     .padding(top = if (compact) 10.dp else GAME_OVER_TOP, bottom = if (compact) 6.dp else 12.dp)
             ) {
-                val fontScale = LocalDensity.current.fontScale
-                val textScale = fontScale.coerceAtMost(1.2f) / fontScale
+                val rawFontScale = LocalDensity.current.fontScale
+                val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+                val textScale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
+                val gameOverText = stringResource(Res.string.game_over)
                 Text(
-                    text = stringResource(Res.string.game_over),
+                    text = gameOverText,
                     style = ScoreShadowStyle,
-                    fontSize = ((if (compact) 34f else 48f) * textScale).sp,
+                    fontSize = singleLineFitSize(
+                        availableWidth = availableWidth - 32.dp,
+                        text = gameOverText,
+                        fontScale = rawFontScale,
+                        baseSp = if (compact) 34f else 48f,
+                        minSp = 22f
+                    ),
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -184,7 +192,11 @@ fun GameOverOverlay(
 
                 Spacer(modifier = Modifier.height(if (compact) 6.dp else 16.dp))
 
-                PixelPanel(frame = cardFrame, verticalPadding = if (compact) 12.dp else 24.dp) {
+                PixelPanel(
+                    frame = cardFrame,
+                    horizontalPadding = if (availableWidth < 320.dp) 18.dp else 32.dp,
+                    verticalPadding = if (compact) 12.dp else 24.dp
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             // Medaille ploppt mit kleinem Überschwinger ein.

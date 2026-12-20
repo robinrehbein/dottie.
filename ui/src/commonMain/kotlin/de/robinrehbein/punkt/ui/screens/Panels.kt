@@ -91,6 +91,31 @@ internal fun overlayTitleSize(
     return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
 }
 
+/**
+ * Einzeilige Schriftgröße für kurze Schlagzeilen („GAME OVER“, „TARDE DEMAIS“,
+ * „¡PERFECTO! +2“) auf schmalen Fenstern: auf normalen Telefonen unverändert
+ * `baseSp` (gedeckelt bei `maxFontScale`), auf sehr schmalen Displays so
+ * skaliert, dass die ganze Zeile ohne Umbruch in [availableWidth] passt.
+ */
+internal fun singleLineFitSize(
+    availableWidth: Dp,
+    text: String,
+    fontScale: Float,
+    baseSp: Float,
+    minSp: Float = 16f,
+    maxFontScale: Float = 1.2f
+): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(maxFontScale)
+    val chars = text.length.coerceAtLeast(1)
+    val availableDp = availableWidth.value.coerceAtLeast(80f)
+    // Bytesized hat 0,50 em Laufweite plus 0,5 sp Material3-Zeichenabstand (bodyLarge).
+    val letterSpacingDp = 0.5f * safeFontScale
+    val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val fittedVisualSp = (usableDp / (chars * 0.52f)).coerceAtLeast(minSp)
+    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+}
+
 // ===== Overlays =====
 
 /** Dauer des weichen Ausblendens der Lauf-Banner am Ende, wie auf der Uhr. */

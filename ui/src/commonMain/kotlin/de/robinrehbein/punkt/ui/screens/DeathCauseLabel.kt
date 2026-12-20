@@ -134,7 +134,10 @@ fun DeathCauseLabel(
         val area = with(density) {
             deathCauseLabelArea(Size(maxWidth.toPx(), maxHeight.toPx()))
         }
-        val scale = density.fontScale.coerceAtMost(1.2f) / density.fontScale
+        val areaWidth = with(density) { area.width.toDp() }
+        val safeFontScale = if (density.fontScale.isFinite() && density.fontScale > 0f) density.fontScale else 1f
+        val scale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
+        val causeLabel = stringResource(text)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -143,16 +146,22 @@ fun DeathCauseLabel(
                     x = with(density) { area.left.toDp() },
                     y = with(density) { area.top.toDp() }
                 )
-                .width(with(density) { area.width.toDp() })
+                .width(areaWidth)
                 .graphicsLayer {
                     scaleX = pop.value
                     scaleY = pop.value
                 }
         ) {
             Text(
-                text = stringResource(text),
+                text = causeLabel,
                 style = ScoreShadowStyle,
-                fontSize = (36f * scale).sp,
+                fontSize = singleLineFitSize(
+                    availableWidth = areaWidth,
+                    text = causeLabel,
+                    fontScale = density.fontScale,
+                    baseSp = 36f,
+                    minSp = 20f
+                ),
                 color = CauseColor,
                 textAlign = TextAlign.Center
             )
@@ -189,13 +198,14 @@ fun DeathCauseLabel(
 fun DeathCauseSmall(cause: DeathCause, modifier: Modifier = Modifier, margin: String? = null) {
     val text = deathCauseText(cause) ?: return
     val label = stringResource(text)
-    val fontScale = LocalDensity.current.fontScale
+    val rawFontScale = LocalDensity.current.fontScale
+    val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
     Text(
         // „ZU FRÜH · KNAPP! 0,03 S" — der Abstand steht hinter der Ursache,
         // damit die Zeile auch ohne ihn aussieht wie bisher.
         text = if (margin == null) label else stringResource(Res.string.death_cause_margin, label, margin),
         style = ScoreShadowStyle,
-        fontSize = (20f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+        fontSize = (20f * safeFontScale.coerceAtMost(1.2f) / safeFontScale).sp,
         color = CauseColor,
         textAlign = TextAlign.Center,
         modifier = modifier.padding(horizontal = 16.dp)
