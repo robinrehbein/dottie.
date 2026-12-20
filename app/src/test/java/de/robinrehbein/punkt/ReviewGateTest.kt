@@ -7,6 +7,7 @@ import de.robinrehbein.punkt.ui.data.KeyValueStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReviewGateTest {
@@ -192,5 +193,28 @@ class ReviewGateTest {
             ReviewGate.TRIGGER_RECORD,
             gate.evaluate(score = 30, newRecord = true, dailyStreak = 3, runCount = 10)
         )
+    }
+
+    @Test
+    fun `reviewManager release blocks future attempts`() {
+        val store = MemoryStore()
+        val gate = ReviewGate(store) { 1_000_000L }
+        var called = false
+        val manager = ReviewManager(
+            activity = null,
+            prefs = store,
+            onReviewRequested = { called = true },
+            gate = gate
+        )
+
+        assertTrue(manager.canAttempt(hasLiveActivity = true))
+        assertFalse(manager.canAttempt(hasLiveActivity = false))
+
+        manager.release()
+
+        assertFalse(manager.canAttempt(hasLiveActivity = true))
+        manager.onRunMilestone(score = 40, newRecord = true, dailyStreak = 5, runCount = 10)
+        assertFalse(called)
+        assertEquals(0, gate.requestCount)
     }
 }

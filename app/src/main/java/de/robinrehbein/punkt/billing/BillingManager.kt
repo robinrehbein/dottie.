@@ -20,6 +20,7 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
+import java.lang.ref.WeakReference
 
 /**
  * Play Billing für die beiden einmaligen Käufe: "Werbung entfernen"
@@ -51,7 +52,7 @@ import de.robinrehbein.punkt.ui.data.GameStore
  * das Gönner-Paket, bleibt der Rest unverändert kaufbar.
  */
 class BillingManager(
-    private val activity: Activity?,
+    activity: Activity?,
     private val store: GameStore,
     private val onAdsRemoved: () -> Unit,
     private val onPatronOwned: () -> Unit = {},
@@ -59,6 +60,9 @@ class BillingManager(
     private val onPurchaseCompleted: (productId: String) -> Unit = {},
     private val runOnMain: (() -> Unit) -> Unit = ::defaultMainRunner
 ) {
+
+    private val activityRef: WeakReference<Activity>? = activity?.let(::WeakReference)
+    private val appContext = activity?.applicationContext
 
     private var client: BillingClient? = null
     private var productDetails: ProductDetails? = null
@@ -108,7 +112,9 @@ class BillingManager(
     /** Einmal beim Start und bei Rückkehr (ON_START) aufrufen; ohne Activity ein No-op. */
     fun connect() {
         released = false
-        if (activity == null || activity.isFinishing || activity.isDestroyed) return
+        val act = activityRef?.get()
+        val ctx = appContext
+        if (act == null || ctx == null || act.isFinishing || act.isDestroyed) return
         when (connection.requestConnect(clientReady = client?.isReady == true)) {
             ConnectAction.QUERY_EXISTING -> {
                 if (productDetails == null || patronDetails == null) queryProduct()
@@ -120,7 +126,7 @@ class BillingManager(
         }
         closeClient()
         try {
-            val billing = BillingClient.newBuilder(activity.applicationContext)
+            val billing = BillingClient.newBuilder(ctx)
                 .setListener(purchasesUpdated)
                 .enablePendingPurchases(
                     PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()

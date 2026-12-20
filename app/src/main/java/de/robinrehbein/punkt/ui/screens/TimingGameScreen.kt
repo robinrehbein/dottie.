@@ -141,6 +141,8 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
         onDispose {
             pendingReminder.clear()
             remoteAdConfig.release()
+            ads.release()
+            reviewManager.release()
             billing.release()
         }
     }

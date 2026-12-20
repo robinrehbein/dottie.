@@ -167,4 +167,36 @@ class AdsManagerTest {
         manager.handleConsentRequestError(message = "network error", activityAlive = false)
         assertEquals(purchasedStatus, manager.status)
     }
+
+    @Test
+    fun releaseClearsTransientStateAndBlocksCallbacks() {
+        val store = GameStore(MemoryStore())
+        val manager = AdsManager(activity = null, store = store)
+
+        manager.recordInterstitialShown()
+        manager.recordInterstitialShown()
+        assertTrue(manager.showRemoveAdsNudge)
+        val statusBefore = manager.status
+
+        manager.release()
+
+        assertFalse(manager.rewardedReady)
+        assertFalse(manager.showRemoveAdsNudge)
+        assertFalse(manager.shouldServeAds(consentAllowed = true))
+
+        manager.handleRewardedLoadFailed(
+            message = "no fill",
+            code = 3,
+            canServe = true,
+            activityAlive = true
+        )
+        manager.handleConsentFormError(message = "form error", activityAlive = true)
+        manager.handleConsentRequestError(message = "request error", activityAlive = true)
+        manager.enableAfterRevocation()
+
+        assertEquals(statusBefore, manager.status)
+        assertFalse(manager.enabled)
+        assertFalse(manager.rewardedReady)
+        assertFalse(manager.showRemoveAdsNudge)
+    }
 }
