@@ -26,6 +26,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -38,6 +39,13 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -320,6 +328,13 @@ internal fun WearGameScreen(controller: WearGameController) {
                                         onTap = { controller.toggleSound() }
                                     )
                                 }
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    onClick {
+                                        controller.toggleSound()
+                                        true
+                                    }
+                                }
                                 .padding(vertical = 4.dp)
                                 .drawBehind { drawWearTaster(m, pressed = pressed) }
                                 .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
@@ -378,6 +393,7 @@ private fun <T> WearPickerList(
     row: @Composable (entry: T, selected: Boolean) -> Unit
 ) {
     val listState = rememberScalingLazyListState()
+    val currentOnClose by rememberUpdatedState(onClose)
     val cursor = entries.indexOf(selected).coerceAtLeast(0)
     // Die Liste zieht dem Cursor nach, damit die Auswahl bei Krone und
     // beim Öffnen nie außerhalb des Bildes steht (+1 für die Kopfzeile).
@@ -388,7 +404,7 @@ private fun <T> WearPickerList(
             .fillMaxSize()
             .background(WearScrim)
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClose() })
+                detectTapGestures(onTap = { currentOnClose() })
             }
     ) {
         ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -413,7 +429,14 @@ private fun <T> WearPickerList(
                     fontFamily = WearBytesized,
                     modifier = Modifier
                         .pointerInput(Unit) {
-                            detectTapGestures(onTap = { onClose() })
+                            detectTapGestures(onTap = { currentOnClose() })
+                        }
+                        .semantics {
+                            role = Role.Button
+                            onClick {
+                                currentOnClose()
+                                true
+                            }
                         }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
@@ -436,6 +459,7 @@ private fun WearPickerRow(
     preview: DrawScope.() -> Unit
 ) {
     val m = rememberTasterMetrics()
+    val currentOnPick by rememberUpdatedState(onPick)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -443,7 +467,15 @@ private fun WearPickerRow(
             // Tap-Fläche über die ganze Zeilenbreite inkl. Polster — auf
             // dem kleinen Display zählt jedes zusätzliche Pixel Ziel.
             .pointerInput(label) {
-                detectTapGestures(onTap = { onPick() })
+                detectTapGestures(onTap = { currentOnPick() })
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                this.selected = selected
+                onClick {
+                    currentOnPick()
+                    true
+                }
             }
             .padding(horizontal = 6.dp, vertical = 2.dp)
             .then(if (selected) Modifier.drawBehind { drawWearPanel(m) } else Modifier)
@@ -679,13 +711,22 @@ private fun WearReadyOverlay(
             // (in READY weiter kreisende) Vogel: Ein bewegtes Ziel wäre
             // auf dem kleinen Display kaum zu treffen.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                WearIconButton(onTap = { onOpen(WearPickerKind.SKIN) }) {
+                WearIconButton(
+                    contentDescription = stringResource(R.string.cd_skins),
+                    onTap = { onOpen(WearPickerKind.SKIN) }
+                ) {
                     drawWearSkinCoin(skin, hour, month)
                 }
-                WearIconButton(onTap = { onOpen(WearPickerKind.SCENE) }) {
+                WearIconButton(
+                    contentDescription = stringResource(R.string.cd_worlds),
+                    onTap = { onOpen(WearPickerKind.SCENE) }
+                ) {
                     drawWearSceneCoin(scene)
                 }
-                WearIconButton(onTap = { onOpen(WearPickerKind.SOUND) }) {
+                WearIconButton(
+                    contentDescription = stringResource(R.string.cd_sounds),
+                    onTap = { onOpen(WearPickerKind.SOUND) }
+                ) {
                     drawWearSpeaker(muted = !soundOn, color = WearTextDark)
                 }
             }
@@ -700,8 +741,13 @@ private fun WearReadyOverlay(
  * pointerInput-Knoten und zählt mit.
  */
 @Composable
-private fun WearIconButton(onTap: () -> Unit, icon: DrawScope.() -> Unit) {
+private fun WearIconButton(
+    contentDescription: String,
+    onTap: () -> Unit,
+    icon: DrawScope.() -> Unit
+) {
     val m = rememberTasterMetrics()
+    val currentOnTap by rememberUpdatedState(onTap)
     var pressed by remember { mutableStateOf(false) }
     val sink = if (pressed) TASTER_SHADOW else 0.dp
     Box(
@@ -716,8 +762,16 @@ private fun WearIconButton(onTap: () -> Unit, icon: DrawScope.() -> Unit) {
                             pressed = false
                         }
                     },
-                    onTap = { onTap() }
+                    onTap = { currentOnTap() }
                 )
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                this.contentDescription = contentDescription
+                onClick {
+                    currentOnTap()
+                    true
+                }
             }
             .padding(3.dp)
     ) {
@@ -745,17 +799,28 @@ private fun WearIconButton(onTap: () -> Unit, icon: DrawScope.() -> Unit) {
 @Composable
 private fun WearModeSwitch(dailyMode: Boolean, onToggle: () -> Unit) {
     val m = rememberTasterMetrics()
+    val currentOnToggle by rememberUpdatedState(onToggle)
+    val classicLabel = stringResource(R.string.classic)
+    val dailyLabel = stringResource(R.string.daily)
     Row(
         modifier = Modifier
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onToggle() })
+                detectTapGestures(onTap = { currentOnToggle() })
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Switch
+                stateDescription = if (dailyMode) dailyLabel else classicLabel
+                onClick {
+                    currentOnToggle()
+                    true
+                }
             }
             .padding(horizontal = 4.dp, vertical = 2.dp)
             .drawBehind { drawWearModeSwitch(m, activeRight = dailyMode) }
             .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
     ) {
-        WearModeHalf(label = stringResource(R.string.classic), active = !dailyMode)
-        WearModeHalf(label = stringResource(R.string.daily), active = dailyMode)
+        WearModeHalf(label = classicLabel, active = !dailyMode)
+        WearModeHalf(label = dailyLabel, active = dailyMode)
     }
 }
 

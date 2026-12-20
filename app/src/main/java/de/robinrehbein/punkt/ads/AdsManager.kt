@@ -216,9 +216,7 @@ class AdsManager(
                 // bereits geladenen Spots ins Leere. Neu bewerten statt raten.
                 updatePrivacyOptionsRequired()
                 if (consentInformation?.canRequestAds() != true) {
-                    rewarded = null
-                    rewardedReady = false
-                    interstitial = null
+                    clearOnConsentRevoked()
                 } else {
                     // Ueber initializeIfAllowed statt direkt: Wurde die
                     // Einwilligung beim Start verweigert, ist das SDK nie
@@ -229,6 +227,15 @@ class AdsManager(
         } catch (t: Throwable) {
             Log.w(TAG, "Datenschutz-Formular fehlgeschlagen", t)
         }
+    }
+
+    internal fun clearOnConsentRevoked() {
+        rewarded = null
+        rewardedReady = false
+        interstitial = null
+        nudgeGate.dismiss()
+        showRemoveAdsNudge = false
+        if (configured) status = "keine Einwilligung — Werbung aus"
     }
 
     private fun initializeIfAllowed() {

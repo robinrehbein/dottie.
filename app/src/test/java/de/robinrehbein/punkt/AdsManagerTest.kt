@@ -88,4 +88,18 @@ class AdsManagerTest {
         manager.disableAfterPurchase()
         assertFalse(manager.showRemoveAdsNudge)
     }
+
+    @Test
+    fun clearOnConsentRevokedClearsNudgeAndRewardedReady() {
+        val store = GameStore(MemoryStore())
+        val manager = AdsManager(activity = null, store = store)
+
+        manager.recordInterstitialShown()
+        manager.recordInterstitialShown()
+        assertTrue(manager.showRemoveAdsNudge)
+
+        manager.clearOnConsentRevoked()
+        assertFalse(manager.showRemoveAdsNudge)
+        assertFalse(manager.rewardedReady)
+    }
 }

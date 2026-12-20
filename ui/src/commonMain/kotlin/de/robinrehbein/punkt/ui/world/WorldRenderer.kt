@@ -226,7 +226,7 @@ internal fun DrawScope.drawSceneryLights(game: TimingGame, cell: Float, props: L
         val s = size.height * prop.size
         when (prop.shape) {
             PropShape.LATERNE -> drawLanternGlow(x, groundY, s, cell, accent, a)
-            PropShape.HOCHHAUS -> drawTowerWindows(x, groundY, s, accent, night, k, game.elapsed)
+            PropShape.HOCHHAUS -> drawTowerWindows(x, groundY, s, cell, accent, night, k, game.elapsed)
             else -> Unit
         }
     }
@@ -822,6 +822,7 @@ internal fun DrawScope.drawTowerWindows(
     cx: Float,
     groundY: Float,
     s: Float,
+    cell: Float,
     window: Color,
     night: Float,
     slot: Int,
@@ -837,7 +838,6 @@ internal fun DrawScope.drawTowerWindows(
     }
     if (slot % 2 == 0 && sin(time * 2.6f + slot) > 0.4f) {
         val w = s * 0.9f
-        val cell = floor(size.height / 220f).coerceAtLeast(2f)
         val ax = cx + w * 0.22f
         val ay = groundY - s * 2.4f - s * 0.42f - cell
         drawRect(RecordRed, Offset(ax, ay), Size(cell, cell))

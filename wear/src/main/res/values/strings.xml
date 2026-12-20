@@ -88,4 +88,7 @@
     <string name="sound_pfeife">WHISTLE</string>
     <string name="sound_laser">LASER</string>
     <string name="sound_roboter">ROBOT</string>
+    <string name="cd_skins">Skins</string>
+    <string name="cd_worlds">Worlds</string>
+    <string name="cd_sounds">Sounds</string>
 </resources>
