@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import de.robinrehbein.punkt.game.BevelPaint
@@ -322,7 +321,7 @@ private fun DrawScope.drawWearHitBursts(
 ) {
     if (fx.hitBursts.isEmpty()) return
     val twoPi = 2f * PI.toFloat()
-    val stroke = Stroke(width = max(1f, cell))
+    val stroke = fx.strokeFor(max(1f, cell))
     for (i in fx.hitBursts.indices) {
         val burst = fx.hitBursts[i]
         val q = (burst.age / burst.duration()).coerceIn(0f, 1f)
@@ -736,36 +735,52 @@ private fun DrawScope.drawFogBand(
     val dark = Color(BevelPaint.fogTone(fog, BevelPaint.Edge.DARK, nearTop = false, speckle = false))
     val light = Color(BevelPaint.fogTone(fog, BevelPaint.Edge.LIGHT, nearTop = false, speckle = false))
     val lit = wearBevelFits(outer, outer, edge)
-    fun drawLayer(extent: Float, color: Color, withLight: Boolean) {
-        if (extent <= 0f) return
-        val half = extent / 2f
-        val blockSize = Size(extent, extent)
-        for (i in xs.indices) {
-            drawRect(
-                color = color,
-                topLeft = Offset(xs[i] - half, ys[i] - half),
-                size = blockSize
-            )
-        }
-        if (withLight && lit) {
-            for (i in xs.indices) {
-                wearCloudLight(light, Offset(xs[i] - half, ys[i] - half), blockSize, edge)
+    drawWearFogLayer(xs, ys, outer, dark, light, edge, withLight = true, lit = lit)
+    drawWearFogLayer(xs, ys, mid, Color(fog.mid), light, edge, withLight = false, lit = lit)
+    drawWearFogLayer(xs, ys, core, Color(fog.inner), light, edge, withLight = false, lit = lit)
+    // Partikel: im Kern, damit sie nie über den Rand ragen.
+    val speck = Color(fog.speck)
+    val reach = core / 2f - edge
+    if (reach > 0f) {
+        val seed = game.hits * 131
+        for (i in angles.indices step 3) {
+            val angle = angles[i]
+            val offset = (wearHash(seed + i) * 2f - 1f) * reach
+            val px = round(cx + cos(angle) * (radius + offset))
+            val py = round(cy + sin(angle) * (radius + offset))
+            if (fog.speckShape == FogSpeck.CROSS) {
+                drawRect(speck, Offset(px - edge * 1.5f, py - edge / 2f), Size(edge * 3f, edge))
+                drawRect(speck, Offset(px - edge / 2f, py - edge * 1.5f), Size(edge, edge * 3f))
+            } else {
+                drawRect(speck, Offset(px - edge / 2f, py - edge / 2f), Size(edge, edge))
             }
         }
     }
-    drawLayer(outer, dark, withLight = true)
-    drawLayer(mid, Color(fog.mid), withLight = false)
-    drawLayer(core, Color(fog.inner), withLight = false)
-    // Partikel: im Kern, damit sie nie über den Rand ragen.
-    val speck = Color(fog.speck)
-    for (p in wearFogSpecks(game, angles, core / 2f - edge)) {
-        val px = round(cx + cos(p.angle) * (radius + p.offset))
-        val py = round(cy + sin(p.angle) * (radius + p.offset))
-        if (fog.speckShape == FogSpeck.CROSS) {
-            drawRect(speck, Offset(px - edge * 1.5f, py - edge / 2f), Size(edge * 3f, edge))
-            drawRect(speck, Offset(px - edge / 2f, py - edge * 1.5f), Size(edge, edge * 3f))
-        } else {
-            drawRect(speck, Offset(px - edge / 2f, py - edge / 2f), Size(edge, edge))
+}
+
+private fun DrawScope.drawWearFogLayer(
+    xs: FloatArray,
+    ys: FloatArray,
+    extent: Float,
+    color: Color,
+    light: Color,
+    edge: Float,
+    withLight: Boolean,
+    lit: Boolean
+) {
+    if (extent <= 0f) return
+    val half = extent / 2f
+    val blockSize = Size(extent, extent)
+    for (i in xs.indices) {
+        drawRect(
+            color = color,
+            topLeft = Offset(xs[i] - half, ys[i] - half),
+            size = blockSize
+        )
+    }
+    if (withLight && lit) {
+        for (i in xs.indices) {
+            wearCloudLight(light, Offset(xs[i] - half, ys[i] - half), blockSize, edge)
         }
     }
 }
@@ -842,71 +857,17 @@ private fun DrawScope.drawWearDot(
     // der 169 Felder, und bewegte Skins rechnen sie aus der Zeit.
     val shineArgb = skin.shineArgb(state)
 
-    fun drawBird(centerX: Float, centerY: Float, alpha: Float = 1f) {
-        // Dottie als Kugel (docs/bevel-look.md, Abschnitt 4): Die Stufen
-        // hängen am festen Licht oben links, sie werden beim Blick nach
-        // links also NICHT gespiegelt — nur Glanzpunkt und Auge.
-        drawWearPixelCircle(
-            outline = WearOutlineColor,
-            centerX = centerX,
-            centerY = centerY,
-            radius = r,
-            alpha = alpha
-        ) { col, row -> skin.kugelCell(col, row, state, shineArgb) }
-
-        val u = (r * 2f) / WEAR_GRID
-        fun rect(col: Float, row: Float, cols: Float, rows: Float, color: Color) {
-            drawRect(
-                color = color,
-                topLeft = Offset(centerX - r + col * u, centerY - r + row * u),
-                size = Size(cols * u, rows * u),
-                alpha = alpha
-            )
-        }
-
-        // Auge/Glanzpunkt folgen der sichtbaren Flugrichtung wie am Phone
-        // (drawTimingDot in TimingGameScreen.kt): horizontale Geschwindigkeit
-        // ist ~ -sin(angle) * direction — zeigt sie nach links, wird gespiegelt.
-        // Das Auge bekommt zum Körper hin eine Kontur, sonst geht es auf
-        // hellen Skins (Koi, Chrom) im Körper unter.
-        val facingLeft = sin(game.angle) * game.direction > 0f
-        val shine = Color(shineArgb)
-        // Weißer Kern im Glanzpunkt, an seiner äußeren oberen Ecke, und eine
-        // halbe Zeile Schatten unter dem Augenweiß: Das Auge sitzt in der
-        // Kugel statt auf ihr.
-        val eyeEdge = Color(BevelPaint.EYE_EDGE)
-        val eyeOutline = skin.needsEyeOutline
-        if (facingLeft) {
-            rect(WEAR_GRID - 4.5f, 2.5f, 2f, 2f, shine)
-            rect(WEAR_GRID - 3.5f, 2.5f, 1f, 1f, Color.White)
-            if (eyeOutline) {
-                rect(5.5f, 3f, 0.5f, 4f, WearOutlineColor)
-                rect(2f, 2.5f, 3.5f, 0.5f, WearOutlineColor)
-                rect(2f, 7f, 3.5f, 0.5f, WearOutlineColor)
-            }
-            rect(2f, 3f, 3.5f, 4f, Color.White)
-            rect(2f, 6.5f, 3.5f, 0.5f, eyeEdge)
-            rect(2f, 4f, 1.5f, 2f, WearOutlineColor)
-        } else {
-            rect(2.5f, 2.5f, 2f, 2f, shine)
-            rect(2.5f, 2.5f, 1f, 1f, Color.White)
-            if (eyeOutline) {
-                rect(7f, 3f, 0.5f, 4f, WearOutlineColor)
-                rect(7.5f, 2.5f, 3.5f, 0.5f, WearOutlineColor)
-                rect(7.5f, 7f, 3.5f, 0.5f, WearOutlineColor)
-            }
-            rect(7.5f, 3f, 3.5f, 4f, Color.White)
-            rect(7.5f, 6.5f, 3.5f, 0.5f, eyeEdge)
-            rect(9.5f, 4f, 1.5f, 2f, WearOutlineColor)
-        }
-    }
-
     // Schweif-Skins (Tinte) lassen Nachbilder auf der Bahn zurück; die
     // Positionen werden wie am Phone aus dem Winkel zurückgerechnet.
     if (skin.hasTrail && game.phase == GamePhase.RUNNING) {
         for (step in SkinPaint.TRAIL_STEPS downTo 1) {
             val a = game.angle - game.direction * step * SkinPaint.TRAIL_SPACING
-            drawBird(
+            drawWearBird(
+                game = game,
+                skin = skin,
+                state = state,
+                shineArgb = shineArgb,
+                r = r,
                 centerX = cx + cos(a) * radius,
                 centerY = cy + sin(a) * radius,
                 alpha = 0.34f / step
@@ -917,9 +878,11 @@ private fun DrawScope.drawWearDot(
     if (trapDeath && burstTime > 0f) {
         drawWearBirdBurst(px, py, r, burstTime, size.height) { col, row -> skin.kugelCell(col, row, state, shineArgb) }
     } else if (flip > 0f) {
-        rotate(degrees = flip, pivot = Offset(px, py)) { drawBird(px, py) }
+        rotate(degrees = flip, pivot = Offset(px, py)) {
+            drawWearBird(game, skin, state, shineArgb, r, px, py)
+        }
     } else {
-        drawBird(px, py)
+        drawWearBird(game, skin, state, shineArgb, r, px, py)
     }
 
     // Todesmarker wie am Telefon: Im Freeze steht ein weißer Pixelrahmen
@@ -927,6 +890,85 @@ private fun DrawScope.drawWearDot(
     if (game.phase == GamePhase.DYING && game.elapsed < TimingGame.DEATH_FREEZE_SECONDS) {
         drawWearDeathFrame(px, py, r, wearCell(minDimension))
     }
+}
+
+private fun DrawScope.drawWearBird(
+    game: TimingGame,
+    skin: WearDotSkin,
+    state: SkinState,
+    shineArgb: Long,
+    r: Float,
+    centerX: Float,
+    centerY: Float,
+    alpha: Float = 1f
+) {
+    // Dottie als Kugel (docs/bevel-look.md, Abschnitt 4): Die Stufen
+    // hängen am festen Licht oben links, sie werden beim Blick nach
+    // links also NICHT gespiegelt — nur Glanzpunkt und Auge.
+    drawWearPixelCircle(
+        outline = WearOutlineColor,
+        centerX = centerX,
+        centerY = centerY,
+        radius = r,
+        alpha = alpha
+    ) { col, row -> skin.kugelCell(col, row, state, shineArgb) }
+
+    val u = (r * 2f) / WEAR_GRID
+    // Auge/Glanzpunkt folgen der sichtbaren Flugrichtung wie am Phone
+    // (drawTimingDot in TimingGameScreen.kt): horizontale Geschwindigkeit
+    // ist ~ -sin(angle) * direction — zeigt sie nach links, wird gespiegelt.
+    // Das Auge bekommt zum Körper hin eine Kontur, sonst geht es auf
+    // hellen Skins (Koi, Chrom) im Körper unter.
+    val facingLeft = sin(game.angle) * game.direction > 0f
+    val shine = Color(shineArgb)
+    // Weißer Kern im Glanzpunkt, an seiner äußeren oberen Ecke, und eine
+    // halbe Zeile Schatten unter dem Augenweiß: Das Auge sitzt in der
+    // Kugel statt auf ihr.
+    val eyeEdge = Color(BevelPaint.EYE_EDGE)
+    val eyeOutline = skin.needsEyeOutline
+    if (facingLeft) {
+        drawWearBirdRect(centerX, centerY, r, u, WEAR_GRID - 4.5f, 2.5f, 2f, 2f, shine, alpha)
+        drawWearBirdRect(centerX, centerY, r, u, WEAR_GRID - 3.5f, 2.5f, 1f, 1f, Color.White, alpha)
+        if (eyeOutline) {
+            drawWearBirdRect(centerX, centerY, r, u, 5.5f, 3f, 0.5f, 4f, WearOutlineColor, alpha)
+            drawWearBirdRect(centerX, centerY, r, u, 2f, 2.5f, 3.5f, 0.5f, WearOutlineColor, alpha)
+            drawWearBirdRect(centerX, centerY, r, u, 2f, 7f, 3.5f, 0.5f, WearOutlineColor, alpha)
+        }
+        drawWearBirdRect(centerX, centerY, r, u, 2f, 3f, 3.5f, 4f, Color.White, alpha)
+        drawWearBirdRect(centerX, centerY, r, u, 2f, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
+        drawWearBirdRect(centerX, centerY, r, u, 2f, 4f, 1.5f, 2f, WearOutlineColor, alpha)
+    } else {
+        drawWearBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 2f, 2f, shine, alpha)
+        drawWearBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 1f, 1f, Color.White, alpha)
+        if (eyeOutline) {
+            drawWearBirdRect(centerX, centerY, r, u, 7f, 3f, 0.5f, 4f, WearOutlineColor, alpha)
+            drawWearBirdRect(centerX, centerY, r, u, 7.5f, 2.5f, 3.5f, 0.5f, WearOutlineColor, alpha)
+            drawWearBirdRect(centerX, centerY, r, u, 7.5f, 7f, 3.5f, 0.5f, WearOutlineColor, alpha)
+        }
+        drawWearBirdRect(centerX, centerY, r, u, 7.5f, 3f, 3.5f, 4f, Color.White, alpha)
+        drawWearBirdRect(centerX, centerY, r, u, 7.5f, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
+        drawWearBirdRect(centerX, centerY, r, u, 9.5f, 4f, 1.5f, 2f, WearOutlineColor, alpha)
+    }
+}
+
+private fun DrawScope.drawWearBirdRect(
+    centerX: Float,
+    centerY: Float,
+    r: Float,
+    u: Float,
+    col: Float,
+    row: Float,
+    cols: Float,
+    rows: Float,
+    color: Color,
+    alpha: Float
+) {
+    drawRect(
+        color = color,
+        topLeft = Offset(centerX - r + col * u, centerY - r + row * u),
+        size = Size(cols * u, rows * u),
+        alpha = alpha
+    )
 }
 
 /**
@@ -1005,17 +1047,25 @@ private fun DrawScope.drawWearBirdBurst(
 /** Weißer Rahmen mit dunkler Kontur um den Vogel (drawDeathFrame am Telefon). */
 private fun DrawScope.drawWearDeathFrame(px: Float, py: Float, r: Float, cell: Float) {
     val half = r + cell * 2f
-    fun frame(inset: Float, width: Float, color: Color) {
-        val left = px - half - inset
-        val top = py - half - inset
-        val side = (half + inset) * 2f
-        drawRect(color, Offset(left, top), Size(side, width))
-        drawRect(color, Offset(left, top + side - width), Size(side, width))
-        drawRect(color, Offset(left, top), Size(width, side))
-        drawRect(color, Offset(left + side - width, top), Size(width, side))
-    }
-    frame(inset = cell * 0.5f, width = cell * 2f, color = WearOutlineColor)
-    frame(inset = 0f, width = cell, color = Color.White)
+    drawWearFrameOutline(px, py, half, inset = cell * 0.5f, width = cell * 2f, color = WearOutlineColor)
+    drawWearFrameOutline(px, py, half, inset = 0f, width = cell, color = Color.White)
+}
+
+private fun DrawScope.drawWearFrameOutline(
+    px: Float,
+    py: Float,
+    half: Float,
+    inset: Float,
+    width: Float,
+    color: Color
+) {
+    val left = px - half - inset
+    val top = py - half - inset
+    val side = (half + inset) * 2f
+    drawRect(color, Offset(left, top), Size(side, width))
+    drawRect(color, Offset(left, top + side - width), Size(side, width))
+    drawRect(color, Offset(left, top), Size(width, side))
+    drawRect(color, Offset(left + side - width, top), Size(width, side))
 }
 
 /**
@@ -1085,7 +1135,7 @@ internal fun DrawScope.drawWearSkinCoin(skin: WearDotSkin, hour: Int, month: Int
  * Die Füllfarbe kommt pro Feld aus [cell], damit gemusterte und bewegte
  * Skins auf der Uhr genauso aussehen wie am Phone.
  */
-private fun DrawScope.drawWearPixelCircle(
+private inline fun DrawScope.drawWearPixelCircle(
     outline: Color,
     centerX: Float,
     centerY: Float,
@@ -1167,21 +1217,32 @@ internal fun DrawScope.drawWearSpeaker(muted: Boolean, color: Color) {
     val u = floor(size.minDimension / 8f).coerceAtLeast(1f)
     val oy = (size.height - 8f * u) / 2f
     val ox = (size.width - 8f * u) / 2f
-    fun px(col: Int, row: Int, cols: Int, rows: Int, c: Color) =
-        drawRect(c, Offset(ox + col * u, oy + row * u), Size(cols * u, rows * u))
-    px(0, 3, 2, 2, color)
-    px(2, 2, 1, 4, color)
-    px(3, 1, 1, 6, color)
+    drawWearSpeakerRect(ox, oy, u, 0, 3, 2, 2, color)
+    drawWearSpeakerRect(ox, oy, u, 2, 2, 1, 4, color)
+    drawWearSpeakerRect(ox, oy, u, 3, 1, 1, 6, color)
     if (muted) {
         val red = Color(TrapPaint.RED)
         for (k in 0 until 3) {
-            px(5 + k, 2 + k, 1, 1, red)
-            px(7 - k, 2 + k, 1, 1, red)
+            drawWearSpeakerRect(ox, oy, u, 5 + k, 2 + k, 1, 1, red)
+            drawWearSpeakerRect(ox, oy, u, 7 - k, 2 + k, 1, 1, red)
         }
     } else {
-        px(5, 3, 1, 2, color)
-        px(6, 2, 1, 1, color)
-        px(6, 5, 1, 1, color)
-        px(7, 3, 1, 2, color)
+        drawWearSpeakerRect(ox, oy, u, 5, 3, 1, 2, color)
+        drawWearSpeakerRect(ox, oy, u, 6, 2, 1, 1, color)
+        drawWearSpeakerRect(ox, oy, u, 6, 5, 1, 1, color)
+        drawWearSpeakerRect(ox, oy, u, 7, 3, 1, 2, color)
     }
+}
+
+private fun DrawScope.drawWearSpeakerRect(
+    ox: Float,
+    oy: Float,
+    u: Float,
+    col: Int,
+    row: Int,
+    cols: Int,
+    rows: Int,
+    color: Color
+) {
+    drawRect(color, Offset(ox + col * u, oy + row * u), Size(cols * u, rows * u))
 }

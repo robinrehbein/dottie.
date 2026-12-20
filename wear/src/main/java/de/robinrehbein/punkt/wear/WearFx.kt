@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.wear
 
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import de.robinrehbein.punkt.game.TimingGame
 
 /**
@@ -65,6 +66,18 @@ internal class WearFx {
     /** Wiederverwendbarer Clip-Pfad fuer WearScenery (lazy, damit JVM-Tests ohne Android-Path laufen). */
     internal fun obtainSceneryClipPath(): Path =
         sceneryClipPath ?: Path().also { sceneryClipPath = it }
+
+    private var cachedStrokeWidth = -1f
+    private var cachedStroke: Stroke? = null
+
+    internal fun strokeFor(width: Float): Stroke {
+        val current = cachedStroke
+        if (current != null && cachedStrokeWidth == width) return current
+        return Stroke(width = width).also {
+            cachedStrokeWidth = width
+            cachedStroke = it
+        }
+    }
 
     /** Ein Frame von [dt] Sekunden. */
     fun step(dt: Float) {
