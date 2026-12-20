@@ -939,6 +939,13 @@ internal class WearGameController(context: Context) {
             game.reset()
             phase = GamePhase.READY
             score = 0
+            phaseElapsed = 0f
+            lastStage = 0
+            recordCelebrated = false
+            runMaxPerfect = 0
+            unlockedThisRun.clear()
+            deathCause = DeathCause.NONE
+            lesson = null
             recordBannerTimeLeft = 0f
             chainBannerTimeLeft = 0f
             perfectPoints = 0
@@ -1076,9 +1083,7 @@ internal class WearGameController(context: Context) {
                 else -> R.array.taunts_default
             }
         )
-        val line = pool[(score + previousBest) % pool.size]
-        // Nur die "knapp daneben"-Zeilen tragen einen %1$d-Platzhalter.
-        return if (line.contains("%1\$d")) line.format(gap) else line
+        return selectWearTaunt(pool, score, previousBest)
     }
 
     private companion object {
@@ -1149,6 +1154,15 @@ internal object WearDailyDisplay {
         val streak = if (storedDay == today || storedDay == today - 1) storedStreak else 0
         return State(bestToday = bestToday, streak = streak)
     }
+}
+
+internal fun selectWearTaunt(pool: Array<String>, score: Int, previousBest: Int): String {
+    if (pool.isEmpty()) return ""
+    val idx = ((score + previousBest) % pool.size + pool.size) % pool.size
+    val line = pool[idx]
+    val gap = previousBest - score
+    // Nur die "knapp daneben"-Zeilen tragen einen %1$d-Platzhalter.
+    return if (line.contains("%1\$d")) line.format(gap) else line
 }
 
 internal class WearBlindTracker {
