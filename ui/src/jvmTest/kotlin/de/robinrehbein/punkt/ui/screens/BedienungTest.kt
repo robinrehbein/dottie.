@@ -2971,6 +2971,141 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun sammlungStatusGoennerUndEinstellungsLinksPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                CollectionOverlay(
+                    stats = SkinStats(bestScore = 0, bestPerfectStreak = 0, bestDailyStreak = 0, runCount = 0),
+                    selected = SkinId.KLASSIK,
+                    onSelect = {},
+                    selectedScene = SceneId.WIESE,
+                    onSelectScene = {},
+                    selectedSound = SoundSetId.KLASSIK,
+                    onSelectSound = {},
+                    onPreviewSound = {},
+                    selectedCardFrame = null,
+                    onSelectCardFrame = {},
+                    onClose = {},
+                    initialTab = CollectionTab.VOGEL,
+                    adOfferReady = true
+                )
+            }.use { s ->
+                s.step(0.1)
+                val prismaTile = s.find("PRISMA") ?: s.findText("PRISMA")
+                    ?: error("PRISMA fehlt in ${s.labels()}")
+                s.tapAt(prismaTile.boundsInRoot.center)
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-locked-narrow-pt.png"))
+                }
+                val lockedNode = s.findText("BLOQUEADO")
+                    ?: error("Gesperrt-Hinweis fehlt in ${s.labels()}")
+                val lockedText = lockedNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    lockedText == "BLOQUEADO\nSEQUÊNCIA DIÁRIA: 3 DIAS" &&
+                        !lockedText.substringBefore('\n').trimEnd().endsWith("·"),
+                    "Gesperrt-Status hat verwaisten Trennpunkt: '$lockedText'"
+                )
+                assertTrue(
+                    lockedNode.boundsInRoot.left >= 0f && lockedNode.boundsInRoot.right <= narrowW + 1f,
+                    "Gesperrt-Status außerhalb: ${lockedNode.boundsInRoot}"
+                )
+                val offerNode = s.findText("TESTAR HOJE — VER ANÚNCIO")
+                    ?: error("Tagespass-Knopf fehlt in ${s.labels()}")
+                assertTrue(
+                    offerNode.boundsInRoot.left >= 0f && offerNode.boundsInRoot.right <= narrowW + 1f,
+                    "Tagespass-Knopf außerhalb: ${offerNode.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                Box(
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(de.robinrehbein.punkt.ui.world.OutlineColor)
+                ) {
+                    PatronOffer(
+                        owned = false,
+                        price = "R$ 14,90",
+                        adsAlreadyRemoved = true,
+                        onPatron = {}
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-patron-narrow-pt.png"))
+                }
+                val patronNode = s.findText("PACOTE APOIADOR")
+                    ?: error("Gönner-Text fehlt in ${s.labels()}")
+                val patronText = patronNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    !patronText.substringBefore('\n').trimEnd().endsWith("—"),
+                    "Gönner-Text hat verwaisten Gedankenstrich: '$patronText'"
+                )
+                assertTrue(
+                    patronNode.boundsInRoot.left >= 0f && patronNode.boundsInRoot.right <= narrowW + 1f,
+                    "Gönner-Text außerhalb: ${patronNode.boundsInRoot}"
+                )
+            }
+
+            Locale.setDefault(Locale.GERMANY)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                SettingsOverlay(
+                    soundOn = true,
+                    onToggleSound = {},
+                    reminderOn = false,
+                    onToggleReminder = {},
+                    onHelp = {},
+                    onClose = {},
+                    removeAdsPrice = "1,99 €",
+                    privacyVisible = true,
+                    reminderSupported = true,
+                    analyticsSupported = true,
+                    analyticsOn = false,
+                    onToggleAnalytics = {}
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "settings-narrow-de.png"))
+                }
+                val removeAdsNode = s.findText("WERBUNG ENTFERNEN")
+                    ?: error("Werbung-entfernen-Link fehlt in ${s.labels()}")
+                val removeAdsText = removeAdsNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    !removeAdsText.substringBefore('\n').trimEnd().endsWith("—"),
+                    "Werbung-entfernen-Link hat verwaisten Gedankenstrich: '$removeAdsText'"
+                )
+                assertTrue(
+                    removeAdsNode.boundsInRoot.left >= 0f && removeAdsNode.boundsInRoot.right <= narrowW + 1f,
+                    "Werbung-entfernen-Link außerhalb: ${removeAdsNode.boundsInRoot}"
+                )
+                val privacyNode = s.findText("DATENSCHUTZ-EINSTELLUNGEN")
+                    ?: error("Datenschutz-Link fehlt in ${s.labels()}")
+                assertTrue(
+                    privacyNode.boundsInRoot.height < 28f * narrowDensity,
+                    "Datenschutz-Link umgebrochen: ${privacyNode.boundsInRoot}"
+                )
+                assertTrue(
+                    privacyNode.boundsInRoot.left >= 0f && privacyNode.boundsInRoot.right <= narrowW + 1f,
+                    "Datenschutz-Link außerhalb: ${privacyNode.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

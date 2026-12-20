@@ -2,12 +2,15 @@ package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -206,23 +210,36 @@ internal fun SettingsOverlay(
  */
 @Composable
 private fun SettingsLink(text: String, fontSize: Int, alpha: Float, onClick: () -> Unit) {
-    Box(
+    BoxWithConstraints(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .pixelPressable(onClick = onClick)
-            .padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         val rawFontScale = LocalDensity.current.fontScale
-        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
-        val linkSize = (fontSize.toFloat() * fontScale.coerceAtMost(1.2f) / fontScale).sp
-        Text(
+        val layout = emDashSplitLayout(
+            availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
             text = text,
-            style = ScoreShadowStyle,
-            fontSize = linkSize,
-            color = Color.White.copy(alpha = alpha),
-            textAlign = TextAlign.Center
+            fontScale = rawFontScale,
+            baseSp = fontSize.toFloat(),
+            minSingleSp = 9.5f,
+            minSplitSp = 9f
         )
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .pixelPressable(interactionSource = interactionSource, onClick = onClick)
+                .padding(horizontal = 16.dp)
+        ) {
+            Text(
+                text = layout.text,
+                style = ScoreShadowStyle,
+                fontSize = layout.fontSize,
+                color = Color.White.copy(alpha = if (pressed) alpha * 0.65f else alpha),
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

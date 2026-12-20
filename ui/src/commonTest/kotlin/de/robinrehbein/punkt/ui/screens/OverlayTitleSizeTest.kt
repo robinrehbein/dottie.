@@ -644,4 +644,149 @@ class OverlayTitleSizeTest {
         val goalNan = readyGoalHeadlineLayout(availableWidth = 220.dp, text = "NO DASH GOAL", fontScale = Float.NaN)
         assertEquals(15.sp, goalNan.fontSize)
     }
+
+    @Test
+    fun collectionStatusPatronAndSettingsLinksFitStandardAndNarrowViewports() {
+        val stdLocked = collectionLockedStatusLayout(
+            availableWidth = 312.dp,
+            locked = "LOCKED",
+            hint = "BEST 50",
+            fontScale = 1.0f
+        )
+        assertEquals("LOCKED · BEST 50", stdLocked.text)
+        assertEquals(14.sp, stdLocked.fontSize)
+
+        val ptLockedNarrow = collectionLockedStatusLayout(
+            availableWidth = 222.dp,
+            locked = "BLOQUEADO",
+            hint = "COLECIONE TODAS AS OUTRAS SKINS",
+            fontScale = 1.2f
+        )
+        assertEquals("BLOQUEADO\nCOLECIONE TODAS AS OUTRAS SKINS", ptLockedNarrow.text)
+        assertTrue(
+            !ptLockedNarrow.text.substringBefore('\n').trimEnd().endsWith("·"),
+            "Unexpected trailing middle dot in PT locked status: ${ptLockedNarrow.text}"
+        )
+        assertTrue(
+            ptLockedNarrow.fontSize.value * 1.2f >= 9.49f,
+            "Expected >= 9.5sp visual floor, got ${ptLockedNarrow.fontSize}"
+        )
+
+        val deLockedNarrow = collectionLockedStatusLayout(
+            availableWidth = 222.dp,
+            locked = "GESPERRT",
+            hint = "PERLENKRANZ UND ALLE SKINS",
+            fontScale = 1.2f
+        )
+        assertEquals("GESPERRT\nPERLENKRANZ UND ALLE SKINS", deLockedNarrow.text)
+        assertTrue(
+            !deLockedNarrow.text.substringBefore('\n').trimEnd().endsWith("·"),
+            "Unexpected trailing middle dot in DE locked status: ${deLockedNarrow.text}"
+        )
+
+        val nullHint = collectionLockedStatusLayout(
+            availableWidth = 222.dp,
+            locked = "GESPERRT",
+            hint = null,
+            fontScale = 0f
+        )
+        assertEquals("GESPERRT", nullHint.text)
+        assertEquals(14.sp, nullHint.fontSize)
+
+        val blankHint = collectionLockedStatusLayout(
+            availableWidth = 222.dp,
+            locked = "GESPERRT",
+            hint = "   ",
+            fontScale = Float.NaN
+        )
+        assertEquals("GESPERRT", blankHint.text)
+        assertEquals(14.sp, blankHint.fontSize)
+
+        val stdPatron = emDashSplitLayout(
+            availableWidth = 312.dp,
+            text = "GÖNNER-PAKET — 2,99 €",
+            fontScale = 1.0f,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
+        )
+        assertEquals("GÖNNER-PAKET — 2,99 €", stdPatron.text)
+        assertEquals(15.sp, stdPatron.fontSize)
+
+        val ptPatronNarrow = emDashSplitLayout(
+            availableWidth = 214.dp,
+            text = "PACOTE APOIADOR: TRÊS SKINS — R$ 14,90",
+            fontScale = 1.2f,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
+        )
+        assertEquals("PACOTE APOIADOR: TRÊS SKINS\nR$ 14,90", ptPatronNarrow.text)
+        assertTrue(
+            !ptPatronNarrow.text.substringBefore('\n').trimEnd().endsWith("—"),
+            "Unexpected trailing em-dash in PT patron offer: ${ptPatronNarrow.text}"
+        )
+
+        val deRemoveAdsFit = emDashSplitLayout(
+            availableWidth = 190.dp,
+            text = "WERBUNG ENTFERNEN — 1,99 €",
+            fontScale = 1.2f,
+            baseSp = 14f,
+            minSingleSp = 9.5f,
+            minSplitSp = 9f
+        )
+        assertEquals("WERBUNG ENTFERNEN — 1,99 €", deRemoveAdsFit.text)
+        assertTrue(
+            deRemoveAdsFit.fontSize.value * 1.2f >= 9.5f,
+            "Expected DE remove_ads single-line fit >= 9.5sp, got ${deRemoveAdsFit.fontSize}"
+        )
+
+        val deRemoveAdsNarrow = emDashSplitLayout(
+            availableWidth = 130.dp,
+            text = "WERBUNG ENTFERNEN — 1,99 €",
+            fontScale = 1.2f,
+            baseSp = 14f,
+            minSingleSp = 9.5f,
+            minSplitSp = 9f
+        )
+        assertEquals("WERBUNG ENTFERNEN\n1,99 €", deRemoveAdsNarrow.text)
+        assertTrue(
+            !deRemoveAdsNarrow.text.substringBefore('\n').trimEnd().endsWith("—"),
+            "Unexpected trailing em-dash in DE remove_ads: ${deRemoveAdsNarrow.text}"
+        )
+
+        val dePrivacyNarrow = emDashSplitLayout(
+            availableWidth = 190.dp,
+            text = "DATENSCHUTZ-EINSTELLUNGEN",
+            fontScale = 1.2f,
+            baseSp = 12f,
+            minSingleSp = 9.5f,
+            minSplitSp = 9f
+        )
+        assertEquals("DATENSCHUTZ-EINSTELLUNGEN", dePrivacyNarrow.text)
+        assertTrue('\n' !in dePrivacyNarrow.text, "Expected hyphenated privacy link to stay single-line")
+        assertTrue(
+            dePrivacyNarrow.fontSize.value * 1.2f >= 8.99f && dePrivacyNarrow.fontSize.value < 12f,
+            "Expected DE privacy link to shrink cleanly, got ${dePrivacyNarrow.fontSize}"
+        )
+
+        val zeroDash = emDashSplitLayout(
+            availableWidth = 312.dp,
+            text = "GÖNNER-PAKET — 2,99 €",
+            fontScale = 0f,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
+        )
+        val nanDash = emDashSplitLayout(
+            availableWidth = 312.dp,
+            text = "GÖNNER-PAKET — 2,99 €",
+            fontScale = Float.NaN,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
+        )
+        assertEquals(15.sp, zeroDash.fontSize)
+        assertEquals(15.sp, nanDash.fontSize)
+    }
 }

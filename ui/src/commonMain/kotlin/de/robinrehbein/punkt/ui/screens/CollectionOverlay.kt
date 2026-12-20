@@ -829,6 +829,117 @@ private fun DrawScope.drawShowcaseFrame(frame: CardFrame?, fx: FxState, cache: S
  * die Hörprobe bei Tönen. Die Höhe steht fest, damit das Raster darunter
  * nicht springt.
  */
+internal data class CollectionLockedStatusLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun collectionLockedStatusLayout(
+    availableWidth: Dp,
+    locked: String,
+    hint: String?,
+    fontScale: Float
+): CollectionLockedStatusLayout {
+    val safeScale = safeFontScale(fontScale)
+    val cappedVisualSp = 14f * safeScale.coerceAtMost(1.2f)
+    if (hint.isNullOrBlank()) {
+        return CollectionLockedStatusLayout(
+            text = locked,
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = locked,
+                fontScale = fontScale,
+                baseSp = 14f,
+                minSp = 11f,
+                maxFontScale = 1.2f
+            )
+        )
+    }
+    val single = "$locked · $hint"
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val singleChars = single.length.coerceAtLeast(1)
+    val singleUsableDp = (availableDp - singleChars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val singleVisualSp = singleUsableDp / (singleChars * 0.52f)
+    if (singleVisualSp >= 11f) {
+        return CollectionLockedStatusLayout(
+            text = single,
+            fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
+        )
+    }
+    val longestLine = if (locked.length >= hint.length) locked else hint
+    return CollectionLockedStatusLayout(
+        text = "$locked\n$hint",
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = longestLine,
+            fontScale = fontScale,
+            baseSp = 14f,
+            minSp = 9.5f,
+            maxFontScale = 1.2f
+        )
+    )
+}
+
+internal data class EmDashSplitLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun emDashSplitLayout(
+    availableWidth: Dp,
+    text: String,
+    fontScale: Float,
+    baseSp: Float,
+    minSingleSp: Float,
+    minSplitSp: Float,
+    maxFontScale: Float = 1.2f
+): EmDashSplitLayout {
+    val safeScale = safeFontScale(fontScale)
+    val cappedVisualSp = baseSp * safeScale.coerceAtMost(maxFontScale)
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val chars = text.length.coerceAtLeast(1)
+    val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val singleVisualSp = usableDp / (chars * 0.52f)
+    if (singleVisualSp >= minSingleSp) {
+        return EmDashSplitLayout(
+            text = text,
+            fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
+        )
+    }
+    val sep = text.indexOf(" — ")
+    if (sep > 0) {
+        val left = text.substring(0, sep).trimEnd()
+        val right = text.substring(sep + 3).trimStart()
+        if (left.isNotEmpty() && right.isNotEmpty()) {
+            val longest = if (left.length >= right.length) left else right
+            return EmDashSplitLayout(
+                text = "$left\n$right",
+                fontSize = singleLineFitSize(
+                    availableWidth = availableWidth,
+                    text = longest,
+                    fontScale = fontScale,
+                    baseSp = baseSp,
+                    minSp = minSplitSp,
+                    maxFontScale = maxFontScale
+                )
+            )
+        }
+    }
+    return EmDashSplitLayout(
+        text = text,
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = text,
+            fontScale = fontScale,
+            baseSp = baseSp,
+            minSp = minSplitSp,
+            maxFontScale = maxFontScale
+        )
+    )
+}
+
 internal data class CollectionProgressLayout(
     val barWidth: Dp,
     val fontSize: TextUnit
@@ -920,17 +1031,8 @@ private fun ShowcaseInfo(
             .padding(horizontal = 24.dp, vertical = 10.dp)
     ) {
         val rawFontScale = LocalDensity.current.fontScale
-        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
-        val textScale = fontScale.coerceAtMost(1.2f) / fontScale
-        Text(
-            text = name,
-            style = ScoreShadowStyle,
-            fontSize = (20f * textScale).sp,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        val isLockedStatus = !isSelected && !onPass && !open
+        val lockedLabel = stringResource(Res.string.collection_locked)
         val status = when {
             isSelected -> stringResource(Res.string.skin_selected)
             onPass -> when (tab) {
@@ -940,33 +1042,67 @@ private fun ShowcaseInfo(
             }
             open && tab == CollectionTab.RAHMEN -> stringResource(Res.string.frame_on_card)
             open -> stringResource(Res.string.collection_unlocked)
-            else -> stringResource(Res.string.collection_locked) + (hint?.let { " · $it" } ?: "")
+            else -> lockedLabel + (hint?.let { " · $it" } ?: "")
         }
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            val statusSize = singleLineFitSize(
-                availableWidth = maxWidth,
-                text = status,
-                fontScale = rawFontScale,
-                baseSp = 14f,
-                minSp = 11f
-            )
-            Text(
-                text = status,
-                fontFamily = Bytesized,
-                fontSize = statusSize,
-                color = when {
-                    isSelected -> DotBody
-                    onPass -> GrassLight
-                    open -> Color.White.copy(alpha = 0.75f)
-                    else -> Color.White.copy(alpha = 0.6f)
-                },
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            val infoWidth = maxWidth
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val nameSize = singleLineFitSize(
+                    availableWidth = infoWidth,
+                    text = name,
+                    fontScale = rawFontScale,
+                    baseSp = 20f,
+                    minSp = 13f,
+                    maxFontScale = 1.2f
+                )
+                Text(
+                    text = name,
+                    style = ScoreShadowStyle,
+                    fontSize = nameSize,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val statusText: String
+                val statusSize: TextUnit
+                if (isLockedStatus) {
+                    val layout = collectionLockedStatusLayout(
+                        availableWidth = infoWidth,
+                        locked = lockedLabel,
+                        hint = hint,
+                        fontScale = rawFontScale
+                    )
+                    statusText = layout.text
+                    statusSize = layout.fontSize
+                } else {
+                    statusText = status
+                    statusSize = singleLineFitSize(
+                        availableWidth = infoWidth,
+                        text = status,
+                        fontScale = rawFontScale,
+                        baseSp = 14f,
+                        minSp = 10f
+                    )
+                }
+                Text(
+                    text = statusText,
+                    fontFamily = Bytesized,
+                    fontSize = statusSize,
+                    color = when {
+                        isSelected -> DotBody
+                        onPass -> GrassLight
+                        open -> Color.White.copy(alpha = 0.75f)
+                        else -> Color.White.copy(alpha = 0.6f)
+                    },
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         val axis = axisText(progress.axis)
         if (!progress.unlocked && axis != null) {
@@ -1369,41 +1505,50 @@ internal fun NewDot(
 
 /** Das Gönner-Angebot unter seiner Familie — oder ein Danke, wenn es gekauft ist. */
 @Composable
-private fun PatronOffer(
+internal fun PatronOffer(
     owned: Boolean,
     price: String,
     adsAlreadyRemoved: Boolean,
     onPatron: () -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val rawFontScale = LocalDensity.current.fontScale
-        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
         val text = when {
             owned -> stringResource(Res.string.patron_owned)
             adsAlreadyRemoved -> stringResource(Res.string.patron_pack_skins_only, price)
             else -> stringResource(Res.string.patron_pack, price)
         }
+        val layout = emDashSplitLayout(
+            availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
+            text = text,
+            fontScale = rawFontScale,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
+        )
         if (!owned) {
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .pixelPressable(onClick = onPatron)
+                    .pixelPressable(interactionSource = interactionSource, onClick = onPatron)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
-                    text = text,
+                    text = layout.text,
                     fontFamily = Bytesized,
-                    fontSize = (15f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
-                    color = DotBody,
+                    fontSize = layout.fontSize,
+                    color = DotBody.copy(alpha = if (pressed) 0.65f else 1f),
                     textAlign = TextAlign.Center
                 )
             }
         } else {
             Text(
-                text = text,
+                text = layout.text,
                 fontFamily = Bytesized,
-                fontSize = (15f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+                fontSize = layout.fontSize,
                 color = DotBody,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
