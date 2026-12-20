@@ -113,7 +113,8 @@ internal fun SettingsOverlay(
                 label = stringResource(Res.string.ctl_sound),
                 checked = soundOn,
                 icon = if (soundOn) PixelIcon.SPEAKER_ON else PixelIcon.SPEAKER_OFF,
-                onCheckedChange = { onToggleSound() }
+                onCheckedChange = { onToggleSound() },
+                width = SETTINGS_ROW_WIDTH
             )
             if (reminderSupported) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -124,7 +125,8 @@ internal fun SettingsOverlay(
                     label = stringResource(Res.string.ctl_reminder),
                     checked = reminderOn,
                     icon = if (reminderOn) PixelIcon.BELL_ON else PixelIcon.BELL_OFF,
-                    onCheckedChange = { onToggleReminder() }
+                    onCheckedChange = { onToggleReminder() },
+                    width = SETTINGS_ROW_WIDTH
                 )
             }
             if (analyticsSupported) {
@@ -133,7 +135,8 @@ internal fun SettingsOverlay(
                     label = stringResource(Res.string.ctl_analytics),
                     checked = analyticsOn,
                     icon = if (analyticsOn) PixelIcon.STATS_ON else PixelIcon.STATS_OFF,
-                    onCheckedChange = { onToggleAnalytics() }
+                    onCheckedChange = { onToggleAnalytics() },
+                    width = SETTINGS_ROW_WIDTH
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -143,7 +146,7 @@ internal fun SettingsOverlay(
                 backgroundColor = PanelSand,
                 borderColor = TextDark,
                 textColor = TextDark,
-                width = 244.dp,
+                width = SETTINGS_ROW_WIDTH,
                 height = 48.dp,
                 borderWidth = 3.dp
             )
@@ -208,6 +211,8 @@ private fun SettingsLink(text: String, fontSize: Int, alpha: Float, onClick: () 
         )
     }
 }
+
+private val SETTINGS_ROW_WIDTH = 276.dp
 
 /** "SERIE: n TAG/TAGE" bzw. "STREAK: n DAY/DAYS", sprachrichtig. */
 @Composable
