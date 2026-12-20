@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.TimingGame
@@ -76,23 +77,35 @@ fun BlindPop(
     progress: () -> Float = { 0f }
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val anchor = with(LocalDensity.current) {
+        val density = LocalDensity.current
+        val fontScale = density.fontScale
+        val popFontSize = (28f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+        val anchor = with(density) {
             blindPopAnchor(Size(maxWidth.toPx(), maxHeight.toPx()), angle)
         }
         Text(
             text = stringResource(Res.string.fog_blind_plus, bonus),
             style = ScoreShadowStyle,
-            fontSize = 28.sp,
+            fontSize = popFontSize,
             color = BlindPopColor,
+            textAlign = TextAlign.Center,
             // Mittig auf den Ankerpunkt setzen, ohne die Breite zu kennen.
             modifier = Modifier
                 .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.place(
-                            (anchor.x - placeable.width / 2f).roundToInt(),
-                            (anchor.y - placeable.height / 2f).roundToInt()
+                    val pad = 8.dp.roundToPx()
+                    val placeable = measurable.measure(
+                        constraints.copy(
+                            minWidth = 0,
+                            minHeight = 0,
+                            maxWidth = (constraints.maxWidth - 2 * pad).coerceAtLeast(0)
                         )
+                    )
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val placeX = (anchor.x - placeable.width / 2f).roundToInt()
+                            .coerceIn(pad, (constraints.maxWidth - placeable.width - pad).coerceAtLeast(pad))
+                        val placeY = (anchor.y - placeable.height / 2f).roundToInt()
+                            .coerceIn(pad, (constraints.maxHeight - placeable.height - pad).coerceAtLeast(pad))
+                        placeable.place(placeX, placeY)
                     }
                 }
                 .graphicsLayer {

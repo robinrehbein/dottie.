@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -144,11 +145,13 @@ fun ScoreHud(
             // Twist-Banner direkt unter der Punktzahl statt an einer festen
             // Bildschirmhöhe — so können sich beide nie überlappen.
             if (banner.isNotEmpty()) {
+                val fontScale = LocalDensity.current.fontScale
+                val bannerSize = (30f * fontScale.coerceAtMost(1.2f) / fontScale).sp
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = banner,
                     style = ScoreShadowStyle,
-                    fontSize = 30.sp,
+                    fontSize = bannerSize,
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
                     modifier = Modifier

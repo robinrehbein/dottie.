@@ -1096,11 +1096,13 @@ private fun GameScreenContent(
             Text(
                 text = stringResource(Res.string.perfect_plus, perfectPoints),
                 style = ScoreShadowStyle,
-                fontSize = 28.sp,
+                fontSize = (28f * density.fontScale.coerceAtMost(1.2f) / density.fontScale).sp,
                 color = Color(0xFFFFE95E),
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = maxHeight * 0.74f)
+                    .padding(horizontal = 16.dp)
                     .graphicsLayer {
                         val motion = calloutMotion(hitCalloutProgress)
                         scaleX = motion.scale

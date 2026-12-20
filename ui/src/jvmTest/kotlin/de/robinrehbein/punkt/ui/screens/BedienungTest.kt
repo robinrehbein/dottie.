@@ -899,6 +899,35 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun blindPopBleibtBeiGrosserSchriftUndRandwinkelImBild() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("fr-FR"))
+            for (angle in floatArrayOf(0f, kotlin.math.PI.toFloat())) {
+                ProbeScene(width, height, density, fontScale = 1.5f) {
+                    Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                        BlindPop(bonus = 1, angle = angle)
+                    }
+                }.use { s ->
+                    s.step(0.1)
+                    val label = s.findText("AVEUGLE") ?: s.findText("BLIND")
+                        ?: error("BlindPop-Text fehlt")
+                    assertTrue(
+                        label.boundsInRoot.left >= 0f && label.boundsInRoot.right <= width + 1f,
+                        "BlindPop außerhalb des Bildschirms bei angle=$angle: ${label.boundsInRoot}"
+                    )
+                    if (angle == 0f && shotDir != null) {
+                        s.save(File(shotDir, "blindpop-fr-largefont.png"))
+                    }
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
