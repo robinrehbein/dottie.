@@ -39,7 +39,16 @@ class StatsSync(
     private val write: (SyncState) -> Boolean
 ) {
 
-    private val dataClient: DataClient = Wearable.getDataClient(context.applicationContext)
+    private val appContext = context.applicationContext
+
+    private val dataClient: DataClient? by lazy {
+        try {
+            Wearable.getDataClient(appContext)
+        } catch (t: Throwable) {
+            Log.i(TAG, "Wearable DataClient nicht verfügbar: ${t.message}")
+            null
+        }
+    }
 
     /**
      * Zuletzt selbst veröffentlichter Stand. Der Data Layer verwirft
@@ -56,13 +65,24 @@ class StatsSync(
 
     /** Ab jetzt auf Änderungen der Gegenseite hören. */
     fun start() {
-        dataClient.addListener(listener)
+        val client = dataClient ?: return
+        try {
+            client.addListener(listener)
+        } catch (t: Throwable) {
+            Log.i(TAG, "Listener konnte nicht registriert werden: ${t.message}")
+            return
+        }
         pullAndPublish()
     }
 
     /** Beim Pausieren der App aufräumen — sonst bleibt der Listener hängen. */
     fun stop() {
-        dataClient.removeListener(listener)
+        val client = dataClient ?: return
+        try {
+            client.removeListener(listener)
+        } catch (t: Throwable) {
+            Log.i(TAG, "Listener konnte nicht entfernt werden: ${t.message}")
+        }
     }
 
     /**
@@ -71,25 +91,30 @@ class StatsSync(
      * — jetzt zusammengeführten — Stand hinterlegen.
      */
     fun pullAndPublish() {
-        dataClient.dataItems.addOnSuccessListener { buffer ->
-            try {
-                var merged = read()
-                for (item in buffer) {
-                    if (item.uri.path != PATH) continue
-                    merged = merged.mergedWith(DataMapItem.fromDataItem(item).dataMap.toState())
+        val client = dataClient ?: return
+        try {
+            client.dataItems.addOnSuccessListener { buffer ->
+                try {
+                    var merged = read()
+                    for (item in buffer) {
+                        if (item.uri.path != PATH) continue
+                        merged = merged.mergedWith(DataMapItem.fromDataItem(item).dataMap.toState())
+                    }
+                    write(merged)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Lesen des Data Layer fehlgeschlagen", t)
+                } finally {
+                    buffer.release()
                 }
-                write(merged)
-            } catch (t: Throwable) {
-                Log.w(TAG, "Lesen des Data Layer fehlgeschlagen", t)
-            } finally {
-                buffer.release()
+                publish()
+            }.addOnFailureListener { t ->
+                // Kein Play-Dienst, keine gekoppelte Uhr, keine Berechtigung:
+                // Der Abgleich ist eine Zugabe, das Spiel läuft ohne ihn
+                // vollständig weiter.
+                Log.i(TAG, "Kein Data Layer verfügbar — Abgleich bleibt aus: ${t.message}")
             }
-            publish()
-        }.addOnFailureListener { t ->
-            // Kein Play-Dienst, keine gekoppelte Uhr, keine Berechtigung:
-            // Der Abgleich ist eine Zugabe, das Spiel läuft ohne ihn
-            // vollständig weiter.
-            Log.i(TAG, "Kein Data Layer verfügbar — Abgleich bleibt aus: ${t.message}")
+        } catch (t: Throwable) {
+            Log.i(TAG, "Data Layer nicht erreichbar — Abgleich bleibt aus: ${t.message}")
         }
     }
 
@@ -99,12 +124,21 @@ class StatsSync(
      * geändert hat.
      */
     fun publish() {
+        val client = dataClient ?: return
         val state = read()
         if (state == lastPublished) return
         lastPublished = state
-        val request = PutDataMapRequest.create(PATH).apply { dataMap.putState(state) }
-        dataClient.putDataItem(request.asPutDataRequest())
-            .addOnFailureListener { t -> Log.w(TAG, "Senden fehlgeschlagen", t) }
+        try {
+            val request = PutDataMapRequest.create(PATH).apply { dataMap.putState(state) }
+            client.putDataItem(request.asPutDataRequest())
+                .addOnFailureListener { t ->
+                    if (lastPublished == state) lastPublished = null
+                    Log.w(TAG, "Senden fehlgeschlagen", t)
+                }
+        } catch (t: Throwable) {
+            if (lastPublished == state) lastPublished = null
+            Log.w(TAG, "Senden nicht möglich", t)
+        }
     }
 
     private fun onDataChanged(events: DataEventBuffer) {
