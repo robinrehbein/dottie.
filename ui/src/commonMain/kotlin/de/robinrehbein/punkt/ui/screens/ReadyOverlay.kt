@@ -57,6 +57,7 @@ import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.best_score
 import de.robinrehbein.punkt.ui.resources.collection
+import de.robinrehbein.punkt.ui.resources.collection_new
 import de.robinrehbein.punkt.ui.resources.daily
 import de.robinrehbein.punkt.ui.resources.settings
 import de.robinrehbein.punkt.ui.resources.start_daily_armed
@@ -308,6 +309,7 @@ private fun TasterBar(
             // derselben Ecke, in der am DAILY-Taster die Serie hängt.
             if (collectionHasNew) {
                 NewDot(
+                    contentDescription = stringResource(Res.string.collection_new),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 6.dp, end = 6.dp)

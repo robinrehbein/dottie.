@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -1033,6 +1034,7 @@ private fun CollectionTabs(
     // Eine Leiste im Pixel-Stil wie die Kacheln darunter: gemeinsamer
     // dunkler Rahmen, dunkle Trennstriche, der aktive Reiter sandfarben
     // mit derselben Bevel-Kante wie die Eckknöpfe. Seitlich bündig mit dem Raster.
+    val newText = stringResource(Res.string.collection_new)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1119,7 +1121,7 @@ private fun CollectionTabs(
                         )
                         if (hasNew) {
                             Spacer(modifier = Modifier.width(5.dp))
-                            NewDot(dotSize = 9.dp)
+                            NewDot(dotSize = 9.dp, contentDescription = newText)
                         }
                     }
                     Spacer(modifier = Modifier.height(2.dp))
@@ -1163,7 +1165,7 @@ private fun CollectionTile(
     val cd = buildString {
         append(label)
         if (!open) append(", ").append(lockedText)
-        if (isNew) append(", ").append(newText)
+        if (isNew && open) append(", ").append(newText)
     }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -1183,7 +1185,10 @@ private fun CollectionTile(
                 }
             )
             .pixelPressable(interactionSource = interactionSource, onClick = onClick)
-            .semantics { contentDescription = cd }
+            .semantics {
+                contentDescription = cd
+                selected = isSelected
+            }
     ) {
         Canvas(
             modifier = Modifier
@@ -1212,6 +1217,7 @@ private fun CollectionTile(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset(x = 2.dp, y = 2.dp)
+                    .clearAndSetSemantics {}
             )
         }
     }
@@ -1244,8 +1250,22 @@ internal fun NewBadge(modifier: Modifier = Modifier) {
  * solange es in der Sammlung etwas NEU gibt.
  */
 @Composable
-internal fun NewDot(modifier: Modifier = Modifier, dotSize: Dp = 12.dp) {
-    Canvas(modifier = modifier.size(dotSize)) {
+internal fun NewDot(
+    modifier: Modifier = Modifier,
+    dotSize: Dp = 12.dp,
+    contentDescription: String? = null
+) {
+    Canvas(
+        modifier = modifier
+            .size(dotSize)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
         val border = 2.dp.toPx()
         drawRect(color = TileEdge)
         val innerW = size.width - 2 * border
@@ -1281,7 +1301,7 @@ private fun PatronOffer(
             color = DotBody,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .pixelPressable(enabled = !owned, onClick = onPatron)
+                .then(if (!owned) Modifier.pixelPressable(onClick = onPatron) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         )
     }

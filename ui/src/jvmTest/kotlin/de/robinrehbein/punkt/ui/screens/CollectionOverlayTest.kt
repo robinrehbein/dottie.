@@ -1,6 +1,9 @@
 package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
@@ -64,6 +67,7 @@ class CollectionOverlayTest {
         scenePass: SceneId? = null,
         soundPass: SoundSetId? = null,
         stats: SkinStats = this.stats,
+        patronPrice: String? = null,
         fontScale: Float = 1f
     ) = ProbeScene(width, height, density, fontScale) {
         CollectionOverlay(
@@ -82,6 +86,7 @@ class CollectionOverlayTest {
             onSeen = { calls.seen += it },
             adOfferReady = adOfferReady,
             onWatchAdFor = { calls.ads += it },
+            patronPrice = patronPrice,
             scenePass = scenePass,
             onWatchAdForScene = { calls.sceneAds += it },
             soundPass = soundPass,
@@ -365,6 +370,76 @@ class CollectionOverlayTest {
             if (shotDir != null) {
                 s.save(File(shotDir, "collection-frame-locked-largefont.png"))
             }
+        }
+    }
+
+    @Test
+    fun semantikFuerAuswahlNeuUndGoenner() {
+        fun hasUnClearedChildText(node: SemanticsNode, expected: String): Boolean {
+            if (node.config.isClearingSemantics) return false
+            val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+            if (text != null && text.contains(expected)) return true
+            return node.children.any { hasUnClearedChildText(it, expected) }
+        }
+
+        val minzeKey = CollectionSeen.key(SkinId.MINZE)
+        scene(Calls(), selected = SkinId.KLASSIK, newKeys = setOf(minzeKey), patronPrice = "2,99 €").use { s ->
+            s.step(0.2)
+            val klassik = s.find("KLASSIK") ?: error("KLASSIK fehlt: ${s.labels()}")
+            val minze = s.find("MINZE") ?: error("MINZE fehlt: ${s.labels()}")
+            assertEquals(true, klassik.config.getOrNull(SemanticsProperties.Selected))
+            assertEquals(false, minze.config.getOrNull(SemanticsProperties.Selected))
+            assertTrue("NEU" in s.descriptions(), "NewDot-Beschreibung fehlt: ${s.descriptions()}")
+            assertTrue(s.labels().any { it == "MINZE, NEU" }, "${s.labels()}")
+            assertTrue(
+                minze.children.any { it.config.isClearingSemantics },
+                "NewBadge sollte seine Kind-Semantik löschen"
+            )
+            assertTrue(!hasUnClearedChildText(minze, "NEU"), "NewBadge sollte NEU nicht doppelt vorlesen")
+
+            var foundOffer = false
+            repeat(8) {
+                if (s.clickables().any { (label, role, _) -> label.contains("2,99 €") && role == Role.Button }) {
+                    foundOffer = true
+                    return@repeat
+                }
+                s.scroll(androidx.compose.ui.geometry.Offset(width / 2f, height * 0.8f), 10f, 3)
+            }
+            assertTrue(foundOffer, "Gönner-Angebot sollte als Knopf sichtbar sein: ${s.labels()}")
+        }
+
+        scene(Calls(), stats = stats.copy(patronOwned = true), patronPrice = "2,99 €").use { s ->
+            s.step(0.2)
+            var foundThankYou = false
+            repeat(8) {
+                if (s.findText("DANKE") != null) {
+                    foundThankYou = true
+                    return@repeat
+                }
+                s.scroll(androidx.compose.ui.geometry.Offset(width / 2f, height * 0.8f), 10f, 3)
+            }
+            assertTrue(foundThankYou, "Gönner-Danke-Text fehlt")
+            assertTrue(
+                s.clickables().none { (label, _, _) -> label.contains("DANKE") },
+                "Gönner-Danke-Text sollte nicht klickbar sein: ${s.labels()}"
+            )
+        }
+
+        ProbeScene(width, height, density) {
+            ReadyOverlay(
+                bestScore = 10,
+                hint = "TIPPE IM GRÜNEN",
+                dailyStreak = 0,
+                goal = null,
+                onDaily = {},
+                onSkins = {},
+                onStats = {},
+                onSettings = {},
+                collectionHasNew = true
+            )
+        }.use { s ->
+            s.step(0.1)
+            assertTrue("NEU" in s.descriptions(), "ReadyOverlay NewDot-Beschreibung fehlt: ${s.descriptions()}")
         }
     }
 }
