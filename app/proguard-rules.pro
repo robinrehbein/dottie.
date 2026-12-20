@@ -20,18 +20,11 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# Keep Compose classes
--keep class androidx.compose.** { *; }
--keep class kotlin.Metadata { *; }
-
-# Keep Kotlin coroutines
+# Kotlin coroutines
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
 -keepnames class kotlinx.coroutines.android.AndroidExceptionPreHandler {}
 -keepnames class kotlinx.coroutines.android.AndroidDispatcherFactory {}
-
-# Keep DataStore
--keep class androidx.datastore.** { *; }
 
 # Keep your app's classes (adjust package name if needed)
 -keep class de.robinrehbein.punkt.** { *; }
