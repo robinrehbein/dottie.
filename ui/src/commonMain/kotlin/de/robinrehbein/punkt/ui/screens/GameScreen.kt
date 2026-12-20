@@ -391,6 +391,7 @@ private fun GameScreenContent(
         mutableStateOf(store.soundPassFor(deviceCalendar().epochDay))
     }
     var showSkins by remember { mutableStateOf(false) }
+    var collectionCalendar by remember { mutableStateOf(deviceCalendar()) }
     // Liegt in der Sammlung etwas Neues, das noch niemand angesehen hat?
     // Gefüllt ab AP-15, bis dahin immer false (Plan 8.3).
     var collectionHasNew by remember { mutableStateOf(false) }
@@ -1209,7 +1210,9 @@ private fun GameScreenContent(
                     track(Telemetry.openScreen("collection"))
                     // Vor dem Öffnen nachziehen: Der Startscreen kann seit
                     // dem letzten Lauf einen Tageswechsel gesehen haben.
-                    refreshDayPasses(deviceCalendar().epochDay)
+                    val now = deviceCalendar()
+                    collectionCalendar = now
+                    refreshDayPasses(now.epochDay)
                     // Und der Plattform sagen, dass jetzt der Moment für
                     // das Tagespass-Angebot ist — sie kann nachladen, was
                     // beim Start nicht geklappt hat.
@@ -1266,7 +1269,9 @@ private fun GameScreenContent(
                             de.robinrehbein.punkt.ui.data.CollectionSeen.newScenes(collectionNew)
                         ) {
                             track(Telemetry.openScreen("collection"))
-                            refreshDayPasses(deviceCalendar().epochDay)
+                            val now = deviceCalendar()
+                            collectionCalendar = now
+                            refreshDayPasses(now.epochDay)
                             hooks.onSkinsOpened()
                             refreshCollection()
                             collectionTab = CollectionTab.WELT
@@ -1617,6 +1622,15 @@ private fun GameScreenContent(
                     bombLesson = false
                     deathMissSeconds = 0f
                     deathMissNear = false
+                    isNewRecord = false
+                    taunt = ""
+                    missionsDoneThisRun = emptyList()
+                    missionsAllDoneThisRun = false
+                    jokerEarnedThisRun = false
+                    jokerUsedThisRun = false
+                    skinUnlockedThisRun = false
+                    newMedalThisRun = false
+                    twistToExplain = null
                     runState.maxPerfect = 0
                     runState.perfectHits = 0
                     runState.blindHits = 0
@@ -1648,6 +1662,9 @@ private fun GameScreenContent(
                     )
                     missionDay = store.missionDayFor(now.epochDay)
                     jokers = store.streakJokers
+                }
+                if (showSkins) {
+                    collectionCalendar = deviceCalendar()
                 }
             }
         )
@@ -1691,16 +1708,15 @@ private fun GameScreenContent(
         }
 
         if (showSkins) {
-            // Saison-Fenster für die Balken der Saison-Skins: einmal je
-            // Öffnen abgelesen, nicht pro Frame.
-            val jetzt = remember { deviceCalendar() }
+            // Saison-Fenster für die Balken der Saison-Skins: wird beim
+            // Öffnen und bei Rückkehr (onResume) aufgefrischt, nicht pro Frame.
             store.syncRevision
             CollectionOverlay(
                 // patronOwned wird hier bewusst noch einmal gelesen: Erst
                 // dieser Zugriff lässt die Sammlung nach dem Kauf neu zeichnen.
                 stats = store.stats().copy(patronOwned = patronOwned),
-                month = jetzt.month,
-                seasonDays = store.seasonDaysFor(jetzt.month, jetzt.year),
+                month = collectionCalendar.month,
+                seasonDays = store.seasonDaysFor(collectionCalendar.month, collectionCalendar.year),
                 newKeys = collectionNew,
                 onSeen = { key ->
                     store.markCollectionSeen(listOf(key))
@@ -1763,7 +1779,9 @@ private fun GameScreenContent(
                     // Erst der bestätigte Spot, dann der Pass: Bei Abbruch
                     // passiert nichts, die Sammlung bleibt stehen.
                     hooks.onWatchAdFor(wanted) {
-                        store.grantSkinPass(deviceCalendar().epochDay, wanted)
+                        val now = deviceCalendar()
+                        collectionCalendar = now
+                        store.grantSkinPass(now.epochDay, wanted)
                         skinPass = wanted
                         skin = wanted
                         store.selectedSkin = wanted
@@ -1772,7 +1790,9 @@ private fun GameScreenContent(
                 },
                 onWatchAdForScene = { wanted ->
                     hooks.onWatchAdForScene(wanted) {
-                        store.grantScenePass(deviceCalendar().epochDay, wanted)
+                        val now = deviceCalendar()
+                        collectionCalendar = now
+                        store.grantScenePass(now.epochDay, wanted)
                         scenePass = wanted
                         scene = wanted
                         store.selectedScene = wanted
@@ -1781,7 +1801,9 @@ private fun GameScreenContent(
                 },
                 onWatchAdForSound = { wanted ->
                     hooks.onWatchAdForSound(wanted) {
-                        store.grantSoundPass(deviceCalendar().epochDay, wanted)
+                        val now = deviceCalendar()
+                        collectionCalendar = now
+                        store.grantSoundPass(now.epochDay, wanted)
                         soundPass = wanted
                         sound = wanted
                         store.selectedSound = wanted
