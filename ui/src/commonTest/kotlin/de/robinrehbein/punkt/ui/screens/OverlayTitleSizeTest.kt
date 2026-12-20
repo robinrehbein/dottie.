@@ -215,4 +215,54 @@ class OverlayTitleSizeTest {
         assertEquals(13.sp, collectionTabLabelSize(80.dp, "VOGEL", hasNew = false, fontScale = 0f))
         assertEquals(12.sp, collectionTabLabelSize(80.dp, "PÁSSARO", hasNew = true, fontScale = Float.NaN))
     }
+
+    @Test
+    fun scoreHudBannerAndRecordHintFitStandardAndNarrowViewports() {
+        val bannerStd = singleLineFitSize(
+            availableWidth = 312.dp,
+            text = "REKORD GEKNACKT!",
+            fontScale = 1.0f,
+            baseSp = 30f,
+            minSp = 15f,
+            maxFontScale = 1.2f
+        )
+        val hintStd = singleLineFitSize(
+            availableWidth = 312.dp,
+            text = "FALTAM 3 PARA O RECORDE",
+            fontScale = 1.0f,
+            baseSp = 16f,
+            minSp = 11f,
+            maxFontScale = 1.2f
+        )
+        assertEquals(30.sp, bannerStd)
+        assertEquals(16.sp, hintStd)
+
+        val maxBannerNarrow = 30f * 1.2f / 1.2f
+        val bannerNarrow = singleLineFitSize(
+            availableWidth = 222.dp,
+            text = "REKORD GEKNACKT!",
+            fontScale = 1.2f,
+            baseSp = 30f,
+            minSp = 15f,
+            maxFontScale = 1.2f
+        )
+        assertTrue(
+            bannerNarrow.value < maxBannerNarrow && bannerNarrow.value >= 15f / 1.2f,
+            "Expected narrow banner to shrink below $maxBannerNarrow, got $bannerNarrow"
+        )
+
+        val maxHintNarrow = 16f * 1.2f / 1.5f
+        val hintNarrow = singleLineFitSize(
+            availableWidth = 222.dp,
+            text = "FALTAM 3 PARA O RECORDE",
+            fontScale = 1.5f,
+            baseSp = 16f,
+            minSp = 11f,
+            maxFontScale = 1.2f
+        )
+        assertTrue(
+            hintNarrow.value < maxHintNarrow && hintNarrow.value >= 11f / 1.5f,
+            "Expected narrow record hint to shrink below $maxHintNarrow, got $hintNarrow"
+        )
+    }
 }

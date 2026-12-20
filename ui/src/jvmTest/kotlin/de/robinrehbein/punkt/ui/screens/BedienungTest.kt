@@ -2418,6 +2418,87 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun scoreHudBannerUndHinweisBleibenUeberDemRingAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val tallH = 1440
+        val shortH = 1200
+        val narrowDensity = 2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            val tallGame = TimingGame(Random(SEED))
+            val tallRing = ringGeometry(Size(narrowW.toFloat(), tallH.toFloat()))
+            ProbeScene(narrowW, tallH, narrowDensity, fontScale = 1.2f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(tallGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    ScoreHud(
+                        score = 42,
+                        banner = "RECORDE BATIDO!",
+                        perfect = true
+                    )
+                }
+            }.use { s ->
+                s.step(0.3)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "scorehud-narrow-pt.png"))
+                }
+                val bannerNode = s.findText("RECORDE BATIDO!")
+                    ?: error("RECORDE BATIDO! fehlt in ${s.labels()}")
+                assertTrue(
+                    bannerNode.boundsInRoot.height < 48f * narrowDensity,
+                    "Banner umgebrochen: ${bannerNode.boundsInRoot}"
+                )
+                assertTrue(
+                    bannerNode.boundsInRoot.left >= 0f && bannerNode.boundsInRoot.right <= narrowW + 1f,
+                    "Banner außerhalb: ${bannerNode.boundsInRoot}"
+                )
+                assertTrue(
+                    bannerNode.boundsInRoot.bottom <= tallRing.cy - tallRing.radius,
+                    "Banner ragt in den Ring: ${bannerNode.boundsInRoot}, ringTop=${tallRing.cy - tallRing.radius}"
+                )
+            }
+
+            val shortGame = TimingGame(Random(SEED))
+            val shortRing = ringGeometry(Size(narrowW.toFloat(), shortH.toFloat()))
+            ProbeScene(narrowW, shortH, narrowDensity, fontScale = 1.5f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(shortGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    ScoreHud(
+                        score = 19,
+                        recordHint = "FALTAM 3 PARA O RECORDE"
+                    )
+                }
+            }.use { s ->
+                s.step(0.3)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "scorehud-hint-narrow-pt.png"))
+                }
+                val hintNode = s.findText("FALTAM 3 PARA O RECORDE")
+                    ?: error("Rekord-Hinweis fehlt in ${s.labels()}")
+                assertTrue(
+                    hintNode.boundsInRoot.height < 32f * narrowDensity,
+                    "Hinweis umgebrochen: ${hintNode.boundsInRoot}"
+                )
+                assertTrue(
+                    hintNode.boundsInRoot.left >= 0f && hintNode.boundsInRoot.right <= narrowW + 1f,
+                    "Hinweis außerhalb: ${hintNode.boundsInRoot}"
+                )
+                assertTrue(
+                    hintNode.boundsInRoot.bottom <= shortRing.cy - shortRing.radius,
+                    "Hinweis ragt in den Ring: ${hintNode.boundsInRoot}, ringTop=${shortRing.cy - shortRing.radius}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

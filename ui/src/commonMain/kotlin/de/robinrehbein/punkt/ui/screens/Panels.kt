@@ -166,11 +166,13 @@ fun ScoreHud(
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBars)
     ) {
+        val hudWidth = maxWidth
         val compact = maxHeight < 700.dp
         val narrow = maxWidth < 320.dp
-        val fontScale = LocalDensity.current.fontScale
-        val scoreFontScale = fontScale.coerceAtMost(1.1f) / fontScale
-        val textScale = fontScale.coerceAtMost(1.2f) / fontScale
+        val rawFontScale = LocalDensity.current.fontScale
+        val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+        val scoreFontScale = safeFontScale.coerceAtMost(1.1f) / safeFontScale
+        val textScale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -191,10 +193,18 @@ fun ScoreHud(
             // Banner und Rekord-Hinweis teilen sich den einen Platz unter dem Score,
             // damit ein Banner auf kleinen Displays nie in den Ring rutscht.
             if (recordHint.isNotEmpty() && banner.isEmpty()) {
+                val hintSize = singleLineFitSize(
+                    availableWidth = hudWidth - 48.dp,
+                    text = recordHint,
+                    fontScale = rawFontScale,
+                    baseSp = 16f,
+                    minSp = 11f,
+                    maxFontScale = 1.2f
+                )
                 Text(
                     text = recordHint,
                     style = ScoreShadowStyle,
-                    fontSize = (16f * textScale).sp,
+                    fontSize = hintSize,
                     color = Color.White.copy(alpha = 0.9f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp)
@@ -203,7 +213,14 @@ fun ScoreHud(
             // Twist-Banner direkt unter der Punktzahl statt an einer festen
             // Bildschirmhöhe — so können sich beide nie überlappen.
             if (banner.isNotEmpty()) {
-                val bannerSize = ((if (compact) 20f else 30f) * textScale).sp
+                val bannerSize = singleLineFitSize(
+                    availableWidth = hudWidth - 48.dp,
+                    text = banner,
+                    fontScale = rawFontScale,
+                    baseSp = if (compact) 20f else 30f,
+                    minSp = 15f,
+                    maxFontScale = 1.2f
+                )
                 Spacer(modifier = Modifier.height(if (compact) 2.dp else 6.dp))
                 Text(
                     text = banner,
