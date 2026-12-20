@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import de.robinrehbein.punkt.R
 
@@ -47,15 +48,16 @@ class RemoteAdConfig(
         }
         try {
             val rc = FirebaseRemoteConfig.getInstance()
+            val mainExecutor = ContextCompat.getMainExecutor(appContext)
             val defaults = mapOf<String, Any>(
                 KEY_MIN_DEATHS to DEFAULT_MIN_DEATHS.toLong(),
                 KEY_MIN_INTERVAL_SEC to DEFAULT_MIN_INTERVAL_SEC
             )
             rc.setDefaultsAsync(defaults)
-                .addOnCompleteListener {
+                .addOnCompleteListener(mainExecutor) {
                     try {
                         applyFrom(rc)
-                        rc.fetchAndActivate().addOnCompleteListener { task ->
+                        rc.fetchAndActivate().addOnCompleteListener(mainExecutor) { task ->
                             try {
                                 applyFrom(rc)
                                 status = if (task.isSuccessful) {

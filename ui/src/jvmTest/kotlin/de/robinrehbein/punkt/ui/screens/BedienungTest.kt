@@ -32,6 +32,7 @@ import de.robinrehbein.punkt.game.Progress
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.data.FakeKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.platform.GameFeedback
@@ -845,6 +846,53 @@ class BedienungTest {
                     s.save(File(shotDir, "ready-es-largefont.png"))
                 }
                 assertTrue(s.clickables().size >= 4, "Taster/Knöpfe fehlen für es-ES: ${s.labels()}")
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun gameOverMitDailyFeiernUndZielBleibtZentriertBeiGrosserSchrift() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)
+        try {
+            val goal = Progress.nextGoal(
+                SkinStats(bestScore = 24, bestPerfectStreak = 0, bestDailyStreak = 14),
+                month = 6,
+                seasonDays = 0
+            )
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    GameOverOverlay(
+                        score = 24,
+                        bestScore = 24,
+                        isNewRecord = true,
+                        taunt = "NEUER REKORD!",
+                        daily = true,
+                        dailyBest = 24,
+                        dailyStreak = 14,
+                        skinUnlocked = true,
+                        newMedal = true,
+                        newTwist = Twist.FAKE,
+                        goal = goal,
+                        onShare = {},
+                        onMenu = {}
+                    )
+                }
+            }.use { s ->
+                s.step(1.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-full-largefont.png"))
+                }
+                val menu = s.find("MENÜ") ?: error("MENÜ fehlt in ${s.labels()}")
+                val share = s.find("TEILEN") ?: error("TEILEN fehlt in ${s.labels()}")
+                assertTrue(
+                    menu.boundsInRoot.left >= -1f && menu.boundsInRoot.right <= width + 1f &&
+                        share.boundsInRoot.left >= -1f && share.boundsInRoot.right <= width + 1f,
+                    "Game-Over-Leiste außerhalb des Bildschirms: menu=${menu.boundsInRoot}, share=${share.boundsInRoot}"
+                )
             }
         } finally {
             Locale.setDefault(prevLocale)

@@ -54,12 +54,12 @@ class ReviewManager(
                     }
                     if (act.isFinishing || act.isDestroyed) return@addOnCompleteListener
                     val reviewInfo = task.result ?: return@addOnCompleteListener
+                    val flow = manager.launchReviewFlow(act, reviewInfo)
                     gate.markRequested()
                     onReviewRequested(trigger)
-                    manager.launchReviewFlow(act, reviewInfo)
-                        .addOnFailureListener { error ->
-                            Log.i(TAG, "Review-Flow fehlgeschlagen", error)
-                        }
+                    flow.addOnFailureListener { error ->
+                        Log.i(TAG, "Review-Flow fehlgeschlagen", error)
+                    }
                 } catch (t: Throwable) {
                     Log.w(TAG, "Review-Auswertung fehlgeschlagen", t)
                 }

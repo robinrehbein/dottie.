@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -167,10 +168,12 @@ fun GameOverOverlay(
                     .verticalScroll(rememberScrollState())
                     .padding(top = if (compact) 20.dp else GAME_OVER_TOP, bottom = 12.dp)
             ) {
+                val fontScale = LocalDensity.current.fontScale
+                val titleScale = fontScale.coerceAtMost(1.2f) / fontScale
                 Text(
                     text = stringResource(Res.string.game_over),
                     style = ScoreShadowStyle,
-                    fontSize = if (compact) 40.sp else 48.sp,
+                    fontSize = ((if (compact) 40f else 48f) * titleScale).sp,
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -207,7 +210,8 @@ fun GameOverOverlay(
                                     ?: stringResource(Res.string.medal),
                                 fontFamily = Bytesized,
                                 fontSize = 12.sp,
-                                color = TextDark
+                                color = TextDark,
+                                textAlign = TextAlign.Center
                             )
                             // Nahziel: "NOCH 4 BIS GOLD" — gibt jedem Run ein Ziel.
                             MedalPaint.next(score)?.let { next ->
@@ -219,7 +223,8 @@ fun GameOverOverlay(
                                     ),
                                     fontFamily = Bytesized,
                                     fontSize = 11.sp,
-                                    color = Color(0xFF6E6342)
+                                    color = Color(0xFF6E6342),
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
@@ -275,7 +280,9 @@ fun GameOverOverlay(
                         ).joinToString("  ·  "),
                         style = ScoreShadowStyle,
                         fontSize = 16.sp,
-                        color = DotBody
+                        color = DotBody,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
 
@@ -285,7 +292,9 @@ fun GameOverOverlay(
                         text = stringResource(Res.string.new_medal),
                         style = ScoreShadowStyle,
                         fontSize = 18.sp,
-                        color = Color(0xFFFFE95E)
+                        color = Color(0xFFFFE95E),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
 
@@ -295,7 +304,9 @@ fun GameOverOverlay(
                         text = stringResource(Res.string.new_skin_unlocked),
                         style = ScoreShadowStyle,
                         fontSize = 18.sp,
-                        color = Color(0xFFFFE95E)
+                        color = Color(0xFFFFE95E),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
 
@@ -326,7 +337,9 @@ fun GameOverOverlay(
                         style = ScoreShadowStyle,
                         fontSize = 16.sp,
                         color = Color.White,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier
+                            .padding(horizontal = 20.dp)
                             .background(OutlineColor.copy(alpha = 0.72f))
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
@@ -344,9 +357,12 @@ fun GameOverOverlay(
                     style = ScoreShadowStyle,
                     fontSize = if (compact) 22.sp else 26.sp,
                     color = Color.White,
-                    modifier = Modifier.graphicsLayer {
-                        alpha = if (restartLocked) 0f else blinkAlpha.value
-                    }
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .graphicsLayer {
+                            alpha = if (restartLocked) 0f else blinkAlpha.value
+                        }
                 )
             }
         }

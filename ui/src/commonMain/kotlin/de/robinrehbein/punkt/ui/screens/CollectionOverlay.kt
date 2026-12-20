@@ -856,10 +856,12 @@ private fun ShowcaseInfo(
             open -> stringResource(Res.string.collection_unlocked)
             else -> stringResource(Res.string.collection_locked) + (hint?.let { " · $it" } ?: "")
         }
+        val statusFontScale = LocalDensity.current.fontScale
+        val statusSize = (14f * statusFontScale.coerceAtMost(1.2f) / statusFontScale).sp
         Text(
             text = status,
             fontFamily = Bytesized,
-            fontSize = 14.sp,
+            fontSize = statusSize,
             color = when {
                 isSelected -> DotBody
                 onPass -> GrassLight
