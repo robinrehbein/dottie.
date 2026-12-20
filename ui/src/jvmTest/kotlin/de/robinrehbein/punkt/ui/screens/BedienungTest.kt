@@ -1936,6 +1936,179 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun tasterUndOverlaysPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.2f
+        val prevLocale = Locale.getDefault()
+        try {
+            val labelsToCheck = listOf(
+                "SAMMLUNG",
+                "STATISTIK",
+                "COLLECTION",
+                "ESTADÍSTICAS",
+                "ESTATÍSTICAS",
+                "COMPARTILHAR",
+                "DU JOUR : OUI",
+                "DIÁRIO: SIM"
+            )
+            val measuredWidths = LinkedHashMap<String, Float>()
+            val tasterInnerWidthPx = 78f * narrowDensity
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val baseStyle = androidx.compose.material3.LocalTextStyle.current
+                labelsToCheck.forEach { label ->
+                    val style = baseStyle.copy(
+                        fontFamily = de.robinrehbein.punkt.ui.theme.Bytesized,
+                        fontSize = tasterLabelFontSize(
+                            maxWidth = androidx.compose.ui.unit.Dp(78f),
+                            text = label,
+                            fontScale = narrowFontScale
+                        )
+                    )
+                    measuredWidths[label] = measurer.measure(label, style, maxLines = 1, softWrap = false).size.width.toFloat()
+                }
+            }.use { s ->
+                s.step(0.1)
+            }
+            for ((label, measuredWidth) in measuredWidths) {
+                assertTrue(
+                    measuredWidth <= tasterInnerWidthPx + 0.5f,
+                    "Taster-Label '$label' überragt 78dp: width=$measuredWidth px > $tasterInnerWidthPx px"
+                )
+            }
+
+            Locale.setDefault(Locale.FRANCE)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    ReadyOverlay(
+                        bestScore = 24,
+                        hint = stringResource(Res.string.ready_hint),
+                        dailyStreak = 5,
+                        goal = null,
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {},
+                        dailyArmed = true,
+                        collectionHasNew = true,
+                        missionsOpen = 2
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-taster-narrow-fr.png"))
+                }
+                assertTrue(s.clickables().size >= 4, "Taster/Knöpfe fehlen für fr-FR: ${s.labels()}")
+                for ((label, _, node) in s.clickables()) {
+                    assertTrue(
+                        node.boundsInRoot.left >= -1f && node.boundsInRoot.right <= narrowW + 1f,
+                        "Element außerhalb (fr-FR, $label): ${node.boundsInRoot}"
+                    )
+                }
+            }
+
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    ReadyOverlay(
+                        bestScore = 24,
+                        hint = stringResource(Res.string.ready_hint),
+                        dailyStreak = 5,
+                        goal = null,
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {},
+                        dailyArmed = true,
+                        collectionHasNew = true,
+                        missionsOpen = 2
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-taster-narrow-pt.png"))
+                }
+                assertTrue(s.clickables().size >= 4, "Taster/Knöpfe fehlen für pt-BR: ${s.labels()}")
+                for ((label, _, node) in s.clickables()) {
+                    assertTrue(
+                        node.boundsInRoot.left >= -1f && node.boundsInRoot.right <= narrowW + 1f,
+                        "Element außerhalb (pt-BR, $label): ${node.boundsInRoot}"
+                    )
+                }
+            }
+
+            Locale.setDefault(Locale.GERMANY)
+            val stats = SkinStats(
+                bestScore = 45,
+                bestPerfectStreak = 8,
+                bestDailyStreak = 5,
+                runCount = 130,
+                totalScore = 1_800,
+                daysPlayed = 14,
+                monthsPlayed = 3,
+                missionsDone = 12
+            )
+            val goals = Progress.nextGoals(stats = stats, month = 6, seasonDays = 0)
+            val missionDay = MissionDay(epochDay = 20_600L, tier = 1, progress = listOf(1, 0, 2))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                StatsOverlay(
+                    stats = stats,
+                    goals = goals,
+                    onClose = {},
+                    leaderboardAvailable = true,
+                    missionDay = missionDay,
+                    jokers = 1
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "stats-narrow-de.png"))
+                }
+                val title = s.findText("STATISTIK") ?: error("STATISTIK-Titel fehlt in ${s.labels()}")
+                val close = s.find("SCHLIESSEN") ?: error("SCHLIESSEN fehlt in ${s.labels()}")
+                assertTrue(
+                    title.boundsInRoot.right <= close.boundsInRoot.left - 4f ||
+                        title.boundsInRoot.top >= close.boundsInRoot.bottom + 4f,
+                    "Statistik-Titel kollidiert mit Schließen-Knopf: title=${title.boundsInRoot}, close=${close.boundsInRoot}"
+                )
+                assertTrue(
+                    title.boundsInRoot.left >= -1f && title.boundsInRoot.right <= narrowW + 1f,
+                    "Statistik-Titel außerhalb: ${title.boundsInRoot}"
+                )
+            }
+
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                HelpOverlay(onClose = {})
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "help-narrow-pt.png"))
+                }
+                val title = s.findText("COMO JOGAR") ?: error("COMO JOGAR fehlt in ${s.labels()}")
+                val twists = s.findText("AS REVIRAVOLTAS") ?: error("AS REVIRAVOLTAS fehlt in ${s.labels()}")
+                val close = s.find("FECHAR") ?: error("FECHAR fehlt in ${s.labels()}")
+                assertTrue(
+                    title.boundsInRoot.right <= close.boundsInRoot.left - 4f ||
+                        title.boundsInRoot.top >= close.boundsInRoot.bottom + 4f,
+                    "Hilfe-Titel kollidiert mit Schließen-Knopf: title=${title.boundsInRoot}, close=${close.boundsInRoot}"
+                )
+                assertTrue(
+                    twists.boundsInRoot.left >= 0f && twists.boundsInRoot.right <= narrowW + 1f,
+                    "AS REVIRAVOLTAS überragt Viewport: ${twists.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

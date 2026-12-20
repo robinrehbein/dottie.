@@ -145,6 +145,7 @@ fun StatsOverlay(
         contentAlignment = Alignment.Center
     ) {
         val availableWidth = maxWidth
+        val rowHorizontalPadding = if (availableWidth < 340.dp) 24.dp else 48.dp
         val buttonWidth = minOf(244.dp, (availableWidth - 32.dp).coerceAtLeast(180.dp))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -166,42 +167,46 @@ fun StatsOverlay(
 
             if (missionDay != null) {
                 SkinFamilyHeading(stringResource(Res.string.missions_title))
-                MissionRows(missionDay)
+                MissionRows(missionDay, horizontalPadding = rowHorizontalPadding)
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            StatRow(stringResource(Res.string.record_label), stats.bestScore.toString())
-            StatRow(stringResource(Res.string.stats_runs), stats.runCount.toString())
-            StatRow(stringResource(Res.string.stats_total_score), stats.totalScore.toString())
-            StatRow(stringResource(Res.string.stats_days), stats.daysPlayed.toString())
-            StatRow(stringResource(Res.string.stats_months), stats.monthsPlayed.toString())
-            StatRow(stringResource(Res.string.stats_perfect), stats.bestPerfectStreak.toString())
-            StatRow(stringResource(Res.string.stats_daily_streak), stats.bestDailyStreak.toString())
+            StatRow(stringResource(Res.string.record_label), stats.bestScore.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_runs), stats.runCount.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_total_score), stats.totalScore.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_days), stats.daysPlayed.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_months), stats.monthsPlayed.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_perfect), stats.bestPerfectStreak.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_daily_streak), stats.bestDailyStreak.toString(), horizontalPadding = rowHorizontalPadding)
             if (jokers != null) {
                 StatRow(
                     stringResource(Res.string.stats_jokers),
-                    "$jokers/${DailyChallenge.MAX_JOKERS}"
+                    "$jokers/${DailyChallenge.MAX_JOKERS}",
+                    horizontalPadding = rowHorizontalPadding
                 )
             }
-            StatRow(stringResource(Res.string.stats_missions), stats.missionsDone.toString())
+            StatRow(stringResource(Res.string.stats_missions), stats.missionsDone.toString(), horizontalPadding = rowHorizontalPadding)
             // Alle drei Sammlungen als Stand "12/35": Die Zahl allein
             // sagt nichts, erst das Verhältnis zeigt, wie weit es noch ist.
             StatRow(
                 stringResource(Res.string.skins),
-                "${SkinPaint.unlockedCount(stats)}/${SkinPaint.collectableCount()}"
+                "${SkinPaint.unlockedCount(stats)}/${SkinPaint.collectableCount()}",
+                horizontalPadding = rowHorizontalPadding
             )
             StatRow(
                 stringResource(Res.string.scenes),
-                "${ScenePaint.unlockedCount(stats)}/${ScenePaint.ORDER.size}"
+                "${ScenePaint.unlockedCount(stats)}/${ScenePaint.ORDER.size}",
+                horizontalPadding = rowHorizontalPadding
             )
             StatRow(
                 stringResource(Res.string.sounds),
-                "${SoundBank.unlockedCount(stats)}/${SoundBank.ORDER.size}"
+                "${SoundBank.unlockedCount(stats)}/${SoundBank.ORDER.size}",
+                horizontalPadding = rowHorizontalPadding
             )
 
             if (goals.isNotEmpty()) {
                 SkinFamilyHeading(stringResource(Res.string.stats_goals))
-                goals.forEach { goal -> GoalRow(goal) }
+                goals.forEach { goal -> GoalRow(goal, horizontalPadding = rowHorizontalPadding) }
             }
 
             if (leaderboardAvailable) {
@@ -234,7 +239,7 @@ fun StatsOverlay(
 
 /** Eine Zeile "LAEUFE ........ 218" — Beschriftung links, Zahl rechts. */
 @Composable
-private fun StatRow(label: String, value: String) {
+private fun StatRow(label: String, value: String, horizontalPadding: Dp = 48.dp) {
     val fontScale = LocalDensity.current.fontScale
     val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Row(
@@ -242,7 +247,7 @@ private fun StatRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 48.dp, vertical = 5.dp)
+            .padding(horizontal = horizontalPadding, vertical = 5.dp)
     ) {
         Text(
             text = label,
@@ -264,13 +269,13 @@ private fun StatRow(label: String, value: String) {
 
 /** Ein Ziel mit Balken: "FUSSBALL 218/300" und darunter der Fortschritt. */
 @Composable
-fun GoalRow(goal: Goal) {
+fun GoalRow(goal: Goal, horizontalPadding: Dp = 48.dp) {
     val fontScale = LocalDensity.current.fontScale
     val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 48.dp, vertical = 6.dp)
+            .padding(horizontal = horizontalPadding, vertical = 6.dp)
     ) {
         Text(
             text = goalLabel(goal),

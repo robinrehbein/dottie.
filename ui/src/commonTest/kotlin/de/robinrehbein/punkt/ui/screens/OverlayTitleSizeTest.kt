@@ -101,4 +101,31 @@ class OverlayTitleSizeTest {
             "Expected narrow COLLECTION header to shrink below $maxNarrow, got $narrow"
         )
     }
+
+    @Test
+    fun tasterLabelFitsStandardAndNarrowViewports() {
+        val standardShort = tasterLabelFontSize(maxWidth = 108.dp, text = "DAILY", fontScale = 1.0f)
+        assertEquals(16.sp, standardShort)
+
+        val largeFont = tasterLabelFontSize(maxWidth = 108.dp, text = "STATS", fontScale = 1.5f)
+        assertTrue(abs(largeFont.value - (16f * 1.15f / 1.5f)) < 0.01f, "Expected capped size, got $largeFont")
+
+        val maxVisualNormal = 16f
+        val maxVisualLarge = 16f * 1.15f / 1.2f
+        val sammlung = tasterLabelFontSize(maxWidth = 78.dp, text = "SAMMLUNG", fontScale = 1.2f)
+        val estatisticas = tasterLabelFontSize(maxWidth = 78.dp, text = "ESTATÍSTICAS", fontScale = 1.2f)
+        val duJour = tasterLabelFontSize(maxWidth = 78.dp, text = "DU JOUR : OUI", fontScale = 1.2f)
+        assertTrue(sammlung.value < maxVisualLarge, "Expected SAMMLUNG to shrink below $maxVisualLarge, got $sammlung")
+        assertTrue(estatisticas.value < sammlung.value, "Expected ESTATÍSTICAS < SAMMLUNG, got $estatisticas vs $sammlung")
+        assertTrue(duJour.value < estatisticas.value, "Expected DU JOUR : OUI < ESTATÍSTICAS, got $duJour vs $estatisticas")
+        assertTrue(duJour.value * 1.2f >= 8f, "Expected >= 8sp visual floor, got $duJour")
+
+        val standardDuJour = tasterLabelFontSize(maxWidth = 108.dp, text = "DU JOUR : OUI", fontScale = 1.0f)
+        assertTrue(standardDuJour.value < maxVisualNormal, "Expected DU JOUR : OUI to shrink on 108dp, got $standardDuJour")
+
+        val zero = tasterLabelFontSize(maxWidth = 108.dp, text = "DAILY", fontScale = 0f)
+        val nan = tasterLabelFontSize(maxWidth = 108.dp, text = "DAILY", fontScale = Float.NaN)
+        assertEquals(16.sp, zero)
+        assertEquals(16.sp, nan)
+    }
 }

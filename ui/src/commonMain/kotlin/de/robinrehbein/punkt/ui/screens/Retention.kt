@@ -36,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.DeathCause
@@ -102,7 +103,7 @@ fun missionLabel(mission: Mission): String = when (mission.type) {
  * das Gold des Vogels statt Weiß.
  */
 @Composable
-fun MissionRows(day: MissionDay) {
+fun MissionRows(day: MissionDay, horizontalPadding: Dp = 48.dp) {
     val fontScale = LocalDensity.current.fontScale
     val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     val missions = day.missions
@@ -111,7 +112,7 @@ fun MissionRows(day: MissionDay) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 48.dp, vertical = 6.dp)
+                .padding(horizontal = horizontalPadding, vertical = 6.dp)
         ) {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,

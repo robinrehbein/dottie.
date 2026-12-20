@@ -88,6 +88,17 @@ internal fun readyTitleFontSize(maxWidth: Dp, compact: Boolean, fontScale: Float
     return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
 }
 
+internal fun tasterLabelFontSize(maxWidth: Dp, text: String, fontScale: Float): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val cappedVisualSp = 16f * safeFontScale.coerceAtMost(1.15f)
+    val chars = text.length.coerceAtLeast(1)
+    // Bytesized hat exakt 0,5 em Laufweite je Zeichen; Material3 addiert bis zu 0,5 sp Zeichenabstand.
+    val letterSpacingDp = chars * 0.5f * safeFontScale
+    val availableDp = (maxWidth.value - letterSpacingDp - 2f).coerceAtLeast(24f)
+    val fittedVisualSp = (availableDp / (chars * 0.54f)).coerceAtLeast(8f)
+    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+}
+
 /**
  * Der Startbildschirm. Er zeigt bewusst nur noch acht Dinge: Titel,
  * Rekord, den Hinweis unter dem Ring, das Zahnrad, die drei Knöpfe und die
@@ -421,14 +432,7 @@ internal fun Taster(
             contentAlignment = Alignment.Center
         ) {
             val fontScale = LocalDensity.current.fontScale
-            val scale = fontScale.coerceAtMost(1.15f) / fontScale
-            val baseSize = when {
-                text.length >= 12 && maxWidth < 130.dp -> 11f
-                text.length >= 10 && maxWidth < 150.dp -> 12f
-                text.length >= 9 && maxWidth < 130.dp -> 13f
-                else -> 16f
-            }
-            val size = (baseSize * scale).sp
+            val size = tasterLabelFontSize(maxWidth, text, fontScale)
             Text(
                 text = text,
                 fontFamily = Bytesized,

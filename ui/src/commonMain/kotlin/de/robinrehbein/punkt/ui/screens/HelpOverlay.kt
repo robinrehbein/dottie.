@@ -120,20 +120,23 @@ fun HelpOverlay(onClose: () -> Unit) {
 
 @Composable
 private fun StopHelpContent(maxWidth: Dp) {
+    val narrow = maxWidth < 340.dp
+    val linePadding = if (narrow) 20.dp else 32.dp
+    val twistPadding = if (narrow) 20.dp else 40.dp
     HelpHeading(stringResource(Res.string.help_title), maxWidth)
-    HelpLine(stringResource(Res.string.help_line1))
-    HelpLine(stringResource(Res.string.help_line2))
-    HelpLine(stringResource(Res.string.help_line3), DotBody)
-    HelpLine(stringResource(Res.string.help_line4), DotBody)
-    HelpLine(stringResource(Res.string.help_line5))
+    HelpLine(stringResource(Res.string.help_line1), horizontalPadding = linePadding)
+    HelpLine(stringResource(Res.string.help_line2), horizontalPadding = linePadding)
+    HelpLine(stringResource(Res.string.help_line3), DotBody, horizontalPadding = linePadding)
+    HelpLine(stringResource(Res.string.help_line4), DotBody, horizontalPadding = linePadding)
+    HelpLine(stringResource(Res.string.help_line5), horizontalPadding = linePadding)
 
     val fontScale = LocalDensity.current.fontScale
-    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
+    val twistsTitle = stringResource(Res.string.help_twists)
     Spacer(modifier = Modifier.height(18.dp))
     Text(
-        text = stringResource(Res.string.help_twists),
+        text = twistsTitle,
         style = ScoreShadowStyle,
-        fontSize = (24f * textScale).sp,
+        fontSize = overlayTitleSize(maxWidth, twistsTitle, fontScale, baseSp = 24f),
         color = Color(0xFFFF8A3C),
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 24.dp)
@@ -143,29 +146,34 @@ private fun StopHelpContent(maxWidth: Dp) {
     TwistHelpRow(
         GrassLight,
         stringResource(Res.string.twist_pulse_title),
-        stringResource(Res.string.twist_pulse_text)
+        stringResource(Res.string.twist_pulse_text),
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         Color(0xFF5B9BD5),
         stringResource(Res.string.twist_drift_title),
-        stringResource(Res.string.twist_drift_text)
+        stringResource(Res.string.twist_drift_text),
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         CloudColor,
         stringResource(Res.string.twist_ghost_title),
-        stringResource(Res.string.twist_ghost_text)
+        stringResource(Res.string.twist_ghost_text),
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         Color(TrapPaint.RED),
         stringResource(Res.string.twist_fake_title),
         stringResource(Res.string.twist_fake_text),
-        icon = { MineIcon(size = 16.dp) }
+        icon = { MineIcon(size = 16.dp) },
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         Color(0xFFFF8A3C),
         stringResource(Res.string.twist_chain_title),
         stringResource(Res.string.twist_chain_text),
-        icon = { ChainIcon(Color(0xFFFF8A3C)) }
+        icon = { ChainIcon(Color(0xFFFF8A3C)) },
+        horizontalPadding = twistPadding
     )
     // Die späten Twists (ab v2.36) in den Farben ihrer Bahn-Markierung,
     // mit dem Pfeil aus der Bahn, damit man sie im Lauf sofort wiedererkennt.
@@ -173,17 +181,19 @@ private fun StopHelpContent(maxWidth: Dp) {
         Color(TrackMarks.face(TrackMark.ONWARD)),
         stringResource(Res.string.twist_mirror_title),
         stringResource(Res.string.twist_mirror_text),
-        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.ONWARD))) }
+        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.ONWARD))) },
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         Color(TrackMarks.face(TrackMark.FAST)),
         stringResource(Res.string.twist_tempo_title),
         stringResource(Res.string.twist_tempo_text),
-        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.FAST))) }
+        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.FAST))) },
+        horizontalPadding = twistPadding
     )
 
     Spacer(modifier = Modifier.height(10.dp))
-    HelpLine(stringResource(Res.string.help_max_twists))
+    HelpLine(stringResource(Res.string.help_max_twists), horizontalPadding = linePadding)
 }
 
 @Composable
@@ -201,7 +211,7 @@ private fun HelpHeading(text: String, maxWidth: Dp) {
 }
 
 @Composable
-private fun HelpLine(text: String, color: Color = Color.White) {
+private fun HelpLine(text: String, color: Color = Color.White, horizontalPadding: Dp = 32.dp) {
     val fontScale = LocalDensity.current.fontScale
     val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Text(
@@ -210,7 +220,7 @@ private fun HelpLine(text: String, color: Color = Color.White) {
         fontSize = (15f * textScale).sp,
         color = color,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp)
+        modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 4.dp)
     )
 }
 
@@ -224,13 +234,14 @@ private fun TwistHelpRow(
     color: Color,
     title: String,
     text: String,
-    icon: (@Composable () -> Unit)? = null
+    icon: (@Composable () -> Unit)? = null,
+    horizontalPadding: Dp = 40.dp
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 40.dp, vertical = 5.dp)
+            .padding(horizontal = horizontalPadding, vertical = 5.dp)
     ) {
         if (icon != null) {
             icon()
