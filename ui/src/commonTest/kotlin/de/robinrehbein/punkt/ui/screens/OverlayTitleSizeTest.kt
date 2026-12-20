@@ -40,4 +40,28 @@ class OverlayTitleSizeTest {
         assertEquals(32.sp, zero)
         assertEquals(32.sp, nan)
     }
+
+    @Test
+    fun readyTitleFitsCompactNarrowViewport() {
+        val tallNormal = readyTitleFontSize(maxWidth = 360.dp, compact = false, fontScale = 1.0f)
+        assertEquals(64.sp, tallNormal)
+
+        val tallLarge = readyTitleFontSize(maxWidth = 360.dp, compact = false, fontScale = 1.5f)
+        assertTrue(abs(tallLarge.value - (64f * 1.15f / 1.5f)) < 0.01f, "Expected capped tall size, got $tallLarge")
+
+        val compactNormal = readyTitleFontSize(maxWidth = 360.dp, compact = true, fontScale = 1.0f)
+        assertEquals(44.sp, compactNormal)
+
+        val maxCompactNarrow = 44f * 1.15f / 1.2f
+        val compactNarrow = readyTitleFontSize(maxWidth = 270.dp, compact = true, fontScale = 1.2f)
+        assertTrue(
+            compactNarrow.value < maxCompactNarrow,
+            "Expected narrow compact title to shrink below $maxCompactNarrow, got $compactNarrow"
+        )
+
+        val zero = readyTitleFontSize(maxWidth = 360.dp, compact = false, fontScale = 0f)
+        val nan = readyTitleFontSize(maxWidth = 360.dp, compact = false, fontScale = Float.NaN)
+        assertEquals(64.sp, zero)
+        assertEquals(64.sp, nan)
+    }
 }

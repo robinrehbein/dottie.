@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.Goal
@@ -74,6 +75,18 @@ import org.jetbrains.compose.resources.stringResource
 
 // Der Startbildschirm mit Taster-Leiste. Bis v2.27 Teil von
 // GameOverlays.kt (aufgeteilt nach Plan 8.4).
+
+internal fun readyTitleFontSize(maxWidth: Dp, compact: Boolean, fontScale: Float): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val baseSp = if (compact) 44f else 64f
+    val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(1.15f)
+    // Im kompakten Modus teilt sich „DOTTIE.“ die obere Zeile mit dem
+    // rechten Eckknopf (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft).
+    val horizontalMargin = if (compact) 152.dp else 32.dp
+    val availableDp = (maxWidth - horizontalMargin).value.coerceAtLeast(96f)
+    val fittedVisualSp = (availableDp / (7f * 0.62f)).coerceAtLeast(18f)
+    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+}
 
 /**
  * Der Startbildschirm. Er zeigt bewusst nur noch acht Dinge: Titel,
@@ -163,7 +176,7 @@ fun ReadyOverlay(
                     // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
                     text = "DOTTIE.",
                     style = ScoreShadowStyle,
-                    fontSize = ((if (compact) 44f else 64f) * fontScale.coerceAtMost(1.15f) / fontScale).sp,
+                    fontSize = readyTitleFontSize(availableWidth, compact, fontScale),
                     color = Color.White,
                     modifier = Modifier.pointerInput(Unit) {
                         detectTapGestures(onLongPress = { currentOnToggleDiagnostics() })

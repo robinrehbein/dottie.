@@ -9,6 +9,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeCanvas
@@ -656,6 +657,8 @@ class BedienungTest {
         }
 
         val clearedDescriptions = mutableListOf<String>()
+        var dottieBounds: Rect? = null
+        var settingsBounds: Rect? = null
         withSemanticsRoots(
             saveName = "ready-narrow.png",
             content = {
@@ -675,10 +678,14 @@ class BedienungTest {
             }
         ) { roots ->
             fun collectCleared(node: SemanticsNode) {
+                val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                if (text == "DOTTIE.") dottieBounds = node.boundsInRoot
+                val descriptions = node.config.getOrNull(SemanticsProperties.ContentDescription)
+                if (descriptions?.any { it.contains("EINSTELLUNGEN") || it.contains("SETTINGS") } == true) {
+                    settingsBounds = node.boundsInRoot
+                }
                 if (node.config.isClearingSemantics) {
-                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach {
-                        clearedDescriptions += it
-                    }
+                    descriptions?.forEach { clearedDescriptions += it }
                     return
                 }
                 node.children.forEach { collectCleared(it) }
@@ -692,6 +699,13 @@ class BedienungTest {
         assertTrue(
             clearedDescriptions.any { it.contains("3") },
             "Expected cleared ContentDescription for missions badge 3, got $clearedDescriptions"
+        )
+        val titleRect = checkNotNull(dottieBounds) { "Expected DOTTIE. semantics node" }
+        val settingsRect = checkNotNull(settingsBounds) { "Expected settings button semantics node" }
+        assertTrue(titleRect.left >= 0f, "Expected DOTTIE. left >= 0f, got $titleRect")
+        assertTrue(
+            titleRect.right <= settingsRect.left,
+            "Expected DOTTIE. ($titleRect) to clear settings button ($settingsRect)"
         )
 
         val retryLabels = setOf("TIPPEN = NOCHMAL", "TAP = RETRY")
