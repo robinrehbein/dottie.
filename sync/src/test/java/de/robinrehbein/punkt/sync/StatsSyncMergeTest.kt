@@ -1,0 +1,85 @@
+package de.robinrehbein.punkt.sync
+
+import de.robinrehbein.punkt.game.SyncState
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class StatsSyncMergeTest {
+
+    @Test
+    fun emptyIncomingReturnsLocalUnchanged() {
+        val local = SyncState(
+            bestScore = 12,
+            runCount = 5,
+            bestPerfectStreak = 3,
+            monthsPlayed = 0b0011,
+            seasonEarned = 0b0001,
+            ownedScenes = setOf("WIESE", "WUESTE"),
+            skin = "MINZE",
+            skinChangedAt = 10L
+        )
+
+        assertEquals(local, mergeIncomingStates(local, emptyList()))
+    }
+
+    @Test
+    fun multipleIncomingStatesMergeCommutativelyAndIdempotently() {
+        val local = SyncState(
+            bestScore = 10,
+            runCount = 4,
+            monthsPlayed = 0b0001,
+            seasonEarned = 0b0001,
+            ownedScenes = setOf("WIESE"),
+            skin = "KLASSIK",
+            skinChangedAt = 5L,
+            scene = "WIESE",
+            sceneChangedAt = 20L,
+            sound = "KLASSIK",
+            soundChangedAt = 10L
+        )
+        val peerA = SyncState(
+            bestScore = 24,
+            runCount = 2,
+            monthsPlayed = 0b0010,
+            seasonEarned = 0b0100,
+            ownedScenes = setOf("WUESTE"),
+            skin = "GOLD",
+            skinChangedAt = 15L,
+            scene = "WUESTE",
+            sceneChangedAt = 12L,
+            sound = "GLOCKE",
+            soundChangedAt = 30L
+        )
+        val peerB = SyncState(
+            bestScore = 18,
+            runCount = 9,
+            monthsPlayed = 0b1000,
+            seasonEarned = 0b0010,
+            ownedScenes = setOf("MEER"),
+            skin = "LAVA",
+            skinChangedAt = 30L,
+            scene = "MEER",
+            sceneChangedAt = 25L,
+            sound = "AMBOSS",
+            soundChangedAt = 18L
+        )
+
+        val mergedAB = mergeIncomingStates(local, listOf(peerA, peerB))
+        val mergedBA = mergeIncomingStates(local, listOf(peerB, peerA))
+        val mergedAgain = mergeIncomingStates(mergedAB, listOf(peerA, peerB))
+
+        assertEquals(mergedAB, mergedBA)
+        assertEquals(mergedAB, mergedAgain)
+        assertEquals(24, mergedAB.bestScore)
+        assertEquals(9, mergedAB.runCount)
+        assertEquals(0b1011, mergedAB.monthsPlayed)
+        assertEquals(0b0111, mergedAB.seasonEarned)
+        assertEquals(setOf("WIESE", "WUESTE", "MEER"), mergedAB.ownedScenes)
+        assertEquals("LAVA", mergedAB.skin)
+        assertEquals(30L, mergedAB.skinChangedAt)
+        assertEquals("MEER", mergedAB.scene)
+        assertEquals(25L, mergedAB.sceneChangedAt)
+        assertEquals("GLOCKE", mergedAB.sound)
+        assertEquals(30L, mergedAB.soundChangedAt)
+    }
+}

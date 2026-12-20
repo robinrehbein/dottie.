@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.sync
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
@@ -62,6 +64,16 @@ class StatsSync(
 
     private var lastPublished: SyncState? = null
 
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            mainHandler.post(block)
+        }
+    }
+
     private val listener = DataClient.OnDataChangedListener { events ->
         onDataChanged(events)
     }
@@ -104,26 +116,30 @@ class StatsSync(
         val client = dataClient ?: return
         try {
             client.dataItems.addOnSuccessListener { buffer ->
+                val incoming = ArrayList<SyncState>()
                 try {
                     if (!active) return@addOnSuccessListener
-                    var merged = read()
                     for (item in buffer) {
                         if (item.uri.path != PATH) continue
-                        val incoming = try {
+                        val state = try {
                             DataMapItem.fromDataItem(item).dataMap.toState()
                         } catch (t: Throwable) {
                             Log.w(TAG, "Überspringe fehlerhaftes DataItem", t)
                             continue
                         }
-                        merged = merged.mergedWith(incoming)
+                        incoming.add(state)
                     }
-                    write(merged)
                 } catch (t: Throwable) {
                     Log.w(TAG, "Lesen des Data Layer fehlgeschlagen", t)
                 } finally {
                     buffer.release()
                 }
-                if (active) publish()
+                runOnMain {
+                    if (!active) return@runOnMain
+                    val merged = mergeIncomingStates(read(), incoming)
+                    write(merged)
+                    if (active) publish()
+                }
             }.addOnFailureListener { t ->
                 // Kein Play-Dienst, keine gekoppelte Uhr, keine Berechtigung:
                 // Der Abgleich ist eine Zugabe, das Spiel läuft ohne ihn
@@ -149,7 +165,7 @@ class StatsSync(
             val request = PutDataMapRequest.create(PATH).apply { dataMap.putState(state) }
             client.putDataItem(request.asPutDataRequest())
                 .addOnFailureListener { t ->
-                    if (lastPublished == state) lastPublished = null
+                    runOnMain { if (lastPublished == state) lastPublished = null }
                     Log.w(TAG, "Senden fehlgeschlagen", t)
                 }
         } catch (t: Throwable) {
@@ -159,31 +175,33 @@ class StatsSync(
     }
 
     private fun onDataChanged(events: DataEventBuffer) {
+        val incoming = ArrayList<SyncState>()
         try {
             if (!active) return
-            var merged = read()
-            var sawSomething = false
             for (event in events) {
                 if (event.type != DataEvent.TYPE_CHANGED) continue
                 if (event.dataItem.uri.path != PATH) continue
-                val incoming = try {
+                val state = try {
                     DataMapItem.fromDataItem(event.dataItem).dataMap.toState()
                 } catch (t: Throwable) {
                     Log.w(TAG, "Überspringe fehlerhaftes DataEvent", t)
                     continue
                 }
-                merged = merged.mergedWith(incoming)
-                sawSomething = true
+                incoming.add(state)
             }
-            if (!sawSomething) return
-            // Nur antworten, wenn der eigene Stand dabei tatsächlich
-            // gewachsen ist. Sonst schaukeln sich zwei Geräte gegenseitig
-            // hoch, ohne dass sich je etwas ändert.
-            if (write(merged) && active) publish()
         } catch (t: Throwable) {
             Log.w(TAG, "Empfang fehlgeschlagen", t)
         } finally {
             events.release()
+        }
+        if (incoming.isEmpty()) return
+        runOnMain {
+            if (!active) return@runOnMain
+            val merged = mergeIncomingStates(read(), incoming)
+            // Nur antworten, wenn der eigene Stand dabei tatsächlich
+            // gewachsen ist. Sonst schaukeln sich zwei Geräte gegenseitig
+            // hoch, ohne dass sich je etwas ändert.
+            if (write(merged) && active) publish()
         }
     }
 
@@ -306,4 +324,12 @@ class StatsSync(
             missionsDone = getInt(KEY_MISSIONS_DONE, 0)
         )
     }
+}
+
+internal fun mergeIncomingStates(local: SyncState, incoming: List<SyncState>): SyncState {
+    var merged = local
+    for (i in incoming.indices) {
+        merged = merged.mergedWith(incoming[i])
+    }
+    return merged
 }
