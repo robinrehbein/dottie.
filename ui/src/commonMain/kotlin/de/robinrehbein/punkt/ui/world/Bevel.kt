@@ -30,30 +30,18 @@ internal fun DrawScope.bevelRect(
     topLeft: Offset,
     size: Size,
     edge: Float,
-    light: Color = Color(BevelPaint.light(color.toArgbLong())),
-    dark: Color = Color(BevelPaint.dark(color.toArgbLong())),
+    light: Color = Color.Unspecified,
+    dark: Color = Color.Unspecified,
     alpha: Float = 1f
 ) {
     drawRect(color, topLeft, size, alpha = alpha)
     val e = edge.roundToInt().coerceAtLeast(1).toFloat()
     if (size.width < e * 3f || size.height < e * 3f) return
-    drawRect(dark, Offset(topLeft.x, topLeft.y + size.height - e), Size(size.width, e), alpha = alpha)
-    drawRect(dark, Offset(topLeft.x + size.width - e, topLeft.y), Size(e, size.height), alpha = alpha)
-    drawRect(light, topLeft, Size(size.width - e, e), alpha = alpha)
-    drawRect(light, topLeft, Size(e, size.height - e), alpha = alpha)
-}
-
-/**
- * Pixel-Maske zeichnen, wie TrapPaint.MINE oder PropSprites: eine Zelle
- * der Größe [u] pro Zeichen, (x, y) ist die Ecke oben links. Zeichen, die
- * nicht in [pal] stehen (mindestens '.'), bleiben frei.
- */
-internal fun DrawScope.pixelMap(x: Float, y: Float, u: Float, rows: List<String>, pal: Map<Char, Color>) {
-    for (r in rows.indices) {
-        val row = rows[r]
-        for (k in row.indices) {
-            val col = pal[row[k]] ?: continue
-            drawRect(col, Offset(x + k * u, y + r * u), Size(u, u))
-        }
-    }
+    val argb = if (light == Color.Unspecified || dark == Color.Unspecified) color.toArgbLong() else 0L
+    val resolvedLight = if (light == Color.Unspecified) Color(BevelPaint.light(argb)) else light
+    val resolvedDark = if (dark == Color.Unspecified) Color(BevelPaint.dark(argb)) else dark
+    drawRect(resolvedDark, Offset(topLeft.x, topLeft.y + size.height - e), Size(size.width, e), alpha = alpha)
+    drawRect(resolvedDark, Offset(topLeft.x + size.width - e, topLeft.y), Size(e, size.height), alpha = alpha)
+    drawRect(resolvedLight, topLeft, Size(size.width - e, e), alpha = alpha)
+    drawRect(resolvedLight, topLeft, Size(e, size.height - e), alpha = alpha)
 }

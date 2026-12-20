@@ -378,10 +378,12 @@ private fun DrawScope.drawTreeCrownLayer(
         topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
         size = Size(lw + cell * 2f, lh + cell * 2f)
     )
-    bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
+    val argb = color.toArgbLong()
+    val leaf = Color(BevelPaint.light(argb))
+    val dark = Color(BevelPaint.dark(argb))
+    bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell, leaf, dark)
     // Laub: zwei helle Tupfer je Lage, gegeneinander versetzt, damit
     // die Krone nicht wie drei glatte Kästen aussieht.
-    val leaf = Color(BevelPaint.light(color.toArgbLong()))
     drawRect(leaf, Offset(lx - lw * 0.3f, layerTop + lh * 0.4f), Size(cell * 2f, cell))
     drawRect(leaf, Offset(lx + lw * (0.05f + 0.08f * i), layerTop + lh * 0.62f - cell), Size(cell, cell))
 }
@@ -502,20 +504,31 @@ internal fun DrawScope.drawPixelFlower(
 
     // Blüte: Plus aus vier Blütenblättern um die helle Mitte
     val u = s * 0.38f
-    drawFlowerBlock(bx - u / 2f, by - u * 1.5f, u, cell, petal)          // oben
-    drawFlowerBlock(bx - u * 1.5f, by - u / 2f, u, cell, petal)          // links
-    drawFlowerBlock(bx + u / 2f, by - u / 2f, u, cell, petal)            // rechts
-    drawFlowerBlock(bx - u / 2f, by + u / 2f, u, cell, petal)            // unten
-    drawFlowerBlock(bx - u / 2f, by - u / 2f, u, cell, light)            // Mitte
+    val petalArgb = petal.toArgbLong()
+    val petalLight = Color(BevelPaint.light(petalArgb))
+    val petalDark = Color(BevelPaint.dark(petalArgb))
+    drawFlowerBlock(bx - u / 2f, by - u * 1.5f, u, cell, petal, petalLight, petalDark) // oben
+    drawFlowerBlock(bx - u * 1.5f, by - u / 2f, u, cell, petal, petalLight, petalDark) // links
+    drawFlowerBlock(bx + u / 2f, by - u / 2f, u, cell, petal, petalLight, petalDark)   // rechts
+    drawFlowerBlock(bx - u / 2f, by + u / 2f, u, cell, petal, petalLight, petalDark)   // unten
+    drawFlowerBlock(bx - u / 2f, by - u / 2f, u, cell, light)                          // Mitte
 }
 
-private fun DrawScope.drawFlowerBlock(x: Float, y: Float, u: Float, cell: Float, color: Color) {
+private fun DrawScope.drawFlowerBlock(
+    x: Float,
+    y: Float,
+    u: Float,
+    cell: Float,
+    color: Color,
+    light: Color = Color.Unspecified,
+    dark: Color = Color.Unspecified
+) {
     drawRect(
         color = OutlineColor,
         topLeft = Offset(x - cell, y - cell),
         size = Size(u + cell * 2f, u + cell * 2f)
     )
-    bevelRect(color, Offset(x, y), Size(u, u), cell)
+    bevelRect(color, Offset(x, y), Size(u, u), cell, light, dark)
 }
 
 /**
@@ -554,11 +567,14 @@ internal fun DrawScope.drawPixelCactus(
     drawRect(OutlineColor, Offset(lArmX - cell, leftY - s * 0.45f - cell), Size(armW + pad, lArmH + pad))
     drawRect(OutlineColor, Offset(rArmX - cell, rightY - cell), Size(s * 0.75f + pad, armW + pad))
     drawRect(OutlineColor, Offset(rArmVertX - cell, rightY - s * 0.38f - cell), Size(armW + pad, rArmH + pad))
-    bevelRect(body, Offset(stemX, stemY), Size(stemW, stemH), cell)
-    bevelRect(body, Offset(lArmX, leftY), Size(s * 0.75f, armW), cell)
-    bevelRect(body, Offset(lArmX, leftY - s * 0.45f), Size(armW, lArmH), cell)
-    bevelRect(body, Offset(rArmX, rightY), Size(s * 0.75f, armW), cell)
-    bevelRect(body, Offset(rArmVertX, rightY - s * 0.38f), Size(armW, rArmH), cell)
+    val bodyArgb = body.toArgbLong()
+    val bodyLight = Color(BevelPaint.light(bodyArgb))
+    val bodyDark = Color(BevelPaint.dark(bodyArgb))
+    bevelRect(body, Offset(stemX, stemY), Size(stemW, stemH), cell, bodyLight, bodyDark)
+    bevelRect(body, Offset(lArmX, leftY), Size(s * 0.75f, armW), cell, bodyLight, bodyDark)
+    bevelRect(body, Offset(lArmX, leftY - s * 0.45f), Size(armW, lArmH), cell, bodyLight, bodyDark)
+    bevelRect(body, Offset(rArmX, rightY), Size(s * 0.75f, armW), cell, bodyLight, bodyDark)
+    bevelRect(body, Offset(rArmVertX, rightY - s * 0.38f), Size(armW, rArmH), cell, bodyLight, bodyDark)
 
     // Schattenseite rechts, Lichtkante links — wie beim Vogel.
     drawRect(
@@ -680,12 +696,15 @@ internal fun DrawScope.drawPixelFir(
     val h0 = s * 0.42f
     layerTop -= h0
     drawFirLayerRect(cx, layerTop, 0, s * 1.50f, h0, sway, cell, dark, snow)
+    val bodyArgb = body.toArgbLong()
+    val bodyLight = Color(BevelPaint.light(bodyArgb))
+    val bodyDark = Color(BevelPaint.dark(bodyArgb))
     val h1 = s * 0.38f
     layerTop -= h1
-    drawFirLayerRect(cx, layerTop, 1, s * 1.05f, h1, sway, cell, body, snow)
+    drawFirLayerRect(cx, layerTop, 1, s * 1.05f, h1, sway, cell, body, snow, bodyLight, bodyDark)
     val h2 = s * 0.34f
     layerTop -= h2
-    drawFirLayerRect(cx, layerTop, 2, s * 0.60f, h2, sway, cell, body, snow)
+    drawFirLayerRect(cx, layerTop, 2, s * 0.60f, h2, sway, cell, body, snow, bodyLight, bodyDark)
 
     val tw = s * 0.24f
     val th = s * 0.26f
@@ -707,7 +726,9 @@ private fun DrawScope.drawFirLayerRect(
     sway: Float,
     cell: Float,
     color: Color,
-    snow: Color
+    snow: Color,
+    light: Color = Color.Unspecified,
+    dark: Color = Color.Unspecified
 ) {
     val lx = cx + sway * (0.3f + 0.3f * i)
     drawRect(
@@ -715,7 +736,7 @@ private fun DrawScope.drawFirLayerRect(
         topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
         size = Size(lw + cell * 2f, lh + cell * 2f)
     )
-    bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
+    bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell, light, dark)
     // Schnee auf der Lage (BERG): ein Streifen an der Oberkante,
     // links länger, als wäre er von rechts angeweht.
     if (snow != Color.Transparent) {
@@ -899,21 +920,30 @@ internal fun DrawScope.drawBlockParts(
             size = Size(p.w * s + cell * 2f, p.h * s + cell * 2f)
         )
     }
+    val darkArgb = dark.toArgbLong()
+    val darkLight = Color(BevelPaint.light(darkArgb))
+    val darkDark = Color(BevelPaint.dark(darkArgb))
+    val bodyArgb = body.toArgbLong()
+    val bodyLight = Color(BevelPaint.light(bodyArgb))
+    val bodyDark = Color(BevelPaint.dark(bodyArgb))
+    val lightArgb = light.toArgbLong()
+    val lightLight = Color(BevelPaint.light(lightArgb))
+    val lightDark = Color(BevelPaint.dark(lightArgb))
+    val accentArgb = accent.toArgbLong()
+    val accentLight = Color(BevelPaint.light(accentArgb))
+    val accentDark = Color(BevelPaint.dark(accentArgb))
     for (i in parts.indices) {
         val p = parts[i]
         val px = cx + sway * (0.15f + 0.25f * p.y) + p.x * s
         val py = groundY - (p.y + p.h) * s
-        bevelRect(
-            when (p.tone) {
-                0 -> dark
-                1 -> body
-                2 -> light
-                else -> accent
-            },
-            Offset(px, py),
-            Size(p.w * s, p.h * s),
-            cell
-        )
+        val pos = Offset(px, py)
+        val rectSize = Size(p.w * s, p.h * s)
+        when (p.tone) {
+            0 -> bevelRect(dark, pos, rectSize, cell, darkLight, darkDark)
+            1 -> bevelRect(body, pos, rectSize, cell, bodyLight, bodyDark)
+            2 -> bevelRect(light, pos, rectSize, cell, lightLight, lightDark)
+            else -> bevelRect(accent, pos, rectSize, cell, accentLight, accentDark)
+        }
     }
 }
 
