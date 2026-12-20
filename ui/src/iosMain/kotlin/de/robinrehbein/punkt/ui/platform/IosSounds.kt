@@ -30,9 +30,12 @@ import platform.Foundation.create
  * Perfekt-Serie) stehen als eigene Puffer da — Android pitcht beim
  * Abspielen (SoundPool-Rate), AVAudioPlayer kann das nicht.
  */
-class IosSounds : GameSounds {
+class IosSounds(
+    initialMuted: Boolean = false,
+    initialSet: SoundSetId = SoundSetId.KLASSIK
+) : GameSounds {
 
-    override var muted: Boolean = false
+    override var muted: Boolean = initialMuted
         set(value) {
             if (field == value) return
             field = value
@@ -43,7 +46,7 @@ class IosSounds : GameSounds {
                 playersFor(soundSet)
             }
         }
-    override var soundSet: SoundSetId = SoundSetId.KLASSIK
+    override var soundSet: SoundSetId = initialSet
         set(value) {
             if (field == value) return
             field = value
@@ -61,7 +64,7 @@ class IosSounds : GameSounds {
     init {
         // Ambient: Das Spiel unterbricht keine laufende Musik.
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null)
-        AVAudioSession.sharedInstance().setActive(true, null)
+        if (!muted) AVAudioSession.sharedInstance().setActive(true, null)
     }
 
     override fun start() = play("start")

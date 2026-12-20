@@ -1439,8 +1439,14 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
         // WELTRAUM: Sterne und eine kleine Galaxie statt Requisiten.
         backdrop?.kind == BackdropKind.STERNENHIMMEL -> {
             val c = backdrop.colors
+            val starSize = Size(d * 0.05f, d * 0.05f)
             for (i in SPACE_PREVIEW_STARS.indices step 2) {
-                drawPreviewBlock(d, c[(i / 2) % 3], SPACE_PREVIEW_STARS[i], SPACE_PREVIEW_STARS[i + 1], 0.05f, 0.05f, alpha)
+                drawRect(
+                    color = Color(c[(i / 2) % 3]),
+                    topLeft = Offset(d * SPACE_PREVIEW_STARS[i], d * SPACE_PREVIEW_STARS[i + 1]),
+                    size = starSize,
+                    alpha = alpha
+                )
             }
             drawPreviewBlock(d, c[4], 0.44f, 0.5f, 0.3f, 0.08f, alpha * 0.8f)
             drawPreviewBlock(d, c[5], 0.36f, 0.56f, 0.18f, 0.06f, alpha * 0.7f)

@@ -10,24 +10,32 @@ import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import de.robinrehbein.punkt.ui.platform.GameFeedback
+import java.lang.ref.WeakReference
 
 /**
  * Haptisches Feedback für das Spiel. Jeder Effekt ist bewusst kurz gehalten,
  * damit er das Spielgefühl unterstützt statt zu nerven.
  */
-class GameHaptics(private val context: Context) : GameFeedback {
+class GameHaptics(context: Context) : GameFeedback {
+
+    private val appContext = context.applicationContext
+    private val touchViewRef: WeakReference<View>? = findTouchView(context)?.let(::WeakReference)
 
     // VibratorManager gibt es erst ab API 31 — auf Android 9-11 (minSdk 28)
     // führt der alte Weg über VIBRATOR_SERVICE. Nullable + as?, damit ein
     // Gerät ganz ohne Vibrator niemals crasht, sondern nur still bleibt.
     private val vibrator: Vibrator? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE)
-                as? VibratorManager
-            manager?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE)
+                    as? VibratorManager
+                manager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        } catch (_: Throwable) {
+            null
         }
     }
 
@@ -81,17 +89,21 @@ class GameHaptics(private val context: Context) : GameFeedback {
      */
     override fun tap() {
         try {
-            touchView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            touchViewRef?.get()?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         } catch (_: Throwable) {
         }
     }
 
     // Der Tick braucht eine View. GameHaptics bekommt nur den Context
     // aus LocalContext, das ist die Activity (oder eine Hülle um sie).
-    private val touchView: View? by lazy {
+    private fun findTouchView(context: Context): View? {
         var c: Context? = context
-        while (c is ContextWrapper && c !is Activity) c = c.baseContext
-        (c as? Activity)?.window?.decorView
+        while (c is ContextWrapper && c !is Activity) {
+            val next = c.baseContext
+            if (next == null || next === c) break
+            c = next
+        }
+        return (c as? Activity)?.window?.decorView
     }
 
     private fun vibrate(effect: VibrationEffect) {

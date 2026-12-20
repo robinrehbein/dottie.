@@ -38,7 +38,7 @@ import platform.UIKit.UIViewController
  */
 fun MainViewController(): UIViewController {
     val store = GameStore(IosKeyValueStore())
-    val sounds = IosSounds()
+    val sounds = IosSounds(initialMuted = store.soundMuted, initialSet = store.selectedSound)
     val feedback = IosFeedback()
     val reminder = IosReminder(store)
     // Wie die Android-Schale beim Start: Wer erinnert werden will,

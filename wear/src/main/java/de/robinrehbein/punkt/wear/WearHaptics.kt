@@ -16,13 +16,18 @@ import android.os.VibratorManager
  */
 class WearHaptics(context: Context) {
 
-    private val vibrator: Vibrator? =
+    private val appContext = context.applicationContext
+
+    private val vibrator: Vibrator? = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+            (appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
                 ?.defaultVibrator
         } else {
-            context.getSystemService(Vibrator::class.java)
+            appContext.getSystemService(Vibrator::class.java)
         }
+    } catch (_: Throwable) {
+        null
+    }
 
     private val hitEffect: VibrationEffect = VibrationEffect.createOneShot(20, 120)
     private val perfectHitEffect: VibrationEffect = VibrationEffect.createWaveform(

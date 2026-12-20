@@ -342,19 +342,21 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier) {
 
     Canvas(modifier = modifier.size(72.dp)) {
         val u = size.minDimension / 16f
+        val outlineSize = Size(3f * u, 2.5f * u)
+        val bandSize = Size(2f * u, 1.5f * u)
 
         // Band im V: erst Outline-Pass, dann Farbe (links hell, rechts dunkel)
         for (i in MEDAL_LEFT_BAND_C.indices) {
-            drawMedalBlock(u, MEDAL_LEFT_BAND_C[i] - 0.5f, MEDAL_LEFT_BAND_R[i] - 0.5f, 3f, 2.5f, OutlineColor)
+            drawRect(OutlineColor, Offset((MEDAL_LEFT_BAND_C[i] - 0.5f) * u, (MEDAL_LEFT_BAND_R[i] - 0.5f) * u), outlineSize)
         }
         for (i in MEDAL_RIGHT_BAND_C.indices) {
-            drawMedalBlock(u, MEDAL_RIGHT_BAND_C[i] - 0.5f, MEDAL_RIGHT_BAND_R[i] - 0.5f, 3f, 2.5f, OutlineColor)
+            drawRect(OutlineColor, Offset((MEDAL_RIGHT_BAND_C[i] - 0.5f) * u, (MEDAL_RIGHT_BAND_R[i] - 0.5f) * u), outlineSize)
         }
         for (i in MEDAL_LEFT_BAND_C.indices) {
-            drawMedalBlock(u, MEDAL_LEFT_BAND_C[i], MEDAL_LEFT_BAND_R[i], 2f, 1.5f, ribbon)
+            drawRect(ribbon, Offset(MEDAL_LEFT_BAND_C[i] * u, MEDAL_LEFT_BAND_R[i] * u), bandSize)
         }
         for (i in MEDAL_RIGHT_BAND_C.indices) {
-            drawMedalBlock(u, MEDAL_RIGHT_BAND_C[i], MEDAL_RIGHT_BAND_R[i], 2f, 1.5f, ribbonDark)
+            drawRect(ribbonDark, Offset(MEDAL_RIGHT_BAND_C[i] * u, MEDAL_RIGHT_BAND_R[i] * u), bandSize)
         }
 
         // Münze
@@ -372,45 +374,31 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier) {
 
         // Geprägter Stern (Plus-Form in Schattenfarbe) und Glanzpunkt
         val cu = coinR * 2f / GRID
-        drawMedalEmboss(coinCx, coinCy, coinR, cu, shade, 5f, 5f, 3f, 3f)
-        drawMedalEmboss(coinCx, coinCy, coinR, cu, shade, 5.5f, 3.5f, 2f, 2f)
-        drawMedalEmboss(coinCx, coinCy, coinR, cu, shade, 5.5f, 7.5f, 2f, 2f)
-        drawMedalEmboss(coinCx, coinCy, coinR, cu, shade, 3.5f, 5.5f, 2f, 2f)
-        drawMedalEmboss(coinCx, coinCy, coinR, cu, shade, 7.5f, 5.5f, 2f, 2f)
+        val coinLeft = coinCx - coinR
+        val coinTop = coinCy - coinR
+        val embossArmSize = Size(2f * cu, 2f * cu)
+        drawRect(shade, Offset(coinLeft + 5f * cu, coinTop + 5f * cu), Size(3f * cu, 3f * cu))
+        drawRect(shade, Offset(coinLeft + 5.5f * cu, coinTop + 3.5f * cu), embossArmSize)
+        drawRect(shade, Offset(coinLeft + 5.5f * cu, coinTop + 7.5f * cu), embossArmSize)
+        drawRect(shade, Offset(coinLeft + 3.5f * cu, coinTop + 5.5f * cu), embossArmSize)
+        drawRect(shade, Offset(coinLeft + 7.5f * cu, coinTop + 5.5f * cu), embossArmSize)
         drawRect(
             if (tier != null) Color(MedalPaint.GLINT) else Color(0xFFEFE7C0),
-            Offset(coinCx - coinR + 2.5f * cu, coinCy - coinR + 2.5f * cu),
-            Size(2f * cu, 2f * cu)
+            Offset(coinLeft + 2.5f * cu, coinTop + 2.5f * cu),
+            embossArmSize
         )
 
         if (tier == MedalId.PLATINUM) {
+            val sparkSize = Size(cu, cu)
             for (i in PLATINUM_SPARK_C.indices) {
                 drawRect(
                     DotShine,
-                    Offset(coinCx - coinR + PLATINUM_SPARK_C[i] * cu, coinCy - coinR + PLATINUM_SPARK_R[i] * cu),
-                    Size(cu, cu)
+                    Offset(coinLeft + PLATINUM_SPARK_C[i] * cu, coinTop + PLATINUM_SPARK_R[i] * cu),
+                    sparkSize
                 )
             }
         }
     }
-}
-
-private fun DrawScope.drawMedalBlock(u: Float, c: Float, r: Float, w: Float, h: Float, color: Color) {
-    drawRect(color, Offset(c * u, r * u), Size(w * u, h * u))
-}
-
-private fun DrawScope.drawMedalEmboss(
-    coinCx: Float,
-    coinCy: Float,
-    coinR: Float,
-    cu: Float,
-    shade: Color,
-    c: Float,
-    r: Float,
-    w: Float,
-    h: Float
-) {
-    drawRect(shade, Offset(coinCx - coinR + c * cu, coinCy - coinR + r * cu), Size(w * cu, h * cu))
 }
 
 private val MEDAL_LEFT_BAND_C = floatArrayOf(3.5f, 4.5f, 5.5f)
