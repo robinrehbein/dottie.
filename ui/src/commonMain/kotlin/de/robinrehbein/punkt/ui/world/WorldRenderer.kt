@@ -159,7 +159,16 @@ fun DrawScope.drawTimingWorld(
         // Die Kulisse wechselt nur das Material der normalen Blöcke und ein
         // Motiv von ein paar Pixeln auf der Zone (ScenePaint.track).
         val (cx, cy, radius) = ring
-        drawTrack(game, cx, cy, radius, cell, scene, zoneScale = zoneSpawnScale(fx.zoneSpawnAge))
+        drawTrack(
+            game,
+            cx,
+            cy,
+            radius,
+            cell,
+            scene,
+            zoneScale = zoneSpawnScale(fx.zoneSpawnAge),
+            beckonZone = notYetBeckonZone(game.phase, fx.notYetTime)
+        )
         // == AP-22 start ==
         drawStartCoach(game, fx, cx, cy, radius, cell)
         // == /AP-22 ==
@@ -908,7 +917,8 @@ internal fun DrawScope.drawTrack(
     radius: Float,
     cell: Float,
     scene: SceneId,
-    zoneScale: Float = 1f
+    zoneScale: Float = 1f,
+    beckonZone: Boolean = false
 ) {
     val style = ScenePaint.track(scene)
     // 60 statt 72 Segmente: Die einzelnen Kettenglieder bekommen sichtbaren
@@ -934,7 +944,7 @@ internal fun DrawScope.drawTrack(
     // Nachbarn überdecken ihn, sichtbar bleibt er nur außen um den Kern.
     // Er ist eine Rasterstufe breit und folgt der gerundeten Außenkante.
     for (z in zoneBlocks) {
-        if (!z.core) continue
+        if (!z.core && !beckonZone) continue
         val b = z.block
         drawRect(
             color = ZoneCoreHalo,

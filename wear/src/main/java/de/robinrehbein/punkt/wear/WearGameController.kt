@@ -1103,4 +1103,9 @@ internal object WearNotYet {
         val t = timeLeft.coerceIn(0f, SECONDS)
         return kotlin.math.sin(t * 40f) * WOBBLE_PER_SECOND * t
     }
+
+    /** Kurzes goldenes Blinken um die gesamte grüne Zone nach einem Fehltap in READY. */
+    fun beckonZone(phase: GamePhase, remaining: Float): Boolean =
+        phase == GamePhase.READY && remaining.isFinite() && remaining > 0f &&
+            ((remaining * 10f).toInt() % 2 == 0)
 }

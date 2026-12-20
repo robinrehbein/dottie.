@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.GamePhase
@@ -15,6 +16,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jetbrains.skia.Bitmap
 
@@ -49,6 +51,43 @@ class NotYetWobbleTest {
         repeat(5) { game.update(1f / 60f) }
         check(game.phase == GamePhase.RUNNING)
         assertEquals(birdCenterX(game, 0f), birdCenterX(game, 0.66f), 0.01f)
+    }
+
+    @Test
+    fun `zone blinkt golden nach NOCH NICHT nur in READY`() {
+        assertFalse(notYetBeckonZone(GamePhase.READY, 0f))
+        assertFalse(notYetBeckonZone(GamePhase.READY, Float.NaN))
+        assertTrue(notYetBeckonZone(GamePhase.READY, 0.65f))
+        assertFalse(notYetBeckonZone(GamePhase.READY, 0.55f))
+        assertFalse(notYetBeckonZone(GamePhase.RUNNING, 0.65f))
+
+        fun haloPixels(game: TimingGame, notYetTime: Float): Int {
+            val fx = FxState().apply {
+                trainingWheels = false
+                this.notYetTime = notYetTime
+            }
+            val bmp = render(game, fx, SkinId.KLASSIK)
+            val halo = ZoneCoreHalo.toArgb()
+            var count = 0
+            for (y in 0 until H) for (x in 0 until W) {
+                if (bmp.getColor(x, y) == halo) count++
+            }
+            return count
+        }
+
+        val ready = TimingGame(Random(SEED))
+        repeat(20) { ready.update(1f / 60f) }
+        check(ready.phase == GamePhase.READY)
+        assertTrue(
+            haloPixels(ready, 0.65f) > haloPixels(ready, 0f),
+            "READY mit NOCH NICHT sollte mehr goldenen Saum um die Zone zeigen"
+        )
+
+        val running = TimingGame(Random(SEED))
+        running.start()
+        repeat(5) { running.update(1f / 60f) }
+        check(running.phase == GamePhase.RUNNING)
+        assertEquals(haloPixels(running, 0f), haloPixels(running, 0.65f))
     }
 
     private fun birdCenterX(game: TimingGame, notYetTime: Float): Float {

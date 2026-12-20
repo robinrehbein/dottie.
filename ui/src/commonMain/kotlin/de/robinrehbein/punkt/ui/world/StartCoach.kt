@@ -92,6 +92,14 @@ fun advanceStartCoach(fx: FxState, game: TimingGame, dt: Float) {
 fun notYetWobble(notYetTime: Float, unit: Float): Float =
     if (notYetTime <= 0f) 0f else sin(notYetTime * 40f) * 4f * unit * notYetTime
 
+/**
+ * Kurzes goldenes Blinken um die gesamte grüne Zone nach einem Fehltap in READY,
+ * damit sofort klar ist, wohin getippt werden soll. Außerhalb von READY stets aus.
+ */
+fun notYetBeckonZone(phase: GamePhase, notYetTime: Float): Boolean =
+    phase == GamePhase.READY && notYetTime.isFinite() && notYetTime > 0f &&
+        ((notYetTime * 10f).toInt() % 2 == 0)
+
 // ===== Hand =====
 
 /**

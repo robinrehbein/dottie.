@@ -1,8 +1,10 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.TimingGame
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,5 +74,14 @@ class WearFxHitTest {
         fx.hit(0.5f, WearHitKind.BLIND)
         fx.reset()
         assertEquals(-1f, fx.zoneSpawnAge, 0f)
+    }
+
+    @Test
+    fun wearNotYetBeckonZoneOnlyPulsesInReady() {
+        assertFalse(WearNotYet.beckonZone(GamePhase.READY, 0f))
+        assertFalse(WearNotYet.beckonZone(GamePhase.READY, Float.NaN))
+        assertTrue(WearNotYet.beckonZone(GamePhase.READY, 0.65f))
+        assertFalse(WearNotYet.beckonZone(GamePhase.READY, 0.55f))
+        assertFalse(WearNotYet.beckonZone(GamePhase.RUNNING, 0.65f))
     }
 }

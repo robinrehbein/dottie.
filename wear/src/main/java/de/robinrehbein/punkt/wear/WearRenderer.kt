@@ -121,7 +121,8 @@ internal fun DrawScope.drawWearWorld(
     month: Int,
     scene: SceneId = SceneId.WIESE,
     dotWobble: Float = 0f,
-    fx: WearFx? = null
+    fx: WearFx? = null,
+    notYetBeckonZone: Boolean = false
 ) {
     val d = size.minDimension
     val cx = size.width / 2f
@@ -147,7 +148,15 @@ internal fun DrawScope.drawWearWorld(
         val cell = wearCell(d)
         val trackOuter = radius + round(2f * PI.toFloat() * radius / WEAR_TRACK_SEGMENTS * WEAR_SEG_ZONE) / 2f
         drawWearScenery(kulisse, game.elapsed, cx, cy, trackOuter, cell)
-        drawWearTrack(game, cx, cy, radius, scene, zoneScale = WearFx.zoneSpawnScale(fx?.zoneSpawnAge ?: -1f))
+        drawWearTrack(
+            game,
+            cx,
+            cy,
+            radius,
+            scene,
+            zoneScale = WearFx.zoneSpawnScale(fx?.zoneSpawnAge ?: -1f),
+            beckonZone = notYetBeckonZone
+        )
         // Die Nebelbank liegt über der Bahn und unter dem Vogel. Verdeckt wird
         // der Vogel nicht vom Band, sondern von der Engine (isDotVisible) —
         // das Band zeigt nur, wo das passiert. Farben und Partikel sind die
@@ -379,7 +388,8 @@ private fun DrawScope.drawWearTrack(
     cy: Float,
     radius: Float,
     scene: SceneId,
-    zoneScale: Float = 1f
+    zoneScale: Float = 1f,
+    beckonZone: Boolean = false
 ) {
     val segments = WEAR_TRACK_SEGMENTS
     // Abstand zwischen zwei Segment-Mittelpunkten. Auf ganze Pixel
@@ -455,7 +465,7 @@ private fun DrawScope.drawWearTrack(
 
     // Die Zone wie am Telefon: im Raster der Bahn, zur Mitte hin größer,
     // goldener Saum um den Kern, Kante und das Motiv der Welt (WearZone.kt).
-    drawWearZone(wearZoneSlots(game, cx, cy, radius, coreHalf, spacing, zoneOuter, zoneScale), track.motif)
+    drawWearZone(wearZoneSlots(game, cx, cy, radius, coreHalf, spacing, zoneOuter, zoneScale), track.motif, beckonZone)
 
     // Erst alle Ränder, dann alle Kugeln: Benachbarte Minen teilen sich
     // ihren Rand, die Kugeln berühren sich nie (wearMinePixel).

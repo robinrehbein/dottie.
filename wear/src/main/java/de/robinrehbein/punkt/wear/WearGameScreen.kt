@@ -185,7 +185,8 @@ internal fun WearGameScreen(controller: WearGameController) {
                     month = controller.clockMonth,
                     scene = controller.scene,
                     dotWobble = WearNotYet.wobble(controller.notYetTimeLeft),
-                    fx = controller.fx
+                    fx = controller.fx,
+                    notYetBeckonZone = WearNotYet.beckonZone(controller.game.phase, controller.notYetTimeLeft)
                 )
             }
 

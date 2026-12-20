@@ -124,9 +124,9 @@ internal fun wearZoneSlots(
  * überdecken ihn, sichtbar bleibt er außen um den Kern), dann alle
  * Blöcke.
  */
-internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif) {
+internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif, beckonZone: Boolean = false) {
     for (z in slots) {
-        if (!z.core) continue
+        if (!z.core && !beckonZone) continue
         val b = z.block
         drawRect(
             WearZoneCoreHalo,
