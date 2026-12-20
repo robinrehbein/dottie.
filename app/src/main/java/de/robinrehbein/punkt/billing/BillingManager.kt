@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.billing
 
 import android.app.Activity
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,12 +56,23 @@ class BillingManager(
     private val onAdsRemoved: () -> Unit,
     private val onPatronOwned: () -> Unit = {},
     private val onAdsRestored: () -> Unit = {},
-    private val onPurchaseCompleted: (productId: String) -> Unit = {}
+    private val onPurchaseCompleted: (productId: String) -> Unit = {},
+    private val runOnMain: (() -> Unit) -> Unit = ::defaultMainRunner
 ) {
 
     private var client: BillingClient? = null
     private var productDetails: ProductDetails? = null
     private var patronDetails: ProductDetails? = null
+
+    @Volatile
+    private var released = false
+
+    internal fun dispatchMain(block: () -> Unit) {
+        if (released) return
+        runOnMain {
+            if (!released) block()
+        }
+    }
 
     /**
      * Der von Google formatierte Preis ("0,99 €"), sobald das Produkt
@@ -81,16 +94,19 @@ class BillingManager(
         private set
 
     private val purchasesUpdated = PurchasesUpdatedListener { result, purchases ->
-        if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
-            purchases.forEach { handlePurchase(it, fromPurchaseUpdate = true) }
-        } else {
-            // Abbruch durch die Nutzerin ist der Normalfall, kein Fehler.
-            Log.i(TAG, "Kauf nicht abgeschlossen: ${result.responseCode}")
+        dispatchMain {
+            if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
+                purchases.forEach { handlePurchase(it, fromPurchaseUpdate = true) }
+            } else {
+                // Abbruch durch die Nutzerin ist der Normalfall, kein Fehler.
+                Log.i(TAG, "Kauf nicht abgeschlossen: ${result.responseCode}")
+            }
         }
     }
 
     /** Einmal beim Start aufrufen; ohne Activity ein No-op. */
     fun connect() {
+        released = false
         if (activity == null || client != null) return
         try {
             val billing = BillingClient.newBuilder(activity)
@@ -102,23 +118,27 @@ class BillingManager(
             client = billing
             billing.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) {
-                    if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                        Log.i(TAG, "Billing-Verbindung: ${result.responseCode}")
-                        // Code 3 (BILLING_UNAVAILABLE) heisst fast immer:
-                        // App nicht ueber Play installiert.
-                        status = "keine Play-Verbindung (Code ${result.responseCode})"
-                        return
+                    dispatchMain {
+                        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                            Log.i(TAG, "Billing-Verbindung: ${result.responseCode}")
+                            // Code 3 (BILLING_UNAVAILABLE) heisst fast immer:
+                            // App nicht ueber Play installiert.
+                            status = "keine Play-Verbindung (Code ${result.responseCode})"
+                            return@dispatchMain
+                        }
+                        queryProduct()
+                        queryPurchases()
                     }
-                    queryProduct()
-                    queryPurchases()
                 }
 
                 override fun onBillingServiceDisconnected() {
-                    // Kein Reconnect-Karussell: Der nächste App-Start
-                    // versucht es ohnehin neu, und ohne Verbindung ist
-                    // der Kauf-Button eben wirkungslos.
-                    Log.i(TAG, "Billing-Verbindung getrennt")
-                    status = "Verbindung getrennt"
+                    dispatchMain {
+                        // Kein Reconnect-Karussell: Der nächste App-Start
+                        // versucht es ohnehin neu, und ohne Verbindung ist
+                        // der Kauf-Button eben wirkungslos.
+                        Log.i(TAG, "Billing-Verbindung getrennt")
+                        status = "Verbindung getrennt"
+                    }
                 }
             })
         } catch (t: Throwable) {
@@ -145,34 +165,36 @@ class BillingManager(
             .build()
         try {
             billing.queryProductDetailsAsync(params) { result, queryResult ->
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    val details = queryResult.productDetailsList
-                    val found = details.firstOrNull { it.productId == PRODUCT_ID }
-                    val offer = found?.oneTimePurchaseOfferDetailsList?.firstOrNull()
-                    productDetails = if (offer != null) found else null
-                    priceLabel = offer?.formattedPrice
-                    val patron = details.firstOrNull { it.productId == PATRON_ID }
-                    val patronOffer = patron?.oneTimePurchaseOfferDetailsList?.firstOrNull()
-                    patronDetails = if (patronOffer != null) patron else null
-                    patronPriceLabel = patronOffer?.formattedPrice
-                    status = when {
-                        found == null -> "Produkt $PRODUCT_ID nicht in der Antwort"
-                        priceLabel == null -> "Produkt da, aber ohne Preis"
-                        else -> "kaufbar für $priceLabel" +
-                            (patronPriceLabel?.let { ", Gönner $it" } ?: ", ohne Gönner-Paket")
+                dispatchMain {
+                    if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                        val details = queryResult.productDetailsList
+                        val found = details.firstOrNull { it.productId == PRODUCT_ID }
+                        val offer = found?.oneTimePurchaseOfferDetailsList?.firstOrNull()
+                        productDetails = if (offer != null) found else null
+                        priceLabel = offer?.formattedPrice
+                        val patron = details.firstOrNull { it.productId == PATRON_ID }
+                        val patronOffer = patron?.oneTimePurchaseOfferDetailsList?.firstOrNull()
+                        patronDetails = if (patronOffer != null) patron else null
+                        patronPriceLabel = patronOffer?.formattedPrice
+                        status = when {
+                            found == null -> "Produkt $PRODUCT_ID nicht in der Antwort"
+                            priceLabel == null -> "Produkt da, aber ohne Preis"
+                            else -> "kaufbar für $priceLabel" +
+                                (patronPriceLabel?.let { ", Gönner $it" } ?: ", ohne Gönner-Paket")
+                        }
+                    } else {
+                        // Produkt in der Play Console nicht angelegt, App nicht
+                        // über Play installiert, kein Play-Dienst: In allen drei
+                        // Fällen bleibt das Angebot unsichtbar statt tot.
+                        Log.i(TAG, "Produkt nicht gefunden: ${result.responseCode}")
+                        // Frisch angelegte Produkte brauchen Stunden, bis sie
+                        // ueber diese Abfrage auffindbar sind.
+                        status = "Produkt nicht gefunden (Code ${result.responseCode})"
+                        productDetails = null
+                        priceLabel = null
+                        patronDetails = null
+                        patronPriceLabel = null
                     }
-                } else {
-                    // Produkt in der Play Console nicht angelegt, App nicht
-                    // über Play installiert, kein Play-Dienst: In allen drei
-                    // Fällen bleibt das Angebot unsichtbar statt tot.
-                    Log.i(TAG, "Produkt nicht gefunden: ${result.responseCode}")
-                    // Frisch angelegte Produkte brauchen Stunden, bis sie
-                    // ueber diese Abfrage auffindbar sind.
-                    status = "Produkt nicht gefunden (Code ${result.responseCode})"
-                    productDetails = null
-                    priceLabel = null
-                    patronDetails = null
-                    patronPriceLabel = null
                 }
             }
         } catch (t: Throwable) {
@@ -197,9 +219,11 @@ class BillingManager(
             .build()
         try {
             billing.queryPurchasesAsync(params) { result, purchases ->
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    purchases.forEach { handlePurchase(it, fromPurchaseUpdate = false) }
-                    revokeMissing(purchases)
+                dispatchMain {
+                    if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                        purchases.forEach { handlePurchase(it, fromPurchaseUpdate = false) }
+                        revokeMissing(purchases)
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -315,6 +339,7 @@ class BillingManager(
 
     /** Verbindung schließen, wenn der Screen verschwindet. */
     fun release() {
+        released = true
         try {
             client?.endConnection()
         } catch (t: Throwable) {
@@ -330,5 +355,14 @@ class BillingManager(
         const val PRODUCT_ID = "remove_ads"
         const val PATRON_ID = "patron_pack"
         private const val TAG = "BillingManager"
+    }
+}
+
+private fun defaultMainRunner(block: () -> Unit) {
+    val looper = Looper.getMainLooper()
+    if (looper == null || Looper.myLooper() == looper) {
+        block()
+    } else {
+        Handler(looper).post(block)
     }
 }

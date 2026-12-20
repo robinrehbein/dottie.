@@ -1,0 +1,104 @@
+package de.robinrehbein.punkt
+
+import de.robinrehbein.punkt.billing.BillingManager
+import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.KeyValueEditor
+import de.robinrehbein.punkt.ui.data.KeyValueStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BillingManagerTest {
+
+    private class MemoryStore : KeyValueStore {
+        private val map = HashMap<String, Any>()
+
+        override fun int(key: String, fallback: Int): Int = map[key] as? Int ?: fallback
+        override fun long(key: String, fallback: Long): Long = map[key] as? Long ?: fallback
+        override fun boolean(key: String, fallback: Boolean): Boolean = map[key] as? Boolean ?: fallback
+        override fun string(key: String): String? = map[key] as? String
+
+        override fun edit(block: KeyValueEditor.() -> Unit) {
+            val editor = object : KeyValueEditor {
+                override fun putInt(key: String, value: Int) { map[key] = value }
+                override fun putLong(key: String, value: Long) { map[key] = value }
+                override fun putBoolean(key: String, value: Boolean) { map[key] = value }
+                override fun putString(key: String, value: String) { map[key] = value }
+                override fun remove(key: String) { map.remove(key) }
+            }
+            editor.block()
+        }
+    }
+
+    @Test
+    fun connectIsSafeNoOpWithoutActivity() {
+        val store = GameStore(MemoryStore())
+        val manager = BillingManager(
+            activity = null,
+            store = store,
+            onAdsRemoved = {},
+            runOnMain = { it() }
+        )
+
+        manager.connect()
+
+        assertEquals("nicht verbunden", manager.status)
+        assertNull(manager.priceLabel)
+        assertNull(manager.patronPriceLabel)
+    }
+
+    @Test
+    fun releaseSuppressesQueuedAndSubsequentCallbacks() {
+        val store = GameStore(MemoryStore())
+        val queued = ArrayDeque<() -> Unit>()
+        val manager = BillingManager(
+            activity = null,
+            store = store,
+            onAdsRemoved = {},
+            runOnMain = { queued.addLast(it) }
+        )
+
+        var executedBeforeRelease = false
+        var executedAfterQueuedRelease = false
+        var executedAfterRelease = false
+
+        manager.dispatchMain { executedBeforeRelease = true }
+        assertEquals(1, queued.size)
+        queued.removeFirst().invoke()
+        assertTrue(executedBeforeRelease)
+
+        manager.dispatchMain { executedAfterQueuedRelease = true }
+        assertEquals(1, queued.size)
+
+        manager.release()
+        queued.removeFirst().invoke()
+        assertFalse(executedAfterQueuedRelease)
+
+        manager.dispatchMain { executedAfterRelease = true }
+        assertTrue(queued.isEmpty())
+        assertFalse(executedAfterRelease)
+    }
+
+    @Test
+    fun connectAfterReleaseReEnablesDispatch() {
+        val store = GameStore(MemoryStore())
+        val manager = BillingManager(
+            activity = null,
+            store = store,
+            onAdsRemoved = {},
+            runOnMain = { it() }
+        )
+
+        manager.release()
+        var ranWhileReleased = false
+        manager.dispatchMain { ranWhileReleased = true }
+        assertFalse(ranWhileReleased)
+
+        manager.connect()
+        var ranAfterConnect = false
+        manager.dispatchMain { ranAfterConnect = true }
+        assertTrue(ranAfterConnect)
+    }
+}
