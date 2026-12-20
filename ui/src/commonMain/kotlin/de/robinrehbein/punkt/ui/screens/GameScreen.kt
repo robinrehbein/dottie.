@@ -712,6 +712,12 @@ private fun GameScreenContent(
         // Sturz-Animation weiter und der Vogel fehlt im
         // Startbild, obwohl er dort wieder kreisen soll.
         fx.reset()
+        phase = GamePhase.READY
+        score = 0
+        deathCause = de.robinrehbein.punkt.game.DeathCause.NONE
+        showPerfect = false
+        showBlind = false
+        hitCalloutProgress = 0f
         blindHits = -1
         bannerState.timeLeft = 0f
         bannerText = ""
@@ -1074,6 +1080,11 @@ private fun GameScreenContent(
         }
     }
 
+    val overlayOpen by rememberUpdatedState(
+        showHelp || showSettings || showStats || showSkins ||
+            showDailyIntro || (prompt != null && phase == GamePhase.READY)
+    )
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -1085,6 +1096,7 @@ private fun GameScreenContent(
                 // verbrauchen ihr Aufsetzen im Main-Pass zuerst.
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    if (overlayOpen) return@awaitEachGesture
                     // == AP-22 start ==
                     // Jeder freie Tap hinterlässt ein Echo, in allen Phasen.
                     fx.addTapEcho(down.position)
@@ -1580,16 +1592,32 @@ private fun GameScreenContent(
                     bannerState.recordCelebrated = false
                     showPerfect = false
                     showBlind = false
+                    hitCalloutProgress = 0f
                     blindHits = -1
+                    bombLesson = false
+                    deathMissSeconds = 0f
+                    deathMissNear = false
+                    runState.maxPerfect = 0
+                    runState.perfectHits = 0
+                    runState.blindHits = 0
+                    runState.unlockedTwists.clear()
                 }
             },
             onResume = {
                 sounds.resume()
                 reminderOn = store.reminderEnabled
-                if (hooks.reminderSupported) {
-                    hooks.onSyncReminder { aktiv -> reminderOn = aktiv }
+                if (currentHooks.reminderSupported) {
+                    currentHooks.onSyncReminder { aktiv -> reminderOn = aktiv }
                 }
-                if (phase == GamePhase.READY) refreshReadyDayState()
+                if (phase == GamePhase.READY) {
+                    refreshReadyDayState()
+                } else {
+                    val today = deviceCalendar().epochDay
+                    refreshDayPasses(today)
+                    dailyBestToday = store.dailyBestFor(today)
+                    dailyStreak = store.dailyStreakPreviewFor(today)
+                    rescuable = currentHooks.adsEnabled && store.streakRescuableFor(today)
+                }
             }
         )
 

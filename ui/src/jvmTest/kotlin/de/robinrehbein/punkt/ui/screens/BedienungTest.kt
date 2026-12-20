@@ -1869,6 +1869,73 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun menueWechseltSofortInReadyUndOffenesOverlaySchlucktSpielTaps() {
+        val store = GameStore(FakeKeyValueStore())
+        val game = TimingGame(Random(SEED))
+        val ring = ringGeometry(Size(width.toFloat(), height.toFloat()))
+        ProbeScene(width, height, density) {
+            GameScreen(
+                store = store,
+                sounds = NoSounds(),
+                feedback = CountingFeedback(),
+                hooks = PlatformHooks(),
+                game = game,
+                runSeed = SEED
+            )
+        }.use { s ->
+            s.step(0.1)
+            var guard = 0
+            while (!game.isInZone && guard++ < 200) {
+                s.step(0.05)
+            }
+            assertTrue(game.isInZone, "Vogel sollte in der Zone stehen")
+
+            val settingsBtn = s.find("EINSTELLUNGEN") ?: s.find("SETTINGS")
+                ?: error("Einstellungen-Knopf fehlt in ${s.labels()}")
+            s.tapAt(settingsBtn.boundsInRoot.center)
+            s.step(0.05)
+            assertTrue(s.findText("HILFE") != null || s.findText("HELP") != null, "Einstellungen nicht geöffnet")
+
+            // Tap in die Ringmitte darf hinter offenem Overlay keinen Lauf starten.
+            s.tapAt(Offset(ring.cx, ring.cy))
+            s.step(0.05)
+            assertEquals(GamePhase.READY, game.phase, "Tap hinter Overlay startete Spiel")
+
+            // Overlay schließen, falls es noch offen ist.
+            (s.find("SCHLIESSEN") ?: s.find("CLOSE"))?.let { close ->
+                s.tapAt(close.boundsInRoot.center)
+                s.step(0.05)
+            }
+
+            guard = 0
+            while (!game.isInZone && guard++ < 200) {
+                s.step(0.05)
+            }
+            s.tapAt(Offset(ring.cx, ring.cy))
+            s.step(0.05)
+            assertEquals(GamePhase.RUNNING, game.phase, "Tap im Grün startete keinen Lauf")
+
+            guard = 0
+            while (game.isInZone && guard++ < 200) {
+                s.step(0.05)
+            }
+            s.tapAt(Offset(ring.cx, ring.cy))
+            guard = 0
+            while ((game.phase != GamePhase.OVER || game.elapsed < GAME_OVER_BAR_LOCK_SECONDS + 0.1f) && guard++ < 200) {
+                s.step(0.05)
+            }
+            assertEquals(GamePhase.OVER, game.phase, "Spiel erreichte OVER nicht")
+
+            val menuBtn = s.find("MENÜ") ?: s.find("MENU")
+                ?: error("MENÜ-Knopf fehlt in ${s.labels()}")
+            s.tapAt(menuBtn.boundsInRoot.center)
+            s.step(0.0)
+            assertEquals(GamePhase.READY, game.phase, "MENÜ wechselte nicht sofort in READY")
+            assertTrue(s.findText("DOTTIE.") != null, "DOTTIE.-Titel fehlt direkt nach MENÜ: ${s.labels()}")
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
