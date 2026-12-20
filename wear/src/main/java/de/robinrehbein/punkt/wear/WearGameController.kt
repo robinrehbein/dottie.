@@ -631,11 +631,19 @@ internal class WearGameController(context: Context) {
     fun applySync(state: SyncState): Boolean {
         val before = syncState()
         if (before == state) return false
+        var changed = false
         val editor = prefs.edit()
-        if (state.bestScore > before.bestScore) editor.putInt(KEY_BEST, state.bestScore)
-        if (state.runCount > before.runCount) editor.putInt(KEY_RUNS, state.runCount)
+        if (state.bestScore > before.bestScore) {
+            editor.putInt(KEY_BEST, state.bestScore)
+            changed = true
+        }
+        if (state.runCount > before.runCount) {
+            editor.putInt(KEY_RUNS, state.runCount)
+            changed = true
+        }
         if (state.bestPerfectStreak > before.bestPerfectStreak) {
             editor.putInt(KEY_BEST_PERFECT, state.bestPerfectStreak)
+            changed = true
         }
         if (state.dailyDay != before.dailyDay ||
             state.dailyBest != before.dailyBest ||
@@ -644,6 +652,7 @@ internal class WearGameController(context: Context) {
             editor.putLong(KEY_DAILY_DAY, state.dailyDay)
             editor.putInt(KEY_DAILY_BEST, state.dailyBest)
             editor.putInt(KEY_DAILY_STREAK, state.dailyStreak)
+            changed = true
         }
         // Getrennt vom Block darüber: Die laufende Serie darf beim
         // Abgleich auch kleiner werden (eine Lücke reißt sie), der
@@ -654,44 +663,52 @@ internal class WearGameController(context: Context) {
         val bestDaily = maxOf(state.bestDailyStreak, before.bestDailyStreak)
         if (bestDaily > prefs.getInt(KEY_BEST_DAILY_STREAK, 0)) {
             editor.putInt(KEY_BEST_DAILY_STREAK, bestDaily)
+            changed = true
         }
         if (state.totalScore > before.totalScore) {
             editor.putInt(KEY_TOTAL_SCORE, state.totalScore)
+            changed = true
         }
-        if (state.daysPlayed > before.daysPlayed) editor.putInt(KEY_DAYS_PLAYED, state.daysPlayed)
+        if (state.daysPlayed > before.daysPlayed) {
+            editor.putInt(KEY_DAYS_PLAYED, state.daysPlayed)
+            changed = true
+        }
         if (state.lastPlayedDay > before.lastPlayedDay) {
             editor.putLong(KEY_LAST_PLAYED_DAY, state.lastPlayedDay)
+            changed = true
         }
         // Masken werden verodert statt maximiert — jede Seite kennt
         // Monate und Saison-Erfolge, die die andere nie gesehen hat.
         val months = before.monthsPlayed or state.monthsPlayed
-        if (months != before.monthsPlayed) editor.putInt(KEY_MONTHS_PLAYED, months)
+        if (months != before.monthsPlayed) {
+            editor.putInt(KEY_MONTHS_PLAYED, months)
+            changed = true
+        }
         val seasons = before.seasonEarned or state.seasonEarned
-        if (seasons != before.seasonEarned) editor.putInt(KEY_SEASON_EARNED, seasons)
+        if (seasons != before.seasonEarned) {
+            editor.putInt(KEY_SEASON_EARNED, seasons)
+            changed = true
+        }
         // Die Besitz-Menge der Welten wird vereinigt wie in
         // SyncState.mergedWith: Eine Welt, die eine Seite besitzt, bleibt.
         val owned = before.ownedScenes + state.ownedScenes
-        if (owned != before.ownedScenes) editor.putStringSet(KEY_OWNED_SCENES, owned)
+        if (owned != before.ownedScenes) {
+            editor.putStringSet(KEY_OWNED_SCENES, owned)
+            changed = true
+        }
         if (state.missionsDone > before.missionsDone) {
             editor.putInt(KEY_MISSIONS_DONE, state.missionsDone)
+            changed = true
         }
-        if (state.skinChangedAt > before.skinChangedAt) {
-            // Freischaltungen leitet die Uhr aus den Ständen ab — mit den
-            // zusammengeführten Zahlen, nicht mit den alten (siehe
-            // WearSyncMerge). Für die Gönner-Skins zählt der lokale
-            // Spiegel des Play-Kaufs.
-            val merged = WearSyncMerge.skinStats(before, state, patronOwned)
-            val incoming = WearDotSkin.fromName(state.skin)
-            if (incoming.isUnlocked(merged)) {
-                editor.putString(KEY_SKIN, incoming.name)
-                editor.putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
-            }
-            // Sonst bleibt der Zeitstempel bewusst stehen: Ein Gönner-Skin,
-            // von dessen Kauf die Uhr noch nichts weiß, soll beim nächsten
-            // Abgleich erneut ankommen — sobald Play den Kauf bestätigt hat,
-            // geht die Wahl dann durch und beide Geräte zeigen wieder
-            // dasselbe. Mit fortgeschriebenem Zeitstempel bliebe die Uhr
-            // für immer auf ihrem alten Skin sitzen.
+        // Freischaltungen leitet die Uhr aus den Ständen ab — mit den
+        // zusammengeführten Zahlen, nicht mit den alten (siehe
+        // WearSyncMerge). Für die Gönner-Skins zählt der lokale
+        // Spiegel des Play-Kaufs; ohne Übernahme bleibt der Zeitstempel
+        // stehen, damit die Wahl nach dem Kauf erneut ankommt.
+        WearSyncMerge.skinToAdopt(before, state, patronOwned)?.let { adopted ->
+            editor.putString(KEY_SKIN, adopted.name)
+            editor.putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
+            changed = true
         }
         // Kulisse nach derselben Neuer-gewinnt-Regel wie der Skin — die
         // Rechnung steckt in WearSyncMerge, damit sie ohne Prefs testbar
@@ -700,6 +717,7 @@ internal class WearGameController(context: Context) {
         WearSyncMerge.sceneToAdopt(before, state, patronOwned)?.let { adopted ->
             editor.putString(KEY_SCENE, adopted.name)
             editor.putLong(KEY_SCENE_CHANGED, state.sceneChangedAt)
+            changed = true
         }
         // Das Ton-Set nach derselben Regel wie der Skin: Die neuere Wahl
         // gewinnt, aber nur, wenn sie hier auch verdient ist. Die Uhr
@@ -708,12 +726,15 @@ internal class WearGameController(context: Context) {
         WearSyncMerge.soundToAdopt(before, state, patronOwned)?.let { adopted ->
             editor.putString(KEY_SOUND, adopted.name)
             editor.putLong(KEY_SOUND_CHANGED, state.soundChangedAt)
+            changed = true
         }
+        if (!changed) return false
         editor.apply()
 
         // Angezeigte Werte nachziehen — die Compose-Felder lesen die Prefs
         // nur beim Erzeugen.
         bestScore = prefs.getInt(KEY_BEST, 0)
+        if (bestScore >= game.score) recordCelebrated = false
         bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
         // Ein offener Wähler behält seine Vorschau: Was dort gerade
         // angezeigt wird, schreibt closePicker gleich mit frischem

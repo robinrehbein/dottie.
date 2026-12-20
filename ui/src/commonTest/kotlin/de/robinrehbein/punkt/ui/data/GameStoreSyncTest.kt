@@ -76,7 +76,8 @@ class GameStoreSyncTest {
         val store = store()
         val vonDerUhr = SyncState(skin = SkinId.DIAMANT.name, skinChangedAt = 9_000L)
 
-        store.applySync(vonDerUhr)
+        assertFalse(store.applySync(vonDerUhr), "Keine lokale Aenderung darf false liefern")
+        assertEquals(0, store.syncRevision, "Ohne Schreibvorgang keine Revision")
 
         // Der Kauf ist hier noch nicht bekannt — also bleibt die Wahl aus.
         assertEquals(SkinId.KLASSIK, store.selectedSkin)
@@ -90,10 +91,27 @@ class GameStoreSyncTest {
         // durchgehen. Mit fortgeschriebenem Zeitstempel waere sie fuer
         // immer verschluckt gewesen.
         store.patronOwned = true
-        store.applySync(vonDerUhr)
+        assertTrue(store.applySync(vonDerUhr))
+        assertEquals(1, store.syncRevision)
 
         assertEquals(SkinId.DIAMANT, store.selectedSkin)
         assertEquals(9_000L, store.syncState().skinChangedAt)
+    }
+
+    @Test
+    fun `ein aelterer Uhr-Skin neben einem Tagespass erzeugt kein No-op-Publish`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+        val day = 20_600L
+        store.grantSkinPass(day, SkinId.GOLD)
+        store.selectedSkin = SkinId.GOLD
+        val stamp = prefs.long("skin_changed_at", 0L)
+        assertTrue(stamp > 0L)
+
+        val vonDerUhr = SyncState(skin = SkinId.KLASSIK.name, skinChangedAt = stamp - 1L)
+        assertFalse(store.applySync(vonDerUhr))
+        assertEquals(0, store.syncRevision)
+        assertEquals(SkinId.GOLD, store.selectedSkin)
     }
 
     @Test

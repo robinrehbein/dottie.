@@ -918,93 +918,123 @@ class GameStore(private val prefs: KeyValueStore) {
     fun applySync(state: SyncState): Boolean {
         val before = syncState()
         if (before == state) return false
+        var changed = false
+        val merged = mergedStats(state, before)
         prefs.edit {
-            if (state.bestScore > before.bestScore) putInt(KEY_BEST, state.bestScore)
-            if (state.runCount > before.runCount) putInt(KEY_RUNS, state.runCount)
+            if (state.bestScore > before.bestScore) {
+                putInt(KEY_BEST, state.bestScore)
+                changed = true
+            }
+            if (state.runCount > before.runCount) {
+                putInt(KEY_RUNS, state.runCount)
+                changed = true
+            }
             if (state.bestPerfectStreak > before.bestPerfectStreak) {
                 putInt(KEY_BEST_PERFECT, state.bestPerfectStreak)
-        }
-        // Zahlen wachsen nur, Masken werden verodert — dieselbe Regel wie
-        // in SyncState.mergedWith. Ein Monat oder ein Saison-Skin, den nur
-        // die Uhr gesehen hat, darf hier nicht verlorengehen.
-        if (state.totalScore > before.totalScore) putInt(KEY_TOTAL_SCORE, state.totalScore)
-        if (state.daysPlayed > before.daysPlayed) putInt(KEY_DAYS_PLAYED, state.daysPlayed)
-        if (state.lastPlayedDay > before.lastPlayedDay) {
-            putLong(KEY_LAST_PLAYED_DAY, state.lastPlayedDay)
-        }
-        if (state.monthsPlayed != before.monthsPlayed) {
-            putInt(KEY_MONTHS_PLAYED, before.monthsPlayed or state.monthsPlayed)
-        }
-        if (state.seasonEarned != before.seasonEarned) {
-            putInt(KEY_SEASON_EARNED, before.seasonEarned or state.seasonEarned)
-        }
-        if (state.missionsDone > before.missionsDone) putInt(KEY_MISSIONS_DONE, state.missionsDone)
-        if (state.dailyDay != before.dailyDay ||
-            state.dailyBest != before.dailyBest ||
-            state.dailyStreak != before.dailyStreak
-        ) {
-            putLong(KEY_DAILY_DAY, state.dailyDay)
-            putInt(KEY_DAILY_BEST, state.dailyBest)
-            putInt(KEY_DAILY_STREAK, state.dailyStreak)
-        }
-        // Der Bestwert steht bewusst außerhalb dieses Blocks: Die aktuelle
-        // Serie darf beim Abgleich auch kleiner werden (eine Lücke reißt
-        // sie), der Bestwert nie. Verglichen wird mit dem ROHEN Wert, nicht
-        // mit dem aus syncState(): Ein Bestand ohne den Schlüssel leiht
-        // sich seinen Bestwert von der laufenden Serie — genau die wird
-        // hier gerade womöglich kleiner geschrieben.
-        val bestDaily = maxOf(state.bestDailyStreak, before.bestDailyStreak)
-        if (bestDaily > prefs.int(KEY_BEST_DAILY_STREAK, 0)) {
-            putInt(KEY_BEST_DAILY_STREAK, bestDaily)
-        }
-        // Bewusst gegen den ROHEN Zeitstempel geprüft, nicht gegen den aus
-        // syncState(): Wer sich gerade einen Tagespass-Skin ausgesucht
-        // hat, teilt diese Wahl zwar nicht mit, soll sie aber auch nicht
-        // von einer älteren Wahl der Uhr weggerissen bekommen.
-        if (state.skinChangedAt > prefs.long(KEY_SKIN_CHANGED, 0L)) {
-            val incoming = SkinPaint.fromName(state.skin)
-            // stats() liest die Werte, die gerade erst geschrieben werden —
-            // deshalb hier mit den zusammengeführten Zahlen prüfen.
-            if (SkinPaint.isUnlocked(incoming, mergedStats(state, before))) {
-                putString(KEY_SKIN, incoming.name)
-                putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
+                changed = true
             }
-            // Sonst bleibt der Zeitstempel bewusst stehen — dieselbe Regel
-            // wie auf der Uhr (WearGameController.applySync): Ein
-            // Gönner-Skin, von dessen Kauf dieses Gerät noch nichts weiß,
-            // soll beim nächsten Abgleich erneut ankommen. Mit
-            // fortgeschriebenem Zeitstempel wäre die Wahl der Gegenseite
-            // für immer verschluckt — nach einer Neuinstallation hat das
-            // Telefon die Uhr-Wahl genau so dauerhaft geschluckt.
-        }
-        // Dieselbe Regel für die Kulisse: Die neuere Wahl gewinnt, aber
-        // nur, wenn sie hier auch verdient ist — verdient bleibt verdient.
-        // Und wie beim Skin bleibt der Zeitstempel stehen, solange nichts
-        // übernommen wurde.
-        if (state.sceneChangedAt > prefs.long(KEY_SCENE_CHANGED, 0L)) {
-            val incoming = ScenePaint.fromName(state.scene)
-            if (ScenePaint.isUnlocked(incoming, mergedStats(state, before))) {
-                putString(KEY_SCENE, incoming.name)
-                putLong(KEY_SCENE_CHANGED, state.sceneChangedAt)
+            // Zahlen wachsen nur, Masken werden verodert — dieselbe Regel wie
+            // in SyncState.mergedWith. Ein Monat oder ein Saison-Skin, den nur
+            // die Uhr gesehen hat, darf hier nicht verlorengehen.
+            if (state.totalScore > before.totalScore) {
+                putInt(KEY_TOTAL_SCORE, state.totalScore)
+                changed = true
             }
-        }
-        // Und dieselbe für das Ton-Set.
-        if (state.soundChangedAt > prefs.long(KEY_SOUND_CHANGED, 0L)) {
-            val incoming = SoundBank.fromName(state.sound)
-            if (SoundBank.isUnlocked(incoming, mergedStats(state, before))) {
-                putString(KEY_SOUND, incoming.name)
-                putLong(KEY_SOUND_CHANGED, state.soundChangedAt)
+            if (state.daysPlayed > before.daysPlayed) {
+                putInt(KEY_DAYS_PLAYED, state.daysPlayed)
+                changed = true
             }
+            if (state.lastPlayedDay > before.lastPlayedDay) {
+                putLong(KEY_LAST_PLAYED_DAY, state.lastPlayedDay)
+                changed = true
+            }
+            if (state.monthsPlayed != before.monthsPlayed) {
+                putInt(KEY_MONTHS_PLAYED, before.monthsPlayed or state.monthsPlayed)
+                changed = true
+            }
+            if (state.seasonEarned != before.seasonEarned) {
+                putInt(KEY_SEASON_EARNED, before.seasonEarned or state.seasonEarned)
+                changed = true
+            }
+            if (state.missionsDone > before.missionsDone) {
+                putInt(KEY_MISSIONS_DONE, state.missionsDone)
+                changed = true
+            }
+            if (state.dailyDay != before.dailyDay ||
+                state.dailyBest != before.dailyBest ||
+                state.dailyStreak != before.dailyStreak
+            ) {
+                putLong(KEY_DAILY_DAY, state.dailyDay)
+                putInt(KEY_DAILY_BEST, state.dailyBest)
+                putInt(KEY_DAILY_STREAK, state.dailyStreak)
+                changed = true
+            }
+            // Der Bestwert steht bewusst außerhalb dieses Blocks: Die aktuelle
+            // Serie darf beim Abgleich auch kleiner werden (eine Lücke reißt
+            // sie), der Bestwert nie. Verglichen wird mit dem ROHEN Wert, nicht
+            // mit dem aus syncState(): Ein Bestand ohne den Schlüssel leiht
+            // sich seinen Bestwert von der laufenden Serie — genau die wird
+            // hier gerade womöglich kleiner geschrieben.
+            val bestDaily = maxOf(state.bestDailyStreak, before.bestDailyStreak)
+            if (bestDaily > prefs.int(KEY_BEST_DAILY_STREAK, 0)) {
+                putInt(KEY_BEST_DAILY_STREAK, bestDaily)
+                changed = true
+            }
+            // Bewusst gegen den ROHEN Zeitstempel geprüft, nicht gegen den aus
+            // syncState(): Wer sich gerade einen Tagespass-Skin ausgesucht
+            // hat, teilt diese Wahl zwar nicht mit, soll sie aber auch nicht
+            // von einer älteren Wahl der Uhr weggerissen bekommen.
+            if (state.skinChangedAt > prefs.long(KEY_SKIN_CHANGED, 0L)) {
+                val incoming = SkinPaint.fromName(state.skin)
+                // stats() liest die Werte, die gerade erst geschrieben werden —
+                // deshalb hier mit den zusammengeführten Zahlen prüfen.
+                if (SkinPaint.isUnlocked(incoming, merged)) {
+                    putString(KEY_SKIN, incoming.name)
+                    putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
+                    changed = true
+                }
+                // Sonst bleibt der Zeitstempel bewusst stehen — dieselbe Regel
+                // wie auf der Uhr (WearGameController.applySync): Ein
+                // Gönner-Skin, von dessen Kauf dieses Gerät noch nichts weiß,
+                // soll beim nächsten Abgleich erneut ankommen. Mit
+                // fortgeschriebenem Zeitstempel wäre die Wahl der Gegenseite
+                // für immer verschluckt — nach einer Neuinstallation hat das
+                // Telefon die Uhr-Wahl genau so dauerhaft geschluckt.
+            }
+            // Dieselbe Regel für die Kulisse: Die neuere Wahl gewinnt, aber
+            // nur, wenn sie hier auch verdient ist — verdient bleibt verdient.
+            // Und wie beim Skin bleibt der Zeitstempel stehen, solange nichts
+            // übernommen wurde.
+            if (state.sceneChangedAt > prefs.long(KEY_SCENE_CHANGED, 0L)) {
+                val incoming = ScenePaint.fromName(state.scene)
+                if (ScenePaint.isUnlocked(incoming, merged)) {
+                    putString(KEY_SCENE, incoming.name)
+                    putLong(KEY_SCENE_CHANGED, state.sceneChangedAt)
+                    changed = true
+                }
+            }
+            // Und dieselbe für das Ton-Set.
+            if (state.soundChangedAt > prefs.long(KEY_SOUND_CHANGED, 0L)) {
+                val incoming = SoundBank.fromName(state.sound)
+                if (SoundBank.isUnlocked(incoming, merged)) {
+                    putString(KEY_SOUND, incoming.name)
+                    putLong(KEY_SOUND_CHANGED, state.soundChangedAt)
+                    changed = true
+                }
+            }
+            // == AP-13 welten ==
+            // Die Besitz-Menge wird vereinigt (wie in SyncState.mergedWith),
+            // dazu kommt, was die zusammengeführten Zahlen hergeben. Gegen den
+            // ROHEN Stand geprüft: Nur wer wirklich dazulernt, schreibt.
+            val scenes = before.ownedScenes + state.ownedScenes +
+                ScenePaint.unlockedNames(merged)
+            if (scenes != ownedScenes) {
+                putString(KEY_OWNED_SCENES, encodeScenes(scenes))
+                changed = true
+            }
+            // == /AP-13 ==
         }
-        // == AP-13 welten ==
-        // Die Besitz-Menge wird vereinigt (wie in SyncState.mergedWith),
-        // dazu kommt, was die zusammengeführten Zahlen hergeben. Gegen den
-        // ROHEN Stand geprüft: Nur wer wirklich dazulernt, schreibt.
-        val scenes = before.ownedScenes + state.ownedScenes +
-            ScenePaint.unlockedNames(mergedStats(state, before))
-        if (scenes != ownedScenes) putString(KEY_OWNED_SCENES, encodeScenes(scenes))
-        // == /AP-13 ==
-        }
+        if (!changed) return false
         // Erst ganz am Ende, wenn alles geschrieben ist: Wer auf den
         // Zähler hört, liest gleich darauf die Werte — und soll dabei den
         // vollständigen Stand sehen, nicht einen halben.

@@ -133,4 +133,21 @@ class WearChoiceSyncTest {
         val telefon = state("WIESE", 0L, "GLOCKE", 2_000L).copy(bestPerfectStreak = 0)
         assertNull(WearSyncMerge.soundToAdopt(uhr, telefon, false))
     }
+
+    @Test
+    fun `Ein neuerer freigeschalteter Skin wird uebernommen`() {
+        val uhr = state("WIESE", 0L, "KLASSIK", 0L).copy(skin = WearDotSkin.KLASSIK.name, skinChangedAt = 1_000L)
+        val telefon = uhr.copy(skin = WearDotSkin.MINZE.name, skinChangedAt = 2_000L)
+        assertEquals(WearDotSkin.MINZE, WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = false))
+        assertNull(WearSyncMerge.skinToAdopt(telefon, uhr, patronOwned = false))
+        assertNull(WearSyncMerge.skinToAdopt(uhr, telefon.copy(skinChangedAt = 1_000L), patronOwned = false))
+    }
+
+    @Test
+    fun `Ein Goenner-Skin wird erst mit Kauf uebernommen`() {
+        val uhr = state("WIESE", 0L, "KLASSIK", 0L).copy(skin = WearDotSkin.KLASSIK.name, skinChangedAt = 1_000L)
+        val telefon = uhr.copy(skin = WearDotSkin.DIAMANT.name, skinChangedAt = 2_000L)
+        assertNull(WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = false))
+        assertEquals(WearDotSkin.DIAMANT, WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = true))
+    }
 }

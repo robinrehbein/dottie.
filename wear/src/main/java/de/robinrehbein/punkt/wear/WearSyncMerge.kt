@@ -53,6 +53,17 @@ internal object WearSyncMerge {
         missionsDone = maxOf(before.missionsDone, incoming.missionsDone)
     )
 
+    fun skinToAdopt(
+        before: SyncState,
+        incoming: SyncState,
+        patronOwned: Boolean
+    ): WearDotSkin? {
+        if (incoming.skinChangedAt <= before.skinChangedAt) return null
+        val merged = skinStats(before, incoming, patronOwned)
+        val skin = WearDotSkin.fromName(incoming.skin)
+        return if (skin.isUnlocked(merged)) skin else null
+    }
+
     /**
      * Welche Kulisse applySync übernehmen soll — null heißt: keine, der
      * bestehende Stand (samt Zeitstempel) bleibt stehen. Gleiche Regel wie
