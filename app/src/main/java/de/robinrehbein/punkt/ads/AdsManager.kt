@@ -158,7 +158,7 @@ class AdsManager(
         shouldServeAds(consentInformation?.canRequestAds() == true)
 
     private fun requestConsentThenInitialize(activity: Activity) {
-        val info = UserMessagingPlatform.getConsentInformation(activity)
+        val info = UserMessagingPlatform.getConsentInformation(activity.applicationContext)
         consentInformation = info
         val params = ConsentRequestParameters.Builder().build()
         info.requestConsentInfoUpdate(
@@ -168,10 +168,10 @@ class AdsManager(
                 if (!enabled || !activity.isAlive()) return@requestConsentInfoUpdate
                 try {
                     UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
-                        if (!activity.isAlive()) return@loadAndShowConsentFormIfRequired
+                        if (!enabled || !activity.isAlive()) return@loadAndShowConsentFormIfRequired
                         if (formError != null) {
                             Log.w(TAG, "Consent-Formular: ${formError.message}")
-                            status = "Consent-Formular: ${formError.message}"
+                            handleConsentFormError(formError.message, activityAlive = true)
                         }
                         updatePrivacyOptionsRequired()
                         initializeIfAllowed()
@@ -183,9 +183,9 @@ class AdsManager(
                 }
             },
             { requestError ->
-                if (!activity.isAlive()) return@requestConsentInfoUpdate
+                if (!enabled || !activity.isAlive()) return@requestConsentInfoUpdate
                 Log.w(TAG, "Consent-Abfrage: ${requestError.message}")
-                status = "Consent-Abfrage fehlgeschlagen: ${requestError.message}"
+                handleConsentRequestError(requestError.message, activityAlive = true)
                 updatePrivacyOptionsRequired()
                 initializeIfAllowed()
             }
@@ -204,10 +204,10 @@ class AdsManager(
      * verlangt ihn ausdrücklich, sobald [privacyOptionsRequired] gilt.
      */
     fun showPrivacyOptions(activity: Activity) {
-        if (!activity.isAlive()) return
+        if (!enabled || !activity.isAlive()) return
         try {
             UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
-                if (!activity.isAlive()) return@showPrivacyOptionsForm
+                if (!enabled || !activity.isAlive()) return@showPrivacyOptionsForm
                 if (formError != null) {
                     Log.w(TAG, "Datenschutz-Formular: ${formError.message}")
                     return@showPrivacyOptionsForm
@@ -227,6 +227,16 @@ class AdsManager(
         } catch (t: Throwable) {
             Log.w(TAG, "Datenschutz-Formular fehlgeschlagen", t)
         }
+    }
+
+    internal fun handleConsentFormError(message: String, activityAlive: Boolean) {
+        if (!enabled || !activityAlive) return
+        status = "Consent-Formular: $message"
+    }
+
+    internal fun handleConsentRequestError(message: String, activityAlive: Boolean) {
+        if (!enabled || !activityAlive) return
+        status = "Consent-Abfrage fehlgeschlagen: $message"
     }
 
     internal fun handleRewardedLoadFailed(
@@ -277,7 +287,7 @@ class AdsManager(
         try {
             sdkInitializing = true
             status = "SDK startet"
-            MobileAds.initialize(activity) {
+            MobileAds.initialize(activity.applicationContext) {
                 activity.runOnUiThread {
                     sdkInitializing = false
                     if (!activity.isAlive()) return@runOnUiThread
@@ -510,8 +520,11 @@ class AdsManager(
         if (!started) {
             start()
         } else if (sdkReady) {
-            loadRewarded()
-            loadInterstitial()
+            if (canLoad()) {
+                status = "SDK bereit"
+                loadRewarded()
+                loadInterstitial()
+            }
         } else {
             initializeIfAllowed()
         }

@@ -146,4 +146,25 @@ class AdsManagerTest {
         assertEquals("Spot: no fill (Code 3)", manager.status)
         assertFalse(manager.rewardedReady)
     }
+
+    @Test
+    fun consentCallbackErrorsDoNotOverwriteStatusWhenDisabledOrInactive() {
+        val store = GameStore(MemoryStore())
+        val manager = AdsManager(activity = null, store = store)
+
+        manager.disableAfterPurchase()
+        val purchasedStatus = manager.status
+
+        manager.handleConsentFormError(message = "form timeout", activityAlive = true)
+        assertEquals(purchasedStatus, manager.status)
+
+        manager.handleConsentRequestError(message = "network error", activityAlive = true)
+        assertEquals(purchasedStatus, manager.status)
+
+        manager.handleConsentFormError(message = "form timeout", activityAlive = false)
+        assertEquals(purchasedStatus, manager.status)
+
+        manager.handleConsentRequestError(message = "network error", activityAlive = false)
+        assertEquals(purchasedStatus, manager.status)
+    }
 }
