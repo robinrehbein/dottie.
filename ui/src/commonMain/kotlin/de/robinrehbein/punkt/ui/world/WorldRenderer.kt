@@ -650,12 +650,14 @@ internal fun DrawScope.drawBreaker(prop: Prop, cx: Float, groundY: Float, cell: 
  * Frame angelegt wird.
  */
 private fun DrawScope.propSprite(x: Float, y: Float, u: Float, rows: List<String>, prop: Prop) {
+    val cellSize = Size(u, u)
     for (r in rows.indices) {
         val row = rows[r]
+        val ry = y + r * u
         for (k in row.indices) {
             val argb = PropSprites.color(row[k], prop)
             if (argb == 0L) continue
-            drawRect(Color(argb), Offset(x + k * u, y + r * u), Size(u, u))
+            drawRect(Color(argb), Offset(x + k * u, ry), cellSize)
         }
     }
 }
@@ -801,17 +803,18 @@ internal fun DrawScope.drawPixelTower(
     // Fassade aus wie ein Schachbrett aus Licht.
     val evening = night > 0.25f
     val shine = Color.White
-    forEachTowerWindow(cx, groundY, s) { r, c, fx, fy, uw, uh ->
+    val glintSize = Size(w * 0.22f, cell)
+    forEachTowerWindow(cx, groundY, s) { r, c, fx, fy, _, uh, winSize ->
         val off = (r + c) % 3 == 0
         drawRect(
             color = if (off || evening) dark else light,
             topLeft = Offset(fx, fy),
-            size = Size(uw, uh)
+            size = winSize
         )
         // Tagsüber ein Glanzstrich oben links: Glas, keine Fläche.
         if (!off && !evening) {
-            drawRect(shine, Offset(fx, fy), Size(uw, cell), alpha = 0.45f)
-            drawRect(window, Offset(fx, fy + uh - cell), Size(uw, cell), alpha = 0.6f)
+            drawRect(shine, Offset(fx, fy), glintSize, alpha = 0.45f)
+            drawRect(window, Offset(fx, fy + uh - cell), glintSize, alpha = 0.6f)
         }
     }
 }
@@ -832,11 +835,11 @@ internal fun DrawScope.drawTowerWindows(
     time: Float
 ) {
     val share = litShare(night) * 1.3f
-    forEachTowerWindow(cx, groundY, s) { r, c, fx, fy, uw, uh ->
+    forEachTowerWindow(cx, groundY, s) { r, c, fx, fy, _, _, winSize ->
         val id = slot * 97 + r * 13 + c * 5
         val epoch = floor(time / 9f + worldHash(id + 4001)).toInt()
         if (worldHash(id * 31 + epoch) < share) {
-            drawRect(window, Offset(fx, fy), Size(uw, uh))
+            drawRect(window, Offset(fx, fy), winSize)
         }
     }
     if (slot % 2 == 0 && sin(time * 2.6f + slot) > 0.4f) {
@@ -853,17 +856,18 @@ private inline fun forEachTowerWindow(
     cx: Float,
     groundY: Float,
     s: Float,
-    block: (r: Int, c: Int, fx: Float, fy: Float, uw: Float, uh: Float) -> Unit
+    block: (r: Int, c: Int, fx: Float, fy: Float, uw: Float, uh: Float, winSize: Size) -> Unit
 ) {
     val w = s * 0.9f
     val hgt = s * 2.4f
     val uw = w * 0.22f
     val uh = s * 0.16f
+    val winSize = Size(uw, uh)
     for (r in 0 until 5) {
         val fy = groundY - hgt + s * 0.34f + r * s * 0.36f
         if (fy + uh > groundY - s * 0.1f) break
         for (c in 0 until 2) {
-            block(r, c, cx - w * 0.30f + c * w * 0.34f, fy, uw, uh)
+            block(r, c, cx - w * 0.30f + c * w * 0.34f, fy, uw, uh, winSize)
         }
     }
 }
@@ -1079,6 +1083,18 @@ internal fun DrawScope.drawTrack(
     val sandHalfOuter = sandOuter / 2f
     val sandUnit = zoneUnit
     val sandInner = sandOuter - 2f * sandUnit
+    val sandOuterSize = Size(sandOuter, sandOuter)
+    val sandInnerSize = Size(sandInner, sandInner)
+    val sandUnitSize = Size(sandUnit, sandUnit)
+    val sandBlockColor = Color(style.block)
+    val sandLightColor = Color(style.light)
+    val sandDarkColor = Color(style.dark)
+    val sandAccentColor = Color(style.accent)
+    val sandPattern = style.pattern
+    val sandMid = (((sandInner / sandUnit).roundToInt() - 1) / 2) * sandUnit
+    val sandFugeSize = Size(sandInner - 2f * sandUnit, sandUnit)
+    val sandSnowCapSize = Size(sandInner, sandUnit)
+    val sandSnowDropSize = Size(sandUnit, sandUnit * 2f)
     val hasTrackMarks = (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) &&
         (game.hasTempo || game.isMirrorZone)
     for (k in 0 until segments) {
@@ -1118,7 +1134,24 @@ internal fun DrawScope.drawTrack(
             }
             if (underMine) continue
         }
-        drawTrackBlock(bLeft, bTop, sandOuter, sandUnit, style)
+        drawTrackBlock(
+            left = bLeft,
+            top = bTop,
+            inner = sandInner,
+            unit = sandUnit,
+            outerSize = sandOuterSize,
+            innerSize = sandInnerSize,
+            unitSize = sandUnitSize,
+            fugeSize = sandFugeSize,
+            snowCapSize = sandSnowCapSize,
+            snowDropSize = sandSnowDropSize,
+            mid = sandMid,
+            blockColor = sandBlockColor,
+            lightColor = sandLightColor,
+            darkColor = sandDarkColor,
+            accentColor = sandAccentColor,
+            pattern = sandPattern
+        )
         // SPIEGEL und TEMPO zeigen sich auf der Bahn, bevor sie wirken
         // (ab v2.36, siehe LateTwistMarks.kt).
         if (hasTrackMarks) {
@@ -1176,43 +1209,74 @@ internal fun DrawScope.drawTrack(
  * Mitte, und ein halbes Rasterpixel läse sich unscharf.
  */
 internal fun DrawScope.drawTrackBlock(b: TrackBlock, style: TrackStyle) {
-    drawTrackBlock(b.left, b.top, b.outer, b.unit, style)
+    val unit = b.unit
+    val inner = b.outer - 2f * unit
+    val mid = (((inner / unit).roundToInt() - 1) / 2) * unit
+    drawTrackBlock(
+        left = b.left,
+        top = b.top,
+        inner = inner,
+        unit = unit,
+        outerSize = Size(b.outer, b.outer),
+        innerSize = Size(inner, inner),
+        unitSize = Size(unit, unit),
+        fugeSize = Size(inner - 2f * unit, unit),
+        snowCapSize = Size(inner, unit),
+        snowDropSize = Size(unit, unit * 2f),
+        mid = mid,
+        blockColor = Color(style.block),
+        lightColor = Color(style.light),
+        darkColor = Color(style.dark),
+        accentColor = Color(style.accent),
+        pattern = style.pattern
+    )
 }
 
-private fun DrawScope.drawTrackBlock(left: Float, top: Float, outer: Float, unit: Float, style: TrackStyle) {
-    drawRect(color = OutlineColor, topLeft = Offset(left, top), size = Size(outer, outer))
+private fun DrawScope.drawTrackBlock(
+    left: Float,
+    top: Float,
+    inner: Float,
+    unit: Float,
+    outerSize: Size,
+    innerSize: Size,
+    unitSize: Size,
+    fugeSize: Size,
+    snowCapSize: Size,
+    snowDropSize: Size,
+    mid: Float,
+    blockColor: Color,
+    lightColor: Color,
+    darkColor: Color,
+    accentColor: Color,
+    pattern: BlockPattern
+) {
+    drawRect(color = OutlineColor, topLeft = Offset(left, top), size = outerSize)
     val l = left + unit
     val t = top + unit
-    val s = outer - 2f * unit
-    val e = unit
-    bevelRect(Color(style.block), Offset(l, t), Size(s, s), e, Color(style.light), Color(style.dark))
+    bevelRect(blockColor, Offset(l, t), innerSize, unit, lightColor, darkColor)
     // GLATT hat keinen Akzent (durchsichtig) — dort bleibt die Fläche leer.
-    if (style.pattern == BlockPattern.GLATT) return
-    val accent = Color(style.accent)
-    val n = (s / e).roundToInt()
-    val m = ((n - 1) / 2) * e
-    when (style.pattern) {
-        BlockPattern.GLATT -> Unit
+    when (pattern) {
+        BlockPattern.GLATT -> return
         // Waagrechte Fuge durch die Mitte, links und rechts eine Stufe frei.
-        BlockPattern.FUGE -> drawRect(accent, Offset(l + e, t + m), Size(s - 2 * e, e))
+        BlockPattern.FUGE -> drawRect(accentColor, Offset(l + unit, t + mid), fugeSize)
         // Zwei Maserungspunkte übereinander.
         BlockPattern.PLANKE -> {
-            drawRect(accent, Offset(l + m, t + e), Size(e, e))
-            drawRect(accent, Offset(l + m, t + s - 2 * e), Size(e, e))
+            drawRect(accentColor, Offset(l + mid, t + unit), unitSize)
+            drawRect(accentColor, Offset(l + mid, t + inner - 2f * unit), unitSize)
         }
         // Schneekappe über die ganze Oberkante, links eine Stufe tiefer
         // (angeweht wie auf den Nadelbäumen).
         BlockPattern.SCHNEEKAPPE -> {
-            drawRect(accent, Offset(l, t), Size(s, e))
-            drawRect(accent, Offset(l, t), Size(e, e * 2))
+            drawRect(accentColor, Offset(l, t), snowCapSize)
+            drawRect(accentColor, Offset(l, t), snowDropSize)
         }
         // Zwei Nieten in gegenüberliegenden Ecken.
         BlockPattern.NIETEN -> {
-            drawRect(accent, Offset(l + e, t + e), Size(e, e))
-            drawRect(accent, Offset(l + s - 2 * e, t + s - 2 * e), Size(e, e))
+            drawRect(accentColor, Offset(l + unit, t + unit), unitSize)
+            drawRect(accentColor, Offset(l + inner - 2f * unit, t + inner - 2f * unit), unitSize)
         }
         // Ein Lämpchen in der Mitte.
-        BlockPattern.LAEMPCHEN -> drawRect(accent, Offset(l + m, t + m), Size(e, e))
+        BlockPattern.LAEMPCHEN -> drawRect(accentColor, Offset(l + mid, t + mid), unitSize)
     }
 }
 
