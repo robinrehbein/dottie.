@@ -212,7 +212,7 @@ private fun HelpHeading(text: String, maxWidth: Dp) {
 
 @Composable
 private fun HelpLine(text: String, color: Color = Color.White, horizontalPadding: Dp = 32.dp) {
-    val fontScale = LocalDensity.current.fontScale
+    val fontScale = safeFontScale(LocalDensity.current.fontScale)
     val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Text(
         text = text,
@@ -249,7 +249,7 @@ private fun TwistHelpRow(
             TwistSwatchIcon(color)
         }
         Spacer(modifier = Modifier.width(12.dp))
-        val fontScale = LocalDensity.current.fontScale
+        val fontScale = safeFontScale(LocalDensity.current.fontScale)
         val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Column {
             Text(

@@ -2580,6 +2580,154 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun sammlungFortschrittVorschauUndBlindPopPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val prevLocale = Locale.getDefault()
+        try {
+            val ptProgress = "2/100 PARTIDAS"
+            val frPreview = "APERÇU · VERROUILLÉ"
+            val progressLayout = collectionProgressLayout(
+                availableWidth = androidx.compose.ui.unit.Dp(222f),
+                progressText = ptProgress,
+                fontScale = 1.2f
+            )
+            var measuredProgressWidth = 0f
+            var measuredPreviewWidth = 0f
+            val progressAvailablePx = (222f - progressLayout.barWidth.value - 8f) * narrowDensity
+            val previewAvailablePx = 166f * narrowDensity
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val baseStyle = androidx.compose.material3.LocalTextStyle.current
+                val progressStyle = baseStyle.copy(
+                    fontFamily = de.robinrehbein.punkt.ui.theme.Bytesized,
+                    fontSize = progressLayout.fontSize
+                )
+                measuredProgressWidth = measurer.measure(ptProgress, progressStyle, maxLines = 1, softWrap = false).size.width.toFloat()
+                val previewStyle = baseStyle.copy(
+                    fontFamily = de.robinrehbein.punkt.ui.theme.Bytesized,
+                    fontSize = singleLineFitSize(
+                        availableWidth = androidx.compose.ui.unit.Dp(166f),
+                        text = frPreview,
+                        fontScale = 1.2f,
+                        baseSp = 14f,
+                        minSp = 9f,
+                        maxFontScale = 1.2f
+                    )
+                )
+                measuredPreviewWidth = measurer.measure(frPreview, previewStyle, maxLines = 1, softWrap = false).size.width.toFloat()
+            }.use { s ->
+                s.step(0.1)
+            }
+            assertTrue(
+                measuredProgressWidth <= progressAvailablePx + 0.5f,
+                "Fortschritt '$ptProgress' überragt ${progressAvailablePx}px: width=$measuredProgressWidth px"
+            )
+            assertTrue(
+                measuredPreviewWidth <= previewAvailablePx + 0.5f,
+                "Vorschau '$frPreview' überragt ${previewAvailablePx}px: width=$measuredPreviewWidth px"
+            )
+
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                CollectionOverlay(
+                    stats = SkinStats(bestScore = 5, bestPerfectStreak = 0, bestDailyStreak = 0, runCount = 2),
+                    selected = SkinId.KLASSIK,
+                    onSelect = {},
+                    selectedScene = SceneId.WIESE,
+                    onSelectScene = {},
+                    selectedSound = SoundSetId.KLASSIK,
+                    onSelectSound = {},
+                    onPreviewSound = {},
+                    selectedCardFrame = null,
+                    onSelectCardFrame = {},
+                    onClose = {},
+                    initialTab = CollectionTab.WELT,
+                    adOfferReady = true
+                )
+            }.use { s ->
+                s.step(0.1)
+                val desert = s.find("DESERTO") ?: s.findText("DESERTO")
+                    ?: error("DESERTO fehlt in ${s.labels()}")
+                s.tapAt(desert.boundsInRoot.center)
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-progress-narrow-pt.png"))
+                }
+                val progressNode = s.findText(ptProgress)
+                    ?: error("$ptProgress fehlt in ${s.labels()}")
+                assertTrue(
+                    progressNode.boundsInRoot.left >= 0f && progressNode.boundsInRoot.right <= narrowW + 1f,
+                    "$ptProgress außerhalb: ${progressNode.boundsInRoot}"
+                )
+            }
+
+            Locale.setDefault(Locale.FRANCE)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                CollectionOverlay(
+                    stats = SkinStats(bestScore = 5, bestPerfectStreak = 0, bestDailyStreak = 0, runCount = 2),
+                    selected = SkinId.KLASSIK,
+                    onSelect = {},
+                    selectedScene = SceneId.WIESE,
+                    onSelectScene = {},
+                    selectedSound = SoundSetId.KLASSIK,
+                    onSelectSound = {},
+                    onPreviewSound = {},
+                    selectedCardFrame = null,
+                    onSelectCardFrame = {},
+                    onClose = {},
+                    initialTab = CollectionTab.RAHMEN
+                )
+            }.use { s ->
+                s.step(0.1)
+                val crown = s.find("COURONNE") ?: s.findText("COURONNE")
+                    ?: error("COURONNE fehlt in ${s.labels()}")
+                s.tapAt(crown.boundsInRoot.center)
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-preview-narrow-fr.png"))
+                }
+                val previewNode = s.findText(frPreview)
+                    ?: error("$frPreview fehlt in ${s.labels()}")
+                assertTrue(
+                    previewNode.boundsInRoot.left >= 0f && previewNode.boundsInRoot.right <= narrowW + 1f,
+                    "$frPreview außerhalb: ${previewNode.boundsInRoot}"
+                )
+            }
+
+            Locale.setDefault(Locale.forLanguageTag("es-ES"))
+            val game = TimingGame(Random(SEED))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.5f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(game, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    BlindPop(bonus = 1, angle = 0f)
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "blindpop-narrow-es.png"))
+                }
+                val blindNode = s.findText("¡A CIEGAS! +1")
+                    ?: error("¡A CIEGAS! +1 fehlt in ${s.labels()}")
+                assertTrue(
+                    blindNode.boundsInRoot.height < 48f * narrowDensity,
+                    "BlindPop umgebrochen: ${blindNode.boundsInRoot}"
+                )
+                assertTrue(
+                    blindNode.boundsInRoot.left >= 0f && blindNode.boundsInRoot.right <= narrowW + 1f,
+                    "BlindPop außerhalb: ${blindNode.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

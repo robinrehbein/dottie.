@@ -13,7 +13,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.fog_blind_plus
@@ -78,13 +77,20 @@ fun BlindPop(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val fontScale = density.fontScale
-        val popFontSize = (28f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+        val label = stringResource(Res.string.fog_blind_plus, bonus)
+        val popFontSize = singleLineFitSize(
+            availableWidth = (maxWidth - 16.dp) / 1.14f,
+            text = label,
+            fontScale = density.fontScale,
+            baseSp = 28f,
+            minSp = 16f,
+            maxFontScale = 1.2f
+        )
         val anchor = with(density) {
             blindPopAnchor(Size(maxWidth.toPx(), maxHeight.toPx()), angle)
         }
         Text(
-            text = stringResource(Res.string.fog_blind_plus, bonus),
+            text = label,
             style = ScoreShadowStyle,
             fontSize = popFontSize,
             color = BlindPopColor,

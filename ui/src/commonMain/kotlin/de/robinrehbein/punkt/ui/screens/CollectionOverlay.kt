@@ -632,7 +632,7 @@ private fun Showcase(
     month: Int,
     locked: Boolean
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
@@ -650,10 +650,17 @@ private fun Showcase(
             drawShowcaseFrame(frame, fx, frameCache)
         }
         if (locked) {
-            val fontScale = LocalDensity.current.fontScale
-            val badgeFontSize = (14f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+            val previewLabel = stringResource(Res.string.collection_locked_preview)
+            val badgeFontSize = singleLineFitSize(
+                availableWidth = maxWidth - (depth + 16.dp) * 2,
+                text = previewLabel,
+                fontScale = LocalDensity.current.fontScale,
+                baseSp = 14f,
+                minSp = 9f,
+                maxFontScale = 1.2f
+            )
             Text(
-                text = stringResource(Res.string.collection_locked_preview),
+                text = previewLabel,
                 style = ScoreShadowStyle,
                 fontSize = badgeFontSize,
                 color = Color.White,
@@ -822,6 +829,31 @@ private fun DrawScope.drawShowcaseFrame(frame: CardFrame?, fx: FxState, cache: S
  * die Hörprobe bei Tönen. Die Höhe steht fest, damit das Raster darunter
  * nicht springt.
  */
+internal data class CollectionProgressLayout(
+    val barWidth: Dp,
+    val fontSize: TextUnit
+)
+
+internal fun collectionProgressLayout(
+    availableWidth: Dp,
+    progressText: String,
+    fontScale: Float
+): CollectionProgressLayout {
+    val safeScale = safeFontScale(fontScale)
+    val legacyBar = if (safeScale > 1.2f) 84.dp else 112.dp
+    val barWidth = minOf(legacyBar, (availableWidth * 0.36f).coerceAtLeast(64.dp))
+    val textAvailable = (availableWidth - barWidth - 8.dp).coerceAtLeast(24.dp)
+    val fontSize = singleLineFitSize(
+        availableWidth = textAvailable,
+        text = progressText,
+        fontScale = fontScale,
+        baseSp = 13f,
+        minSp = 9f,
+        maxFontScale = 1.2f
+    )
+    return CollectionProgressLayout(barWidth = barWidth, fontSize = fontSize)
+}
+
 @Composable
 private fun ShowcaseInfo(
     tab: CollectionTab,
@@ -938,26 +970,35 @@ private fun ShowcaseInfo(
         }
         val axis = axisText(progress.axis)
         if (!progress.unlocked && axis != null) {
-            val progressTextSize = (13f * textScale).sp
-            val barWidth = if (fontScale > 1.2f) 84.dp else 112.dp
+            val progressText = stringResource(
+                Res.string.collection_progress,
+                progress.current,
+                progress.target,
+                axis
+            )
             Spacer(modifier = Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalBar(fraction = progress.fraction, modifier = Modifier.width(barWidth), height = 10.dp)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(
-                        Res.string.collection_progress,
-                        progress.current,
-                        progress.target,
-                        axis
-                    ),
-                    fontFamily = Bytesized,
-                    fontSize = progressTextSize,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                val layout = collectionProgressLayout(
+                    availableWidth = maxWidth,
+                    progressText = progressText,
+                    fontScale = rawFontScale
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GoalBar(fraction = progress.fraction, modifier = Modifier.width(layout.barWidth), height = 10.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = progressText,
+                        fontFamily = Bytesized,
+                        fontSize = layout.fontSize,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
             }
         }
         // Der Spot macht einen gesperrten Skin, eine gesperrte Welt oder ein

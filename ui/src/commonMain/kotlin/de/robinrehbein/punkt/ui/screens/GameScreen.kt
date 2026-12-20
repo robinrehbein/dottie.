@@ -1808,7 +1808,7 @@ internal fun RemoveAdsNudgeBanner(
                 .pixelPressable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            val fontScale = LocalDensity.current.fontScale
+            val fontScale = safeFontScale(LocalDensity.current.fontScale)
             Text(
                 text = text,
                 style = ScoreShadowStyle,

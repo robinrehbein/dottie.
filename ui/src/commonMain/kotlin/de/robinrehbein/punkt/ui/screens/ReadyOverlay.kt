@@ -173,7 +173,8 @@ fun ReadyOverlay(
             // „NOCH NICHT“ und der Hand enden (Plan 8.5 AP-22).
             val compact = maxHeight < COMPACT_HEIGHT
             val availableWidth = maxWidth
-            val fontScale = LocalDensity.current.fontScale
+            val rawFontScale = LocalDensity.current.fontScale
+            val fontScale = safeFontScale(rawFontScale)
             val textScale = fontScale.coerceAtMost(1.2f) / fontScale
             val currentOnToggleDiagnostics by rememberUpdatedState(onToggleDiagnostics)
             Column(
@@ -194,10 +195,18 @@ fun ReadyOverlay(
                     }
                 )
                 if (bestScore > 0) {
+                    val bestText = stringResource(Res.string.best_score, bestScore)
                     Text(
-                        text = stringResource(Res.string.best_score, bestScore),
+                        text = bestText,
                         style = ScoreShadowStyle,
-                        fontSize = ((if (compact) 18f else 22f) * textScale).sp,
+                        fontSize = singleLineFitSize(
+                            availableWidth = availableWidth - 48.dp,
+                            text = bestText,
+                            fontScale = rawFontScale,
+                            baseSp = if (compact) 18f else 22f,
+                            minSp = 14f,
+                            maxFontScale = 1.2f
+                        ),
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -474,7 +483,7 @@ private fun ReadyHint(hint: String, goalVisible: Boolean = false) {
                     .width(area.width.toDp())
                     .heightIn(min = area.height.toDp())
             ) {
-                val fontScale = density.fontScale
+                val fontScale = safeFontScale(density.fontScale)
                 val baseSize = if (compact && goalVisible) 16f else 18f
                 Text(
                     text = hint,
@@ -504,7 +513,7 @@ private fun StreakBadge(days: Int, modifier: Modifier = Modifier) {
 /** Das rote Zahlen-Abzeichen am Taster — für Serie und offene Aufgaben. */
 @Composable
 private fun CountBadge(count: Int, description: String, modifier: Modifier = Modifier) {
-    val fontScale = LocalDensity.current.fontScale
+    val fontScale = safeFontScale(LocalDensity.current.fontScale)
     val countSize = (12f * fontScale.coerceAtMost(1.15f) / fontScale).sp
     Box(
         modifier = modifier

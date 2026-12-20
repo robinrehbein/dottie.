@@ -298,4 +298,69 @@ class OverlayTitleSizeTest {
         assertEquals(16.sp, pixelButtonFontSize(290.dp, 40.dp, "HILFE", fontScale = 0f))
         assertEquals(16.sp, pixelSwitchLabelSize(276.dp, hasIcon = false, label = "TON", fontScale = Float.NaN))
     }
+
+    @Test
+    fun collectionProgressPreviewAndBlindPopFitStandardAndNarrowViewports() {
+        val std = collectionProgressLayout(312.dp, "2/100 PARTIDAS", fontScale = 1.0f)
+        assertEquals(112.dp, std.barWidth)
+        assertEquals(13.sp, std.fontSize)
+
+        val large = collectionProgressLayout(312.dp, "2/100 PARTIDAS", fontScale = 1.5f)
+        assertEquals(84.dp, large.barWidth)
+
+        val narrow = collectionProgressLayout(222.dp, "2/100 PARTIDAS", fontScale = 1.2f)
+        assertTrue(narrow.barWidth < 112.dp, "Expected barWidth < 112.dp, got ${narrow.barWidth}")
+        assertTrue(abs(narrow.barWidth.value - 222f * 0.36f) < 0.01f, "Expected ~79.92.dp, got ${narrow.barWidth}")
+
+        val maxProgressLarge = 13f * 1.2f / 1.5f
+        val narrowLong = collectionProgressLayout(222.dp, "999/1000 PUNTOS TOTAL", fontScale = 1.5f)
+        assertTrue(
+            narrowLong.fontSize.value < maxProgressLarge && narrowLong.fontSize.value >= 9f / 1.5f,
+            "Expected long progress text to shrink cleanly below $maxProgressLarge, got ${narrowLong.fontSize}"
+        )
+
+        val zero = collectionProgressLayout(312.dp, "2/100 PARTIDAS", fontScale = 0f)
+        val nan = collectionProgressLayout(312.dp, "2/100 PARTIDAS", fontScale = Float.NaN)
+        assertEquals(112.dp, zero.barWidth)
+        assertEquals(13.sp, zero.fontSize)
+        assertEquals(112.dp, nan.barWidth)
+        assertEquals(13.sp, nan.fontSize)
+
+        val frPreview = singleLineFitSize(
+            availableWidth = 166.dp,
+            text = "APERÇU · VERROUILLÉ",
+            fontScale = 1.2f,
+            baseSp = 14f,
+            minSp = 9f,
+            maxFontScale = 1.2f
+        )
+        assertTrue(
+            frPreview.value < 14f && frPreview.value >= 9f / 1.2f,
+            "Expected FR preview badge to shrink cleanly, got $frPreview"
+        )
+
+        val blindStd = singleLineFitSize(
+            availableWidth = 301.dp,
+            text = "¡A CIEGAS! +1",
+            fontScale = 1.0f,
+            baseSp = 28f,
+            minSp = 16f,
+            maxFontScale = 1.2f
+        )
+        assertEquals(28.sp, blindStd)
+
+        val maxBlindLarge = 28f * 1.2f / 1.5f
+        val blindNarrow = singleLineFitSize(
+            availableWidth = 222.8.dp,
+            text = "¡A CIEGAS! +1",
+            fontScale = 1.5f,
+            baseSp = 28f,
+            minSp = 16f,
+            maxFontScale = 1.2f
+        )
+        assertTrue(
+            blindNarrow.value < maxBlindLarge && blindNarrow.value >= 16f / 1.5f,
+            "Expected narrow ES BlindPop to shrink below $maxBlindLarge, got $blindNarrow"
+        )
+    }
 }

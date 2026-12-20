@@ -75,6 +75,9 @@ val ScoreShadowStyle: TextStyle
  * dass lange Einzelwörter („EINSTELLUNGEN“, „CONFIGURAÇÕES“,
  * „ESTADÍSTICAS“) nie mitten im Wort umbrechen.
  */
+internal fun safeFontScale(fontScale: Float): Float =
+    if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+
 internal fun overlayTitleSize(
     maxWidth: Dp,
     text: String,
@@ -83,7 +86,7 @@ internal fun overlayTitleSize(
     horizontalMargin: Dp = 48.dp,
     maxFontScale: Float = 1.2f
 ): TextUnit {
-    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val safeFontScale = safeFontScale(fontScale)
     val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(maxFontScale)
     val longestWord = text.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
     val availableDp = (maxWidth - horizontalMargin).value.coerceAtLeast(120f)
@@ -105,7 +108,7 @@ internal fun singleLineFitSize(
     minSp: Float = 16f,
     maxFontScale: Float = 1.2f
 ): TextUnit {
-    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val safeFontScale = safeFontScale(fontScale)
     val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(maxFontScale)
     val chars = text.length.coerceAtLeast(1)
     val availableDp = availableWidth.value.coerceAtLeast(24f)
@@ -170,9 +173,9 @@ fun ScoreHud(
         val compact = maxHeight < 700.dp
         val narrow = maxWidth < 320.dp
         val rawFontScale = LocalDensity.current.fontScale
-        val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
-        val scoreFontScale = safeFontScale.coerceAtMost(1.1f) / safeFontScale
-        val textScale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
+        val fontScale = safeFontScale(rawFontScale)
+        val scoreFontScale = fontScale.coerceAtMost(1.1f) / fontScale
+        val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -459,7 +462,7 @@ private val PLATINUM_SPARK_R = floatArrayOf(4f, 7f, 0.2f)
  */
 @Composable
 fun SkinFamilyHeading(text: String) {
-    val fontScale = LocalDensity.current.fontScale
+    val fontScale = safeFontScale(LocalDensity.current.fontScale)
     Spacer(modifier = Modifier.height(10.dp))
     Text(
         text = text,
