@@ -168,23 +168,23 @@ fun GameOverOverlay(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = if (compact) 20.dp else GAME_OVER_TOP, bottom = 12.dp)
+                    .padding(top = if (compact) 10.dp else GAME_OVER_TOP, bottom = if (compact) 6.dp else 12.dp)
             ) {
                 val fontScale = LocalDensity.current.fontScale
                 val textScale = fontScale.coerceAtMost(1.2f) / fontScale
                 Text(
                     text = stringResource(Res.string.game_over),
                     style = ScoreShadowStyle,
-                    fontSize = ((if (compact) 40f else 48f) * textScale).sp,
+                    fontSize = ((if (compact) 34f else 48f) * textScale).sp,
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 cause()
 
-                Spacer(modifier = Modifier.height(if (compact) 10.dp else 16.dp))
+                Spacer(modifier = Modifier.height(if (compact) 6.dp else 16.dp))
 
-                PixelPanel(frame = cardFrame) {
+                PixelPanel(frame = cardFrame, verticalPadding = if (compact) 12.dp else 24.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             // Medaille ploppt mit kleinem Überschwinger ein.
@@ -241,7 +241,7 @@ fun GameOverOverlay(
                             Text(
                                 text = score.toString(),
                                 fontFamily = Bytesized,
-                                fontSize = (40f * textScale).sp,
+                                fontSize = ((if (compact) 32f else 40f) * textScale).sp,
                                 color = TextDark
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -254,14 +254,14 @@ fun GameOverOverlay(
                             Text(
                                 text = bestScore.toString(),
                                 fontFamily = Bytesized,
-                                fontSize = (40f * textScale).sp,
+                                fontSize = ((if (compact) 32f else 40f) * textScale).sp,
                                 color = if (isNewRecord) RecordRed else TextDark
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
 
                 Text(
                     text = if (isNewRecord) stringResource(Res.string.new_record) else taunt,
@@ -273,7 +273,7 @@ fun GameOverOverlay(
                 )
 
                 if (daily) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
                     Text(
                         text = listOfNotNull(
                             stringResource(Res.string.daily),
@@ -289,7 +289,7 @@ fun GameOverOverlay(
                 }
 
                 if (newMedal) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
                     Text(
                         text = stringResource(Res.string.new_medal),
                         style = ScoreShadowStyle,
@@ -301,7 +301,7 @@ fun GameOverOverlay(
                 }
 
                 if (skinUnlocked) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
                     Text(
                         text = stringResource(Res.string.new_skin_unlocked),
                         style = ScoreShadowStyle,
@@ -325,7 +325,7 @@ fun GameOverOverlay(
                 // dorthin gehört auch der neue Twist, denn er ist keine
                 // Belohnung, sondern eine Ansage für den nächsten Versuch.
                 if (newTwist != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
                     TwistLessonShield(newTwist)
                 }
 
@@ -333,7 +333,7 @@ fun GameOverOverlay(
                 // stirbt gerade jemand und will neu starten — der Fortschritt
                 // soll ihn dabei anschieben, nicht aufhalten.
                 if (goal != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
                     Text(
                         text = goalLabel(goal),
                         style = ScoreShadowStyle,
@@ -352,7 +352,7 @@ fun GameOverOverlay(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(if (compact) 14.dp else 24.dp))
+                Spacer(modifier = Modifier.height(if (compact) 8.dp else 24.dp))
 
                 // Kein NOCHMAL-Button: Tap irgendwo startet sofort neu (nach
                 // kurzer Wut-Tap-Sperre) — der blinkende Hinweis ist die

@@ -1333,6 +1333,16 @@ class BedienungTest {
                 }
                 val menu = s.find("MENÜ") ?: error("MENÜ fehlt in ${s.labels()}")
                 val share = s.find("TEILEN") ?: error("TEILEN fehlt in ${s.labels()}")
+                val goalNode = s.findText("MELONE") ?: error("Zielzeile fehlt in ${s.labels()}")
+                val retryNode = s.findText("TIPPEN = NOCHMAL") ?: error("Neustart-Hinweis fehlt in ${s.labels()}")
+                assertTrue(
+                    goalNode.boundsInRoot.bottom <= menu.boundsInRoot.top,
+                    "Zielzeile abgeschnitten: goal=${goalNode.boundsInRoot}, menu=${menu.boundsInRoot}"
+                )
+                assertTrue(
+                    retryNode.boundsInRoot.bottom <= menu.boundsInRoot.top,
+                    "Neustart-Hinweis abgeschnitten: retry=${retryNode.boundsInRoot}, menu=${menu.boundsInRoot}"
+                )
                 assertTrue(
                     menu.boundsInRoot.left >= -1f && menu.boundsInRoot.right <= width + 1f &&
                         share.boundsInRoot.left >= -1f && share.boundsInRoot.right <= width + 1f,
@@ -1489,10 +1499,15 @@ class BedienungTest {
                 val share = s.find("COMPARTILHAR") ?: error("COMPARTILHAR fehlt in ${s.labels()}")
                 val menu = s.find("MENU") ?: error("MENU fehlt in ${s.labels()}")
                 val twistNode = s.findText("NOVO AQUI: RITMO") ?: error("Twist-Schild fehlt in ${s.labels()}")
+                val retryNode = s.findText("TOQUE = TENTAR") ?: error("Retry-Hinweis fehlt in ${s.labels()}")
                 val nudgeNode = s.findText("REMOVER ANÚNCIOS") ?: error("Nudge-Banner fehlt in ${s.labels()}")
                 assertTrue(
                     twistNode.boundsInRoot.bottom <= nudgeNode.boundsInRoot.top,
                     "Twist-Schild vom Nudge-Banner abgeschnitten: twist=${twistNode.boundsInRoot}, nudge=${nudgeNode.boundsInRoot}"
+                )
+                assertTrue(
+                    retryNode.boundsInRoot.bottom <= nudgeNode.boundsInRoot.top,
+                    "Retry-Hinweis vom Nudge-Banner abgeschnitten: retry=${retryNode.boundsInRoot}, nudge=${nudgeNode.boundsInRoot}"
                 )
                 assertTrue(
                     share.boundsInRoot.left >= -1f && share.boundsInRoot.right <= width + 1f &&

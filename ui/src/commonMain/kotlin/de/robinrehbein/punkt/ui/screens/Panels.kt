@@ -234,7 +234,11 @@ private val PANEL_FRAME_CELL = 1.5.dp
  * genau das, was er vorher sah.
  */
 @Composable
-fun PixelPanel(frame: CardFrame = CardFrame.SCHLICHT, content: @Composable () -> Unit) {
+fun PixelPanel(
+    frame: CardFrame = CardFrame.SCHLICHT,
+    verticalPadding: Dp = 24.dp,
+    content: @Composable () -> Unit
+) {
     // Der Bestand hat 4 dp Rand; die verzierten Stufen so viele Felder,
     // wie ihr Muster tief ist.
     val rand = if (frame == CardFrame.SCHLICHT) 4.dp
@@ -298,7 +302,7 @@ fun PixelPanel(frame: CardFrame = CardFrame.SCHLICHT, content: @Composable () ->
         Box(
             modifier = Modifier.padding(
                 horizontal = (rand + 6.dp).coerceAtLeast(32.dp),
-                vertical = (rand + 6.dp).coerceAtLeast(24.dp)
+                vertical = (rand + 6.dp).coerceAtLeast(verticalPadding)
             )
         ) {
             content()
