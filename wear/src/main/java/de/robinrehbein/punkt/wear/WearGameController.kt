@@ -150,13 +150,12 @@ internal class WearGameController(context: Context) {
 
     val game = TimingGame()
 
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val initialSoundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
-    private val haptics = WearHaptics(context)
-    private val audio = WearAudio(context, initialSet = initialSoundSet)
-
-    /** Für die Spott-Text-Ressourcen; ApplicationContext leakt nicht. */
+    /** Für Prefs, Haptik, Audio und Spott-Text-Ressourcen; ApplicationContext leakt nicht. */
     private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val initialSoundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
+    private val haptics = WearHaptics(appContext)
+    private val audio = WearAudio(appContext, initialSet = initialSoundSet)
 
     var phase by mutableStateOf(GamePhase.READY)
         private set
@@ -551,19 +550,22 @@ internal class WearGameController(context: Context) {
         // Alles andere folgt den Prefs — dort kann inzwischen eine neuere
         // Wahl des Telefons stehen (applySync lässt die Vorschau in Ruhe).
         if (skin != skinBefore) {
-            editor.putString(KEY_SKIN, skin.name).putLong(KEY_SKIN_CHANGED, now)
+            val stamp = WearSyncMerge.nextSelectionTimestamp(now, prefs.getLong(KEY_SKIN_CHANGED, 0L))
+            editor.putString(KEY_SKIN, skin.name).putLong(KEY_SKIN_CHANGED, stamp)
             changed = true
         } else {
             skin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null))
         }
         if (scene != sceneBefore) {
-            editor.putString(KEY_SCENE, scene.name).putLong(KEY_SCENE_CHANGED, now)
+            val stamp = WearSyncMerge.nextSelectionTimestamp(now, prefs.getLong(KEY_SCENE_CHANGED, 0L))
+            editor.putString(KEY_SCENE, scene.name).putLong(KEY_SCENE_CHANGED, stamp)
             changed = true
         } else {
             scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null))
         }
         if (soundSet != soundBefore) {
-            editor.putString(KEY_SOUND, soundSet.name).putLong(KEY_SOUND_CHANGED, now)
+            val stamp = WearSyncMerge.nextSelectionTimestamp(now, prefs.getLong(KEY_SOUND_CHANGED, 0L))
+            editor.putString(KEY_SOUND, soundSet.name).putLong(KEY_SOUND_CHANGED, stamp)
             changed = true
         } else {
             soundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
@@ -597,41 +599,55 @@ internal class WearGameController(context: Context) {
     var onStateChanged: (() -> Unit)? = null
 
     /** Der lokale Stand als Austauschformat für den Data Layer. */
-    fun syncState(): SyncState = SyncState(
-        bestScore = bestScore,
-        runCount = prefs.getInt(KEY_RUNS, 0),
-        bestPerfectStreak = bestPerfectStreak,
-        dailyDay = prefs.getLong(KEY_DAILY_DAY, 0L),
-        dailyBest = prefs.getInt(KEY_DAILY_BEST, 0),
-        dailyStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
-        bestDailyStreak = bestDailyStreak(),
-        totalScore = prefs.getInt(KEY_TOTAL_SCORE, 0),
-        daysPlayed = prefs.getInt(KEY_DAYS_PLAYED, 0),
-        lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, 0L),
-        // Hier die MASKE, nicht der Zähler: SyncState verodert sie mit der
-        // des Telefons, damit kein Monat verlorengeht (siehe SyncState).
-        monthsPlayed = prefs.getInt(KEY_MONTHS_PLAYED, 0),
-        seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
-        // Gemeldet wird die GESPEICHERTE Wahl, nicht die angezeigte: In
-        // einem offenen Wähler zeigt die Uhr eine Vorschau, die erst beim
-        // Schließen gilt (closePicker) — ein Abgleich mittendrin darf sie
-        // nicht mit dem alten Zeitstempel hinausschicken.
-        skin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null)).name,
-        skinChangedAt = prefs.getLong(KEY_SKIN_CHANGED, 0L),
-        // Welt und Ton-Set: die gespeicherte Wahl samt Zeitstempel, egal
-        // ob sie auf der Uhr oder am Telefon getroffen wurde. Die neuere
-        // gewinnt auf beiden Seiten (SyncState.mergedWith).
-        scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null)).name,
-        sceneChangedAt = prefs.getLong(KEY_SCENE_CHANGED, 0L),
-        sound = SoundBank.fromName(prefs.getString(KEY_SOUND, null)).name,
-        soundChangedAt = prefs.getLong(KEY_SOUND_CHANGED, 0L),
-        // Die Besitz-Menge der Welten geht so zurück, wie sie gekommen
-        // ist: SyncState.mergedWith vereinigt, verloren geht nichts.
-        ownedScenes = ownedScenes(),
-        // Die Uhr erledigt selbst keine Aufgaben, sie spiegelt die Zahl
-        // des Telefons zurück — sonst hielte sie sie jedes Mal für neu.
-        missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0)
-    )
+    fun syncState(): SyncState {
+        val stats = skinStats()
+        val (shareSkin, shareSkinChangedAt) = WearSyncMerge.shareableSkin(
+            skin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null)),
+            stats = stats,
+            changedAt = prefs.getLong(KEY_SKIN_CHANGED, 0L)
+        )
+        val (shareScene, shareSceneChangedAt) = WearSyncMerge.shareableScene(
+            scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null)),
+            stats = stats,
+            changedAt = prefs.getLong(KEY_SCENE_CHANGED, 0L)
+        )
+        val (shareSound, shareSoundChangedAt) = WearSyncMerge.shareableSound(
+            sound = SoundBank.fromName(prefs.getString(KEY_SOUND, null)),
+            stats = stats,
+            changedAt = prefs.getLong(KEY_SOUND_CHANGED, 0L)
+        )
+        return SyncState(
+            bestScore = bestScore,
+            runCount = prefs.getInt(KEY_RUNS, 0),
+            bestPerfectStreak = bestPerfectStreak,
+            dailyDay = prefs.getLong(KEY_DAILY_DAY, 0L),
+            dailyBest = prefs.getInt(KEY_DAILY_BEST, 0),
+            dailyStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            bestDailyStreak = bestDailyStreak(),
+            totalScore = prefs.getInt(KEY_TOTAL_SCORE, 0),
+            daysPlayed = prefs.getInt(KEY_DAYS_PLAYED, 0),
+            lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, 0L),
+            // Hier die MASKE, nicht der Zähler: SyncState verodert sie mit der
+            // des Telefons, damit kein Monat verlorengeht (siehe SyncState).
+            monthsPlayed = prefs.getInt(KEY_MONTHS_PLAYED, 0),
+            seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
+            // Gemeldet wird die GESPEICHERTE und lokal gedeckte Wahl, nicht die
+            // angezeigte Vorschau eines offenen Wählers.
+            skin = shareSkin,
+            skinChangedAt = shareSkinChangedAt,
+            // Welt und Ton-Set: dieselbe Deckungsprüfung wie am Telefon.
+            scene = shareScene,
+            sceneChangedAt = shareSceneChangedAt,
+            sound = shareSound,
+            soundChangedAt = shareSoundChangedAt,
+            // Die Besitz-Menge der Welten geht so zurück, wie sie gekommen
+            // ist: SyncState.mergedWith vereinigt, verloren geht nichts.
+            ownedScenes = ownedScenes(),
+            // Die Uhr erledigt selbst keine Aufgaben, sie spiegelt die Zahl
+            // des Telefons zurück — sonst hielte sie sie jedes Mal für neu.
+            missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0)
+        )
+    }
 
     /**
      * Übernimmt einen zusammengeführten Stand und meldet, ob sich dabei

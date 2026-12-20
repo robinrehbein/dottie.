@@ -348,4 +348,53 @@ class GameStoreSyncTest {
         assertEquals(1_000L, store.syncState().sceneChangedAt)
         assertEquals(1_000L, store.syncState().soundChangedAt)
     }
+
+    @Test
+    fun `lokaleAuswahlSchlaegtVorgehendenUhrZeitstempel`() {
+        val store = store()
+        val futureStamp = epochMillis() + 60_000L
+        assertTrue(
+            store.applySync(
+                SyncState(
+                    bestScore = 15,
+                    runCount = 100,
+                    totalScore = 10_000,
+                    skin = SkinId.MINZE.name,
+                    skinChangedAt = futureStamp,
+                    scene = SceneId.WUESTE.name,
+                    sceneChangedAt = futureStamp,
+                    sound = SoundSetId.ROBOTER.name,
+                    soundChangedAt = futureStamp
+                )
+            )
+        )
+
+        store.selectedSkin = SkinId.KLASSIK
+        store.selectedScene = SceneId.WIESE
+        store.selectedSound = SoundSetId.KLASSIK
+
+        assertEquals(futureStamp + 1L, store.syncState().skinChangedAt)
+        assertEquals(futureStamp + 1L, store.syncState().sceneChangedAt)
+        assertEquals(futureStamp + 1L, store.syncState().soundChangedAt)
+
+        // Eine Wiederholung des aelteren Uhr-Stands darf die lokale Wahl nicht mehr ueberschreiben.
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    bestScore = 15,
+                    runCount = 100,
+                    totalScore = 10_000,
+                    skin = SkinId.MINZE.name,
+                    skinChangedAt = futureStamp,
+                    scene = SceneId.WUESTE.name,
+                    sceneChangedAt = futureStamp,
+                    sound = SoundSetId.ROBOTER.name,
+                    soundChangedAt = futureStamp
+                )
+            )
+        )
+        assertEquals(SkinId.KLASSIK, store.selectedSkin)
+        assertEquals(SceneId.WIESE, store.selectedScene)
+        assertEquals(SoundSetId.KLASSIK, store.selectedSound)
+    }
 }

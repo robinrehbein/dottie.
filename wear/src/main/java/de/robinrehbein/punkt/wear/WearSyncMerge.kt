@@ -103,4 +103,19 @@ internal object WearSyncMerge {
         val set = SoundBank.fromName(incoming.sound)
         return if (SoundBank.isUnlocked(set, merged)) set else null
     }
+
+    fun nextSelectionTimestamp(nowMillis: Long, previousStamp: Long): Long {
+        val floor = nowMillis.coerceAtLeast(1L)
+        val next = if (previousStamp >= Long.MAX_VALUE) Long.MAX_VALUE else previousStamp.coerceAtLeast(0L) + 1L
+        return maxOf(floor, next)
+    }
+
+    fun shareableSkin(skin: WearDotSkin, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
+        if (skin.isUnlocked(stats)) skin.name to changedAt.coerceAtLeast(0L) else "" to 0L
+
+    fun shareableScene(scene: SceneId, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
+        if (ScenePaint.isUnlocked(scene, stats.toSkinStats())) scene.name to changedAt.coerceAtLeast(0L) else "" to 0L
+
+    fun shareableSound(sound: SoundSetId, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
+        if (SoundBank.isUnlocked(sound, stats.toSkinStats())) sound.name to changedAt.coerceAtLeast(0L) else "" to 0L
 }

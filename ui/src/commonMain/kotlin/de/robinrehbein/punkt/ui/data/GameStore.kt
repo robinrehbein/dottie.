@@ -184,7 +184,7 @@ class GameStore(private val prefs: KeyValueStore) {
         set(value) {
             prefs.edit {
                 putString(KEY_SKIN, value.name)
-                putLong(KEY_SKIN_CHANGED, epochMillis())
+                putLong(KEY_SKIN_CHANGED, monotonicSelectionTimestamp(epochMillis(), prefs.long(KEY_SKIN_CHANGED, 0L)))
             }
         }
 
@@ -200,7 +200,7 @@ class GameStore(private val prefs: KeyValueStore) {
         set(value) {
             prefs.edit {
                 putString(KEY_SCENE, value.name)
-                putLong(KEY_SCENE_CHANGED, epochMillis())
+                putLong(KEY_SCENE_CHANGED, monotonicSelectionTimestamp(epochMillis(), prefs.long(KEY_SCENE_CHANGED, 0L)))
             }
         }
 
@@ -214,7 +214,7 @@ class GameStore(private val prefs: KeyValueStore) {
         set(value) {
             prefs.edit {
                 putString(KEY_SOUND, value.name)
-                putLong(KEY_SOUND_CHANGED, epochMillis())
+                putLong(KEY_SOUND_CHANGED, monotonicSelectionTimestamp(epochMillis(), prefs.long(KEY_SOUND_CHANGED, 0L)))
             }
         }
 
@@ -1252,4 +1252,10 @@ class GameStore(private val prefs: KeyValueStore) {
         const val CONSENT_YES = 1
         const val CONSENT_NO = 2
     }
+}
+
+internal fun monotonicSelectionTimestamp(nowMillis: Long, previousStamp: Long): Long {
+    val floor = nowMillis.coerceAtLeast(1L)
+    val next = if (previousStamp >= Long.MAX_VALUE) Long.MAX_VALUE else previousStamp.coerceAtLeast(0L) + 1L
+    return maxOf(floor, next)
 }

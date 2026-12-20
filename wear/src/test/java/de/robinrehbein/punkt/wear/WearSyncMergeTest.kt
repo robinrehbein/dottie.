@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.Season
+import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,5 +119,35 @@ class WearSyncMergeTest {
         // Genau der Fall aus applySync: Das Telefon schickt DIAMANT als
         // gewaehlten Skin — sobald der Kauf hier bekannt ist, geht er durch.
         assertTrue(WearDotSkin.fromName("DIAMANT").isUnlocked(mit))
+    }
+
+    @Test
+    fun `nextSelectionTimestamp bleibt bei nachgehender Uhr monoton und ueberlauft nicht`() {
+        assertEquals(5_000L, WearSyncMerge.nextSelectionTimestamp(nowMillis = 5_000L, previousStamp = 1_000L))
+        assertEquals(9_001L, WearSyncMerge.nextSelectionTimestamp(nowMillis = 5_000L, previousStamp = 9_000L))
+        assertEquals(1L, WearSyncMerge.nextSelectionTimestamp(nowMillis = -50L, previousStamp = -10L))
+        assertEquals(Long.MAX_VALUE, WearSyncMerge.nextSelectionTimestamp(nowMillis = 10L, previousStamp = Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `shareable Auswahl exportiert nur lokal gedeckte Werte`() {
+        val leerStats = WearDotSkin.Stats(bestScore = 0, bestPerfectStreak = 0, bestDailyStreak = 0)
+        assertEquals("" to 0L, WearSyncMerge.shareableSkin(WearDotSkin.DIAMANT, leerStats, changedAt = 1234L))
+        assertEquals("" to 0L, WearSyncMerge.shareableScene(SceneId.WUESTE, leerStats, changedAt = 1234L))
+        assertEquals("" to 0L, WearSyncMerge.shareableSound(SoundSetId.ROBOTER, leerStats, changedAt = 1234L))
+
+        val patronStats = leerStats.copy(patronOwned = true, runCount = 100, totalScore = 10_000)
+        assertEquals(
+            WearDotSkin.DIAMANT.name to 1234L,
+            WearSyncMerge.shareableSkin(WearDotSkin.DIAMANT, patronStats, changedAt = 1234L)
+        )
+        assertEquals(
+            SceneId.WUESTE.name to 1234L,
+            WearSyncMerge.shareableScene(SceneId.WUESTE, patronStats, changedAt = 1234L)
+        )
+        assertEquals(
+            SoundSetId.ROBOTER.name to 0L,
+            WearSyncMerge.shareableSound(SoundSetId.ROBOTER, patronStats, changedAt = -5L)
+        )
     }
 }
