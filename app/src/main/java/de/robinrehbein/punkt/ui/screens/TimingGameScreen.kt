@@ -238,6 +238,18 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                     }
                 }
             },
+            onSyncReminder = { onResult ->
+                reconcileReminderPreference(
+                    enabled = store.reminderEnabled,
+                    canNotify = DailyReminder.canNotify(context),
+                    onSchedule = {},
+                    onRevoke = {
+                        DailyReminder.cancel(context)
+                        store.reminderEnabled = false
+                    }
+                )
+                onResult(store.reminderEnabled)
+            },
             // Gezeichnet ist die Karte da schon (in :ui, fuer beide
             // Plattformen) — hier bleibt nur, was wirklich nur Android
             // kann: PNG in den Cache, FileProvider, ACTION_SEND.

@@ -33,7 +33,7 @@ class WearAudio(
     private val appContext = context.applicationContext
 
     private val soundPool = SoundPool.Builder()
-        .setMaxStreams(3)
+        .setMaxStreams(MAX_STREAMS)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -57,8 +57,14 @@ class WearAudio(
     /** Stumm geschaltet? Der Controller hält das mit den Prefs synchron. */
     @Volatile
     var muted: Boolean = false
+        set(value) {
+            field = value
+            if (value) stopActiveStreams()
+        }
 
     private val poolLock = Any()
+
+    private val activeStreams = WearActiveStreamRing(MAX_STREAMS)
 
     @Volatile
     private var released = false
@@ -145,8 +151,9 @@ class WearAudio(
     }
 
     fun resume() {
+        if (muted) return
         synchronized(poolLock) {
-            if (released) return
+            if (released || muted) return
             try {
                 soundPool.autoResume()
             } catch (_: Throwable) {
@@ -158,9 +165,22 @@ class WearAudio(
         synchronized(poolLock) {
             if (released) return
             released = true
+            activeStreams.clear()
             try {
                 soundPool.release()
             } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun stopActiveStreams() {
+        synchronized(poolLock) {
+            if (released) return
+            activeStreams.drain { id ->
+                try {
+                    soundPool.stop(id)
+                } catch (_: Throwable) {
+                }
             }
         }
     }
@@ -169,15 +189,18 @@ class WearAudio(
         if (muted || released) return
         val id = soundIds[set]?.get(name) ?: return
         synchronized(poolLock) {
-            if (released) return
+            if (released || muted) return
             try {
-                soundPool.play(id, VOLUME, VOLUME, 1, 0, rate.coerceIn(0.5f, 2f))
+                val streamId = soundPool.play(id, VOLUME, VOLUME, 1, 0, rate.coerceIn(0.5f, 2f))
+                activeStreams.record(streamId)
             } catch (_: Throwable) {
             }
         }
     }
 
     private companion object {
+        const val MAX_STREAMS = 3
+
         /** Moderat statt voll aufgedreht — Uhren-Lautsprecher sitzen nah am Ohr. */
         const val VOLUME = 0.8f
 
@@ -187,6 +210,33 @@ class WearAudio(
          * klänge dort anders als gewählt (README, „Ton-Sets“).
          */
         val WEAR_EFFECTS = listOf("start", "hit", "perfect", "chain", "unlock", "record", "death", "thud")
+    }
+}
+
+internal class WearActiveStreamRing(capacity: Int) {
+    private val slots = IntArray(capacity)
+    private var cursor = 0
+
+    fun record(streamId: Int) {
+        if (streamId <= 0) return
+        slots[cursor] = streamId
+        cursor = (cursor + 1) % slots.size
+    }
+
+    fun drain(onStop: (Int) -> Unit) {
+        for (i in slots.indices) {
+            val id = slots[i]
+            if (id != 0) {
+                slots[i] = 0
+                onStop(id)
+            }
+        }
+        cursor = 0
+    }
+
+    fun clear() {
+        slots.fill(0)
+        cursor = 0
     }
 }
 

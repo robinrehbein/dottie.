@@ -130,4 +130,29 @@ class GameAudioCacheTest {
         assertArrayEquals(wav, target.readBytes())
         assertTrue(dir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
     }
+
+    @Test
+    fun activeStreamRingRecordsWrapsIgnoresZeroAndClearsOnDrain() {
+        val ring = ActiveStreamRing(4)
+        ring.record(0)
+        ring.record(-2)
+        ring.record(11)
+        ring.record(12)
+        ring.record(13)
+        ring.record(14)
+        ring.record(15) // overwrites slot 0 (11)
+
+        val stopped = mutableListOf<Int>()
+        ring.drain { stopped.add(it) }
+        assertEquals(listOf(15, 12, 13, 14), stopped)
+
+        val secondDrain = mutableListOf<Int>()
+        ring.drain { secondDrain.add(it) }
+        assertTrue(secondDrain.isEmpty())
+
+        ring.record(21)
+        ring.clear()
+        ring.drain { secondDrain.add(it) }
+        assertTrue(secondDrain.isEmpty())
+    }
 }

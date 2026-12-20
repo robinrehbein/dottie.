@@ -881,9 +881,10 @@ class GameStore(private val prefs: KeyValueStore) {
      */
     fun syncState(): SyncState {
         val chosen = selectedSkin
-        val shareSkin = SkinPaint.isUnlocked(chosen, stats())
-        val sceneShared = ScenePaint.isUnlocked(selectedScene, stats())
-        val soundShared = SoundBank.isUnlocked(selectedSound, stats())
+        val currentStats = stats()
+        val shareSkin = SkinPaint.isUnlocked(chosen, currentStats)
+        val sceneShared = ScenePaint.isUnlocked(selectedScene, currentStats)
+        val soundShared = SoundBank.isUnlocked(selectedSound, currentStats)
         return SyncState(
             bestScore = bestScore,
             runCount = runCount,
@@ -917,7 +918,7 @@ class GameStore(private val prefs: KeyValueStore) {
             // == AP-13 welten ==
             // Die Besitz-Menge wandert mit und wird drüben vereinigt: So
             // verliert auch die Uhr oder ein zweites Gerät keine Welt.
-            ownedScenes = rememberOwnedScenes(),
+            ownedScenes = currentStats.ownedScenes,
             // == /AP-13 ==
             // Die Uhr erledigt keine Aufgaben, bekommt die Zahl aber, damit
             // sie die Aufgaben-Skins als verdient erkennt.

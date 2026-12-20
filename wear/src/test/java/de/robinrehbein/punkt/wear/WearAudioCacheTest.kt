@@ -132,4 +132,28 @@ class WearAudioCacheTest {
         assertArrayEquals(wav, target.readBytes())
         assertTrue(dir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
     }
+
+    @Test
+    fun wearActiveStreamRingRecordsWrapsIgnoresZeroAndClearsOnDrain() {
+        val ring = WearActiveStreamRing(3)
+        ring.record(0)
+        ring.record(-1)
+        ring.record(1)
+        ring.record(2)
+        ring.record(3)
+        ring.record(4) // overwrites slot 0 (1)
+
+        val stopped = mutableListOf<Int>()
+        ring.drain { stopped.add(it) }
+        assertEquals(listOf(4, 2, 3), stopped)
+
+        val secondDrain = mutableListOf<Int>()
+        ring.drain { secondDrain.add(it) }
+        assertTrue(secondDrain.isEmpty())
+
+        ring.record(9)
+        ring.clear()
+        ring.drain { secondDrain.add(it) }
+        assertTrue(secondDrain.isEmpty())
+    }
 }
