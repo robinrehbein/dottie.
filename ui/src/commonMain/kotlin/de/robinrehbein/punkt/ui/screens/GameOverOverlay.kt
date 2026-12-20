@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -159,6 +160,7 @@ fun GameOverOverlay(
         ) {
             val compact = maxHeight < GAME_OVER_COMPACT_HEIGHT
             val availableWidth = maxWidth
+            val narrow = availableWidth < 320.dp
             // Oben verankert statt zentriert: Jede Zusatzzeile (Medaille, Skin,
             // Twist, Ziel) wächst nach unten und schiebt nichts mehr, was man
             // sich merken muss. Alles hier oben heißt „nochmal“.
@@ -194,11 +196,14 @@ fun GameOverOverlay(
 
                 PixelPanel(
                     frame = cardFrame,
-                    horizontalPadding = if (availableWidth < 320.dp) 18.dp else 32.dp,
+                    horizontalPadding = if (narrow) 18.dp else 32.dp,
                     verticalPadding = if (compact) 12.dp else 24.dp
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.widthIn(max = if (narrow) 116.dp else 160.dp)
+                        ) {
                             // Medaille ploppt mit kleinem Überschwinger ein.
                             val pop = remember { Animatable(0f) }
                             LaunchedEffect(Unit) {
@@ -242,31 +247,31 @@ fun GameOverOverlay(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(20.dp))
+                        Spacer(modifier = Modifier.width(if (narrow) 12.dp else 20.dp))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = stringResource(Res.string.points_label),
                                 fontFamily = Bytesized,
-                                fontSize = (16f * textScale).sp,
+                                fontSize = ((if (narrow) 14f else 16f) * textScale).sp,
                                 color = TextDark
                             )
                             Text(
                                 text = score.toString(),
                                 fontFamily = Bytesized,
-                                fontSize = ((if (compact) 32f else 40f) * textScale).sp,
+                                fontSize = ((if (compact && narrow) 28f else if (compact) 32f else 40f) * textScale).sp,
                                 color = TextDark
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = stringResource(Res.string.record_label),
                                 fontFamily = Bytesized,
-                                fontSize = (16f * textScale).sp,
+                                fontSize = ((if (narrow) 14f else 16f) * textScale).sp,
                                 color = if (isNewRecord) RecordRed else TextDark
                             )
                             Text(
                                 text = bestScore.toString(),
                                 fontFamily = Bytesized,
-                                fontSize = ((if (compact) 32f else 40f) * textScale).sp,
+                                fontSize = ((if (compact && narrow) 28f else if (compact) 32f else 40f) * textScale).sp,
                                 color = if (isNewRecord) RecordRed else TextDark
                             )
                         }

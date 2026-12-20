@@ -29,12 +29,15 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.use
+import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.DailyMissions
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.Goal
 import de.robinrehbein.punkt.game.GoalAxis
+import de.robinrehbein.punkt.game.Mission
 import de.robinrehbein.punkt.game.MissionDay
+import de.robinrehbein.punkt.game.MissionType
 import de.robinrehbein.punkt.game.Progress
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
@@ -2722,6 +2725,122 @@ class BedienungTest {
                     blindNode.boundsInRoot.left >= 0f && blindNode.boundsInRoot.right <= narrowW + 1f,
                     "BlindPop außerhalb: ${blindNode.boundsInRoot}"
                 )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun gameOverKroneUndStatistikPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                GameOverOverlay(
+                    score = 36,
+                    bestScore = 100,
+                    isNewRecord = false,
+                    taunt = "QUASE LÁ!",
+                    daily = true,
+                    dailyBest = 36,
+                    dailyStreak = 5,
+                    skinUnlocked = false,
+                    newMedal = false,
+                    newTwist = null,
+                    cardFrame = CardFrame.KRONE,
+                    goal = Goal(
+                        skin = SkinId.STERNCHEN,
+                        scene = null,
+                        sound = null,
+                        axis = GoalAxis.RUN_COUNT,
+                        current = 42,
+                        target = 100
+                    ),
+                    extras = {
+                        GameOverRewardLines(
+                            missionsDone = listOf(Mission(MissionType.POINTS_TODAY, 30)),
+                            allDone = true,
+                            jokerEarned = true,
+                            jokerUsed = false
+                        )
+                    },
+                    removeAdsNudge = {
+                        RemoveAdsNudgeBanner(
+                            text = "REMOVER ANÚNCIOS — R$ 4,99",
+                            closeDescription = "FECHAR",
+                            onClick = {},
+                            onDismiss = {}
+                        )
+                    },
+                    cause = {
+                        DeathCauseSmall(DeathCause.LATE, margin = "QUASE! 0,03 S")
+                    },
+                    onMenu = {},
+                    onShare = {},
+                    barLocked = false,
+                    restartLocked = false
+                )
+            }.use { s ->
+                s.step(0.5)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-krone-narrow-pt.png"))
+                }
+                for (label in listOf("PONTOS", "36", "100", "FALTAM 4 PARA PLATINA", "REMOVER ANÚNCIOS — R$ 4,99")) {
+                    val node = s.findText(label) ?: error("'$label' fehlt in ${s.labels()}")
+                    assertTrue(
+                        node.boundsInRoot.left >= 0f && node.boundsInRoot.right <= narrowW + 1f,
+                        "'$label' außerhalb: ${node.boundsInRoot}"
+                    )
+                }
+            }
+
+            Locale.setDefault(Locale.FRANCE)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                StatsOverlay(
+                    stats = SkinStats(
+                        bestScore = 46,
+                        bestPerfectStreak = 8,
+                        bestDailyStreak = 12,
+                        runCount = 87,
+                        totalScore = 1420,
+                        daysPlayed = 19,
+                        monthsPlayed = 4,
+                        missionsDone = 15
+                    ),
+                    goals = listOf(
+                        Goal(
+                            skin = SkinId.STERNCHEN,
+                            scene = null,
+                            sound = null,
+                            axis = GoalAxis.RUN_COUNT,
+                            current = 87,
+                            target = 100
+                        )
+                    ),
+                    missionDay = DailyMissions.emptyDay(20_000L, tier = 1).copy(progress = listOf(2, 15, 0)),
+                    jokers = 1,
+                    leaderboardAvailable = true,
+                    onLeaderboard = {},
+                    onClose = {}
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "stats-narrow-fr.png"))
+                }
+                for (label in listOf("STATS", "MEILLEURE SÉRIE PARFAITE", "MISSIONS RÉUSSIES")) {
+                    val node = s.findText(label) ?: error("'$label' fehlt in ${s.labels()}")
+                    assertTrue(
+                        node.boundsInRoot.left >= 0f && node.boundsInRoot.right <= narrowW + 1f,
+                        "'$label' außerhalb: ${node.boundsInRoot}"
+                    )
+                }
             }
         } finally {
             Locale.setDefault(prevLocale)
