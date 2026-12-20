@@ -283,16 +283,22 @@ internal fun DrawScope.drawPixelIcon(
         PixelIcon.CLOSE -> {
             // Ein X aus 2 × 2 großen Blöcken auf den beiden Diagonalen,
             // derselbe Rand wie bei den Schiebern (3 bis 13).
+            val blockSize = Size(2f * u, 2f * u)
             for (i in 0 until 5) {
-                drawIconBlock(u, 3f + i * 2f, 3f + i * 2f, 2f, 2f, color)
-                if (i != 2) drawIconBlock(u, 11f - i * 2f, 3f + i * 2f, 2f, 2f, color)
+                val y = (3f + i * 2f) * u
+                drawRect(color = color, topLeft = Offset((3f + i * 2f) * u, y), size = blockSize)
+                if (i != 2) {
+                    drawRect(color = color, topLeft = Offset((11f - i * 2f) * u, y), size = blockSize)
+                }
             }
         }
     }
     if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.BELL_OFF || icon == PixelIcon.STATS_OFF) {
         // Stepped diagonal strike, top-left to bottom-right
+        val strikeSize = Size(2.2f * u, 2.2f * u)
         for (i in 0 until 6) {
-            drawIconBlock(u, 2.5f + i * 1.9f, 2.5f + i * 1.9f, 2.2f, 2.2f, strikeColor)
+            val pos = (2.5f + i * 1.9f) * u
+            drawRect(color = strikeColor, topLeft = Offset(pos, pos), size = strikeSize)
         }
     }
 }
@@ -394,19 +400,21 @@ private fun DrawScope.drawLeftSteppedBorder(
     val steps = ((height - 2 * pixelSize) / pixelSize).toInt()
     if (steps <= 0) return
     val stepHeight = (height - 2 * pixelSize) / steps
-    
+    val narrowSize = Size(pixelSize, stepHeight + 1f) // +1 to avoid gaps
+    val wideSize = Size(pixelSize * 2f, stepHeight + 1f)
+
     for (i in 0 until steps) {
         val y = pixelSize + i * stepHeight
-        val stepWidth = when {
-            i < steps / 4 -> pixelSize * 2 // Wider at top
-            i < steps * 3 / 4 -> pixelSize // Normal width in middle
-            else -> pixelSize * 2 // Wider at bottom
+        val stepSize = when {
+            i < steps / 4 -> wideSize // Wider at top
+            i < steps * 3 / 4 -> narrowSize // Normal width in middle
+            else -> wideSize // Wider at bottom
         }
-        
+
         drawRect(
             color = borderColor,
             topLeft = Offset(0f, y),
-            size = Size(stepWidth, stepHeight + 1f) // +1 to avoid gaps
+            size = stepSize
         )
     }
 }
@@ -423,19 +431,21 @@ private fun DrawScope.drawRightSteppedBorder(
     val steps = ((height - 2 * pixelSize) / pixelSize).toInt()
     if (steps <= 0) return
     val stepHeight = (height - 2 * pixelSize) / steps
-    
+    val narrowSize = Size(pixelSize, stepHeight + 1f) // +1 to avoid gaps
+    val wideSize = Size(pixelSize * 2f, stepHeight + 1f)
+
     for (i in 0 until steps) {
         val y = pixelSize + i * stepHeight
-        val stepWidth = when {
-            i < steps / 4 -> pixelSize * 2 // Wider at top
-            i < steps * 3 / 4 -> pixelSize // Normal width in middle
-            else -> pixelSize * 2 // Wider at bottom
+        val stepSize = when {
+            i < steps / 4 -> wideSize // Wider at top
+            i < steps * 3 / 4 -> narrowSize // Normal width in middle
+            else -> wideSize // Wider at bottom
         }
-        
+
         drawRect(
             color = borderColor,
-            topLeft = Offset(width - stepWidth, y),
-            size = Size(stepWidth, stepHeight + 1f) // +1 to avoid gaps
+            topLeft = Offset(width - stepSize.width, y),
+            size = stepSize
         )
     }
 }
