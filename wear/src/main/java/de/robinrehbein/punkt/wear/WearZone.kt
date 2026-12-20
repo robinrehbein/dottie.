@@ -125,7 +125,8 @@ internal fun wearZoneSlots(
  * Blöcke.
  */
 internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif, beckonZone: Boolean = false) {
-    for (z in slots) {
+    for (i in slots.indices) {
+        val z = slots[i]
         if (!z.core && !beckonZone) continue
         val b = z.block
         drawRect(
@@ -134,7 +135,10 @@ internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif,
             Size(b.outer + 2f * b.unit, b.outer + 2f * b.unit)
         )
     }
-    for (z in slots) drawWearZoneBlock(z.block, z.core, z.mirrored, motif)
+    for (i in slots.indices) {
+        val z = slots[i]
+        drawWearZoneBlock(z.block, z.core, z.mirrored, motif)
+    }
 }
 
 /**
@@ -152,24 +156,24 @@ internal fun DrawScope.drawWearZoneBlock(block: WearZoneBlock, core: Boolean, mi
     drawRect(WearOutlineColor, Offset(block.left, block.top), Size(block.outer, block.outer))
     drawRect(if (core) WearGrassLight else WearGrassDark, Offset(left, top), Size(inner, inner))
 
-    fun pixel(col: Int, row: Int, color: Color) {
-        if (col !in 0 until n || row !in 0 until n) return
-        val c = if (mirrored) n - 1 - col else col
-        drawRect(color, Offset(left + c * unit, top + row * unit), Size(unit, unit))
-    }
     if (motif == ZoneMotif.WIESE) {
         val f = n / 8f
         val leaf = if (core) WearGrassLeafCore else WearGrassLight
         for (i in WEAR_ZONE_LEAVES.indices step 2) {
             val col = (WEAR_ZONE_LEAVES[i] * f).roundToInt()
             val row = (WEAR_ZONE_LEAVES[i + 1] * f).roundToInt()
-            pixel(col, row, leaf)
-            pixel(col + 1, row, leaf)
-            pixel(col, row - 1, leaf)
+            drawWearZonePixel(left, top, unit, n, mirrored, col, row, leaf)
+            drawWearZonePixel(left, top, unit, n, mirrored, col + 1, row, leaf)
+            drawWearZonePixel(left, top, unit, n, mirrored, col, row - 1, leaf)
         }
         val deep = if (core) WearGrassDark else WearGrassDeep
         for (i in WEAR_ZONE_SPECKS.indices step 2) {
-            pixel((WEAR_ZONE_SPECKS[i] * f).roundToInt(), (WEAR_ZONE_SPECKS[i + 1] * f).roundToInt(), deep)
+            drawWearZonePixel(
+                left, top, unit, n, mirrored,
+                (WEAR_ZONE_SPECKS[i] * f).roundToInt(),
+                (WEAR_ZONE_SPECKS[i + 1] * f).roundToInt(),
+                deep
+            )
         }
     }
     val shade = if (core) WearGrassEdgeCore else WearGrassEdge
@@ -185,6 +189,21 @@ internal fun DrawScope.drawWearZoneBlock(block: WearZoneBlock, core: Boolean, mi
         val p = px[i]
         drawRect(Color(p.color), Offset(mx + p.dx * unit, my + p.dy * unit), Size(unit, unit))
     }
+}
+
+private fun DrawScope.drawWearZonePixel(
+    left: Float,
+    top: Float,
+    unit: Float,
+    n: Int,
+    mirrored: Boolean,
+    col: Int,
+    row: Int,
+    color: Color
+) {
+    if (col !in 0 until n || row !in 0 until n) return
+    val c = if (mirrored) n - 1 - col else col
+    drawRect(color, Offset(left + c * unit, top + row * unit), Size(unit, unit))
 }
 
 /** Lage der Blätterbüschel auf der Grasfläche, in Achteln — wie ZONE_LEAVES am Telefon. */

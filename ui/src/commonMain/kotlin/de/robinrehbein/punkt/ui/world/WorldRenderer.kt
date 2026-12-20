@@ -354,24 +354,39 @@ internal fun DrawScope.drawPixelTree(
     // Krone: von unten (breit, dunkel) nach oben (schmal, hell); der Wind
     // greift oben stärker.
     var layerTop = groundY - trunkH
-    fun drawCrownLayer(i: Int, lw: Float, lh: Float, color: Color) {
-        layerTop -= lh
-        val lx = cx + sway * (0.35f + 0.35f * i)
-        drawRect(
-            color = OutlineColor,
-            topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
-            size = Size(lw + cell * 2f, lh + cell * 2f)
-        )
-        bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
-        // Laub: zwei helle Tupfer je Lage, gegeneinander versetzt, damit
-        // die Krone nicht wie drei glatte Kästen aussieht.
-        val leaf = Color(BevelPaint.light(color.toArgbLong()))
-        drawRect(leaf, Offset(lx - lw * 0.3f, layerTop + lh * 0.4f), Size(cell * 2f, cell))
-        drawRect(leaf, Offset(lx + lw * (0.05f + 0.08f * i), layerTop + lh * 0.62f - cell), Size(cell, cell))
-    }
-    drawCrownLayer(0, s * 1.6f, s * 0.45f, dark)
-    drawCrownLayer(1, s * 1.2f, s * 0.40f, body)
-    drawCrownLayer(2, s * 0.7f, s * 0.35f, light)
+    val h0 = s * 0.45f
+    layerTop -= h0
+    drawTreeCrownLayer(cx, layerTop, 0, s * 1.6f, h0, sway, cell, dark)
+    val h1 = s * 0.40f
+    layerTop -= h1
+    drawTreeCrownLayer(cx, layerTop, 1, s * 1.2f, h1, sway, cell, body)
+    val h2 = s * 0.35f
+    layerTop -= h2
+    drawTreeCrownLayer(cx, layerTop, 2, s * 0.7f, h2, sway, cell, light)
+}
+
+private fun DrawScope.drawTreeCrownLayer(
+    cx: Float,
+    layerTop: Float,
+    i: Int,
+    lw: Float,
+    lh: Float,
+    sway: Float,
+    cell: Float,
+    color: Color
+) {
+    val lx = cx + sway * (0.35f + 0.35f * i)
+    drawRect(
+        color = OutlineColor,
+        topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
+        size = Size(lw + cell * 2f, lh + cell * 2f)
+    )
+    bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
+    // Laub: zwei helle Tupfer je Lage, gegeneinander versetzt, damit
+    // die Krone nicht wie drei glatte Kästen aussieht.
+    val leaf = Color(BevelPaint.light(color.toArgbLong()))
+    drawRect(leaf, Offset(lx - lw * 0.3f, layerTop + lh * 0.4f), Size(cell * 2f, cell))
+    drawRect(leaf, Offset(lx + lw * (0.05f + 0.08f * i), layerTop + lh * 0.62f - cell), Size(cell, cell))
 }
 
 /**
@@ -390,19 +405,15 @@ internal fun DrawScope.drawPixelBush(
     light: Color
 ) {
     var layerTop = groundY
-    fun drawBushLayer(i: Int, lw: Float, lh: Float, color: Color) {
-        layerTop -= lh
-        val lx = cx + sway * (0.2f + 0.3f * i)
-        drawRect(
-            color = OutlineColor,
-            topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
-            size = Size(lw + cell * 2f, lh + cell * 2f)
-        )
-        bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
-    }
-    drawBushLayer(0, s * 2.1f, s * 0.55f, dark) // Sockel
-    drawBushLayer(1, s * 2.7f, s * 0.70f, body) // Bauch — am breitesten
-    drawBushLayer(2, s * 1.5f, s * 0.55f, light) // Kuppe
+    val h0 = s * 0.55f
+    layerTop -= h0
+    drawBushLayerRect(cx, layerTop, 0, s * 2.1f, h0, sway, cell, dark) // Sockel
+    val h1 = s * 0.70f
+    layerTop -= h1
+    drawBushLayerRect(cx, layerTop, 1, s * 2.7f, h1, sway, cell, body) // Bauch — am breitesten
+    val h2 = s * 0.55f
+    layerTop -= h2
+    drawBushLayerRect(cx, layerTop, 2, s * 1.5f, h2, sway, cell, light) // Kuppe
 
     // Licht-Tupfer auf dem Bauch
     val u = cell * 1.5f
@@ -416,6 +427,25 @@ internal fun DrawScope.drawPixelBush(
         topLeft = Offset(cx + s * 0.35f + sway * 0.4f, groundY - s * 0.8f),
         size = Size(u, u)
     )
+}
+
+private fun DrawScope.drawBushLayerRect(
+    cx: Float,
+    layerTop: Float,
+    i: Int,
+    lw: Float,
+    lh: Float,
+    sway: Float,
+    cell: Float,
+    color: Color
+) {
+    val lx = cx + sway * (0.2f + 0.3f * i)
+    drawRect(
+        color = OutlineColor,
+        topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
+        size = Size(lw + cell * 2f, lh + cell * 2f)
+    )
+    bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
 }
 
 /**
@@ -475,19 +505,20 @@ internal fun DrawScope.drawPixelFlower(
 
     // Blüte: Plus aus vier Blütenblättern um die helle Mitte
     val u = s * 0.38f
-    fun block(x: Float, y: Float, color: Color) {
-        drawRect(
-            color = OutlineColor,
-            topLeft = Offset(x - cell, y - cell),
-            size = Size(u + cell * 2f, u + cell * 2f)
-        )
-        bevelRect(color, Offset(x, y), Size(u, u), cell)
-    }
-    block(bx - u / 2f, by - u * 1.5f, petal)          // oben
-    block(bx - u * 1.5f, by - u / 2f, petal)          // links
-    block(bx + u / 2f, by - u / 2f, petal)            // rechts
-    block(bx - u / 2f, by + u / 2f, petal)            // unten
-    block(bx - u / 2f, by - u / 2f, light)            // Mitte
+    drawFlowerBlock(bx - u / 2f, by - u * 1.5f, u, cell, petal)          // oben
+    drawFlowerBlock(bx - u * 1.5f, by - u / 2f, u, cell, petal)          // links
+    drawFlowerBlock(bx + u / 2f, by - u / 2f, u, cell, petal)            // rechts
+    drawFlowerBlock(bx - u / 2f, by + u / 2f, u, cell, petal)            // unten
+    drawFlowerBlock(bx - u / 2f, by - u / 2f, u, cell, light)            // Mitte
+}
+
+private fun DrawScope.drawFlowerBlock(x: Float, y: Float, u: Float, cell: Float, color: Color) {
+    drawRect(
+        color = OutlineColor,
+        topLeft = Offset(x - cell, y - cell),
+        size = Size(u + cell * 2f, u + cell * 2f)
+    )
+    bevelRect(color, Offset(x, y), Size(u, u), cell)
 }
 
 /**
@@ -649,28 +680,15 @@ internal fun DrawScope.drawPixelFir(
     )
 
     var layerTop = groundY - trunkH
-    fun drawFirLayer(i: Int, lw: Float, lh: Float, color: Color) {
-        layerTop -= lh
-        val lx = cx + sway * (0.3f + 0.3f * i)
-        drawRect(
-            color = OutlineColor,
-            topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
-            size = Size(lw + cell * 2f, lh + cell * 2f)
-        )
-        bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
-        // Schnee auf der Lage (BERG): ein Streifen an der Oberkante,
-        // links länger, als wäre er von rechts angeweht.
-        if (snow != Color.Transparent) {
-            drawRect(
-                color = snow,
-                topLeft = Offset(lx - lw / 2f, layerTop),
-                size = Size(lw * 0.7f, maxOf(cell, lh * 0.22f))
-            )
-        }
-    }
-    drawFirLayer(0, s * 1.50f, s * 0.42f, dark)
-    drawFirLayer(1, s * 1.05f, s * 0.38f, body)
-    drawFirLayer(2, s * 0.60f, s * 0.34f, body)
+    val h0 = s * 0.42f
+    layerTop -= h0
+    drawFirLayerRect(cx, layerTop, 0, s * 1.50f, h0, sway, cell, dark, snow)
+    val h1 = s * 0.38f
+    layerTop -= h1
+    drawFirLayerRect(cx, layerTop, 1, s * 1.05f, h1, sway, cell, body, snow)
+    val h2 = s * 0.34f
+    layerTop -= h2
+    drawFirLayerRect(cx, layerTop, 2, s * 0.60f, h2, sway, cell, body, snow)
 
     val tw = s * 0.24f
     val th = s * 0.26f
@@ -681,6 +699,35 @@ internal fun DrawScope.drawPixelFir(
         size = Size(tw + cell * 2f, th + cell * 2f)
     )
     drawRect(color = light, topLeft = Offset(lx - tw / 2f, layerTop - th), size = Size(tw, th))
+}
+
+private fun DrawScope.drawFirLayerRect(
+    cx: Float,
+    layerTop: Float,
+    i: Int,
+    lw: Float,
+    lh: Float,
+    sway: Float,
+    cell: Float,
+    color: Color,
+    snow: Color
+) {
+    val lx = cx + sway * (0.3f + 0.3f * i)
+    drawRect(
+        color = OutlineColor,
+        topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
+        size = Size(lw + cell * 2f, lh + cell * 2f)
+    )
+    bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
+    // Schnee auf der Lage (BERG): ein Streifen an der Oberkante,
+    // links länger, als wäre er von rechts angeweht.
+    if (snow != Color.Transparent) {
+        drawRect(
+            color = snow,
+            topLeft = Offset(lx - lw / 2f, layerTop),
+            size = Size(lw * 0.7f, maxOf(cell, lh * 0.22f))
+        )
+    }
 }
 
 /**
@@ -845,17 +892,20 @@ internal fun DrawScope.drawBlockParts(
     light: Color,
     accent: Color
 ) {
-    fun left(p: BlockPart) = cx + sway * (0.15f + 0.25f * p.y) + p.x * s
-    fun top(p: BlockPart) = groundY - (p.y + p.h) * s
-
-    parts.forEach { p ->
+    for (i in parts.indices) {
+        val p = parts[i]
+        val px = cx + sway * (0.15f + 0.25f * p.y) + p.x * s
+        val py = groundY - (p.y + p.h) * s
         drawRect(
             color = OutlineColor,
-            topLeft = Offset(left(p) - cell, top(p) - cell),
+            topLeft = Offset(px - cell, py - cell),
             size = Size(p.w * s + cell * 2f, p.h * s + cell * 2f)
         )
     }
-    parts.forEach { p ->
+    for (i in parts.indices) {
+        val p = parts[i]
+        val px = cx + sway * (0.15f + 0.25f * p.y) + p.x * s
+        val py = groundY - (p.y + p.h) * s
         bevelRect(
             when (p.tone) {
                 0 -> dark
@@ -863,7 +913,7 @@ internal fun DrawScope.drawBlockParts(
                 2 -> light
                 else -> accent
             },
-            Offset(left(p), top(p)),
+            Offset(px, py),
             Size(p.w * s, p.h * s),
             cell
         )
@@ -1213,12 +1263,6 @@ internal fun DrawScope.drawZoneBlock(block: TrackBlock, core: Boolean, mirrored:
     val n = (inner / unit).roundToInt()
     drawRect(color = OutlineColor, topLeft = Offset(block.left, block.top), size = Size(block.outer, block.outer))
     drawRect(color = if (core) GrassLight else GrassDark, topLeft = Offset(left, top), size = Size(inner, inner))
-    /** Ein Rasterpixel der Grasfläche in Spalte [col], Zeile [row]; außerhalb fällt es weg. */
-    fun pixel(col: Int, row: Int, color: Color) {
-        if (col !in 0 until n || row !in 0 until n) return
-        val c = if (mirrored) n - 1 - col else col
-        drawRect(color = color, topLeft = Offset(left + c * unit, top + row * unit), size = Size(unit, unit))
-    }
     // Blätter und Tupfer gehören zur Wiese. Die anderen Welten setzen ihr
     // eigenes Motiv (unten, nach der Kante); zwei Muster übereinander
     // machten die Fläche unruhig.
@@ -1229,14 +1273,19 @@ internal fun DrawScope.drawZoneBlock(block: TrackBlock, core: Boolean, mirrored:
         for (i in ZONE_LEAF_COLS.indices) {
             val col = (ZONE_LEAF_COLS[i] * f).roundToInt()
             val row = (ZONE_LEAF_ROWS[i] * f).roundToInt()
-            pixel(col, row, leaf)
-            pixel(col + 1, row, leaf)
-            pixel(col, row - 1, leaf)
+            drawZonePixel(left, top, unit, n, mirrored, col, row, leaf)
+            drawZonePixel(left, top, unit, n, mirrored, col + 1, row, leaf)
+            drawZonePixel(left, top, unit, n, mirrored, col, row - 1, leaf)
         }
         // Dunkle Tupfer, je ein Pixel.
         val deep = if (core) GrassDark else GrassDeep
         for (i in ZONE_SPECK_COLS.indices) {
-            pixel((ZONE_SPECK_COLS[i] * f).roundToInt(), (ZONE_SPECK_ROWS[i] * f).roundToInt(), deep)
+            drawZonePixel(
+                left, top, unit, n, mirrored,
+                (ZONE_SPECK_COLS[i] * f).roundToInt(),
+                (ZONE_SPECK_ROWS[i] * f).roundToInt(),
+                deep
+            )
         }
     }
     // Licht-Kante wie bei den Eckknöpfen (drawSandBevel), eine Stufe breit:
@@ -1260,6 +1309,22 @@ internal fun DrawScope.drawZoneBlock(block: TrackBlock, core: Boolean, mirrored:
         val p = px[i]
         drawRect(Color(p.color), Offset(mx + p.dx * unit, my + p.dy * unit), Size(unit, unit))
     }
+}
+
+/** Ein Rasterpixel der Grasfläche in Spalte [col], Zeile [row]; außerhalb fällt es weg. */
+private fun DrawScope.drawZonePixel(
+    left: Float,
+    top: Float,
+    unit: Float,
+    n: Int,
+    mirrored: Boolean,
+    col: Int,
+    row: Int,
+    color: Color
+) {
+    if (col !in 0 until n || row !in 0 until n) return
+    val c = if (mirrored) n - 1 - col else col
+    drawRect(color = color, topLeft = Offset(left + c * unit, top + row * unit), size = Size(unit, unit))
 }
 
 /** Lage der Blätterbüschel auf der Grasfläche, in Achteln (Spalte, Zeile). */
@@ -1370,73 +1435,18 @@ internal fun DrawScope.drawTimingDot(
     // einmal pro Frame fest, nicht pro Zelle.
     val shineArgb = SkinPaint.shine(skin, state)
 
-    fun drawBird(centerX: Float, centerY: Float, alpha: Float = 1f) {
-        drawPixelCircle(
-            outline = OutlineColor,
-            centerX = centerX,
-            centerY = centerY,
-            radius = r,
-            alpha = alpha
-        ) { col, row -> Color(BevelPaint.kugel(col, row, SkinPaint.cell(skin, col, row, state), shineArgb)) }
-
-        val u = (r * 2f) / GRID
-        fun rect(col: Float, row: Float, cols: Float, rows: Float, color: Color) {
-            drawRect(
-                color = color,
-                topLeft = Offset(centerX - r + col * u, centerY - r + row * u),
-                size = Size(cols * u, rows * u),
-                alpha = alpha
-            )
-        }
-
-        // Glanzpunkt und Auge folgen der sichtbaren Flugrichtung: Die
-        // horizontale Geschwindigkeit ist ~ -sin(angle) * direction — zeigt
-        // sie nach links, wird das Gesicht gespiegelt. Der Wechsel passiert
-        // genau dort, wo der Vogel senkrecht fliegt, und fällt kaum auf.
-        //
-        // Auf sehr hellen Skins (Koi, Chrom) ginge das weiße Auge im
-        // Körper unter — dort bekommt es zum Körper hin eine Kontur.
-        // Wo der Körper von selbst genug Kontrast hat, bleibt sie weg:
-        // Sie wirkte dort wie ein Kasten ums Auge. Zur Silhouette hin
-        // fehlt sie immer, dort grenzt ohnehin die Kontur des Kreises an.
-        val facingLeft = sin(game.angle) * game.direction > 0f
-        val shine = Color(shineArgb)
-        // Weißer Kern im Glanzpunkt und eine halbe Zeile Schatten unter dem
-        // Augenweiß: Der Glanz liegt auf der Kugel, das Auge in ihr.
-        val eyeEdge = Color(BevelPaint.EYE_EDGE)
-        val eyeOutline = SkinPaint.needsEyeOutline(skin)
-        if (facingLeft) {
-            rect(GRID - 4.5f, 2.5f, 2f, 2f, shine)
-            rect(GRID - 3.5f, 2.5f, 1f, 1f, Color.White)
-            if (eyeOutline) {
-                rect(5.5f, 3f, 0.5f, 4f, OutlineColor)
-                rect(2f, 2.5f, 3.5f, 0.5f, OutlineColor)
-                rect(2f, 7f, 3.5f, 0.5f, OutlineColor)
-            }
-            rect(2f, 3f, 3.5f, 4f, Color.White)
-            rect(2f, 6.5f, 3.5f, 0.5f, eyeEdge)
-            rect(2f, 4f, 1.5f, 2f, OutlineColor)
-        } else {
-            rect(2.5f, 2.5f, 2f, 2f, shine)
-            rect(2.5f, 2.5f, 1f, 1f, Color.White)
-            if (eyeOutline) {
-                rect(7f, 3f, 0.5f, 4f, OutlineColor)
-                rect(7.5f, 2.5f, 3.5f, 0.5f, OutlineColor)
-                rect(7.5f, 7f, 3.5f, 0.5f, OutlineColor)
-            }
-            rect(7.5f, 3f, 3.5f, 4f, Color.White)
-            rect(7.5f, 6.5f, 3.5f, 0.5f, eyeEdge)
-            rect(9.5f, 4f, 1.5f, 2f, OutlineColor)
-        }
-    }
-
     // Schweif-Skins (Tinte) lassen Nachbilder auf der Bahn zurück. Die
     // Positionen werden aus dem Winkel zurückgerechnet statt gespeichert —
     // damit sehen alle Ports identisch aus, ohne eigenen Zustand.
     if (SkinPaint.hasTrail(skin) && game.phase == GamePhase.RUNNING) {
         for (step in SkinPaint.TRAIL_STEPS downTo 1) {
             val a = game.angle - game.direction * step * SkinPaint.TRAIL_SPACING
-            drawBird(
+            drawTimingBird(
+                game = game,
+                skin = skin,
+                state = state,
+                shineArgb = shineArgb,
+                r = r,
                 centerX = cx + cos(a) * radius,
                 centerY = cy + sin(a) * radius,
                 alpha = 0.34f / step
@@ -1449,9 +1459,11 @@ internal fun DrawScope.drawTimingDot(
             Color(BevelPaint.kugel(col, row, SkinPaint.cell(skin, col, row, state), shineArgb))
         }
     } else if (flip > 0f) {
-        rotate(degrees = flip, pivot = Offset(px, py)) { drawBird(px, py) }
+        rotate(degrees = flip, pivot = Offset(px, py)) {
+            drawTimingBird(game, skin, state, shineArgb, r, px, py)
+        }
     } else {
-        drawBird(px, py)
+        drawTimingBird(game, skin, state, shineArgb, r, px, py)
     }
 
     // Todesmarker (Plan 3.2): Im Freeze steht ein weißer Pixelrahmen um
@@ -1460,6 +1472,86 @@ internal fun DrawScope.drawTimingDot(
     if (fx.deathTime >= 0f && fx.deathTime < TimingGame.DEATH_FREEZE_SECONDS) {
         drawDeathFrame(px, py, r, floor(h / 220f).coerceAtLeast(2f))
     }
+}
+
+private fun DrawScope.drawTimingBird(
+    game: TimingGame,
+    skin: SkinId,
+    state: SkinState,
+    shineArgb: Long,
+    r: Float,
+    centerX: Float,
+    centerY: Float,
+    alpha: Float = 1f
+) {
+    drawPixelCircle(
+        outline = OutlineColor,
+        centerX = centerX,
+        centerY = centerY,
+        radius = r,
+        alpha = alpha
+    ) { col, row -> Color(BevelPaint.kugel(col, row, SkinPaint.cell(skin, col, row, state), shineArgb)) }
+
+    val u = (r * 2f) / GRID
+    // Glanzpunkt und Auge folgen der sichtbaren Flugrichtung: Die
+    // horizontale Geschwindigkeit ist ~ -sin(angle) * direction — zeigt
+    // sie nach links, wird das Gesicht gespiegelt. Der Wechsel passiert
+    // genau dort, wo der Vogel senkrecht fliegt, und fällt kaum auf.
+    //
+    // Auf sehr hellen Skins (Koi, Chrom) ginge das weiße Auge im
+    // Körper unter — dort bekommt es zum Körper hin eine Kontur.
+    // Wo der Körper von selbst genug Kontrast hat, bleibt sie weg:
+    // Sie wirkte dort wie ein Kasten ums Auge. Zur Silhouette hin
+    // fehlt sie immer, dort grenzt ohnehin die Kontur des Kreises an.
+    val facingLeft = sin(game.angle) * game.direction > 0f
+    val shine = Color(shineArgb)
+    // Weißer Kern im Glanzpunkt und eine halbe Zeile Schatten unter dem
+    // Augenweiß: Der Glanz liegt auf der Kugel, das Auge in ihr.
+    val eyeEdge = Color(BevelPaint.EYE_EDGE)
+    val eyeOutline = SkinPaint.needsEyeOutline(skin)
+    if (facingLeft) {
+        drawTimingBirdRect(centerX, centerY, r, u, GRID - 4.5f, 2.5f, 2f, 2f, shine, alpha)
+        drawTimingBirdRect(centerX, centerY, r, u, GRID - 3.5f, 2.5f, 1f, 1f, Color.White, alpha)
+        if (eyeOutline) {
+            drawTimingBirdRect(centerX, centerY, r, u, 5.5f, 3f, 0.5f, 4f, OutlineColor, alpha)
+            drawTimingBirdRect(centerX, centerY, r, u, 2f, 2.5f, 3.5f, 0.5f, OutlineColor, alpha)
+            drawTimingBirdRect(centerX, centerY, r, u, 2f, 7f, 3.5f, 0.5f, OutlineColor, alpha)
+        }
+        drawTimingBirdRect(centerX, centerY, r, u, 2f, 3f, 3.5f, 4f, Color.White, alpha)
+        drawTimingBirdRect(centerX, centerY, r, u, 2f, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
+        drawTimingBirdRect(centerX, centerY, r, u, 2f, 4f, 1.5f, 2f, OutlineColor, alpha)
+    } else {
+        drawTimingBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 2f, 2f, shine, alpha)
+        drawTimingBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 1f, 1f, Color.White, alpha)
+        if (eyeOutline) {
+            drawTimingBirdRect(centerX, centerY, r, u, 7f, 3f, 0.5f, 4f, OutlineColor, alpha)
+            drawTimingBirdRect(centerX, centerY, r, u, 7.5f, 2.5f, 3.5f, 0.5f, OutlineColor, alpha)
+            drawTimingBirdRect(centerX, centerY, r, u, 7.5f, 7f, 3.5f, 0.5f, OutlineColor, alpha)
+        }
+        drawTimingBirdRect(centerX, centerY, r, u, 7.5f, 3f, 3.5f, 4f, Color.White, alpha)
+        drawTimingBirdRect(centerX, centerY, r, u, 7.5f, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
+        drawTimingBirdRect(centerX, centerY, r, u, 9.5f, 4f, 1.5f, 2f, OutlineColor, alpha)
+    }
+}
+
+private fun DrawScope.drawTimingBirdRect(
+    centerX: Float,
+    centerY: Float,
+    r: Float,
+    u: Float,
+    col: Float,
+    row: Float,
+    cols: Float,
+    rows: Float,
+    color: Color,
+    alpha: Float
+) {
+    drawRect(
+        color = color,
+        topLeft = Offset(centerX - r + col * u, centerY - r + row * u),
+        size = Size(cols * u, rows * u),
+        alpha = alpha
+    )
 }
 
 /**
@@ -1551,15 +1643,23 @@ private val EmptyFloatArray = FloatArray(0)
 private fun DrawScope.drawDeathFrame(px: Float, py: Float, r: Float, cell: Float) {
     val half = r + cell * 2f
     val stroke = cell
-    fun frame(inset: Float, width: Float, color: Color) {
-        val left = px - half - inset
-        val top = py - half - inset
-        val side = (half + inset) * 2f
-        drawRect(color, Offset(left, top), Size(side, width))
-        drawRect(color, Offset(left, top + side - width), Size(side, width))
-        drawRect(color, Offset(left, top), Size(width, side))
-        drawRect(color, Offset(left + side - width, top), Size(width, side))
-    }
-    frame(inset = stroke * 0.5f, width = stroke * 2f, color = OutlineColor)
-    frame(inset = 0f, width = stroke, color = Color.White)
+    drawDeathFrameRect(px, py, half, inset = stroke * 0.5f, width = stroke * 2f, color = OutlineColor)
+    drawDeathFrameRect(px, py, half, inset = 0f, width = stroke, color = Color.White)
+}
+
+private fun DrawScope.drawDeathFrameRect(
+    px: Float,
+    py: Float,
+    half: Float,
+    inset: Float,
+    width: Float,
+    color: Color
+) {
+    val left = px - half - inset
+    val top = py - half - inset
+    val side = (half + inset) * 2f
+    drawRect(color, Offset(left, top), Size(side, width))
+    drawRect(color, Offset(left, top + side - width), Size(side, width))
+    drawRect(color, Offset(left, top), Size(width, side))
+    drawRect(color, Offset(left + side - width, top), Size(width, side))
 }
