@@ -44,6 +44,7 @@ internal fun DrawScope.drawWearPixelFrame(
     border: Float,
     outline: Color = WearOutlineColor
 ) {
+    if (size.width <= 2f * border || size.height <= 2f * border) return
     drawRect(outline, Offset(topLeft.x + border, topLeft.y), Size(size.width - 2 * border, size.height))
     drawRect(outline, Offset(topLeft.x, topLeft.y + border), Size(size.width, size.height - 2 * border))
 }

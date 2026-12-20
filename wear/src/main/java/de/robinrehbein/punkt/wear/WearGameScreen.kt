@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -457,33 +459,72 @@ private fun WearPickerRow(
  * Wolkenweiß mit Blaustich, damit es nicht mit dem gelben PERFEKT
  * verwechselt wird.
  */
+internal fun wearBlindPopOffset(
+    viewportWidth: Int,
+    viewportHeight: Int,
+    textWidth: Int,
+    textHeight: Int,
+    angle: Float,
+    marginPx: Int
+): IntOffset {
+    val reach = minOf(viewportWidth, viewportHeight) * 0.38f * 0.62f
+    val cx = viewportWidth / 2f + cos(angle) * reach
+    val cy = viewportHeight / 2f + sin(angle) * reach
+    val left = if (textWidth + 2 * marginPx >= viewportWidth) {
+        ((viewportWidth - textWidth) / 2f).roundToInt()
+    } else {
+        (cx - textWidth / 2f).roundToInt().coerceIn(marginPx, viewportWidth - marginPx - textWidth)
+    }
+    val top = if (textHeight + 2 * marginPx >= viewportHeight) {
+        ((viewportHeight - textHeight) / 2f).roundToInt()
+    } else {
+        (cy - textHeight / 2f).roundToInt().coerceIn(marginPx, viewportHeight - marginPx - textHeight)
+    }
+    return IntOffset(left, top)
+}
+
 @Composable
 private fun WearBlindPop(points: Int, angle: Float) {
+    val density = LocalDensity.current
+    val fontScale = density.fontScale
+    val popSize = (14f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+    val marginPx = with(density) { 12.dp.roundToPx() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val maxTextWidth = (constraints.maxWidth - 2 * marginPx).coerceAtLeast(0)
+                val placeable = measurable.measure(
+                    constraints.copy(
+                        minWidth = 0,
+                        maxWidth = maxTextWidth,
+                        minHeight = 0
+                    )
+                )
                 val w = constraints.maxWidth
                 val h = constraints.maxHeight
-                // Etwas weiter außen als am Telefon (0,5): Auf der Uhr
-                // steht der Score groß in der Ringmitte.
-                val reach = minOf(w, h) * 0.38f * 0.62f
-                val x = w / 2f + cos(angle) * reach
-                val y = h / 2f + sin(angle) * reach
+                val offset = wearBlindPopOffset(
+                    viewportWidth = w,
+                    viewportHeight = h,
+                    textWidth = placeable.width,
+                    textHeight = placeable.height,
+                    angle = angle,
+                    marginPx = marginPx
+                )
                 layout(w, h) {
-                    placeable.place(
-                        (x - placeable.width / 2f).roundToInt(),
-                        (y - placeable.height / 2f).roundToInt()
-                    )
+                    placeable.place(offset.x, offset.y)
                 }
             }
     ) {
         Text(
             text = stringResource(R.string.blind_plus, points),
             color = WearBlindColor,
-            fontSize = 14.sp,
-            fontFamily = WearBytesized
+            fontSize = popSize,
+            fontFamily = WearBytesized,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -555,7 +596,7 @@ private fun WearReadyOverlay(
             // falschen Zeit. Ein Tap daneben ersetzt es 0,7 s lang durch
             // NOCH NICHT, auf jedem Eingabeweg. Feste Zeilenhöhe, damit
             // der Wechsel die Zeilen darunter nicht verschiebt.
-            Box(modifier = Modifier.height(34.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.Center) {
                 if (notYet) {
                     Text(
                         text = stringResource(R.string.not_yet),
@@ -777,7 +818,7 @@ private fun WearRunningOverlay(
             // der Score nicht bei jedem Perfekt-Treffer hüpft. Am Telefon
             // stehen beide unter dem Ring; auf der Uhr ist unter dem Ring
             // kein Platz, dafür liegt der Blick ohnehin in der Mitte.
-            Box(modifier = Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
                 val cause = deathCauseRes(deathCause)
                 when {
                     cause != null -> Text(
@@ -805,7 +846,7 @@ private fun WearRunningOverlay(
         // sich nur beim Ein- und Ausblenden. Die Restzeit selbst liest
         // erst graphicsLayer: Das Ausblenden kostet so je Frame nur eine
         // Layer-Eigenschaft statt Recomposition plus Text-Neuzeichnen.
-        val bannerRes by remember {
+        val bannerRes by remember(recordBannerTimeLeft, chainBannerTimeLeft) {
             derivedStateOf {
                 when {
                     recordBannerTimeLeft() > 0f -> R.string.banner_record
