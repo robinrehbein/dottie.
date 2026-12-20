@@ -103,7 +103,8 @@ internal fun SettingsOverlay(
                 style = ScoreShadowStyle,
                 fontSize = 32.sp,
                 color = Color.White,
-                modifier = Modifier.padding(bottom = 16.dp)
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 64.dp, end = 64.dp, bottom = 16.dp)
             )
 
             // Schalter statt Zustands-Knöpfe (Plan 7.2): Die Beschriftung

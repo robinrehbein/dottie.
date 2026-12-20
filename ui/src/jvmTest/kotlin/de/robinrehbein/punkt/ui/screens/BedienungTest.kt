@@ -19,7 +19,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.use
+import de.robinrehbein.punkt.game.DailyMissions
 import de.robinrehbein.punkt.game.GamePhase
+import de.robinrehbein.punkt.game.Progress
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
@@ -374,6 +376,63 @@ class BedienungTest {
             StatsOverlay(
                 stats = SkinStats(bestScore = 12, bestPerfectStreak = 3, bestDailyStreak = 1),
                 goals = emptyList(),
+                onClose = { closed++ }
+            )
+        }.use { scene ->
+            scene.step(0.1)
+            scene.tap(width - 32 * density, 32 * density)
+            scene.step(0.1)
+            assertEquals(1, closed)
+        }
+    }
+
+    @Test
+    fun statistikUndEinstellungenUeberstehenGrosseSchrift() {
+        val stats = SkinStats(
+            bestScore = 45,
+            bestPerfectStreak = 8,
+            bestDailyStreak = 5,
+            runCount = 130,
+            totalScore = 1_800,
+            daysPlayed = 14,
+            monthsPlayed = 3,
+            missionsDone = 12
+        )
+        val goals = Progress.nextGoals(stats = stats, month = 6, seasonDays = 0)
+        val missionDay = DailyMissions.emptyDay(epochDay = 20_600L, tier = 1)
+
+        now = 0L
+        var closed = 0
+        ImageComposeScene(width, height, Density(density, fontScale = 1.5f)) {
+            StatsOverlay(
+                stats = stats,
+                goals = goals,
+                missionDay = missionDay,
+                jokers = 1,
+                onClose = { closed++ }
+            )
+        }.use { scene ->
+            scene.step(0.1)
+            scene.tap(width - 32 * density, 32 * density)
+            scene.step(0.1)
+            assertEquals(1, closed)
+        }
+
+        now = 0L
+        closed = 0
+        ImageComposeScene(width, height, Density(density, fontScale = 1.5f)) {
+            SettingsOverlay(
+                soundOn = true,
+                onToggleSound = {},
+                reminderOn = true,
+                onToggleReminder = {},
+                reminderSupported = true,
+                analyticsSupported = true,
+                analyticsOn = true,
+                onToggleAnalytics = {},
+                privacyVisible = true,
+                removeAdsPrice = "2,99 €",
+                onHelp = {},
                 onClose = { closed++ }
             )
         }.use { scene ->

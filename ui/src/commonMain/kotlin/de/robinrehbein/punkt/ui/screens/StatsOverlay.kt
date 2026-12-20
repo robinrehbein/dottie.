@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -150,7 +151,8 @@ fun StatsOverlay(
                 style = ScoreShadowStyle,
                 fontSize = 32.sp,
                 color = Color.White,
-                modifier = Modifier.padding(bottom = 8.dp)
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 64.dp, end = 64.dp, bottom = 8.dp)
             )
 
             if (missionDay != null) {
@@ -235,7 +237,10 @@ private fun StatRow(label: String, value: String) {
             text = label,
             fontFamily = Bytesized,
             fontSize = 16.sp,
-            color = Color.White.copy(alpha = 0.8f)
+            color = Color.White.copy(alpha = 0.8f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
         )
         Text(
             text = value,
