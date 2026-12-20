@@ -104,9 +104,10 @@ internal fun DrawScope.drawWearTaster(
     val w = size.width - m.shadow
     val h = size.height - m.shadow
     if (w <= 2 * m.border || h <= 2 * m.border) return
-    if (!pressed) drawWearPixelFrame(Offset(m.shadow, m.shadow), Size(w, h), m.border, WearTasterShadow)
+    val frameSize = Size(w, h)
+    if (!pressed) drawWearPixelFrame(Offset(m.shadow, m.shadow), frameSize, m.border, WearTasterShadow)
     val press = if (pressed) m.shadow else 0f
-    drawWearTasterFace(Offset(press, press), Size(w, h), m, face, pressed)
+    drawWearTasterFace(Offset(press, press), frameSize, m, face, pressed)
 }
 
 /**
@@ -118,16 +119,17 @@ internal fun DrawScope.drawWearModeSwitch(m: WearTasterMetrics, activeRight: Boo
     val w = size.width - m.shadow
     val h = size.height - m.shadow
     if (w <= 4 * m.border || h <= 2 * m.border) return
-    drawWearPixelFrame(Offset(m.shadow, m.shadow), Size(w, h), m.border, WearTasterShadow)
-    drawWearPixelFrame(Offset.Zero, Size(w, h), m.border)
+    val frameSize = Size(w, h)
+    drawWearPixelFrame(Offset(m.shadow, m.shadow), frameSize, m.border, WearTasterShadow)
+    drawWearPixelFrame(Offset.Zero, frameSize, m.border)
     val half = (w - m.border) / 2f
+    val faceSize = Size(half - m.border, h - 2 * m.border)
     for (side in 0..1) {
         val right = side == 1
         val x = if (right) half else 0f
         val active = right == activeRight
         // Die Hälften teilen sich die Mittelstufe des Rahmens.
         val topLeft = Offset(x + m.border, m.border)
-        val faceSize = Size(half - m.border, h - 2 * m.border)
         val face = if (active) WearPanelSand else WearPanelSunken
         val light = if (active) WearPanelSandLight else WearPanelSunkenLight
         val dark = if (active) WearPanelSandDark else WearPanelSunkenDark

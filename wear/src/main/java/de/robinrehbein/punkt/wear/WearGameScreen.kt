@@ -40,12 +40,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -812,6 +815,7 @@ private fun WearModeSwitch(dailyMode: Boolean, onToggle: () -> Unit) {
             }
             .semantics(mergeDescendants = true) {
                 role = Role.Switch
+                toggleableState = ToggleableState(dailyMode)
                 stateDescription = if (dailyMode) dailyLabel else classicLabel
                 onClick {
                     currentOnToggle()
@@ -1078,7 +1082,9 @@ private fun WearOverOverlay(
                 color = Color.White,
                 fontSize = wearSp(16f),
                 fontFamily = WearBytesized,
-                modifier = Modifier.graphicsLayer { alpha = if (tapHintVisible) 1f else 0f }
+                modifier = Modifier
+                    .graphicsLayer { alpha = if (tapHintVisible) 1f else 0f }
+                    .then(if (!tapHintVisible) Modifier.clearAndSetSemantics {} else Modifier)
             )
             // Der Umschalter auch hier: Ein Tap in OVER startet sofort den
             // nächsten Lauf, zurück ins READY-Overlay führt sonst kein Weg —

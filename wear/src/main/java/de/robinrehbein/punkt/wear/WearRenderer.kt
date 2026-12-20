@@ -1357,10 +1357,12 @@ private fun DrawScope.drawWearFrameOutline(
     val left = px - half - inset
     val top = py - half - inset
     val side = (half + inset) * 2f
-    drawRect(color, Offset(left, top), Size(side, width))
-    drawRect(color, Offset(left, top + side - width), Size(side, width))
-    drawRect(color, Offset(left, top), Size(width, side))
-    drawRect(color, Offset(left + side - width, top), Size(width, side))
+    val horizSize = Size(side, width)
+    val vertSize = Size(width, side)
+    drawRect(color, Offset(left, top), horizSize)
+    drawRect(color, Offset(left, top + side - width), horizSize)
+    drawRect(color, Offset(left, top), vertSize)
+    drawRect(color, Offset(left + side - width, top), vertSize)
 }
 
 /**
@@ -1591,14 +1593,16 @@ internal fun DrawScope.drawWearSpeaker(muted: Boolean, color: Color) {
     drawWearSpeakerRect(ox, oy, u, 3, 1, 1, 6, color)
     if (muted) {
         val red = Color(TrapPaint.RED)
+        val cellSize = Size(u, u)
         for (k in 0 until 3) {
-            drawWearSpeakerRect(ox, oy, u, 5 + k, 2 + k, 1, 1, red)
-            drawWearSpeakerRect(ox, oy, u, 7 - k, 2 + k, 1, 1, red)
+            drawRect(red, Offset(ox + (5 + k) * u, oy + (2 + k) * u), cellSize)
+            drawRect(red, Offset(ox + (7 - k) * u, oy + (2 + k) * u), cellSize)
         }
     } else {
+        val cellSize = Size(u, u)
         drawWearSpeakerRect(ox, oy, u, 5, 3, 1, 2, color)
-        drawWearSpeakerRect(ox, oy, u, 6, 2, 1, 1, color)
-        drawWearSpeakerRect(ox, oy, u, 6, 5, 1, 1, color)
+        drawRect(color, Offset(ox + 6 * u, oy + 2 * u), cellSize)
+        drawRect(color, Offset(ox + 6 * u, oy + 5 * u), cellSize)
         drawWearSpeakerRect(ox, oy, u, 7, 3, 1, 2, color)
     }
 }
