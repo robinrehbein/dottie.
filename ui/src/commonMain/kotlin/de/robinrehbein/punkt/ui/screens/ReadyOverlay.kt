@@ -99,6 +99,55 @@ internal fun tasterLabelFontSize(maxWidth: Dp, text: String, fontScale: Float): 
     return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
 }
 
+internal data class ReadyGoalHeadlineLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun readyGoalHeadlineLayout(
+    availableWidth: Dp,
+    text: String,
+    fontScale: Float
+): ReadyGoalHeadlineLayout {
+    val safeScale = safeFontScale(fontScale)
+    val sep = text.indexOf(" — ")
+    if (sep > 0) {
+        val singleLineSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = text,
+            fontScale = fontScale,
+            baseSp = 15f,
+            minSp = 1f
+        )
+        if (singleLineSize.value * safeScale >= 12.5f) {
+            return ReadyGoalHeadlineLayout(text = text, fontSize = singleLineSize)
+        }
+        val head = text.substring(0, sep)
+        val body = text.substring(sep + 3)
+        val longestLine = if (head.length >= body.length) head else body
+        return ReadyGoalHeadlineLayout(
+            text = "$head\n$body",
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = longestLine,
+                fontScale = fontScale,
+                baseSp = 15f,
+                minSp = 10.5f
+            )
+        )
+    }
+    return ReadyGoalHeadlineLayout(
+        text = text,
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = text,
+            fontScale = fontScale,
+            baseSp = 15f,
+            minSp = 10.5f
+        )
+    )
+}
+
 /**
  * Der Startbildschirm. Er zeigt bewusst nur noch acht Dinge: Titel,
  * Rekord, den Hinweis unter dem Ring, das Zahnrad, die drei Knöpfe und die
@@ -243,10 +292,15 @@ fun ReadyOverlay(
                     // Dunkler Pixel-Untergrund wie bei den Schildern im
                     // Game-Over: Die Zeile liegt ueber Grasnarbe, Huegeln
                     // oder Schnee und bleibt so in jeder Welt klar lesbar.
-                    Text(
+                    val goalLayout = readyGoalHeadlineLayout(
+                        availableWidth = (availableWidth - 60.dp).coerceAtLeast(120.dp),
                         text = goalHeadline(goal),
+                        fontScale = rawFontScale
+                    )
+                    Text(
+                        text = goalLayout.text,
                         style = ScoreShadowStyle,
-                        fontSize = (15f * textScale).sp,
+                        fontSize = goalLayout.fontSize,
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 2,

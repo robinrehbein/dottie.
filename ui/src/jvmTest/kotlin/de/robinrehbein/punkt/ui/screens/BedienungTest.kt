@@ -2210,6 +2210,20 @@ class BedienungTest {
                     retry.boundsInRoot.height < 36f * narrowDensity,
                     "Retry umgebrochen: ${retry.boundsInRoot}"
                 )
+                val twistNode = s.findText("NOVO AQUI: RITMO") ?: error("Twist-Schild fehlt in ${s.labels()}")
+                val twistText = twistNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    '\n' in twistText && !twistText.substringBefore('\n').trimEnd().endsWith("—"),
+                    "Twist-Schild hat verwaisten Gedankenstrich: '$twistText'"
+                )
+                assertTrue(
+                    twistNode.boundsInRoot.left >= 0f && twistNode.boundsInRoot.right <= narrowW + 1f,
+                    "Twist-Schild außerhalb: ${twistNode.boundsInRoot}"
+                )
+                assertTrue(
+                    twistNode.boundsInRoot.height < 42f * narrowDensity,
+                    "Twist-Schild über 2 Zeilen: ${twistNode.boundsInRoot}"
+                )
             }
         } finally {
             Locale.setDefault(prevLocale)
@@ -2890,6 +2904,67 @@ class BedienungTest {
                         "'$label' außerhalb: ${node.boundsInRoot}"
                     )
                 }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun startZielUndTwistSchildPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.FRANCE)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                    ReadyOverlay(
+                        bestScore = 24,
+                        hint = stringResource(Res.string.ready_hint),
+                        dailyStreak = 12,
+                        goal = Goal(
+                            skin = SkinId.REGENBOGEN,
+                            scene = null,
+                            sound = null,
+                            axis = GoalAxis.RUN_COUNT,
+                            current = 42,
+                            target = 100
+                        ),
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {},
+                        banner = {
+                            AttentionBanner(text = "SAUVER TA SÉRIE DE 12 JOURS ?", onClick = {})
+                        }
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-goal-narrow-fr.png"))
+                }
+                val goalNode = s.findText("PROCHAIN SKIN") ?: error("Zielzeile fehlt in ${s.labels()}")
+                val goalText = goalNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    '\n' in goalText && !goalText.substringBefore('\n').trimEnd().endsWith("—"),
+                    "Zielzeile hat verwaisten Gedankenstrich: '$goalText'"
+                )
+                assertTrue("42/100" in goalText, "Fortschritt fehlt in '$goalText'")
+                assertTrue(
+                    goalNode.boundsInRoot.left >= 0f && goalNode.boundsInRoot.right <= narrowW + 1f,
+                    "Zielzeile außerhalb: ${goalNode.boundsInRoot}"
+                )
+                val hintNode = s.findText("TOUCHE QUAND LE POINT EST DANS LE VERT")
+                    ?: error("Hinweis fehlt in ${s.labels()}")
+                assertTrue(
+                    hintNode.boundsInRoot.bottom <= goalNode.boundsInRoot.top,
+                    "Hinweis überlappt Zielzeile: hint=${hintNode.boundsInRoot}, goal=${goalNode.boundsInRoot}"
+                )
             }
         } finally {
             Locale.setDefault(prevLocale)

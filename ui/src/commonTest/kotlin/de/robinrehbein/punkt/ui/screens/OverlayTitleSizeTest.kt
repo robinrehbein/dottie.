@@ -559,4 +559,89 @@ class OverlayTitleSizeTest {
             "Expected narrow PT reward line to shrink cleanly, got $rewardPtNarrow"
         )
     }
+
+    @Test
+    fun twistLessonAndReadyGoalHeadlineSplitCleanlyWithoutTrailingDash() {
+        val twistWide = twistLessonLayout(
+            availableWidth = 360.dp,
+            text = "NEW THIS RUN: PULSE — THE ZONE BREATHES",
+            fontScale = 1.0f
+        )
+        assertTrue('\n' !in twistWide.text, "Expected wide twist lesson single-line: ${twistWide.text}")
+        assertTrue(twistWide.fontSize.value >= 12f, "Got ${twistWide.fontSize}")
+
+        val twistPtNarrow = twistLessonLayout(
+            availableWidth = 182.dp,
+            text = "NOVO AQUI: RITMO — LARANJA RÁPIDO, AZUL LENTO",
+            fontScale = 1.5f
+        )
+        assertTrue('\n' in twistPtNarrow.text, "Expected PT narrow twist lesson split: ${twistPtNarrow.text}")
+        assertTrue(
+            !twistPtNarrow.text.substringBefore('\n').trimEnd().endsWith("—"),
+            "Unexpected trailing dash in PT twist line 1: ${twistPtNarrow.text}"
+        )
+        assertTrue(
+            twistPtNarrow.fontSize.value * 1.5f >= 10.49f,
+            "Expected >= 10.5sp visual floor, got ${twistPtNarrow.fontSize}"
+        )
+
+        val twistDeNarrow = twistLessonLayout(
+            availableWidth = 182.dp,
+            text = "NEU IN DIESEM LAUF: TEMPO — ORANGE SCHNELLER, BLAU LANGSAMER",
+            fontScale = 1.5f
+        )
+        assertTrue('\n' in twistDeNarrow.text, "Expected DE narrow twist lesson split: ${twistDeNarrow.text}")
+        assertTrue(
+            !twistDeNarrow.text.substringBefore('\n').trimEnd().endsWith("—"),
+            "Unexpected trailing dash in DE twist line 1: ${twistDeNarrow.text}"
+        )
+
+        val twistNoSep = twistLessonLayout(availableWidth = 220.dp, text = "NO SEPARATOR", fontScale = 0f)
+        assertEquals("NO SEPARATOR", twistNoSep.text)
+        assertEquals(14.sp, twistNoSep.fontSize)
+
+        val twistNan = twistLessonLayout(availableWidth = 220.dp, text = "NO SEPARATOR", fontScale = Float.NaN)
+        assertEquals(14.sp, twistNan.fontSize)
+
+        val goalWide = readyGoalHeadlineLayout(
+            availableWidth = 360.dp,
+            text = "NEXT SKIN: GOLD — 10/20 PTS",
+            fontScale = 1.0f
+        )
+        assertTrue('\n' !in goalWide.text, "Expected wide goal single-line: ${goalWide.text}")
+        assertTrue(goalWide.fontSize.value >= 12.5f, "Got ${goalWide.fontSize}")
+
+        val goalFrNarrow = readyGoalHeadlineLayout(
+            availableWidth = 210.dp,
+            text = "PROCHAIN SKIN : ARC-EN-CIEL — 42/100 PARTIES",
+            fontScale = 1.2f
+        )
+        assertTrue('\n' in goalFrNarrow.text, "Expected FR narrow goal split: ${goalFrNarrow.text}")
+        assertTrue(
+            !goalFrNarrow.text.substringBefore('\n').trimEnd().endsWith("—"),
+            "Unexpected trailing dash in FR goal line 1: ${goalFrNarrow.text}"
+        )
+        assertTrue(
+            goalFrNarrow.fontSize.value * 1.2f >= 10.49f,
+            "Expected >= 10.5sp visual floor, got ${goalFrNarrow.fontSize}"
+        )
+
+        val goalPtNarrow = readyGoalHeadlineLayout(
+            availableWidth = 210.dp,
+            text = "PRÓXIMA SKIN: ESTRELINHA — 42/100 PARTIDAS",
+            fontScale = 1.2f
+        )
+        assertTrue('\n' in goalPtNarrow.text, "Expected PT narrow goal split: ${goalPtNarrow.text}")
+        assertTrue(
+            !goalPtNarrow.text.substringBefore('\n').trimEnd().endsWith("—"),
+            "Unexpected trailing dash in PT goal line 1: ${goalPtNarrow.text}"
+        )
+
+        val goalNoSep = readyGoalHeadlineLayout(availableWidth = 220.dp, text = "NO DASH GOAL", fontScale = 0f)
+        assertEquals("NO DASH GOAL", goalNoSep.text)
+        assertEquals(15.sp, goalNoSep.fontSize)
+
+        val goalNan = readyGoalHeadlineLayout(availableWidth = 220.dp, text = "NO DASH GOAL", fontScale = Float.NaN)
+        assertEquals(15.sp, goalNan.fontSize)
+    }
 }
