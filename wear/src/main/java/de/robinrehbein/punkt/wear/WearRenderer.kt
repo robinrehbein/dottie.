@@ -80,6 +80,26 @@ private const val WEAR_DOT_RADIUS_SHARE = 0.075f
 /** Segmentzahl der Bahn — dieselbe wie am Phone (drawTrack). */
 internal const val WEAR_TRACK_SEGMENTS = 60
 
+internal val WEAR_TRACK_ANGLES = FloatArray(WEAR_TRACK_SEGMENTS) {
+    it.toFloat() / WEAR_TRACK_SEGMENTS * (2f * PI.toFloat())
+}
+internal val WEAR_TRACK_COS = FloatArray(WEAR_TRACK_SEGMENTS) { cos(WEAR_TRACK_ANGLES[it]) }
+internal val WEAR_TRACK_SIN = FloatArray(WEAR_TRACK_SEGMENTS) { sin(WEAR_TRACK_ANGLES[it]) }
+
+private const val WEAR_BURST_RING_SPARKS = 20
+
+private val WEAR_BURST_RING_COS = FloatArray(2 * WEAR_BURST_RING_SPARKS) { idx ->
+    val ring = idx / WEAR_BURST_RING_SPARKS
+    val k = idx % WEAR_BURST_RING_SPARKS
+    cos((k.toFloat() / WEAR_BURST_RING_SPARKS + ring * 0.025f) * (2f * PI.toFloat()))
+}
+
+private val WEAR_BURST_RING_SIN = FloatArray(2 * WEAR_BURST_RING_SPARKS) { idx ->
+    val ring = idx / WEAR_BURST_RING_SPARKS
+    val k = idx % WEAR_BURST_RING_SPARKS
+    sin((k.toFloat() / WEAR_BURST_RING_SPARKS + ring * 0.025f) * (2f * PI.toFloat()))
+}
+
 /**
  * Blockbreiten als Vielfaches des Segment-Abstands. Die Werte stammen aus
  * der Phone-Bahn: Dort liegen bei 60 Segmenten rund 41 Pixel zwischen den
@@ -199,7 +219,6 @@ private fun DrawScope.drawWearBurst(timeLeft: Float, cx: Float, cy: Float, radiu
     val fade = 1f - progress
     val glow = (fade - 0.66f).coerceAtLeast(0f) * 0.9f
     if (glow > 0f) drawRect(color = WearDotBody.copy(alpha = glow))
-    val sparks = 20
     for (ring in 0 until 2) {
         val ringProgress = (progress - ring * 0.15f).coerceIn(0f, 1f)
         if (ringProgress <= 0f) continue
@@ -208,13 +227,19 @@ private fun DrawScope.drawWearBurst(timeLeft: Float, cx: Float, cy: Float, radiu
         val burstRadius = radius * (1.05f - ringProgress * 0.6f)
         val block = cell * (2.5f - ring) * fade
         if (block <= 0f) continue
+        val halfBlock = block / 2f
+        val rectSize = Size(block, block)
         val color = (if (ring == 0) WearDotBody else WearDotShine).copy(alpha = fade)
-        for (k in 0 until sparks) {
-            val a = (k.toFloat() / sparks + ring * 0.025f) * (2f * PI.toFloat())
+        val baseIdx = ring * WEAR_BURST_RING_SPARKS
+        for (k in 0 until WEAR_BURST_RING_SPARKS) {
+            val idx = baseIdx + k
             drawRect(
                 color = color,
-                topLeft = Offset(cx + cos(a) * burstRadius - block / 2f, cy + sin(a) * burstRadius - block / 2f),
-                size = Size(block, block)
+                topLeft = Offset(
+                    cx + WEAR_BURST_RING_COS[idx] * burstRadius - halfBlock,
+                    cy + WEAR_BURST_RING_SIN[idx] * burstRadius - halfBlock
+                ),
+                size = rectSize
             )
         }
     }
@@ -438,9 +463,9 @@ private fun DrawScope.drawWearTrack(
     }
 
     for (k in 0 until segments) {
-        val a = k.toFloat() / segments * (2f * Math.PI.toFloat())
-        val px = cx + cos(a) * radius
-        val py = cy + sin(a) * radius
+        val a = WEAR_TRACK_ANGLES[k]
+        val px = cx + WEAR_TRACK_COS[k] * radius
+        val py = cy + WEAR_TRACK_SIN[k] * radius
 
         // Die Zonenblöcke kommen nach der Schleife (wearZoneSlots) und
         // liegen damit über dem Sand daneben — wie am Telefon.

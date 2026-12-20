@@ -3,6 +3,8 @@ package de.robinrehbein.punkt.ui.world
 import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,6 +55,16 @@ class PixelCircleMaskTest {
                     "Abweichung bei arm=$arm, k=$k, t=$t"
                 )
             }
+        }
+    }
+
+    @Test
+    fun `Bahn-Trig-Tabellen stimmen mit trackSlotAngle cos und sin ueberein`() {
+        for (k in 0 until TRACK_SEGMENTS) {
+            val angle = trackSlotAngle(k, TRACK_SEGMENTS)
+            assertEquals(angle, TRACK_ANGLES[k], 1e-6f)
+            assertEquals(cos(angle), TRACK_COS[k], 1e-6f)
+            assertEquals(sin(angle), TRACK_SIN[k], 1e-6f)
         }
     }
 }

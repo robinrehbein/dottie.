@@ -85,6 +85,8 @@ internal fun wearZoneBlock(x: Float, y: Float, unit: Int, fullUnits: Int, scale:
  * [spacing] ist der Segmentabstand ([wearTrackSpacing]), die volle
  * Blockgröße [zoneOuter] dieselbe wie bisher, nur ins Raster gelegt.
  */
+private val WEAR_ZONE_SLOT_ORDER = Comparator<WearZoneSlot> { a, b -> a.scale.compareTo(b.scale) }
+
 internal fun wearZoneSlots(
     game: TimingGame,
     cx: Float,
@@ -104,18 +106,18 @@ internal fun wearZoneSlots(
     val taper = zoneHalf + PI.toFloat() / segments
     val slots = ArrayList<WearZoneSlot>()
     for (k in 0 until segments) {
-        val a = k.toFloat() / segments * (2f * PI.toFloat())
+        val a = WEAR_TRACK_ANGLES[k]
         val rel = abs(TimingGame.wrapToPi(a - game.zoneCenter))
         if (rel > zoneHalf) continue
         val scale = wearZoneBlockScale(rel / taper)
         slots += WearZoneSlot(
-            block = wearZoneBlock(cx + cos(a) * radius, cy + sin(a) * radius, unit, fullUnits, scale * zoneScale),
+            block = wearZoneBlock(cx + WEAR_TRACK_COS[k] * radius, cy + WEAR_TRACK_SIN[k] * radius, unit, fullUnits, scale * zoneScale),
             scale = scale,
             core = rel <= coreHalf,
             mirrored = k % 2 == 1
         )
     }
-    slots.sortBy { it.scale }
+    slots.sortWith(WEAR_ZONE_SLOT_ORDER)
     return slots
 }
 

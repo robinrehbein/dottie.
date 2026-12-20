@@ -1014,9 +1014,9 @@ internal fun DrawScope.drawTrack(
     }
     val fakeHalf = if (hasFake) game.fakeZoneHalf() else 0f
     for (k in 0 until segments) {
-        val a = trackSlotAngle(k, segments)
-        val px = cx + cos(a) * radius
-        val py = cy + sin(a) * radius
+        val a = TRACK_ANGLES[k]
+        val px = cx + TRACK_COS[k] * radius
+        val py = cy + TRACK_SIN[k] * radius
 
         // Die Zonenblöcke kommen nach der Schleife (zoneBlocks) und liegen
         // damit über dem Sand daneben.
@@ -1128,6 +1128,11 @@ internal fun DrawScope.drawTrackBlock(b: TrackBlock, style: TrackStyle) {
 /** Zahl der Blöcke auf der Bahn. */
 internal const val TRACK_SEGMENTS = 60
 
+internal val TRACK_ANGLES = FloatArray(TRACK_SEGMENTS) { trackSlotAngle(it, TRACK_SEGMENTS) }
+internal val TRACK_COS = FloatArray(TRACK_SEGMENTS) { cos(TRACK_ANGLES[it]) }
+internal val TRACK_SIN = FloatArray(TRACK_SEGMENTS) { sin(TRACK_ANGLES[it]) }
+private val ZONE_SLOT_ORDER = Comparator<ZoneSlot> { a, b -> a.scale.compareTo(b.scale) }
+
 /**
  * Die Rasterstufe der Bahn: eine halbe Zelle, ganzzahlig gerundet und
  * mindestens 1 px — auf 1080×2340 fünf Bildpunkte.
@@ -1219,18 +1224,18 @@ internal fun zoneSlots(
     val taper = zoneHalf + PI.toFloat() / segments
     val slots = ArrayList<ZoneSlot>()
     for (k in 0 until segments) {
-        val a = trackSlotAngle(k, segments)
+        val a = TRACK_ANGLES[k]
         val rel = abs(TimingGame.wrapToPi(a - game.zoneCenter))
         if (rel > zoneHalf) continue
         val scale = zoneBlockScale(rel / taper)
         slots += ZoneSlot(
-            block = zoneBlock(cx + cos(a) * radius, cy + sin(a) * radius, cell, scale * zoneScale),
+            block = zoneBlock(cx + TRACK_COS[k] * radius, cy + TRACK_SIN[k] * radius, cell, scale * zoneScale),
             scale = scale,
             core = rel <= game.perfectHalf(),
             mirrored = k % 2 == 1
         )
     }
-    slots.sortBy { it.scale }
+    slots.sortWith(ZONE_SLOT_ORDER)
     return slots
 }
 
@@ -1362,6 +1367,20 @@ private val ZONE_LEAF_ROWS = intArrayOf(2, 1, 4)
 private val ZONE_SPECK_COLS = intArrayOf(4, 2, 5)
 private val ZONE_SPECK_ROWS = intArrayOf(4, 6, 2)
 
+private const val UNLOCK_BURST_SPARKS = 20
+
+private val UNLOCK_BURST_COS = FloatArray(2 * UNLOCK_BURST_SPARKS) { idx ->
+    val ring = idx / UNLOCK_BURST_SPARKS
+    val k = idx % UNLOCK_BURST_SPARKS
+    cos((k.toFloat() / UNLOCK_BURST_SPARKS + ring * 0.025f) * (2f * PI.toFloat()))
+}
+
+private val UNLOCK_BURST_SIN = FloatArray(2 * UNLOCK_BURST_SPARKS) { idx ->
+    val ring = idx / UNLOCK_BURST_SPARKS
+    val k = idx % UNLOCK_BURST_SPARKS
+    sin((k.toFloat() / UNLOCK_BURST_SPARKS + ring * 0.025f) * (2f * PI.toFloat()))
+}
+
 /**
  * Freischalt-Zelebration: ein goldener Ring aus Pixel-Blöcken, der von der
  * Bahn nach außen aufsteigt und dabei verblasst — plus kurzer Goldschimmer
@@ -1384,22 +1403,24 @@ internal fun DrawScope.drawUnlockBurst(
     }
 
     // Zwei versetzte Pixel-Ringe wandern nach außen
-    val sparks = 20
     for (ring in 0 until 2) {
         val ringProgress = (progress - ring * 0.15f).coerceIn(0f, 1f)
         if (ringProgress <= 0f) continue
         val burstRadius = radius * (0.55f + ringProgress * 0.9f)
         val blockSize = cell * (3.5f - ring) * fade
         if (blockSize <= 0f) continue
+        val halfBlock = blockSize / 2f
+        val rectSize = Size(blockSize, blockSize)
         val color = (if (ring == 0) DotBody else DotShine).copy(alpha = fade)
-        for (k in 0 until sparks) {
-            val a = (k.toFloat() / sparks + ring * 0.025f) * (2f * PI.toFloat())
-            val px = cx + cos(a) * burstRadius
-            val py = cy + sin(a) * burstRadius
+        val baseIdx = ring * UNLOCK_BURST_SPARKS
+        for (k in 0 until UNLOCK_BURST_SPARKS) {
+            val idx = baseIdx + k
+            val px = cx + UNLOCK_BURST_COS[idx] * burstRadius - halfBlock
+            val py = cy + UNLOCK_BURST_SIN[idx] * burstRadius - halfBlock
             drawRect(
                 color = color,
-                topLeft = Offset(px - blockSize / 2f, py - blockSize / 2f),
-                size = Size(blockSize, blockSize)
+                topLeft = Offset(px, py),
+                size = rectSize
             )
         }
     }

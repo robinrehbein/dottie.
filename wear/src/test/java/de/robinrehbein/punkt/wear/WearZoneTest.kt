@@ -4,8 +4,11 @@ import de.robinrehbein.punkt.game.TimingGame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.round
+import kotlin.math.sin
 
 /**
  * Die Zone der Uhr wie am Telefon (WearZone.kt). Geprüft wird die
@@ -83,5 +86,15 @@ class WearZoneTest {
         }
         assertEquals(zoneSlots, slots.size)
         assertEquals(coreSlots, slots.count { it.core })
+    }
+
+    @Test
+    fun `Bahn-Trig-Tabellen stimmen mit Winkelformel cos und sin ueberein`() {
+        for (k in 0 until WEAR_TRACK_SEGMENTS) {
+            val angle = k.toFloat() / WEAR_TRACK_SEGMENTS * (2f * PI.toFloat())
+            assertEquals(angle, WEAR_TRACK_ANGLES[k], 1e-6f)
+            assertEquals(cos(angle), WEAR_TRACK_COS[k], 1e-6f)
+            assertEquals(sin(angle), WEAR_TRACK_SIN[k], 1e-6f)
+        }
     }
 }
