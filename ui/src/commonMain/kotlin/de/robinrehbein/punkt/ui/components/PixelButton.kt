@@ -18,10 +18,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +64,9 @@ fun PixelButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val cd = contentDescription
+    val fontScale = LocalDensity.current.fontScale
+    val clampedScale = fontScale.coerceAtMost(1.2f)
+    val labelSize = (16f * clampedScale / fontScale).sp
     Box(
         modifier = modifier
             .size(width + shadow, height + shadow)
@@ -112,9 +117,11 @@ fun PixelButton(
                 text = text,
                 fontFamily = Bytesized,
                 fontWeight = FontWeight.Normal,
-                fontSize = 16.sp,
+                fontSize = labelSize,
                 color = textColor,
                 textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }

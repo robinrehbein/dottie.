@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -896,60 +897,66 @@ private fun ShowcaseInfo(
         if (hasAction) {
             Spacer(modifier = Modifier.height(8.dp))
         }
-        when {
-            skinSpotOffer -> PixelButton(
-                text = stringResource(Res.string.skin_pass_offer),
-                onClick = { onWatchAdFor(viewSkin) },
-                backgroundColor = GrassLight,
-                borderColor = TextDark,
-                textColor = TextDark,
-                width = 260.dp,
-                height = 40.dp,
-                borderWidth = 3.dp
-            )
-            sceneSpotOffer -> PixelButton(
-                text = stringResource(Res.string.scene_pass_offer),
-                onClick = { onWatchAdForScene(viewScene) },
-                backgroundColor = GrassLight,
-                borderColor = TextDark,
-                textColor = TextDark,
-                width = 290.dp,
-                height = 40.dp,
-                borderWidth = 3.dp
-            )
-            soundSpotOffer -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                PixelButton(
-                    text = stringResource(Res.string.sound_pass_offer),
-                    onClick = { onWatchAdForSound(viewSound) },
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            val maxButtonWidth = (maxWidth - PIXEL_SHADOW).coerceAtLeast(160.dp)
+            when {
+                skinSpotOffer -> PixelButton(
+                    text = stringResource(Res.string.skin_pass_offer),
+                    onClick = { onWatchAdFor(viewSkin) },
                     backgroundColor = GrassLight,
                     borderColor = TextDark,
                     textColor = TextDark,
-                    width = 290.dp,
-                    height = 36.dp,
+                    width = minOf(260.dp, maxButtonWidth),
+                    height = 40.dp,
                     borderWidth = 3.dp
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                PixelButton(
+                sceneSpotOffer -> PixelButton(
+                    text = stringResource(Res.string.scene_pass_offer),
+                    onClick = { onWatchAdForScene(viewScene) },
+                    backgroundColor = GrassLight,
+                    borderColor = TextDark,
+                    textColor = TextDark,
+                    width = minOf(290.dp, maxButtonWidth),
+                    height = 40.dp,
+                    borderWidth = 3.dp
+                )
+                soundSpotOffer -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    PixelButton(
+                        text = stringResource(Res.string.sound_pass_offer),
+                        onClick = { onWatchAdForSound(viewSound) },
+                        backgroundColor = GrassLight,
+                        borderColor = TextDark,
+                        textColor = TextDark,
+                        width = minOf(290.dp, maxButtonWidth),
+                        height = 36.dp,
+                        borderWidth = 3.dp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    PixelButton(
+                        text = stringResource(Res.string.collection_hear),
+                        onClick = { onPreviewSound(viewSound) },
+                        backgroundColor = PanelSand,
+                        borderColor = TextDark,
+                        textColor = TextDark,
+                        width = minOf(180.dp, maxButtonWidth),
+                        height = 36.dp,
+                        borderWidth = 3.dp
+                    )
+                }
+                tab == CollectionTab.TON -> PixelButton(
                     text = stringResource(Res.string.collection_hear),
                     onClick = { onPreviewSound(viewSound) },
                     backgroundColor = PanelSand,
                     borderColor = TextDark,
                     textColor = TextDark,
-                    width = 180.dp,
-                    height = 36.dp,
+                    width = minOf(180.dp, maxButtonWidth),
+                    height = 40.dp,
                     borderWidth = 3.dp
                 )
             }
-            tab == CollectionTab.TON -> PixelButton(
-                text = stringResource(Res.string.collection_hear),
-                onClick = { onPreviewSound(viewSound) },
-                backgroundColor = PanelSand,
-                borderColor = TextDark,
-                textColor = TextDark,
-                width = 180.dp,
-                height = 40.dp,
-                borderWidth = 3.dp
-            )
         }
     }
 }

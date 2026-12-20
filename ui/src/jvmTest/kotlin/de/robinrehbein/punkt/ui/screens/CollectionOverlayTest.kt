@@ -301,4 +301,21 @@ class CollectionOverlayTest {
             Locale.setDefault(prevLocale)
         }
     }
+
+    @Test
+    fun tonSpotKnopfBleibtBeiGrosserSchriftLesbar() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val calls = Calls()
+        scene(calls, fontScale = 1.5f).use { s ->
+            s.step(0.2)
+            s.tap("TON")
+            s.tap("GLOCKE")
+            s.step(0.2)
+            if (shotDir != null) {
+                s.save(File(shotDir, "collection-sound-offer-largefont.png"))
+            }
+            s.tap("TON HEUTE PER SPOT TESTEN")
+            assertEquals(listOf(SoundSetId.GLOCKE), calls.soundAds)
+        }
+    }
 }
