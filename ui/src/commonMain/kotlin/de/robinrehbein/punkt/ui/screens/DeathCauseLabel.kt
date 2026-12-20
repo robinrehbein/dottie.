@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -133,6 +134,7 @@ fun DeathCauseLabel(
         val area = with(density) {
             deathCauseLabelArea(Size(maxWidth.toPx(), maxHeight.toPx()))
         }
+        val scale = density.fontScale.coerceAtMost(1.2f) / density.fontScale
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -150,7 +152,7 @@ fun DeathCauseLabel(
             Text(
                 text = stringResource(text),
                 style = ScoreShadowStyle,
-                fontSize = 36.sp,
+                fontSize = (36f * scale).sp,
                 color = CauseColor,
                 textAlign = TextAlign.Center
             )
@@ -159,7 +161,7 @@ fun DeathCauseLabel(
                 Text(
                     text = margin,
                     style = ScoreShadowStyle,
-                    fontSize = 20.sp,
+                    fontSize = (20f * scale).sp,
                     color = CauseColor,
                     textAlign = TextAlign.Center
                 )
@@ -169,7 +171,7 @@ fun DeathCauseLabel(
                 Text(
                     text = stringResource(Res.string.death_bomb_lesson),
                     style = ScoreShadowStyle,
-                    fontSize = 16.sp,
+                    fontSize = (16f * scale).sp,
                     color = Color.White,
                     textAlign = TextAlign.Center
                 )
@@ -187,14 +189,15 @@ fun DeathCauseLabel(
 fun DeathCauseSmall(cause: DeathCause, modifier: Modifier = Modifier, margin: String? = null) {
     val text = deathCauseText(cause) ?: return
     val label = stringResource(text)
+    val fontScale = LocalDensity.current.fontScale
     Text(
         // „ZU FRÜH · KNAPP! 0,03 S" — der Abstand steht hinter der Ursache,
         // damit die Zeile auch ohne ihn aussieht wie bisher.
         text = if (margin == null) label else stringResource(Res.string.death_cause_margin, label, margin),
         style = ScoreShadowStyle,
-        fontSize = 20.sp,
+        fontSize = (20f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
         color = CauseColor,
         textAlign = TextAlign.Center,
-        modifier = modifier
+        modifier = modifier.padding(horizontal = 16.dp)
     )
 }

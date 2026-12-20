@@ -96,7 +96,7 @@ fun HelpOverlay(onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 32.dp)
+                .padding(top = 72.dp, bottom = 32.dp)
         ) {
             StopHelpContent()
         }
@@ -187,7 +187,7 @@ private fun HelpHeading(text: String) {
         fontSize = titleSize,
         color = Color.White,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(start = 72.dp, end = 72.dp, bottom = 12.dp)
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)
     )
 }
 

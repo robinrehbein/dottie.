@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,10 +81,11 @@ internal fun TwistLessonShield(twist: Twist) {
             }
             else -> Unit
         }
+        val fontScale = LocalDensity.current.fontScale
         Text(
             text = twistLesson(twist),
             fontFamily = Bytesized,
-            fontSize = 14.sp,
+            fontSize = (14f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
             color = Color(0xFFFFE95E),
             textAlign = TextAlign.Center
         )

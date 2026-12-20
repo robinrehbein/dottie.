@@ -169,11 +169,11 @@ fun GameOverOverlay(
                     .padding(top = if (compact) 20.dp else GAME_OVER_TOP, bottom = 12.dp)
             ) {
                 val fontScale = LocalDensity.current.fontScale
-                val titleScale = fontScale.coerceAtMost(1.2f) / fontScale
+                val textScale = fontScale.coerceAtMost(1.2f) / fontScale
                 Text(
                     text = stringResource(Res.string.game_over),
                     style = ScoreShadowStyle,
-                    fontSize = ((if (compact) 40f else 48f) * titleScale).sp,
+                    fontSize = ((if (compact) 40f else 48f) * textScale).sp,
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -209,7 +209,7 @@ fun GameOverOverlay(
                                 text = tier?.let { medalName(it) }
                                     ?: stringResource(Res.string.medal),
                                 fontFamily = Bytesized,
-                                fontSize = 12.sp,
+                                fontSize = (12f * textScale).sp,
                                 color = TextDark,
                                 textAlign = TextAlign.Center
                             )
@@ -222,7 +222,7 @@ fun GameOverOverlay(
                                         medalName(next)
                                     ),
                                     fontFamily = Bytesized,
-                                    fontSize = 11.sp,
+                                    fontSize = (11f * textScale).sp,
                                     color = Color(0xFF6E6342),
                                     textAlign = TextAlign.Center
                                 )
@@ -233,26 +233,26 @@ fun GameOverOverlay(
                             Text(
                                 text = stringResource(Res.string.points_label),
                                 fontFamily = Bytesized,
-                                fontSize = 16.sp,
+                                fontSize = (16f * textScale).sp,
                                 color = TextDark
                             )
                             Text(
                                 text = score.toString(),
                                 fontFamily = Bytesized,
-                                fontSize = 40.sp,
+                                fontSize = (40f * textScale).sp,
                                 color = TextDark
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = stringResource(Res.string.record_label),
                                 fontFamily = Bytesized,
-                                fontSize = 16.sp,
+                                fontSize = (16f * textScale).sp,
                                 color = if (isNewRecord) RecordRed else TextDark
                             )
                             Text(
                                 text = bestScore.toString(),
                                 fontFamily = Bytesized,
-                                fontSize = 40.sp,
+                                fontSize = (40f * textScale).sp,
                                 color = if (isNewRecord) RecordRed else TextDark
                             )
                         }
@@ -264,7 +264,7 @@ fun GameOverOverlay(
                 Text(
                     text = if (isNewRecord) stringResource(Res.string.new_record) else taunt,
                     style = ScoreShadowStyle,
-                    fontSize = 24.sp,
+                    fontSize = (24f * textScale).sp,
                     color = if (isNewRecord) Color(0xFFFFE95E) else Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp)
@@ -279,7 +279,7 @@ fun GameOverOverlay(
                             if (dailyStreak > 0) streakLabel(dailyStreak) else null
                         ).joinToString("  ·  "),
                         style = ScoreShadowStyle,
-                        fontSize = 16.sp,
+                        fontSize = (16f * textScale).sp,
                         color = DotBody,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -291,7 +291,7 @@ fun GameOverOverlay(
                     Text(
                         text = stringResource(Res.string.new_medal),
                         style = ScoreShadowStyle,
-                        fontSize = 18.sp,
+                        fontSize = (18f * textScale).sp,
                         color = Color(0xFFFFE95E),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -303,7 +303,7 @@ fun GameOverOverlay(
                     Text(
                         text = stringResource(Res.string.new_skin_unlocked),
                         style = ScoreShadowStyle,
-                        fontSize = 18.sp,
+                        fontSize = (18f * textScale).sp,
                         color = Color(0xFFFFE95E),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -335,7 +335,7 @@ fun GameOverOverlay(
                     Text(
                         text = goalLabel(goal),
                         style = ScoreShadowStyle,
-                        fontSize = 16.sp,
+                        fontSize = (16f * textScale).sp,
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -355,7 +355,7 @@ fun GameOverOverlay(
                 Text(
                     text = stringResource(Res.string.tap_retry),
                     style = ScoreShadowStyle,
-                    fontSize = if (compact) 22.sp else 26.sp,
+                    fontSize = ((if (compact) 22f else 26f) * textScale).sp,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier

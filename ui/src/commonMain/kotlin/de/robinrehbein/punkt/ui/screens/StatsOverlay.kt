@@ -145,7 +145,7 @@ fun StatsOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 32.dp)
+                .padding(top = 72.dp, bottom = 32.dp)
         ) {
             val fontScale = LocalDensity.current.fontScale
             val titleSize = (32f * fontScale.coerceAtMost(1.2f) / fontScale).sp
@@ -155,7 +155,7 @@ fun StatsOverlay(
                 fontSize = titleSize,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(start = 72.dp, end = 72.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
             )
 
             if (missionDay != null) {

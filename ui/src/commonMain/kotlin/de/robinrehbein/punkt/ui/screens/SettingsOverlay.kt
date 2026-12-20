@@ -97,7 +97,7 @@ internal fun SettingsOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 32.dp)
+                .padding(top = 72.dp, bottom = 32.dp)
         ) {
             val fontScale = LocalDensity.current.fontScale
             val titleSize = (32f * fontScale.coerceAtMost(1.2f) / fontScale).sp
@@ -107,7 +107,7 @@ internal fun SettingsOverlay(
                 fontSize = titleSize,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(start = 72.dp, end = 72.dp, bottom = 16.dp)
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
             )
 
             // Schalter statt Zustands-Knöpfe (Plan 7.2): Die Beschriftung
@@ -206,10 +206,12 @@ private fun SettingsLink(text: String, fontSize: Int, alpha: Float, onClick: () 
             .pixelPressable(onClick = onClick)
             .padding(horizontal = 16.dp)
     ) {
+        val fontScale = LocalDensity.current.fontScale
+        val linkSize = (fontSize.toFloat() * fontScale.coerceAtMost(1.2f) / fontScale).sp
         Text(
             text = text,
             style = ScoreShadowStyle,
-            fontSize = fontSize.sp,
+            fontSize = linkSize,
             color = Color.White.copy(alpha = alpha),
             textAlign = TextAlign.Center
         )

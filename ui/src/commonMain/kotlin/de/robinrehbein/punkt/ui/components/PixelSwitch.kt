@@ -22,7 +22,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,20 +76,26 @@ fun PixelSwitchRow(
             .drawBehind {
                 val b = ROW_BORDER.toPx()
                 drawRect(color = TextDark)
-                drawRect(
-                    color = PanelSand,
-                    topLeft = Offset(b, b),
-                    size = Size(size.width - 2f * b, size.height - 2f * b)
-                )
-                // Dieselbe Kante wie die Knöpfe darunter: Die Zeile ist
-                // selbst ein Knopf, nur einer ohne Schatten.
-                drawFaceBevel(
-                    base = PanelSand,
-                    topLeft = Offset(b, b),
-                    size = Size(size.width - 2f * b, size.height - 2f * b),
-                    edge = UI_BEVEL_EDGE.toPx(),
-                    pressed = pressed
-                )
+                val innerW = size.width - 2f * b
+                val innerH = size.height - 2f * b
+                if (innerW > 0f && innerH > 0f) {
+                    val innerTopLeft = Offset(b, b)
+                    val innerSize = Size(innerW, innerH)
+                    drawRect(
+                        color = PanelSand,
+                        topLeft = innerTopLeft,
+                        size = innerSize
+                    )
+                    // Dieselbe Kante wie die Knöpfe darunter: Die Zeile ist
+                    // selbst ein Knopf, nur einer ohne Schatten.
+                    drawFaceBevel(
+                        base = PanelSand,
+                        topLeft = innerTopLeft,
+                        size = innerSize,
+                        edge = UI_BEVEL_EDGE.toPx(),
+                        pressed = pressed
+                    )
+                }
             }
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -98,11 +106,15 @@ fun PixelSwitchRow(
                 drawPixelIcon(icon, TextDark, SwitchStrike, PanelSand)
             }
         }
+        val fontScale = LocalDensity.current.fontScale
+        val labelSize = (16f * fontScale.coerceAtMost(1.2f) / fontScale).sp
         Text(
             text = label,
             fontFamily = Bytesized,
-            fontSize = 16.sp,
+            fontSize = labelSize,
             color = TextDark,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(2.dp))
@@ -133,10 +145,13 @@ private fun DrawScope.drawPixelSwitch(checked: Boolean) {
     val u = size.height / 26f
     val border = 3f * u
     drawRect(color = TextDark)
+    val innerW = size.width - 2f * border
+    val innerH = size.height - 2f * border
+    if (innerW <= 0f || innerH <= 0f) return
     drawRect(
         color = if (checked) SwitchOn else SwitchOff,
         topLeft = Offset(border, border),
-        size = Size(size.width - 2f * border, size.height - 2f * border)
+        size = Size(innerW, innerH)
     )
     val knob = 16f * u
     val top = border + 2f * u
@@ -149,17 +164,22 @@ private fun DrawScope.drawPixelSwitch(checked: Boolean) {
     // links hebt ihn von der Bahn ab.
     val edge = 1.5f * u
     if (checked) {
-        drawRect(
-            color = Color.White,
-            topLeft = Offset(left + border, top + border),
-            size = Size(knob - 2f * border, knob - 2f * border)
-        )
-        drawFaceBevel(
-            base = Color.White,
-            topLeft = Offset(left + border, top + border),
-            size = Size(knob - 2f * border, knob - 2f * border),
-            edge = edge
-        )
+        val knobInner = knob - 2f * border
+        if (knobInner > 0f) {
+            val innerTopLeft = Offset(left + border, top + border)
+            val innerSize = Size(knobInner, knobInner)
+            drawRect(
+                color = Color.White,
+                topLeft = innerTopLeft,
+                size = innerSize
+            )
+            drawFaceBevel(
+                base = Color.White,
+                topLeft = innerTopLeft,
+                size = innerSize,
+                edge = edge
+            )
+        }
     } else {
         drawFaceBevel(
             base = TextDark,

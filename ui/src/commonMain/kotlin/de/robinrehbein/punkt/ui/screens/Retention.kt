@@ -426,11 +426,12 @@ fun GameOverRewardLines(
 
 @Composable
 private fun RewardLine(text: String) {
+    val fontScale = LocalDensity.current.fontScale
     Spacer(modifier = Modifier.height(6.dp))
     Text(
         text = text,
         style = ScoreShadowStyle,
-        fontSize = 16.sp,
+        fontSize = (16f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
         color = Color(0xFFFFE95E),
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 24.dp)

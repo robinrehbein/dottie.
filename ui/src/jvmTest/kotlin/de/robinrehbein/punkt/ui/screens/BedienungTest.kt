@@ -1,7 +1,9 @@
 package de.robinrehbein.punkt.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
@@ -26,13 +28,18 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.DailyMissions
+import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.MissionDay
 import de.robinrehbein.punkt.game.Progress
+import de.robinrehbein.punkt.game.SceneId
+import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.ui.world.FxState
+import de.robinrehbein.punkt.ui.world.drawTimingWorld
 import de.robinrehbein.punkt.ui.data.FakeKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.platform.GameFeedback
@@ -927,6 +934,168 @@ class BedienungTest {
                     if (angle == 0f && shotDir != null) {
                         s.save(File(shotDir, "blindpop-fr-largefont.png"))
                     }
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun einstellungenInPortugiesischBeiGrosserSchriftBleibenSauber() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                SettingsOverlay(
+                    soundOn = true,
+                    onToggleSound = {},
+                    reminderOn = false,
+                    onToggleReminder = {},
+                    onHelp = {},
+                    onClose = {},
+                    removeAdsPrice = "1,99 €",
+                    onRemoveAds = {},
+                    privacyVisible = true,
+                    onPrivacy = {},
+                    reminderSupported = true,
+                    analyticsSupported = true,
+                    analyticsOn = true,
+                    onToggleAnalytics = {}
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "settings-pt-largefont.png"))
+                }
+                val title = s.findText("CONFIGURAÇÕES") ?: error("Titel fehlt in ${s.labels()}")
+                val close = s.find("FECHAR") ?: error("Schließen-Knopf fehlt in ${s.labels()}")
+                assertTrue(
+                    title.boundsInRoot.right <= close.boundsInRoot.left - 4f ||
+                        title.boundsInRoot.top >= close.boundsInRoot.bottom + 4f,
+                    "Titel kollidiert mit Schließen-Knopf: title=${title.boundsInRoot}, close=${close.boundsInRoot}"
+                )
+                assertTrue(
+                    title.boundsInRoot.height <= 48f * density,
+                    "Titel bricht unerwartet um: ${title.boundsInRoot}"
+                )
+                val analytics = s.findText("COMPARTILHAR DADOS") ?: error("Analytics-Zeile fehlt")
+                assertTrue(
+                    analytics.boundsInRoot.left >= 0f && analytics.boundsInRoot.right <= width + 1f,
+                    "Analytics-Text außerhalb des Bildschirms: ${analytics.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun todesursacheUndTwistSchildBleibenBeiGrosserSchriftImBild() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("fr-FR"))
+            val trapGame = TimingGame(Random(SEED)).apply {
+                twistOverride = setOf(Twist.FAKE)
+            }
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(trapGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    DeathCauseLabel(cause = DeathCause.TRAP, bombLesson = true)
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "death-cause-fr-largefont.png"))
+                }
+                val lesson = s.findText("BOMBE = NE JAMAIS TOUCHER") ?: error("Bomben-Lektion fehlt")
+                assertTrue(
+                    lesson.boundsInRoot.bottom <= height - 16f * density,
+                    "Bomben-Lektion zu weit unten: ${lesson.boundsInRoot}"
+                )
+            }
+
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                    GameOverOverlay(
+                        score = 18,
+                        bestScore = 24,
+                        isNewRecord = false,
+                        taunt = "QUASE!",
+                        daily = false,
+                        dailyBest = 0,
+                        dailyStreak = 0,
+                        skinUnlocked = false,
+                        newMedal = false,
+                        newTwist = Twist.TEMPO,
+                        goal = null,
+                        onShare = {},
+                        onMenu = {},
+                        cause = {
+                            DeathCauseSmall(cause = DeathCause.EARLY, margin = "POR POUCO! 0,03 S")
+                        },
+                        removeAdsNudge = {
+                            RemoveAdsNudgeBanner(
+                                text = "REMOVER ANÚNCIOS — 1,99 €",
+                                closeDescription = "FECHAR",
+                                onClick = {},
+                                onDismiss = {}
+                            )
+                        }
+                    )
+                }
+            }.use { s ->
+                s.step(1.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-twist-pt-largefont.png"))
+                }
+                val share = s.find("COMPARTILHAR") ?: error("COMPARTILHAR fehlt in ${s.labels()}")
+                val menu = s.find("MENU") ?: error("MENU fehlt in ${s.labels()}")
+                val twistNode = s.findText("NOVO AQUI: RITMO") ?: error("Twist-Schild fehlt in ${s.labels()}")
+                val nudgeNode = s.findText("REMOVER ANÚNCIOS") ?: error("Nudge-Banner fehlt in ${s.labels()}")
+                assertTrue(
+                    twistNode.boundsInRoot.bottom <= nudgeNode.boundsInRoot.top,
+                    "Twist-Schild vom Nudge-Banner abgeschnitten: twist=${twistNode.boundsInRoot}, nudge=${nudgeNode.boundsInRoot}"
+                )
+                assertTrue(
+                    share.boundsInRoot.left >= -1f && share.boundsInRoot.right <= width + 1f &&
+                        menu.boundsInRoot.left >= -1f && menu.boundsInRoot.right <= width + 1f,
+                    "Game-Over-Leiste außerhalb des Bildschirms: share=${share.boundsInRoot}, menu=${menu.boundsInRoot}"
+                )
+            }
+
+            if (shotDir != null) {
+                val fogGame = TimingGame(Random(SEED)).apply {
+                    twistOverride = setOf(Twist.GHOST)
+                }
+                // Advance into RUNNING with score >= 15 for night veil + GHOST fog.
+                var ticks = 0
+                while (fogGame.hits < 15 && ticks < 200_000) {
+                    fogGame.update(1f / 240f)
+                    if (fogGame.phase == GamePhase.READY && fogGame.isInZone) {
+                        fogGame.tap()
+                    } else if (fogGame.phase == GamePhase.RUNNING) {
+                        val rel = fogGame.relativeToZone()
+                        if (rel >= -fogGame.perfectHalf() * 0.5f && rel <= fogGame.perfectHalf() * 0.5f) {
+                            fogGame.tap()
+                        }
+                    }
+                    ticks++
+                }
+                repeat(48) { fogGame.update(1f / 240f) }
+                val nightFx = FxState().apply { skyPhase = 5.5f }
+                ProbeScene(width, height, density) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(fogGame, nightFx, SkinId.KLASSIK, SceneId.WIESE, hour = 22, month = 6)
+                    }
+                }.use { s ->
+                    s.step(0.05)
+                    s.save(File(shotDir, "fog-night-world.png"))
                 }
             }
         } finally {
