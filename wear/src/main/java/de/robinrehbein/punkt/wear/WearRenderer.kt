@@ -505,28 +505,45 @@ private fun DrawScope.drawWearTrack(
     val coreHalf = game.perfectHalf()
     val fakeHalf = game.fakeZoneHalf()
     val hasFake = game.hasFakeZone
-    val mines = if (hasFake) wearTrapMines(game, segments, zoneHalf) else emptyList()
-    val mineCount = mines.size
-    val minePx = if (mineCount > 0) wearMinePixel(wearMineDistance(game, segments, radius), zoneOuter) else 0
-    val mineHalf = if (mineCount > 0) wearMineHalfExtent(minePx) else 0f
+    val mineCount: Int
+    val minePx: Int
+    val mineHalf: Float
     val mineX: FloatArray
     val mineY: FloatArray
-    if (mineCount == 0) {
+    val mineRed: BooleanArray
+    if (!hasFake) {
+        mineCount = 0
+        minePx = 0
+        mineHalf = 0f
         mineX = EMPTY_WEAR_FLOATS
         mineY = EMPTY_WEAR_FLOATS
+        mineRed = EMPTY_WEAR_BOOLEANS
+    } else if (fx != null) {
+        mineCount = fillWearTrapMines(game, segments, zoneHalf, cx, cy, radius, fx)
+        minePx = if (mineCount > 0) wearMinePixel(wearMineDistance(game, segments, radius), zoneOuter) else 0
+        mineHalf = if (mineCount > 0) wearMineHalfExtent(minePx) else 0f
+        mineX = fx.mineXBuffer()
+        mineY = fx.mineYBuffer()
+        mineRed = fx.mineRedBuffer()
     } else {
-        if (fx != null) {
-            fx.ensureMineBuffers(mineCount)
-            mineX = fx.mineXBuffer()
-            mineY = fx.mineYBuffer()
+        val mines = wearTrapMines(game, segments, zoneHalf)
+        mineCount = mines.size
+        minePx = if (mineCount > 0) wearMinePixel(wearMineDistance(game, segments, radius), zoneOuter) else 0
+        mineHalf = if (mineCount > 0) wearMineHalfExtent(minePx) else 0f
+        if (mineCount == 0) {
+            mineX = EMPTY_WEAR_FLOATS
+            mineY = EMPTY_WEAR_FLOATS
+            mineRed = EMPTY_WEAR_BOOLEANS
         } else {
             mineX = FloatArray(mineCount)
             mineY = FloatArray(mineCount)
-        }
-        for (i in 0 until mineCount) {
-            val angle = mines[i].angle
-            mineX[i] = cx + cos(angle) * radius
-            mineY[i] = cy + sin(angle) * radius
+            mineRed = BooleanArray(mineCount)
+            for (i in 0 until mineCount) {
+                val mine = mines[i]
+                mineX[i] = cx + cos(mine.angle) * radius
+                mineY[i] = cy + sin(mine.angle) * radius
+                mineRed[i] = mine.red
+            }
         }
     }
 
@@ -600,7 +617,7 @@ private fun DrawScope.drawWearTrack(
         // Das Lauflicht läuft nur, solange der Lauf läuft — im Todes-Freeze
         // bleibt es stehen, weil die Zonenuhr steht.
         for (i in 0 until mineCount) {
-            drawWearMine(mineX[i], mineY[i], minePx, rimOnly = false, red = mines[i].red)
+            drawWearMine(mineX[i], mineY[i], minePx, rimOnly = false, red = mineRed[i])
         }
     }
 }
@@ -680,6 +697,43 @@ internal fun wearTrapMines(game: TimingGame, segments: Int, zoneHalf: Float): Li
 }
 
 /**
+ * Befüllt die wiederverwendbaren Minenpuffer in [fx] ohne Listen- oder
+ * [WearMine]-Allokation pro Frame und liefert die Anzahl sichtbarer Minen.
+ */
+internal fun fillWearTrapMines(
+    game: TimingGame,
+    segments: Int,
+    zoneHalf: Float,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    fx: WearFx
+): Int {
+    if (!game.hasFakeZone) return 0
+    val cell = 2f * PI.toFloat() / segments
+    val count = TrapPaint.count(game.zoneHalfWidth, cell)
+    val fakeHalf = game.fakeZoneHalf()
+    val pitch = 2f * fakeHalf / count
+    val mask = TrapPaint.redMask(count, floor(game.zoneAge / TrapPaint.LIGHT_STEP_SECONDS).toInt())
+    val forward = TrapPaint.direction(game.fakeZoneCenter) > 0
+    fx.ensureMineBuffers(count)
+    val mineX = fx.mineXBuffer()
+    val mineY = fx.mineYBuffer()
+    val mineRed = fx.mineRedBuffer()
+    var outCount = 0
+    for (i in 0 until count) {
+        val angle = TimingGame.wrapTwoPi(game.fakeZoneCenter - fakeHalf + (i + 0.5f) * pitch)
+        if (abs(TimingGame.wrapToPi(angle - game.zoneCenter)) <= zoneHalf) continue
+        val light = if (forward) i else count - 1 - i
+        mineX[outCount] = cx + cos(angle) * radius
+        mineY[outCount] = cy + sin(angle) * radius
+        mineRed[outCount] = mask[light]
+        outCount++
+    }
+    return outCount
+}
+
+/**
  * Abstand zweier benachbarter Minen auf dem Bild (Sehne, in Bildpunkten).
  * Die Falle atmet unter PULS nicht ([TimingGame.fakeZoneHalf]), der
  * Abstand steht also die ganze Runde.
@@ -756,6 +810,7 @@ internal fun wearBlockHitsMine(
 }
 
 private val EMPTY_WEAR_FLOATS = FloatArray(0)
+private val EMPTY_WEAR_BOOLEANS = BooleanArray(0)
 
 /**
  * Eine Mine aus [TrapPaint.MINE], mittig auf ([cx], [cy]). [rimOnly]: nur
@@ -774,6 +829,8 @@ private fun DrawScope.drawWearMine(cx: Float, cy: Float, px: Int, rimOnly: Boole
     val rim = wearMineRim(px).toFloat()
     val rimColor = Color(TrapPaint.RIM)
     val gloss = Color(TrapPaint.GLOSS)
+    val rimSize = Size(u + 2f * rim, u + 2f * rim)
+    val cellSize = Size(u, u)
     for (r in 0 until n) {
         val row = TrapPaint.MINE[r]
         for (k in 0 until n) {
@@ -783,13 +840,13 @@ private fun DrawScope.drawWearMine(cx: Float, cy: Float, px: Int, rimOnly: Boole
                 drawRect(
                     color = rimColor,
                     topLeft = Offset(ox + k * u - rim, oy + r * u - rim),
-                    size = Size(u + 2f * rim, u + 2f * rim)
+                    size = rimSize
                 )
             } else {
                 drawRect(
                     color = if (ch == 'W') gloss else Color(BevelPaint.mineEdge(r, k, red)),
                     topLeft = Offset(ox + k * u, oy + r * u),
-                    size = Size(u, u)
+                    size = cellSize
                 )
             }
         }

@@ -333,4 +333,35 @@ class WearSceneryTest {
             )
         }
     }
+
+    @Test
+    fun `fillWearTrapMines stimmt bitgenau mit wearTrapMines ueberein`() {
+        val fx = WearFx()
+        val cx = 227f
+        val cy = 227f
+        val radius = 172.52f
+        for (twists in listOf(setOf(Twist.FAKE), setOf(Twist.FAKE, Twist.PULSE))) {
+            for (seed in 1L..20L) {
+                val game = TimingGame(kotlin.random.Random(seed)).apply { twistOverride = twists }
+                game.start()
+                var frame = 0
+                while (game.phase == GamePhase.RUNNING && frame < 240) {
+                    if (frame % 10 == 0) {
+                        val zoneHalf = game.effectiveZoneHalf()
+                        val expected = wearTrapMines(game, WEAR_TRACK_SEGMENTS, zoneHalf)
+                        val count = fillWearTrapMines(game, WEAR_TRACK_SEGMENTS, zoneHalf, cx, cy, radius, fx)
+                        assertEquals("seed=$seed frame=$frame twists=$twists", expected.size, count)
+                        for (i in 0 until count) {
+                            val mine = expected[i]
+                            assertEquals(cx + cos(mine.angle) * radius, fx.mineXBuffer()[i], 0f)
+                            assertEquals(cy + sin(mine.angle) * radius, fx.mineYBuffer()[i], 0f)
+                            assertEquals(mine.red, fx.mineRedBuffer()[i])
+                        }
+                    }
+                    game.update(1f / 60f)
+                    frame++
+                }
+            }
+        }
+    }
 }

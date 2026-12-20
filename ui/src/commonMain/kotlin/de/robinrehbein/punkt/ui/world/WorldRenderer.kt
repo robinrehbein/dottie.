@@ -989,29 +989,46 @@ internal fun DrawScope.drawTrack(
     // Sand daneben in keiner Falle berühren (trapMinePixel). Sie liegen im
     // Takt der Blöcke auf den Plätzen, die die Falle frei lässt.
     val hasFake = game.hasFakeZone
-    val trap = if (hasFake) trapLayout(game, segments, zoneHalf, radius, cell) else null
-    val minePx = trap?.px ?: 0
-    val mineRedPx = trap?.redPx ?: 0
-    val mines = trap?.mines ?: emptyList()
-    val mineCount = mines.size
+    val minePx: Int
+    val mineRedPx: Int
+    val mineCount: Int
     val mineX: FloatArray
     val mineY: FloatArray
-    if (mineCount == 0) {
+    val mineRed: BooleanArray
+    if (!hasFake) {
+        mineCount = 0
+        minePx = 0
+        mineRedPx = 0
         mineX = EmptyFloatArray
         mineY = EmptyFloatArray
+        mineRed = EmptyBooleanArray
+    } else if (fx != null) {
+        mineCount = fillTrapMines(game, segments, zoneHalf, cx, cy, radius, cell, fx)
+        minePx = fx.trapMinePx
+        mineRedPx = fx.trapMineRedPx
+        mineX = fx.mineXBuffer()
+        mineY = fx.mineYBuffer()
+        mineRed = fx.mineRedBuffer()
     } else {
-        if (fx != null) {
-            fx.ensureMineBuffers(mineCount)
-            mineX = fx.mineXBuffer()
-            mineY = fx.mineYBuffer()
+        val trap = trapLayout(game, segments, zoneHalf, radius, cell)
+        minePx = trap.px
+        mineRedPx = trap.redPx
+        val mines = trap.mines
+        mineCount = mines.size
+        if (mineCount == 0) {
+            mineX = EmptyFloatArray
+            mineY = EmptyFloatArray
+            mineRed = EmptyBooleanArray
         } else {
             mineX = FloatArray(mineCount)
             mineY = FloatArray(mineCount)
-        }
-        for (i in 0 until mineCount) {
-            val angle = mines[i].angle
-            mineX[i] = cx + cos(angle) * radius
-            mineY[i] = cy + sin(angle) * radius
+            mineRed = BooleanArray(mineCount)
+            for (i in 0 until mineCount) {
+                val mine = mines[i]
+                mineX[i] = cx + cos(mine.angle) * radius
+                mineY[i] = cy + sin(mine.angle) * radius
+                mineRed[i] = mine.red
+            }
         }
     }
     // Die Zone wird zur Mitte hin größer (zoneBlockScale). Kleine Blöcke
@@ -1138,11 +1155,11 @@ internal fun DrawScope.drawTrack(
     // Rote Minen sind immer eine Pixelstufe größer (trapLayout).
     if (mineCount > 0) {
         for (i in 0 until mineCount) {
-            drawMineRim(mineX[i], mineY[i], if (mines[i].red) mineRedPx else minePx)
+            drawMineRim(mineX[i], mineY[i], if (mineRed[i]) mineRedPx else minePx)
         }
         for (i in 0 until mineCount) {
-            val mine = mines[i]
-            drawMineBody(mineX[i], mineY[i], if (mine.red) mineRedPx else minePx, mine.red)
+            val red = mineRed[i]
+            drawMineBody(mineX[i], mineY[i], if (red) mineRedPx else minePx, red)
         }
     }
 }
@@ -1864,6 +1881,7 @@ internal fun DrawScope.drawBirdBurst(
 }
 
 private val EmptyFloatArray = FloatArray(0)
+private val EmptyBooleanArray = BooleanArray(0)
 
 /**
  * Weißer Rahmen um den Vogel, gezeichnet als vier Pixelbalken im

@@ -119,17 +119,82 @@ internal class TrapChain(val at: FloatArray, val before: Int?, val after: Int?)
  * unter 0 und über [segments] hinaus reichen. Null, wenn kein Block darin
  * liegt.
  */
+private fun isSlotInside(k: Int, center: Float, half: Float, segments: Int): Boolean =
+    abs(TimingGame.wrapToPi(trackSlotAngle(k.mod(segments), segments) - center)) <= half
+
 internal fun trapSlotRun(center: Float, half: Float, segments: Int): IntRange? {
     val slot = 2f * PI.toFloat() / segments
-    fun inside(k: Int): Boolean =
-        abs(TimingGame.wrapToPi(trackSlotAngle(k.mod(segments), segments) - center)) <= half
     val mid = (center / slot).roundToInt()
-    if (!inside(mid)) return null
+    if (!isSlotInside(mid, center, half, segments)) return null
     var first = mid
     var last = mid
-    while (last - first + 1 < segments && inside(first - 1)) first--
-    while (last - first + 1 < segments && inside(last + 1)) last++
+    while (last - first + 1 < segments && isSlotInside(first - 1, center, half, segments)) first--
+    while (last - first + 1 < segments && isSlotInside(last + 1, center, half, segments)) last++
     return first..last
+}
+
+/**
+ * Berechnet dieselben Minen-Slots wie [trapChain] direkt in [out], ohne
+ * `IntRange`, `TrapChain` oder `FloatArray` pro Frame zu allozieren.
+ */
+internal fun fillTrapChainSlots(
+    center: Float,
+    half: Float,
+    count: Int,
+    segments: Int,
+    endGap: Float,
+    minPitch: Float,
+    out: FloatArray
+) {
+    val slot = 2f * PI.toFloat() / segments
+    val mid = (center / slot).roundToInt()
+    if (!isSlotInside(mid, center, half, segments)) {
+        for (i in 0 until count) {
+            out[i] = (center - half + (i + 0.5f) * 2f * half / count) / slot
+        }
+        return
+    }
+    var first = mid
+    var last = mid
+    while (last - first + 1 < segments && isSlotInside(first - 1, center, half, segments)) first--
+    while (last - first + 1 < segments && isSlotInside(last + 1, center, half, segments)) last++
+    if (count == 1) {
+        out[0] = (first + last) / 2f
+        return
+    }
+    val c = center / slot
+    val h = half / slot
+    val k = last - first + 1
+    var lo: Float
+    var hi: Float
+    if (k >= count) {
+        val gap = max(1f, (k + 1f) / (count + 1f))
+        lo = first - 1 + gap
+        hi = last + 1 - gap
+    } else {
+        val gap = min(1f, max(endGap, (k + 1f) / (count + 1f)))
+        lo = max(c - h, first - 1 + gap)
+        hi = min(c + h, last + 1 - gap)
+    }
+    val need = minPitch * (count - 1)
+    if (hi - lo < need) {
+        val m = (lo + hi) / 2f
+        lo = m - need / 2f
+        hi = m + need / 2f
+        if (lo < c - h) {
+            hi += c - h - lo
+            lo = c - h
+        }
+        if (hi > c + h) {
+            lo -= hi - (c + h)
+            hi = c + h
+        }
+        lo = max(lo, c - h)
+    }
+    val step = (hi - lo) / (count - 1)
+    for (i in 0 until count) {
+        out[i] = lo + i * step
+    }
 }
 
 /**
@@ -376,6 +441,7 @@ internal fun DrawScope.drawMineRim(cx: Float, cy: Float, px: Int) {
     val oy = mineOrigin(cy, u)
     val rim = mineRim(px).toFloat()
     val rimColor = Color(TrapPaint.RIM)
+    val rimSize = Size(u + 2f * rim, u + 2f * rim)
     for (r in 0 until size) {
         val row = TrapPaint.MINE[r]
         for (k in 0 until size) {
@@ -383,7 +449,7 @@ internal fun DrawScope.drawMineRim(cx: Float, cy: Float, px: Int) {
             drawRect(
                 color = rimColor,
                 topLeft = Offset(ox + k * u - rim, oy + r * u - rim),
-                size = Size(u + 2f * rim, u + 2f * rim)
+                size = rimSize
             )
         }
     }
@@ -401,6 +467,7 @@ internal fun DrawScope.drawMineBody(cx: Float, cy: Float, px: Int, red: Boolean)
     val ox = mineOrigin(cx, u)
     val oy = mineOrigin(cy, u)
     val gloss = Color(TrapPaint.GLOSS)
+    val cellSize = Size(u, u)
     for (r in 0 until size) {
         val row = TrapPaint.MINE[r]
         for (k in 0 until size) {
@@ -409,7 +476,7 @@ internal fun DrawScope.drawMineBody(cx: Float, cy: Float, px: Int, red: Boolean)
             drawRect(
                 color = if (ch == 'W') gloss else Color(BevelPaint.mineEdge(r, k, red)),
                 topLeft = Offset(ox + k * u, oy + r * u),
-                size = Size(u, u)
+                size = cellSize
             )
         }
     }
@@ -465,6 +532,63 @@ internal fun trapMines(
         mines.add(TrapMine(angle, i, mask[i]))
     }
     return mines
+}
+
+/**
+ * Befüllt die wiederverwendbaren Minenpuffer in [fx] ohne Listen- oder
+ * [TrapMine]-Allokation pro Frame und liefert die Anzahl sichtbarer Minen.
+ */
+internal fun fillTrapMines(
+    game: TimingGame,
+    segments: Int,
+    zoneHalf: Float,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    cell: Float,
+    fx: FxState
+): Int {
+    if (!game.hasFakeZone) {
+        fx.trapMinePx = 0
+        fx.trapMineRedPx = 0
+        return 0
+    }
+    ensureTrapMineFit(segments, radius, cell)
+    fx.trapMinePx = cachedFitPx
+    fx.trapMineRedPx = cachedFitPx + 1
+    val slotAngle = 2f * PI.toFloat() / segments
+    val count = TrapPaint.count(game.zoneHalfWidth, slotAngle)
+    val mask = TrapPaint.redMask(
+        count,
+        floor(game.zoneAge / TrapPaint.LIGHT_STEP_SECONDS).toInt()
+    )
+    val direction = TrapPaint.direction(game.fakeZoneCenter)
+    fx.ensureTrapChainBuffer(count)
+    val slots = fx.trapChainSlotBuffer()
+    fillTrapChainSlots(
+        game.fakeZoneCenter,
+        game.fakeZoneHalf(),
+        count,
+        segments,
+        cachedFitEndGap,
+        cachedFitMinPitch,
+        slots
+    )
+    fx.ensureMineBuffers(count)
+    val mineX = fx.mineXBuffer()
+    val mineY = fx.mineYBuffer()
+    val mineRed = fx.mineRedBuffer()
+    var outCount = 0
+    for (i in 0 until count) {
+        val slot = if (direction > 0) slots[i] else slots[count - 1 - i]
+        val angle = TimingGame.wrapTwoPi(slot * slotAngle)
+        if (abs(TimingGame.wrapToPi(angle - game.zoneCenter)) <= zoneHalf) continue
+        mineX[outCount] = cx + cos(angle) * radius
+        mineY[outCount] = cy + sin(angle) * radius
+        mineRed[outCount] = mask[i]
+        outCount++
+    }
+    return outCount
 }
 
 /**

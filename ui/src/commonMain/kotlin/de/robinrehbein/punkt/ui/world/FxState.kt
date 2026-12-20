@@ -152,16 +152,30 @@ class FxState {
 
     private var mineXs = FloatArray(0)
     private var mineYs = FloatArray(0)
+    private var mineReds = BooleanArray(0)
+    private var trapChainSlots = FloatArray(0)
+    internal var trapMinePx: Int = 0
+    internal var trapMineRedPx: Int = 0
 
     internal fun ensureMineBuffers(size: Int) {
         if (mineXs.size < size) {
             mineXs = FloatArray(size)
             mineYs = FloatArray(size)
+            mineReds = BooleanArray(size)
         }
     }
 
     internal fun mineXBuffer(): FloatArray = mineXs
     internal fun mineYBuffer(): FloatArray = mineYs
+    internal fun mineRedBuffer(): BooleanArray = mineReds
+
+    internal fun ensureTrapChainBuffer(size: Int) {
+        if (trapChainSlots.size < size) {
+            trapChainSlots = FloatArray(size)
+        }
+    }
+
+    internal fun trapChainSlotBuffer(): FloatArray = trapChainSlots
 
     internal val zoneLeft = FloatArray(TRACK_SEGMENTS)
     internal val zoneTop = FloatArray(TRACK_SEGMENTS)

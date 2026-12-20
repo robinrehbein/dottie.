@@ -100,16 +100,19 @@ internal class WearFx {
 
     private var mineXs = FloatArray(0)
     private var mineYs = FloatArray(0)
+    private var mineReds = BooleanArray(0)
 
     internal fun ensureMineBuffers(size: Int) {
         if (mineXs.size < size) {
             mineXs = FloatArray(size)
             mineYs = FloatArray(size)
+            mineReds = BooleanArray(size)
         }
     }
 
     internal fun mineXBuffer(): FloatArray = mineXs
     internal fun mineYBuffer(): FloatArray = mineYs
+    internal fun mineRedBuffer(): BooleanArray = mineReds
 
     internal val zoneLeft = FloatArray(WEAR_TRACK_SEGMENTS)
     internal val zoneTop = FloatArray(WEAR_TRACK_SEGMENTS)
