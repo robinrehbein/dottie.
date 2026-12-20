@@ -109,7 +109,7 @@ class BillingManager(
     fun connect() {
         released = false
         if (activity == null || activity.isFinishing || activity.isDestroyed) return
-        when (connection.requestConnect()) {
+        when (connection.requestConnect(clientReady = client?.isReady == true)) {
             ConnectAction.QUERY_EXISTING -> {
                 if (productDetails == null || patronDetails == null) queryProduct()
                 queryPurchases()
@@ -189,13 +189,17 @@ class BillingManager(
                     if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                         val details = queryResult.productDetailsList
                         val found = details.firstOrNull { it.productId == PRODUCT_ID }
-                        val offer = found?.oneTimePurchaseOfferDetailsList?.firstOrNull()
-                        productDetails = if (offer != null) found else null
-                        priceLabel = offer?.formattedPrice
+                        val offerPrice = normalizedFormattedPrice(
+                            found?.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
+                        )
+                        productDetails = if (offerPrice != null) found else null
+                        priceLabel = offerPrice
                         val patron = details.firstOrNull { it.productId == PATRON_ID }
-                        val patronOffer = patron?.oneTimePurchaseOfferDetailsList?.firstOrNull()
-                        patronDetails = if (patronOffer != null) patron else null
-                        patronPriceLabel = patronOffer?.formattedPrice
+                        val patronPrice = normalizedFormattedPrice(
+                            patron?.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
+                        )
+                        patronDetails = if (patronPrice != null) patron else null
+                        patronPriceLabel = patronPrice
                         status = formatProductStatus(
                             hasRemoveAds = found != null,
                             removeAdsPrice = priceLabel,
@@ -203,6 +207,10 @@ class BillingManager(
                             patronPrice = patronPriceLabel
                         )
                     } else {
+                        if (result.responseCode == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) {
+                            connection.onDisconnected()
+                            closeClient()
+                        }
                         // Produkt in der Play Console nicht angelegt, App nicht
                         // über Play installiert, kein Play-Dienst: In allen drei
                         // Fällen bleibt das Angebot unsichtbar statt tot.
@@ -244,6 +252,9 @@ class BillingManager(
                     if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                         purchases.forEach { handlePurchase(it, fromPurchaseUpdate = false) }
                         revokeMissing(purchases)
+                    } else if (result.responseCode == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) {
+                        connection.onDisconnected()
+                        closeClient()
                     }
                 }
             }
@@ -302,7 +313,12 @@ class BillingManager(
                     )
                 )
                 .build()
-            billing.launchBillingFlow(activity, flowParams)
+            val flowResult = billing.launchBillingFlow(activity, flowParams)
+            if (flowResult.responseCode == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) {
+                connection.onDisconnected()
+                closeClient()
+                connect()
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "Kaufdialog fehlgeschlagen", t)
         }
@@ -392,6 +408,9 @@ class BillingManager(
     }
 }
 
+internal fun normalizedFormattedPrice(raw: String?): String? =
+    raw?.trim()?.takeIf { it.isNotEmpty() }
+
 internal fun formatProductStatus(
     hasRemoveAds: Boolean,
     removeAdsPrice: String?,
@@ -415,13 +434,18 @@ internal class BillingConnectionTracker {
 
     val isConnected: Boolean get() = state == State.CONNECTED
 
-    fun requestConnect(): ConnectAction = when (state) {
+    fun requestConnect(clientReady: Boolean = true): ConnectAction = when (state) {
         State.DISCONNECTED -> {
             state = State.CONNECTING
             ConnectAction.START_NEW
         }
         State.CONNECTING -> ConnectAction.NOOP
-        State.CONNECTED -> ConnectAction.QUERY_EXISTING
+        State.CONNECTED -> if (clientReady) {
+            ConnectAction.QUERY_EXISTING
+        } else {
+            state = State.CONNECTING
+            ConnectAction.START_NEW
+        }
     }
 
     fun onSetupFinished(ok: Boolean) {

@@ -4,6 +4,7 @@ import de.robinrehbein.punkt.billing.BillingConnectionTracker
 import de.robinrehbein.punkt.billing.BillingManager
 import de.robinrehbein.punkt.billing.ConnectAction
 import de.robinrehbein.punkt.billing.formatProductStatus
+import de.robinrehbein.punkt.billing.normalizedFormattedPrice
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
@@ -196,5 +197,26 @@ class BillingManagerTest {
                 patronPrice = "2,99 €"
             )
         )
+    }
+
+    @Test
+    fun connectionTrackerReconnectsWhenClientIsNotReady() {
+        val tracker = BillingConnectionTracker()
+        assertEquals(ConnectAction.START_NEW, tracker.requestConnect())
+        tracker.onSetupFinished(true)
+        assertTrue(tracker.isConnected)
+
+        assertEquals(ConnectAction.QUERY_EXISTING, tracker.requestConnect(clientReady = true))
+        assertEquals(ConnectAction.START_NEW, tracker.requestConnect(clientReady = false))
+        assertFalse(tracker.isConnected)
+        assertEquals(ConnectAction.NOOP, tracker.requestConnect(clientReady = false))
+    }
+
+    @Test
+    fun normalizedFormattedPriceRejectsNullAndBlank() {
+        assertNull(normalizedFormattedPrice(null))
+        assertNull(normalizedFormattedPrice(""))
+        assertNull(normalizedFormattedPrice("   "))
+        assertEquals("0,99 €", normalizedFormattedPrice(" 0,99 € "))
     }
 }

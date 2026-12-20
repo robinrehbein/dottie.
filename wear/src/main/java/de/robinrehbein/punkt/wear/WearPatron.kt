@@ -58,7 +58,7 @@ internal class WearPatron(
      */
     fun connect() {
         mainGate.activate()
-        when (connectionState.requestConnect()) {
+        when (connectionState.requestConnect(clientReady = client?.isReady == true)) {
             BillingConnectAction.QUERY_EXISTING -> {
                 client?.let { queryPurchases(it) }
                 return
@@ -125,6 +125,10 @@ internal class WearPatron(
                 mainGate.dispatch {
                     if (client !== billing) return@dispatch
                     if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                        if (result.responseCode == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) {
+                            connectionState.onDisconnected()
+                            closeClient()
+                        }
                         Log.i(TAG, "Kaufabfrage: ${result.responseCode}")
                         return@dispatch
                     }
@@ -179,13 +183,18 @@ internal class BillingConnectionState {
     val isConnected: Boolean get() = state == State.CONNECTED
     val isConnecting: Boolean get() = state == State.CONNECTING
 
-    fun requestConnect(): BillingConnectAction = when (state) {
+    fun requestConnect(clientReady: Boolean = true): BillingConnectAction = when (state) {
         State.DISCONNECTED -> {
             state = State.CONNECTING
             BillingConnectAction.START_NEW
         }
         State.CONNECTING -> BillingConnectAction.NOOP
-        State.CONNECTED -> BillingConnectAction.QUERY_EXISTING
+        State.CONNECTED -> if (clientReady) {
+            BillingConnectAction.QUERY_EXISTING
+        } else {
+            state = State.CONNECTING
+            BillingConnectAction.START_NEW
+        }
     }
 
     fun onSetupFinished(ok: Boolean) {

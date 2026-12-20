@@ -77,4 +77,18 @@ class WearPatronTest {
         assertFalse(state.isConnecting)
         assertEquals(BillingConnectAction.START_NEW, state.requestConnect())
     }
+
+    @Test
+    fun connectionStateReconnectsWhenClientIsNotReady() {
+        val state = BillingConnectionState()
+        assertEquals(BillingConnectAction.START_NEW, state.requestConnect())
+        state.onSetupFinished(true)
+        assertTrue(state.isConnected)
+
+        assertEquals(BillingConnectAction.QUERY_EXISTING, state.requestConnect(clientReady = true))
+        assertEquals(BillingConnectAction.START_NEW, state.requestConnect(clientReady = false))
+        assertFalse(state.isConnected)
+        assertTrue(state.isConnecting)
+        assertEquals(BillingConnectAction.NOOP, state.requestConnect(clientReady = false))
+    }
 }
