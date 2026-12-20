@@ -155,7 +155,7 @@ internal fun DrawScope.drawPressedFrame(
 }
 
 /** Icon motifs for [PixelIconButton], drawn as blocky shapes on a 16-unit grid. */
-enum class PixelIcon { SPEAKER_ON, SPEAKER_OFF, BELL_ON, BELL_OFF, SLIDERS, CLOSE }
+enum class PixelIcon { SPEAKER_ON, SPEAKER_OFF, BELL_ON, BELL_OFF, STATS_ON, STATS_OFF, SLIDERS, CLOSE }
 
 /**
  * A square pixel art button showing an icon instead of text — same border
@@ -258,6 +258,12 @@ internal fun DrawScope.drawPixelIcon(
             block(3.5f, 9.3f, 9f, 1.6f)
             block(7.2f, 11.2f, 1.6f, 1.6f)
         }
+        PixelIcon.STATS_ON, PixelIcon.STATS_OFF -> {
+            // Three ascending pixel bars on baseline y = 13
+            block(3f, 9f, 2.5f, 4f)
+            block(6.75f, 6f, 2.5f, 7f)
+            block(10.5f, 3f, 2.5f, 10f)
+        }
         PixelIcon.SLIDERS -> {
             // Three sliders with staggered knobs — the settings icon.
             // Deliberately not a gear: at 48 dp the gear's teeth blur into
@@ -278,7 +284,7 @@ internal fun DrawScope.drawPixelIcon(
             }
         }
     }
-    if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.BELL_OFF) {
+    if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.BELL_OFF || icon == PixelIcon.STATS_OFF) {
         // Stepped diagonal strike, top-left to bottom-right
         for (i in 0 until 6) {
             block(2.5f + i * 1.9f, 2.5f + i * 1.9f, 2.2f, 2.2f, strikeColor)

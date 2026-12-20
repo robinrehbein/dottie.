@@ -132,7 +132,7 @@ internal fun SettingsOverlay(
                 PixelSwitchRow(
                     label = stringResource(Res.string.ctl_analytics),
                     checked = analyticsOn,
-                    icon = null,
+                    icon = if (analyticsOn) PixelIcon.STATS_ON else PixelIcon.STATS_OFF,
                     onCheckedChange = { onToggleAnalytics() }
                 )
             }
