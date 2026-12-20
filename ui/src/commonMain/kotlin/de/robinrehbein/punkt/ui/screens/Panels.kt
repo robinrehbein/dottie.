@@ -81,7 +81,7 @@ fun ScoreHud(
     /** War der letzte Treffer PERFEKT? Gibt dem Score-Pop etwas mehr Schwung. */
     perfect: Boolean = false,
     /** Deckkraft des laufenden Banners (blendet am Ende ueber BANNER_FADE_SECONDS aus). */
-    bannerAlpha: Float = 1f
+    bannerAlpha: () -> Float = { 1f }
 ) {
     val scoreScale = remember { Animatable(1f) }
     LaunchedEffect(score) {
@@ -152,7 +152,7 @@ fun ScoreHud(
                         .graphicsLayer {
                             scaleX = bannerScale.value
                             scaleY = bannerScale.value
-                            alpha = bannerAlpha.coerceIn(0f, 1f)
+                            alpha = bannerAlpha().coerceIn(0f, 1f)
                         }
                 )
             }

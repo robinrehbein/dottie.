@@ -1028,7 +1028,7 @@ private fun GameScreenContent(
         // == AP-23 nebel ==
         // BLIND! +1 am Ring, an der Trefferstelle (Plan 8.6 #1).
         if (showBlind) {
-            BlindPop(bonus = blindPoints, angle = blindAngle, progress = hitCalloutProgress)
+            BlindPop(bonus = blindPoints, angle = blindAngle, progress = { hitCalloutProgress })
         }
         // == /AP-23 ==
 
@@ -1036,7 +1036,6 @@ private fun GameScreenContent(
         // 72% der Höhe, der Perfekt-Text sitzt knapp darunter — auf jedem
         // Display, statt auf festen dp-Werten.
         if (showPerfect) {
-            val motion = calloutMotion(hitCalloutProgress)
             Text(
                 text = stringResource(Res.string.perfect_plus, perfectPoints),
                 style = ScoreShadowStyle,
@@ -1046,6 +1045,7 @@ private fun GameScreenContent(
                     .align(Alignment.TopCenter)
                     .padding(top = maxHeight * 0.74f)
                     .graphicsLayer {
+                        val motion = calloutMotion(hitCalloutProgress)
                         scaleX = motion.scale
                         scaleY = motion.scale
                         alpha = motion.alpha
@@ -1156,7 +1156,7 @@ private fun GameScreenContent(
                     score = score,
                     daily = dailyMode,
                     banner = if (phase == GamePhase.RUNNING) bannerText else "",
-                    bannerAlpha = bannerAlpha,
+                    bannerAlpha = { bannerAlpha },
                     // Die letzten Treffer vor dem Rekord bekommen einen
                     // Zähler. Erst ab Rekord 10: Darunter ist jeder zweite
                     // Lauf ein Rekord, und die Zeile wäre Dauerrauschen.

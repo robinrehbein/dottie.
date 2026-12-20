@@ -73,9 +73,8 @@ fun BlindPop(
     bonus: Int,
     angle: Float,
     modifier: Modifier = Modifier,
-    progress: Float = 0f
+    progress: () -> Float = { 0f }
 ) {
-    val motion = calloutMotion(progress)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val anchor = with(LocalDensity.current) {
             blindPopAnchor(Size(maxWidth.toPx(), maxHeight.toPx()), angle)
@@ -97,6 +96,7 @@ fun BlindPop(
                     }
                 }
                 .graphicsLayer {
+                    val motion = calloutMotion(progress())
                     scaleX = motion.scale
                     scaleY = motion.scale
                     alpha = motion.alpha
