@@ -4,6 +4,9 @@ import de.robinrehbein.punkt.notify.DailyReminder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
  * Wann welche Erinnerung kommt (ab v2.36): 18 Uhr immer, solange die
@@ -28,5 +31,28 @@ class DailyReminderDecisionTest {
         assertNull(DailyReminder.decide("risk", playedToday = false, streakAlive = 0))
         assertNull(DailyReminder.decide("risk", playedToday = false, streakAlive = DailyReminder.RISK_MIN_STREAK - 1))
         assertEquals("risk", DailyReminder.decide("risk", playedToday = false, streakAlive = DailyReminder.RISK_MIN_STREAK))
+    }
+
+    @Test
+    fun `computeReminderDelayMinutes beruecksichtigt Tageswechsel Minimum und Sommerzeit`() {
+        val berlin = ZoneId.of("Europe/Berlin")
+        val target = LocalTime.of(18, 0)
+
+        val sameDay = ZonedDateTime.of(2026, 6, 15, 14, 30, 0, 0, berlin)
+        assertEquals(210L, DailyReminder.computeReminderDelayMinutes(sameDay, target))
+
+        val exactTarget = ZonedDateTime.of(2026, 6, 15, 18, 0, 0, 0, berlin)
+        assertEquals(1440L, DailyReminder.computeReminderDelayMinutes(exactTarget, target))
+
+        val subMinute = ZonedDateTime.of(2026, 6, 15, 17, 59, 40, 0, berlin)
+        assertEquals(1L, DailyReminder.computeReminderDelayMinutes(subMinute, target))
+
+        // Sommerzeit-Umstellung (2026-03-29: 23h-Tag in Europe/Berlin): 22:00 -> 18:00 = 19h.
+        val springForward = ZonedDateTime.of(2026, 3, 28, 22, 0, 0, 0, berlin)
+        assertEquals(1140L, DailyReminder.computeReminderDelayMinutes(springForward, target))
+
+        // Winterzeit-Umstellung (2026-10-25: 25h-Tag in Europe/Berlin): 22:00 -> 18:00 = 21h.
+        val fallBack = ZonedDateTime.of(2026, 10, 24, 22, 0, 0, 0, berlin)
+        assertEquals(1260L, DailyReminder.computeReminderDelayMinutes(fallBack, target))
     }
 }

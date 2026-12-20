@@ -52,4 +52,32 @@ class ReminderReconcileTest {
         assertEquals(0, scheduled)
         assertEquals(0, revoked)
     }
+
+    @Test
+    fun resolveReminderPermissionResultRequiresBothGrantedAndCanNotify() {
+        var scheduled = 0
+        var cancelled = 0
+
+        assertEquals(
+            true,
+            resolveReminderPermissionResult(true, true, { scheduled++ }, { cancelled++ })
+        )
+        assertEquals(1, scheduled)
+        assertEquals(0, cancelled)
+
+        assertEquals(
+            false,
+            resolveReminderPermissionResult(true, false, { scheduled++ }, { cancelled++ })
+        )
+        assertEquals(
+            false,
+            resolveReminderPermissionResult(false, true, { scheduled++ }, { cancelled++ })
+        )
+        assertEquals(
+            false,
+            resolveReminderPermissionResult(false, false, { scheduled++ }, { cancelled++ })
+        )
+        assertEquals(1, scheduled)
+        assertEquals(3, cancelled)
+    }
 }

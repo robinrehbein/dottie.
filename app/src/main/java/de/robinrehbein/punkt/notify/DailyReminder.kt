@@ -23,8 +23,8 @@ import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
 /**
@@ -96,11 +96,16 @@ object DailyReminder {
         enqueue(context, RISK_WORK_NAME, RISK_TIME, KIND_RISK)
     }
 
+    internal fun computeReminderDelayMinutes(now: ZonedDateTime, targetTime: LocalTime): Long {
+        var next = now.toLocalDate().atTime(targetTime).atZone(now.zone)
+        if (!next.isAfter(now)) {
+            next = now.toLocalDate().plusDays(1).atTime(targetTime).atZone(now.zone)
+        }
+        return Duration.between(now, next).toMinutes().coerceAtLeast(1L)
+    }
+
     private fun enqueue(context: Context, name: String, time: LocalTime, kind: String) {
-        val now = LocalDateTime.now()
-        var next = now.toLocalDate().atTime(time)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        val delayMinutes = Duration.between(now, next).toMinutes().coerceAtLeast(1)
+        val delayMinutes = computeReminderDelayMinutes(ZonedDateTime.now(), time)
 
         val request = PeriodicWorkRequestBuilder<DailyReminderWorker>(24, TimeUnit.HOURS)
             .setInitialDelay(delayMinutes, TimeUnit.MINUTES)

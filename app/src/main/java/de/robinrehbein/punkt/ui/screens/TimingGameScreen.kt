@@ -123,8 +123,13 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     val notifPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) DailyReminder.schedule(context)
-        pendingReminder.complete(granted)
+        val active = resolveReminderPermissionResult(
+            granted = granted,
+            canNotify = DailyReminder.canNotify(context),
+            onSchedule = { DailyReminder.schedule(context) },
+            onCancel = { DailyReminder.cancel(context) }
+        )
+        pendingReminder.complete(active)
     }
 
     LaunchedEffect(Unit) { leaderboards.connect() }
@@ -228,6 +233,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                         try {
                             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         } catch (_: Throwable) {
+                            DailyReminder.cancel(context)
                             pendingReminder.complete(false)
                         }
                     }
@@ -297,6 +303,19 @@ internal fun reconcileReminderPreference(
 ) {
     if (!enabled) return
     if (canNotify) onSchedule() else onRevoke()
+}
+
+internal fun resolveReminderPermissionResult(
+    granted: Boolean,
+    canNotify: Boolean,
+    onSchedule: () -> Unit,
+    onCancel: () -> Unit
+): Boolean = if (granted && canNotify) {
+    onSchedule()
+    true
+} else {
+    onCancel()
+    false
 }
 
 internal class PendingReminderCallback {
