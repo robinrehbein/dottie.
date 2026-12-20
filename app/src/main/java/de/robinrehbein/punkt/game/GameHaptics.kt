@@ -24,8 +24,9 @@ class GameHaptics(context: Context) : GameFeedback {
     // VibratorManager gibt es erst ab API 31 — auf Android 9-11 (minSdk 28)
     // führt der alte Weg über VIBRATOR_SERVICE. Nullable + as?, damit ein
     // Gerät ganz ohne Vibrator niemals crasht, sondern nur still bleibt.
-    private val vibrator: Vibrator? by lazy {
-        try {
+    // hasVibrator() wird genau einmal gecacht, nicht bei jedem Treffer via Binder.
+    private val vibratorCache = CachedVibrator(
+        fetch = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val manager = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE)
                     as? VibratorManager
@@ -34,10 +35,9 @@ class GameHaptics(context: Context) : GameFeedback {
                 @Suppress("DEPRECATION")
                 appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             }
-        } catch (_: Throwable) {
-            null
-        }
-    }
+        },
+        hasHardware = Vibrator::hasVibrator
+    )
 
     private val scoreEffect: VibrationEffect = VibrationEffect.createOneShot(28, 140)
     private val perfectEffect: VibrationEffect = VibrationEffect.createWaveform(
@@ -112,12 +112,36 @@ class GameHaptics(context: Context) : GameFeedback {
     }
 
     private fun vibrate(effect: VibrationEffect) {
-        val v = vibrator ?: return
+        val v = vibratorCache.getOrNull() ?: return
         try {
-            if (v.hasVibrator()) {
-                v.vibrate(effect)
-            }
+            v.vibrate(effect)
         } catch (_: Throwable) {
+        }
+    }
+}
+
+/** Lazy, einmalig ausgewerteter Cache für Vibrator-Service und Hardware-Verfügbarkeit. */
+internal class CachedVibrator<T : Any>(
+    private val fetch: () -> T?,
+    private val hasHardware: (T) -> Boolean
+) {
+    @Volatile
+    private var resolved = false
+    private var cached: T? = null
+
+    fun getOrNull(): T? {
+        if (resolved) return cached
+        return synchronized(this) {
+            if (resolved) return@synchronized cached
+            val candidate = try {
+                val v = fetch()
+                if (v != null && hasHardware(v)) v else null
+            } catch (_: Throwable) {
+                null
+            }
+            cached = candidate
+            resolved = true
+            candidate
         }
     }
 }

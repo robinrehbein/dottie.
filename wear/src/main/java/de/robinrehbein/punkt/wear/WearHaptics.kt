@@ -18,16 +18,19 @@ class WearHaptics(context: Context) {
 
     private val appContext = context.applicationContext
 
-    private val vibrator: Vibrator? = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
-                ?.defaultVibrator
-        } else {
-            appContext.getSystemService(Vibrator::class.java)
-        }
-    } catch (_: Throwable) {
-        null
-    }
+    // Lazy + einmalig gecacht, damit MainActivity.onCreate keinen Binder-Call
+    // auslöst und hasVibrator() nicht bei jedem Treffer erneut abfragt.
+    private val vibratorCache = CachedWearVibrator(
+        fetch = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+                    ?.defaultVibrator
+            } else {
+                appContext.getSystemService(Vibrator::class.java)
+            }
+        },
+        hasHardware = Vibrator::hasVibrator
+    )
 
     private val hitEffect: VibrationEffect = VibrationEffect.createOneShot(20, 120)
     private val perfectHitEffect: VibrationEffect = VibrationEffect.createWaveform(
@@ -67,10 +70,36 @@ class WearHaptics(context: Context) {
     fun died() = vibrate(diedEffect)
 
     private fun vibrate(effect: VibrationEffect) {
-        val v = vibrator ?: return
+        val v = vibratorCache.getOrNull() ?: return
         try {
-            if (v.hasVibrator()) v.vibrate(effect)
+            v.vibrate(effect)
         } catch (_: Throwable) {
+        }
+    }
+}
+
+/** Lazy, einmalig ausgewerteter Cache für Vibrator-Service und Hardware-Verfügbarkeit. */
+internal class CachedWearVibrator<T : Any>(
+    private val fetch: () -> T?,
+    private val hasHardware: (T) -> Boolean
+) {
+    @Volatile
+    private var resolved = false
+    private var cached: T? = null
+
+    fun getOrNull(): T? {
+        if (resolved) return cached
+        return synchronized(this) {
+            if (resolved) return@synchronized cached
+            val candidate = try {
+                val v = fetch()
+                if (v != null && hasHardware(v)) v else null
+            } catch (_: Throwable) {
+                null
+            }
+            cached = candidate
+            resolved = true
+            candidate
         }
     }
 }
