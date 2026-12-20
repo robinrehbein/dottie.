@@ -117,12 +117,12 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     // Ab Android 13 braucht die Erinnerung die Notification-Permission.
     // Der Rueckruf traegt das Ergebnis zurueck in den Bildschirm: Ein
     // aktivierter Schalter ohne Zustellung waere eine Luege.
-    var reminderResult: ((Boolean) -> Unit)? = remember { null }
+    val pendingReminder = remember { PendingReminderCallback() }
     val notifPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) DailyReminder.schedule(context)
-        reminderResult?.invoke(granted)
+        pendingReminder.complete(granted)
     }
 
     LaunchedEffect(Unit) { leaderboards.connect() }
@@ -137,7 +137,10 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
         if (store.reminderEnabled) DailyReminder.schedule(context)
     }
     DisposableEffect(Unit) {
-        onDispose { billing.release() }
+        onDispose {
+            pendingReminder.clear()
+            billing.release()
+        }
     }
 
     // Der Abgleich haengt am Lebenszyklus statt an der Composition: Beim
@@ -209,12 +212,17 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             setReminder = { wanted, onResult ->
                 when {
                     !wanted -> {
+                        pendingReminder.clear()
                         DailyReminder.cancel(context)
                         onResult(false)
                     }
                     Build.VERSION.SDK_INT >= 33 && DailyReminder.needsPermission(context) -> {
-                        reminderResult = onResult
-                        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        pendingReminder.set(onResult)
+                        try {
+                            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } catch (_: Throwable) {
+                            pendingReminder.complete(false)
+                        }
                     }
                     else -> {
                         DailyReminder.schedule(context)
@@ -243,4 +251,22 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                 "STATISTIK: ${if (!analytics.available) "aus (kein Projekt)" else if (store.analyticsConsent == true) "an" else "ohne Einwilligung"}"
         )
     )
+}
+
+internal class PendingReminderCallback {
+    private var pending: ((Boolean) -> Unit)? = null
+
+    fun set(onResult: (Boolean) -> Unit) {
+        pending = onResult
+    }
+
+    fun complete(granted: Boolean) {
+        val callback = pending
+        pending = null
+        callback?.invoke(granted)
+    }
+
+    fun clear() {
+        pending = null
+    }
 }
