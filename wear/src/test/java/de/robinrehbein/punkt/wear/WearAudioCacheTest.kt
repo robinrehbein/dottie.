@@ -156,4 +156,37 @@ class WearAudioCacheTest {
         ring.drain { secondDrain.add(it) }
         assertTrue(secondDrain.isEmpty())
     }
+
+    @Test
+    fun pauseWearSoundPoolStopsActiveStreamsBeforeAutoPauseAndDrainsRing() {
+        val ring = WearActiveStreamRing(3)
+        ring.record(4)
+        ring.record(6)
+        val events = mutableListOf<String>()
+
+        pauseWearSoundPool(
+            activeStreams = ring,
+            stopStream = { events.add("stop:$it") },
+            autoPause = { events.add("autoPause") }
+        )
+        assertEquals(listOf("stop:4", "stop:6", "autoPause"), events)
+
+        events.clear()
+        pauseWearSoundPool(
+            activeStreams = ring,
+            stopStream = { events.add("stop:$it") },
+            autoPause = { events.add("autoPause") }
+        )
+        assertEquals(listOf("autoPause"), events)
+    }
+
+    @Test
+    fun validateWearWavFilesChecksValidMissingAndCorruptEntriesInSinglePass() = withTempDir { dir ->
+        val validFile = File(dir, "valid.wav").apply { writeBytes(validHitWav()) }
+        val missingFile = File(dir, "missing.wav")
+        val corruptFile = File(dir, "corrupt.wav").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+        val result = validateWearWavFiles(arrayOf(validFile, missingFile, corruptFile))
+        assertArrayEquals(booleanArrayOf(true, false, false), result)
+    }
 }

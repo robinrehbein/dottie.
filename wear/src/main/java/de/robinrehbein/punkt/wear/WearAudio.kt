@@ -82,13 +82,17 @@ class WearAudio(
             val ids = HashMap<SoundSetId, Map<String, Int>>()
             for (set in soundSetLoadOrder(initialSet)) {
                 if (released) return@thread
-                val missing = WEAR_EFFECTS.any { name -> !isValidWavCache(File(dir, "${set.name}-$name.wav")) }
-                val effects = if (missing) ChipSynth.effects(set) else null
+                val files = Array(WEAR_EFFECTS.size) { i ->
+                    File(dir, "${set.name}-${WEAR_EFFECTS[i]}.wav")
+                }
+                val valid = validateWearWavFiles(files)
+                val effects = if (valid.any { !it }) ChipSynth.effects(set) else null
                 val proSet = HashMap<String, Int>()
-                for (name in WEAR_EFFECTS) {
+                for (i in WEAR_EFFECTS.indices) {
                     if (released) return@thread
-                    val file = File(dir, "${set.name}-$name.wav")
-                    if (!isValidWavCache(file)) {
+                    val name = WEAR_EFFECTS[i]
+                    val file = files[i]
+                    if (!valid[i]) {
                         val samples = effects?.get(name) ?: continue
                         if (!writeWavAtomically(file, ChipSynth.toWav(samples))) continue
                     }
@@ -143,10 +147,21 @@ class WearAudio(
     fun pause() {
         synchronized(poolLock) {
             if (released) return
-            try {
-                soundPool.autoPause()
-            } catch (_: Throwable) {
-            }
+            pauseWearSoundPool(
+                activeStreams = activeStreams,
+                stopStream = { id ->
+                    try {
+                        soundPool.stop(id)
+                    } catch (_: Throwable) {
+                    }
+                },
+                autoPause = {
+                    try {
+                        soundPool.autoPause()
+                    } catch (_: Throwable) {
+                    }
+                }
+            )
         }
     }
 
@@ -238,6 +253,18 @@ internal class WearActiveStreamRing(capacity: Int) {
         slots.fill(0)
         cursor = 0
     }
+}
+
+internal fun validateWearWavFiles(files: Array<File>): BooleanArray =
+    BooleanArray(files.size) { i -> isValidWavCache(files[i]) }
+
+internal fun pauseWearSoundPool(
+    activeStreams: WearActiveStreamRing,
+    stopStream: (Int) -> Unit,
+    autoPause: () -> Unit
+) {
+    activeStreams.drain(stopStream)
+    autoPause()
 }
 
 internal fun isValidWavCache(file: File): Boolean {

@@ -155,4 +155,37 @@ class GameAudioCacheTest {
         ring.drain { secondDrain.add(it) }
         assertTrue(secondDrain.isEmpty())
     }
+
+    @Test
+    fun pauseSoundPoolStopsActiveStreamsBeforeAutoPauseAndDrainsRing() {
+        val ring = ActiveStreamRing(4)
+        ring.record(7)
+        ring.record(9)
+        val events = mutableListOf<String>()
+
+        pauseSoundPool(
+            activeStreams = ring,
+            stopStream = { events.add("stop:$it") },
+            autoPause = { events.add("autoPause") }
+        )
+        assertEquals(listOf("stop:7", "stop:9", "autoPause"), events)
+
+        events.clear()
+        pauseSoundPool(
+            activeStreams = ring,
+            stopStream = { events.add("stop:$it") },
+            autoPause = { events.add("autoPause") }
+        )
+        assertEquals(listOf("autoPause"), events)
+    }
+
+    @Test
+    fun validateWavFilesChecksValidMissingAndCorruptEntriesInSinglePass() = withTempDir { dir ->
+        val validFile = File(dir, "valid.wav").apply { writeBytes(validHitWav()) }
+        val missingFile = File(dir, "missing.wav")
+        val corruptFile = File(dir, "corrupt.wav").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+        val result = validateWavFiles(arrayOf(validFile, missingFile, corruptFile))
+        assertArrayEquals(booleanArrayOf(true, false, false), result)
+    }
 }

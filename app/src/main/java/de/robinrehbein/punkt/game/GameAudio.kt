@@ -75,19 +75,21 @@ class GameAudio(
             } catch (_: Throwable) {
                 return@thread
             }
+            val eventNames = SoundBank.EVENTS.map { it.name.lowercase() }
             val ids = HashMap<SoundSetId, Map<String, Int>>()
             for (set in soundSetLoadOrder(initialSet)) {
                 if (released) return@thread
                 val proSet = HashMap<String, Int>()
-                val missing = SoundBank.EVENTS.any { event ->
-                    !isValidWavCache(File(dir, "${set.name}-${event.name.lowercase()}.wav"))
+                val files = Array(eventNames.size) { i ->
+                    File(dir, "${set.name}-${eventNames[i]}.wav")
                 }
-                val effects = if (missing) ChipSynth.effects(set) else null
-                for (event in SoundBank.EVENTS) {
+                val valid = validateWavFiles(files)
+                val effects = if (valid.any { !it }) ChipSynth.effects(set) else null
+                for (i in eventNames.indices) {
                     if (released) return@thread
-                    val name = event.name.lowercase()
-                    val file = File(dir, "${set.name}-$name.wav")
-                    if (!isValidWavCache(file)) {
+                    val name = eventNames[i]
+                    val file = files[i]
+                    if (!valid[i]) {
                         val samples = effects?.get(name) ?: continue
                         if (!writeWavAtomically(file, ChipSynth.toWav(samples))) continue
                     }
@@ -134,10 +136,21 @@ class GameAudio(
     override fun pause() {
         synchronized(poolLock) {
             if (released) return
-            try {
-                soundPool.autoPause()
-            } catch (_: Throwable) {
-            }
+            pauseSoundPool(
+                activeStreams = activeStreams,
+                stopStream = { id ->
+                    try {
+                        soundPool.stop(id)
+                    } catch (_: Throwable) {
+                    }
+                },
+                autoPause = {
+                    try {
+                        soundPool.autoPause()
+                    } catch (_: Throwable) {
+                    }
+                }
+            )
         }
     }
 
@@ -219,6 +232,18 @@ internal class ActiveStreamRing(capacity: Int) {
         slots.fill(0)
         cursor = 0
     }
+}
+
+internal fun validateWavFiles(files: Array<File>): BooleanArray =
+    BooleanArray(files.size) { i -> isValidWavCache(files[i]) }
+
+internal fun pauseSoundPool(
+    activeStreams: ActiveStreamRing,
+    stopStream: (Int) -> Unit,
+    autoPause: () -> Unit
+) {
+    activeStreams.drain(stopStream)
+    autoPause()
 }
 
 internal fun isValidWavCache(file: File): Boolean {
