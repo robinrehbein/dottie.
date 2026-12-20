@@ -54,6 +54,8 @@ class WearAudio(context: Context) {
     @Volatile
     var muted: Boolean = false
 
+    private val poolLock = Any()
+
     @Volatile
     private var released = false
 
@@ -74,8 +76,15 @@ class WearAudio(context: Context) {
                         val samples = effects?.get(name) ?: continue
                         file.writeBytes(ChipSynth.toWav(samples))
                     }
-                    if (released) return@thread
-                    proSet[name] = soundPool.load(file.path, 1)
+                    val soundId = synchronized(poolLock) {
+                        if (released) return@thread
+                        try {
+                            soundPool.load(file.path, 1)
+                        } catch (_: Throwable) {
+                            return@thread
+                        }
+                    }
+                    proSet[name] = soundId
                 }
                 ids[set] = proSet
             }
@@ -113,15 +122,37 @@ class WearAudio(context: Context) {
      */
     fun preview(set: SoundSetId) = play("unlock", set = set)
 
+    fun pause() {
+        synchronized(poolLock) {
+            if (released) return
+            try {
+                soundPool.autoPause()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     fun release() {
-        released = true
-        soundPool.release()
+        synchronized(poolLock) {
+            if (released) return
+            released = true
+            try {
+                soundPool.release()
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     private fun play(name: String, rate: Float = 1f, set: SoundSetId = soundSet) {
         if (muted || released) return
         val id = soundIds[set]?.get(name) ?: return
-        soundPool.play(id, VOLUME, VOLUME, 1, 0, rate.coerceIn(0.5f, 2f))
+        synchronized(poolLock) {
+            if (released) return
+            try {
+                soundPool.play(id, VOLUME, VOLUME, 1, 0, rate.coerceIn(0.5f, 2f))
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     private companion object {

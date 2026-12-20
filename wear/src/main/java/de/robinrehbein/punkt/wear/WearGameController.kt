@@ -906,6 +906,7 @@ internal class WearGameController(context: Context) {
      * Bahn blind weiter und man stirbt unsichtbar, bis man zurückkommt.
      */
     fun onAppPaused() {
+        audio.pause()
         // Offener Wähler: Die Wahl jetzt festschreiben, sonst ginge sie
         // mit der Composition verloren (sie wird erst beim Schließen
         // gespeichert).

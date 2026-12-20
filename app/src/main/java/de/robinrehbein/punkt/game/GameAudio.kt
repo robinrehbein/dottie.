@@ -38,6 +38,8 @@ class GameAudio(context: Context) : GameSounds {
     @Volatile
     private var soundIds: Map<SoundSetId, Map<String, Int>> = emptyMap()
 
+    private val poolLock = Any()
+
     @Volatile
     private var released: Boolean = false
 
@@ -73,8 +75,15 @@ class GameAudio(context: Context) : GameSounds {
                         val samples = effects?.get(name) ?: continue
                         file.writeBytes(ChipSynth.toWav(samples))
                     }
-                    if (released) return@thread
-                    proSet[name] = soundPool.load(file.path, 1)
+                    val soundId = synchronized(poolLock) {
+                        if (released) return@thread
+                        try {
+                            soundPool.load(file.path, 1)
+                        } catch (_: Throwable) {
+                            return@thread
+                        }
+                    }
+                    proSet[name] = soundId
                 }
                 ids[set] = proSet
             }
@@ -104,14 +113,46 @@ class GameAudio(context: Context) : GameSounds {
      */
     override fun preview(set: SoundSetId) = play("unlock", set = set)
 
+    override fun pause() {
+        synchronized(poolLock) {
+            if (released) return
+            try {
+                soundPool.autoPause()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    override fun resume() {
+        synchronized(poolLock) {
+            if (released) return
+            try {
+                soundPool.autoResume()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     override fun release() {
-        released = true
-        soundPool.release()
+        synchronized(poolLock) {
+            if (released) return
+            released = true
+            try {
+                soundPool.release()
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     private fun play(name: String, rate: Float = 1f, set: SoundSetId = soundSet) {
         if (muted || released) return
         val id = soundIds[set]?.get(name) ?: return
-        soundPool.play(id, 1f, 1f, 1, 0, rate.coerceIn(0.5f, 2f))
+        synchronized(poolLock) {
+            if (released) return
+            try {
+                soundPool.play(id, 1f, 1f, 1, 0, rate.coerceIn(0.5f, 2f))
+            } catch (_: Throwable) {
+            }
+        }
     }
 }
