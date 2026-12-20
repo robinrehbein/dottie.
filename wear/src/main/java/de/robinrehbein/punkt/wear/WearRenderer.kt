@@ -268,22 +268,23 @@ private fun DrawScope.drawWearTrapBoom(
     val y = cy + sin(game.angle) * radius
     val q = (t / WearFx.BOOM_SECONDS).coerceIn(0f, 1f)
     val sparks = WEAR_TRAP_BOOM_SPARKS
+    val s = max(1f, (cell * (4.5f - q * 2.5f)).roundToInt().toFloat())
+    val halfS = s / 2f
+    val sparkSize = Size(s, s)
+    val distEven = cell * (3f + q * 15f)
+    val distOdd = cell * (3f + q * 11f)
+    val cOdd = if (q < 0.5f) WearDotBody else Color(TrapPaint.RED)
+    val cEven = if (q < 0.5f) WearBoomOrange else WearBoomSmoke
     for (i in 0 until sparks) {
         val odd = i % 2 == 1
-        val dist = cell * (3f + q * (if (odd) 11f else 15f))
-        val s = max(1f, (cell * (4.5f - q * 2.5f)).roundToInt().toFloat())
-        val color = if (q < 0.5f) {
-            if (odd) WearDotBody else WearBoomOrange
-        } else {
-            if (odd) Color(TrapPaint.RED) else WearBoomSmoke
-        }
+        val dist = if (odd) distOdd else distEven
         drawRect(
-            color = color,
+            color = if (odd) cOdd else cEven,
             topLeft = Offset(
-                (x + WEAR_TRAP_BOOM_COS[i] * dist - s / 2f).roundToInt().toFloat(),
-                (y + WEAR_TRAP_BOOM_SIN[i] * dist - s / 2f).roundToInt().toFloat()
+                (x + WEAR_TRAP_BOOM_COS[i] * dist - halfS).roundToInt().toFloat(),
+                (y + WEAR_TRAP_BOOM_SIN[i] * dist - halfS).roundToInt().toFloat()
             ),
-            size = Size(s, s)
+            size = sparkSize
         )
     }
     val core = (cell * 6f * (1f - q)).roundToInt().toFloat()
@@ -331,12 +332,14 @@ private fun DrawScope.drawWearStreakShimmer(
     val count = game.perfectStreak.coerceIn(2, 4)
     val t = game.elapsed
     val s = max(1f, cell.roundToInt().toFloat())
+    val halfS = s / 2f
+    val sparkSize = Size(s, s)
     for (k in 0 until count) {
         val lag = (k + 1) * 0.085f + 0.03f * sin(t * 9f + k * 2.1f)
         val a = game.angle - game.direction * lag
         val radial = sin(t * 11f + k * 1.7f) * cell * (1.1f + k * 0.3f)
-        val px = (cx + cos(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
-        val py = (cy + sin(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
+        val px = (cx + cos(a) * (radius + radial) - halfS).roundToInt().toFloat()
+        val py = (cy + sin(a) * (radius + radial) - halfS).roundToInt().toFloat()
         val twinkle = 0.55f + 0.45f * sin(t * 14f + k * 2.4f)
         val alpha = (twinkle * (1f - k * 0.16f)).coerceIn(0.25f, 1f)
         val color = when (k % 3) {
@@ -344,7 +347,7 @@ private fun DrawScope.drawWearStreakShimmer(
             1 -> WearDotShine
             else -> WearDotBody
         }
-        drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+        drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = sparkSize)
     }
 }
 
@@ -429,21 +432,43 @@ private fun DrawScope.drawWearHitBursts(
         val reach = if (burst.kind == WearHitKind.PERFECT) 10f else 7.5f
         val dist = cell * (2f + ease * reach)
         val s = max(1f, (cell * (1.8f - q * 0.9f)).roundToInt().toFloat())
+        val halfS = s / 2f
+        val sparkSize = Size(s, s)
+        val c0: Color
+        val c1: Color
+        val c2: Color
+        when (burst.kind) {
+            WearHitKind.NORMAL -> {
+                c0 = WearHitGreen.copy(alpha = alpha)
+                c1 = WearGrassLight.copy(alpha = alpha)
+                c2 = c0
+            }
+            WearHitKind.PERFECT -> {
+                c0 = Color.White.copy(alpha = alpha)
+                c1 = WearDotShine.copy(alpha = alpha)
+                c2 = WearDotBody.copy(alpha = alpha)
+            }
+            WearHitKind.BLIND -> {
+                c0 = Color.White.copy(alpha = alpha)
+                c1 = WearHitBlind.copy(alpha = alpha)
+                c2 = c0
+            }
+        }
         for (k in 0 until count) {
             val ck = sparkCos[k]
             val sk = sparkSin[k]
-            val px = (hx + (cosB * ck - sinB * sk) * dist - s / 2f).roundToInt().toFloat()
-            val py = (hy + (sinB * ck + cosB * sk) * dist - s / 2f).roundToInt().toFloat()
-            val color = when (burst.kind) {
-                WearHitKind.NORMAL -> if (k % 2 == 0) WearHitGreen else WearGrassLight
-                WearHitKind.PERFECT -> when (k % 3) {
-                    0 -> Color.White
-                    1 -> WearDotShine
-                    else -> WearDotBody
+            val px = (hx + (cosB * ck - sinB * sk) * dist - halfS).roundToInt().toFloat()
+            val py = (hy + (sinB * ck + cosB * sk) * dist - halfS).roundToInt().toFloat()
+            val color = if (burst.kind == WearHitKind.PERFECT) {
+                when (k % 3) {
+                    0 -> c0
+                    1 -> c1
+                    else -> c2
                 }
-                WearHitKind.BLIND -> if (k % 2 == 0) Color.White else WearHitBlind
+            } else {
+                if (k % 2 == 0) c0 else c1
             }
-            drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+            drawRect(color = color, topLeft = Offset(px, py), size = sparkSize)
         }
     }
 }

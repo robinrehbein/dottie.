@@ -357,7 +357,7 @@ private fun DrawScope.drawWearStarfield(colors: List<Long>, time: Float, cell: F
             drawRect(
                 c0,
                 Offset((headX + back).roundToInt().toFloat(), (headY - back * 0.45f).roundToInt().toFloat()),
-                Size(cell, cell),
+                dotSize,
                 alpha = (1f - k / 6f) * (1f - q * 0.6f)
             )
         }

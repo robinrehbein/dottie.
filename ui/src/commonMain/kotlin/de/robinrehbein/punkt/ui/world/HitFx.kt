@@ -162,12 +162,15 @@ internal fun DrawScope.drawStreakShimmer(
     val count = game.perfectStreak.coerceIn(2, 4)
     val t = game.elapsed
     val s = max(1f, cell.roundToInt().toFloat())
+    val halfS = s * 0.5f
+    val outlineSize = Size(s * 2f, s * 2f)
+    val sparkSize = Size(s, s)
     for (k in 0 until count) {
         val lag = (k + 1) * 0.085f + 0.03f * sin(t * 9f + k * 2.1f)
         val a = game.angle - game.direction * lag
         val radial = sin(t * 11f + k * 1.7f) * cell * (1.2f + k * 0.35f)
-        val px = (cx + cos(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
-        val py = (cy + sin(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
+        val px = (cx + cos(a) * (radius + radial) - halfS).roundToInt().toFloat()
+        val py = (cy + sin(a) * (radius + radial) - halfS).roundToInt().toFloat()
         val twinkle = 0.55f + 0.45f * sin(t * 14f + k * 2.4f)
         val alpha = (twinkle * (1f - k * 0.16f)).coerceIn(0.25f, 1f)
         val color = when (k % 3) {
@@ -175,8 +178,8 @@ internal fun DrawScope.drawStreakShimmer(
             1 -> DotShine
             else -> DotBody
         }
-        drawRect(color = OutlineColor.copy(alpha = alpha * 0.65f), topLeft = Offset(px - s * 0.5f, py - s * 0.5f), size = Size(s * 2f, s * 2f))
-        drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+        drawRect(color = OutlineColor.copy(alpha = alpha * 0.65f), topLeft = Offset(px - halfS, py - halfS), size = outlineSize)
+        drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = sparkSize)
     }
 }
 
@@ -217,21 +220,32 @@ internal fun DrawScope.drawHitBursts(
                 }
                 val alpha = (1f - q).coerceIn(0f, 1f)
                 val s = max(1f, (cell * (1.8f - q * 0.9f)).roundToInt().toFloat())
+                val halfS = s / 2f
+                val halfCell = cell * 0.5f
                 val dist = cell * (2.5f + ease * 8.5f)
+                val drawOutline = q < 0.55f
+                val outlineColor = OutlineColor.copy(alpha = alpha * 0.8f)
+                val outlineSize = Size(s + cell, s + cell)
+                val sparkSize = Size(s, s)
+                val cEven = GrassShineCore.copy(alpha = alpha)
+                val cOdd = GrassLight.copy(alpha = alpha)
                 for (k in 0 until HIT_NORMAL_SPARKS) {
                     val ck = HIT_NORMAL_COS[k]
                     val sk = HIT_NORMAL_SIN[k]
-                    val px = (hx + (cosB * ck - sinB * sk) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + (sinB * ck + cosB * sk) * dist - s / 2f).roundToInt().toFloat()
-                    if (q < 0.55f) {
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - halfS).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - halfS).roundToInt().toFloat()
+                    if (drawOutline) {
                         drawRect(
-                            color = OutlineColor.copy(alpha = alpha * 0.8f),
-                            topLeft = Offset(px - cell * 0.5f, py - cell * 0.5f),
-                            size = Size(s + cell, s + cell)
+                            color = outlineColor,
+                            topLeft = Offset(px - halfCell, py - halfCell),
+                            size = outlineSize
                         )
                     }
-                    val color = if (k % 2 == 0) GrassShineCore else GrassLight
-                    drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+                    drawRect(
+                        color = if (k % 2 == 0) cEven else cOdd,
+                        topLeft = Offset(px, py),
+                        size = sparkSize
+                    )
                 }
             }
 
@@ -261,28 +275,43 @@ internal fun DrawScope.drawHitBursts(
                 val sparkSin = HIT_PERFECT_SIN[extra]
                 val count = sparkCos.size
                 val alpha = (1f - q).coerceIn(0f, 1f)
+                val halfCell = cell * 0.5f
+                val drawOutline = q < 0.6f
+                val outlineColor = OutlineColor.copy(alpha = alpha * 0.85f)
+                val c0 = Color.White.copy(alpha = alpha)
+                val c1 = DotShine.copy(alpha = alpha)
+                val c2 = DotBody.copy(alpha = alpha)
+                val distEven = cell * (2.5f + ease * (12.5f + extra))
+                val distOdd = cell * (2.5f + ease * (8.5f + extra * 0.7f))
+                val sEven = max(1f, (cell * (2.3f - q * 1.1f)).roundToInt().toFloat())
+                val sOdd = max(1f, (cell * (1.8f - q * 1.1f)).roundToInt().toFloat())
+                val halfSEven = sEven / 2f
+                val halfSOdd = sOdd / 2f
+                val sparkSizeEven = Size(sEven, sEven)
+                val sparkSizeOdd = Size(sOdd, sOdd)
+                val outlineSizeEven = Size(sEven + cell, sEven + cell)
+                val outlineSizeOdd = Size(sOdd + cell, sOdd + cell)
                 for (k in 0 until count) {
                     val odd = k % 2 == 1
-                    val reach = if (odd) 8.5f + extra * 0.7f else 12.5f + extra
-                    val dist = cell * (2.5f + ease * reach)
-                    val s = max(1f, (cell * ((if (odd) 1.8f else 2.3f) - q * 1.1f)).roundToInt().toFloat())
+                    val dist = if (odd) distOdd else distEven
+                    val halfS = if (odd) halfSOdd else halfSEven
                     val ck = sparkCos[k]
                     val sk = sparkSin[k]
-                    val px = (hx + (cosB * ck - sinB * sk) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + (sinB * ck + cosB * sk) * dist - s / 2f).roundToInt().toFloat()
-                    if (q < 0.6f) {
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - halfS).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - halfS).roundToInt().toFloat()
+                    if (drawOutline) {
                         drawRect(
-                            color = OutlineColor.copy(alpha = alpha * 0.85f),
-                            topLeft = Offset(px - cell * 0.5f, py - cell * 0.5f),
-                            size = Size(s + cell, s + cell)
+                            color = outlineColor,
+                            topLeft = Offset(px - halfCell, py - halfCell),
+                            size = if (odd) outlineSizeOdd else outlineSizeEven
                         )
                     }
                     val color = when (k % 3) {
-                        0 -> Color.White
-                        1 -> DotShine
-                        else -> DotBody
+                        0 -> c0
+                        1 -> c1
+                        else -> c2
                     }
-                    drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+                    drawRect(color = color, topLeft = Offset(px, py), size = if (odd) sparkSizeOdd else sparkSizeEven)
                 }
             }
 
@@ -299,21 +328,32 @@ internal fun DrawScope.drawHitBursts(
                 }
                 val alpha = (1f - q).coerceIn(0f, 1f)
                 val s = max(1f, (cell * (2.0f - q * 1.0f)).roundToInt().toFloat())
+                val halfS = s / 2f
+                val halfCell = cell * 0.5f
                 val dist = cell * (2.5f + ease * 10.0f)
+                val drawOutline = q < 0.55f
+                val outlineColor = OutlineColor.copy(alpha = alpha * 0.8f)
+                val outlineSize = Size(s + cell, s + cell)
+                val sparkSize = Size(s, s)
+                val cEven = Color.White.copy(alpha = alpha)
+                val cOdd = BlindBurstLight.copy(alpha = alpha)
                 for (k in 0 until HIT_BLIND_SPARKS) {
                     val ck = HIT_BLIND_COS[k]
                     val sk = HIT_BLIND_SIN[k]
-                    val px = (hx + (cosB * ck - sinB * sk) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + (sinB * ck + cosB * sk) * dist - s / 2f).roundToInt().toFloat()
-                    if (q < 0.55f) {
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - halfS).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - halfS).roundToInt().toFloat()
+                    if (drawOutline) {
                         drawRect(
-                            color = OutlineColor.copy(alpha = alpha * 0.8f),
-                            topLeft = Offset(px - cell * 0.5f, py - cell * 0.5f),
-                            size = Size(s + cell, s + cell)
+                            color = outlineColor,
+                            topLeft = Offset(px - halfCell, py - halfCell),
+                            size = outlineSize
                         )
                     }
-                    val color = if (k % 2 == 0) Color.White else BlindBurstLight
-                    drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+                    drawRect(
+                        color = if (k % 2 == 0) cEven else cOdd,
+                        topLeft = Offset(px, py),
+                        size = sparkSize
+                    )
                 }
             }
         }
@@ -340,6 +380,10 @@ internal fun DrawScope.drawThudPuff(
     val impactX = cx + cos(fx.thudPuffAngle) * radius
     val dust = ScenePaint.of(scene).ground?.let { Color(it.sand) } ?: GroundSandShade
     val arc = 4f * q * (1f - q)
+    val drawOutline = q < 0.7f
+    val halfCell = cell * 0.5f
+    val outlineColor = OutlineColor.copy(alpha = alpha * 0.65f)
+    val dustColor = dust.copy(alpha = alpha)
 
     for (dir in -1..1 step 2) {
         for (k in 0 until 3) {
@@ -348,15 +392,15 @@ internal fun DrawScope.drawThudPuff(
             val s = max(1f, (cell * (2.6f - k * 0.35f - q * 1.0f)).roundToInt().toFloat())
             val px = (impactX + dir * spread - s / 2f).roundToInt().toFloat()
             val py = (groundY - hop - s).roundToInt().toFloat()
-            if (q < 0.7f) {
+            if (drawOutline) {
                 drawRect(
-                    color = OutlineColor.copy(alpha = alpha * 0.65f),
-                    topLeft = Offset(px - cell * 0.5f, py - cell * 0.5f),
+                    color = outlineColor,
+                    topLeft = Offset(px - halfCell, py - halfCell),
                     size = Size(s + cell, s + cell)
                 )
             }
             drawRect(
-                color = dust.copy(alpha = alpha),
+                color = dustColor,
                 topLeft = Offset(px, py),
                 size = Size(s, s)
             )

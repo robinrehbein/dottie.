@@ -128,6 +128,9 @@ internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
     val w = size.width
     val h = size.height
     val star = Color(DayCycle.NIGHT_STAR)
+    val crossH = Size(cell * 3f, cell)
+    val crossV = Size(cell, cell * 3f)
+    val dotSize = Size(cell, cell)
     for (i in 0 until NIGHT_STARS) {
         val x = snap(NIGHT_STAR_HX[i] * w, cell)
         val y = snap(NIGHT_STAR_HY[i] * h, cell)
@@ -137,10 +140,10 @@ internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
         val a = (((night - NIGHT_STAR_THRESHOLD[i]) / 0.28f).coerceIn(0f, 1f) * twinkle).coerceIn(0f, 1f)
         if (a <= 0.01f) continue
         if (kind > 0.88f) {
-            drawRect(star, Offset(x - cell, y), Size(cell * 3f, cell), alpha = a)
-            drawRect(star, Offset(x, y - cell), Size(cell, cell * 3f), alpha = a)
+            drawRect(star, Offset(x - cell, y), crossH, alpha = a)
+            drawRect(star, Offset(x, y - cell), crossV, alpha = a)
         } else {
-            drawRect(star, Offset(x, y), Size(cell, cell), alpha = a * 0.8f)
+            drawRect(star, Offset(x, y), dotSize, alpha = a * 0.8f)
         }
     }
 }

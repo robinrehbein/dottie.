@@ -615,22 +615,23 @@ internal fun DrawScope.drawTrapBoom(
     val x = cx + cos(game.angle) * radius
     val y = cy + sin(game.angle) * radius
     val q = (t / TRAP_BOOM_SECONDS).coerceIn(0f, 1f)
+    val s = max(1f, (cell * (4.5f - q * 2.5f)).roundToInt().toFloat())
+    val halfS = s / 2f
+    val sparkSize = Size(s, s)
+    val dEven = cell * (3f + q * 15f)
+    val dOdd = cell * (3f + q * 11f)
+    val cOdd = if (q < 0.5f) BoomYellow else BoomRed
+    val cEven = if (q < 0.5f) BoomOrange else BoomSmoke
     for (i in 0 until TRAP_BOOM_SPARKS) {
         val odd = i % 2 == 1
-        val d = cell * (3f + q * (if (odd) 11f else 15f))
-        val s = max(1f, (cell * (4.5f - q * 2.5f)).roundToInt().toFloat())
-        val color = if (q < 0.5f) {
-            if (odd) BoomYellow else BoomOrange
-        } else {
-            if (odd) BoomRed else BoomSmoke
-        }
+        val d = if (odd) dOdd else dEven
         drawRect(
-            color = color,
+            color = if (odd) cOdd else cEven,
             topLeft = Offset(
-                (x + TRAP_BOOM_COS[i] * d - s / 2f).roundToInt().toFloat(),
-                (y + TRAP_BOOM_SIN[i] * d - s / 2f).roundToInt().toFloat()
+                (x + TRAP_BOOM_COS[i] * d - halfS).roundToInt().toFloat(),
+                (y + TRAP_BOOM_SIN[i] * d - halfS).roundToInt().toFloat()
             ),
-            size = Size(s, s)
+            size = sparkSize
         )
     }
     val core = (cell * 6f * (1f - q)).roundToInt().toFloat()
