@@ -96,7 +96,9 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
-        val narrow = maxWidth < 320.dp
+        val availableWidth = maxWidth
+        val narrow = availableWidth < 320.dp
+        val cardInnerWidth = minOf(300.dp, (availableWidth - if (narrow) 64.dp else 152.dp).coerceAtLeast(160.dp))
         // Seitenrand, damit die Karte auf schmalen Geräten nicht an den
         // Bildrand stößt. Nur um die Karte: Das X sitzt wie in jedem
         // Overlay an der Stelle der Einstellungen.
@@ -110,8 +112,9 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
                 )
                 .verticalScroll(rememberScrollState())
         ) {
-            val fontScale = LocalDensity.current.fontScale
-            val scale = fontScale.coerceAtMost(1.2f) / fontScale
+            val rawFontScale = LocalDensity.current.fontScale
+            val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+            val scale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
             PixelPanel(
                 horizontalPadding = if (narrow) 16.dp else 32.dp,
                 verticalPadding = if (narrow) 16.dp else 24.dp
@@ -127,10 +130,17 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
                             vertical = if (narrow) 8.dp else 20.dp
                         )
                 ) {
+                    val title = stringResource(Res.string.daily_intro_title)
                     Text(
-                        text = stringResource(Res.string.daily_intro_title),
+                        text = title,
                         fontFamily = Bytesized,
-                        fontSize = (26f * scale).sp,
+                        fontSize = overlayTitleSize(
+                            maxWidth = cardInnerWidth,
+                            text = title,
+                            fontScale = rawFontScale,
+                            baseSp = 26f,
+                            horizontalMargin = 0.dp
+                        ),
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )

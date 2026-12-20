@@ -44,6 +44,10 @@ import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.ready_hint
+import de.robinrehbein.punkt.ui.resources.reminder_ask_no
+import de.robinrehbein.punkt.ui.resources.reminder_ask_text
+import de.robinrehbein.punkt.ui.resources.reminder_ask_title
+import de.robinrehbein.punkt.ui.resources.reminder_ask_yes
 import de.robinrehbein.punkt.ui.resources.start_not_yet
 import de.robinrehbein.punkt.ui.world.FxState
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
@@ -2239,6 +2243,102 @@ class BedienungTest {
                     "Erwartet 3/5 LÄUFE nach Sync, gefunden: ${s.labels()}"
                 )
             }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun bannerUndFragekartePassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("es-ES"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                PromptCard(
+                    title = stringResource(Res.string.reminder_ask_title),
+                    text = stringResource(Res.string.reminder_ask_text),
+                    fine = null,
+                    yes = stringResource(Res.string.reminder_ask_yes),
+                    onYes = {},
+                    no = stringResource(Res.string.reminder_ask_no),
+                    onNo = {},
+                    onClose = {}
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "prompt-narrow-es.png"))
+                }
+                val title = s.findText("¿RECORDATORIO?")
+                    ?: error("¿RECORDATORIO? fehlt in ${s.labels()}")
+                assertTrue(
+                    title.boundsInRoot.height < 48f * narrowDensity,
+                    "¿RECORDATORIO? umgebrochen: ${title.boundsInRoot}"
+                )
+                assertTrue(
+                    title.boundsInRoot.left >= 0f && title.boundsInRoot.right <= narrowW + 1f,
+                    "¿RECORDATORIO? außerhalb: ${title.boundsInRoot}"
+                )
+            }
+
+            val frBanner = "SAUVER TA SÉRIE DE 12 JOURS ?"
+            var measuredBannerWidth = 0f
+            val bannerAvailablePx = 214f * narrowDensity
+            Locale.setDefault(Locale.FRANCE)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val baseStyle = androidx.compose.material3.LocalTextStyle.current
+                val style = baseStyle.copy(
+                    fontFamily = de.robinrehbein.punkt.ui.theme.Bytesized,
+                    fontSize = singleLineFitSize(
+                        availableWidth = androidx.compose.ui.unit.Dp(214f),
+                        text = frBanner,
+                        fontScale = narrowFontScale,
+                        baseSp = 13f,
+                        minSp = 9f,
+                        maxFontScale = 1.15f
+                    )
+                )
+                measuredBannerWidth = measurer.measure(frBanner, style, maxLines = 1, softWrap = false).size.width.toFloat()
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    ReadyOverlay(
+                        bestScore = 24,
+                        hint = stringResource(Res.string.ready_hint),
+                        dailyStreak = 12,
+                        goal = null,
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {},
+                        banner = {
+                            AttentionBanner(text = frBanner, onClick = {})
+                        }
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "attention-banner-narrow-fr.png"))
+                }
+                val bannerNode = s.findText(frBanner) ?: error("Banner fehlt in ${s.labels()}")
+                assertTrue(
+                    bannerNode.boundsInRoot.height < 40f * narrowDensity,
+                    "Banner umgebrochen: ${bannerNode.boundsInRoot}"
+                )
+                assertTrue(
+                    bannerNode.boundsInRoot.left >= 0f && bannerNode.boundsInRoot.right <= narrowW + 1f,
+                    "Banner außerhalb: ${bannerNode.boundsInRoot}"
+                )
+            }
+            assertTrue(
+                measuredBannerWidth <= bannerAvailablePx + 0.5f,
+                "FR-Banner überragt 214dp: width=$measuredBannerWidth px > $bannerAvailablePx px"
+            )
         } finally {
             Locale.setDefault(prevLocale)
         }

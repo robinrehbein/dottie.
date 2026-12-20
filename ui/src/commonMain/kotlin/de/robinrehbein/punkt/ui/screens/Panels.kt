@@ -108,7 +108,7 @@ internal fun singleLineFitSize(
     val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
     val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(maxFontScale)
     val chars = text.length.coerceAtLeast(1)
-    val availableDp = availableWidth.value.coerceAtLeast(80f)
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
     // Bytesized hat 0,50 em Laufweite plus 0,5 sp Material3-Zeichenabstand (bodyLarge).
     val letterSpacingDp = 0.5f * safeFontScale
     val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)

@@ -1353,49 +1353,60 @@ fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
     }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    Box(
-        modifier = Modifier
-            .padding(top = 4.dp, start = 16.dp, end = 16.dp)
-            .pixelPressable(interactionSource = interactionSource, onClick = onClick)
-            .offset(
-                x = if (pressed) PIXEL_SHADOW else 0.dp,
-                y = if (pressed) PIXEL_SHADOW else 0.dp
-            )
-            .drawBehind {
-                val s = PIXEL_SHADOW.toPx()
-                val b = 3.dp.toPx()
-                if (!pressed) {
-                    drawRect(TileEdge, topLeft = Offset(s, s), size = size)
-                }
-                drawRect(OutlineColor)
-                val innerW = size.width - 2 * b
-                val innerH = size.height - 2 * b
-                if (innerW > 0f && innerH > 0f) {
-                    val innerTopLeft = Offset(b, b)
-                    val innerSize = Size(innerW, innerH)
-                    drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
-                    drawFaceBevel(
-                        base = RecordRed,
-                        topLeft = innerTopLeft,
-                        size = innerSize,
-                        edge = UI_BEVEL_EDGE.toPx(),
-                        pressed = pressed
-                    )
-                }
-            }
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+    BoxWithConstraints(
+        modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp)
     ) {
-        val fontScale = LocalDensity.current.fontScale
-        Text(
-            text = text,
-            fontFamily = Bytesized,
-            fontSize = (13f * fontScale.coerceAtMost(1.15f) / fontScale).sp,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        val bannerMaxWidth = maxWidth
+        Box(
+            modifier = Modifier
+                .pixelPressable(interactionSource = interactionSource, onClick = onClick)
+                .offset(
+                    x = if (pressed) PIXEL_SHADOW else 0.dp,
+                    y = if (pressed) PIXEL_SHADOW else 0.dp
+                )
+                .drawBehind {
+                    val s = PIXEL_SHADOW.toPx()
+                    val b = 3.dp.toPx()
+                    if (!pressed) {
+                        drawRect(TileEdge, topLeft = Offset(s, s), size = size)
+                    }
+                    drawRect(OutlineColor)
+                    val innerW = size.width - 2 * b
+                    val innerH = size.height - 2 * b
+                    if (innerW > 0f && innerH > 0f) {
+                        val innerTopLeft = Offset(b, b)
+                        val innerSize = Size(innerW, innerH)
+                        drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
+                        drawFaceBevel(
+                            base = RecordRed,
+                            topLeft = innerTopLeft,
+                            size = innerSize,
+                            edge = UI_BEVEL_EDGE.toPx(),
+                            pressed = pressed
+                        )
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            val rawFontScale = LocalDensity.current.fontScale
+            Text(
+                text = text,
+                fontFamily = Bytesized,
+                fontSize = singleLineFitSize(
+                    availableWidth = bannerMaxWidth - 24.dp,
+                    text = text,
+                    fontScale = rawFontScale,
+                    baseSp = 13f,
+                    minSp = 9f,
+                    maxFontScale = 1.15f
+                ),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

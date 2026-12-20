@@ -104,8 +104,9 @@ fun missionLabel(mission: Mission): String = when (mission.type) {
  */
 @Composable
 fun MissionRows(day: MissionDay, horizontalPadding: Dp = 48.dp) {
-    val fontScale = LocalDensity.current.fontScale
-    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
+    val rawFontScale = LocalDensity.current.fontScale
+    val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+    val textScale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
     val missions = day.missions
     missions.forEachIndexed { i, mission ->
         val done = day.isDone(i)
@@ -184,47 +185,58 @@ fun deathMarginText(cause: DeathCause, missSeconds: Float, near: Boolean): Strin
 fun AttentionBanner(text: String, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    Box(
-        modifier = Modifier
-            .padding(top = 4.dp, start = 16.dp, end = 16.dp)
-            .pixelPressable(interactionSource = interactionSource, onClick = onClick)
-            .offset(
-                x = if (pressed) PIXEL_SHADOW else 0.dp,
-                y = if (pressed) PIXEL_SHADOW else 0.dp
-            )
-            .drawBehind {
-                val s = PIXEL_SHADOW.toPx()
-                val b = 3.dp.toPx()
-                if (!pressed) drawRect(BannerEdge, topLeft = Offset(s, s), size = size)
-                drawRect(OutlineColor)
-                val innerW = size.width - 2 * b
-                val innerH = size.height - 2 * b
-                if (innerW > 0f && innerH > 0f) {
-                    val innerTopLeft = Offset(b, b)
-                    val innerSize = Size(innerW, innerH)
-                    drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
-                    drawFaceBevel(
-                        base = RecordRed,
-                        topLeft = innerTopLeft,
-                        size = innerSize,
-                        edge = UI_BEVEL_EDGE.toPx(),
-                        pressed = pressed
-                    )
-                }
-            }
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+    BoxWithConstraints(
+        modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp)
     ) {
-        val fontScale = LocalDensity.current.fontScale
-        Text(
-            text = text,
-            fontFamily = Bytesized,
-            fontSize = (13f * fontScale.coerceAtMost(1.15f) / fontScale).sp,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        val bannerMaxWidth = maxWidth
+        Box(
+            modifier = Modifier
+                .pixelPressable(interactionSource = interactionSource, onClick = onClick)
+                .offset(
+                    x = if (pressed) PIXEL_SHADOW else 0.dp,
+                    y = if (pressed) PIXEL_SHADOW else 0.dp
+                )
+                .drawBehind {
+                    val s = PIXEL_SHADOW.toPx()
+                    val b = 3.dp.toPx()
+                    if (!pressed) drawRect(BannerEdge, topLeft = Offset(s, s), size = size)
+                    drawRect(OutlineColor)
+                    val innerW = size.width - 2 * b
+                    val innerH = size.height - 2 * b
+                    if (innerW > 0f && innerH > 0f) {
+                        val innerTopLeft = Offset(b, b)
+                        val innerSize = Size(innerW, innerH)
+                        drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
+                        drawFaceBevel(
+                            base = RecordRed,
+                            topLeft = innerTopLeft,
+                            size = innerSize,
+                            edge = UI_BEVEL_EDGE.toPx(),
+                            pressed = pressed
+                        )
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            val rawFontScale = LocalDensity.current.fontScale
+            Text(
+                text = text,
+                fontFamily = Bytesized,
+                fontSize = singleLineFitSize(
+                    availableWidth = bannerMaxWidth - 24.dp,
+                    text = text,
+                    fontScale = rawFontScale,
+                    baseSp = 13f,
+                    minSp = 9f,
+                    maxFontScale = 1.15f
+                ),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -259,7 +271,9 @@ fun PromptCard(
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
-        val narrow = maxWidth < 320.dp
+        val availableWidth = maxWidth
+        val narrow = availableWidth < 320.dp
+        val cardInnerWidth = minOf(300.dp, (availableWidth - if (narrow) 64.dp else 152.dp).coerceAtLeast(160.dp))
         Box(
             modifier = Modifier
                 .padding(
@@ -270,8 +284,9 @@ fun PromptCard(
                 )
                 .verticalScroll(rememberScrollState())
         ) {
-            val fontScale = LocalDensity.current.fontScale
-            val scale = fontScale.coerceAtMost(1.2f) / fontScale
+            val rawFontScale = LocalDensity.current.fontScale
+            val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+            val scale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
             PixelPanel(
                 horizontalPadding = if (narrow) 16.dp else 32.dp,
                 verticalPadding = if (narrow) 16.dp else 24.dp
@@ -289,7 +304,13 @@ fun PromptCard(
                     Text(
                         text = title,
                         fontFamily = Bytesized,
-                        fontSize = (26f * scale).sp,
+                        fontSize = overlayTitleSize(
+                            maxWidth = cardInnerWidth,
+                            text = title,
+                            fontScale = rawFontScale,
+                            baseSp = 26f,
+                            horizontalMargin = 0.dp
+                        ),
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
@@ -448,12 +469,13 @@ fun GameOverRewardLines(
 
 @Composable
 private fun RewardLine(text: String) {
-    val fontScale = LocalDensity.current.fontScale
+    val rawFontScale = LocalDensity.current.fontScale
+    val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
     Spacer(modifier = Modifier.height(6.dp))
     Text(
         text = text,
         style = ScoreShadowStyle,
-        fontSize = (16f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+        fontSize = (16f * safeFontScale.coerceAtMost(1.2f) / safeFontScale).sp,
         color = Color(0xFFFFE95E),
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 24.dp)

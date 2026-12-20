@@ -155,4 +155,49 @@ class OverlayTitleSizeTest {
         assertEquals(36.sp, singleLineFitSize(availableWidth = 331.dp, text = "TARDE DEMAIS", fontScale = 0f, baseSp = 36f, minSp = 20f))
         assertEquals(48.sp, singleLineFitSize(availableWidth = 328.dp, text = "GAME OVER", fontScale = Float.NaN, baseSp = 48f, minSp = 22f))
     }
+
+    @Test
+    fun promptTitleAndBannersFitStandardAndNarrowViewports() {
+        val maxPrompt = 26f * 1.2f / 1.5f
+        val esPrompt = overlayTitleSize(
+            maxWidth = 206.dp,
+            text = "¿RECORDATORIO?",
+            fontScale = 1.5f,
+            baseSp = 26f,
+            horizontalMargin = 0.dp
+        )
+        val dePrompt = overlayTitleSize(
+            maxWidth = 206.dp,
+            text = "ERINNERUNG?",
+            fontScale = 1.5f,
+            baseSp = 26f,
+            horizontalMargin = 0.dp
+        )
+        assertTrue(esPrompt.value < maxPrompt, "Expected ¿RECORDATORIO? to shrink below $maxPrompt, got $esPrompt")
+        assertTrue(abs(dePrompt.value - maxPrompt) < 0.01f, "Expected ERINNERUNG? to keep capped size $maxPrompt, got $dePrompt")
+
+        val standardBanner = singleLineFitSize(
+            availableWidth = 304.dp,
+            text = "SAUVER TA SÉRIE DE 12 JOURS ?",
+            fontScale = 1.0f,
+            baseSp = 13f,
+            minSp = 9f,
+            maxFontScale = 1.15f
+        )
+        assertEquals(13.sp, standardBanner)
+
+        val maxNarrowBanner = 13f * 1.15f / 1.2f
+        val narrowBanner = singleLineFitSize(
+            availableWidth = 214.dp,
+            text = "SAUVER TA SÉRIE DE 12 JOURS ?",
+            fontScale = 1.2f,
+            baseSp = 13f,
+            minSp = 9f,
+            maxFontScale = 1.15f
+        )
+        assertTrue(
+            narrowBanner.value < maxNarrowBanner && narrowBanner.value >= 9f / 1.2f,
+            "Expected narrow FR banner to shrink cleanly, got $narrowBanner"
+        )
+    }
 }
