@@ -213,4 +213,10 @@ class StatsSyncMergeTest {
         assertEquals(70L, padded.soundChangedAt)
         assertEquals(setOf("WIESE"), padded.ownedScenes)
     }
+
+    @Test
+    fun shouldPullSyncMatchesActiveState() {
+        assertEquals(true, shouldPullSync(active = true))
+        assertEquals(false, shouldPullSync(active = false))
+    }
 }

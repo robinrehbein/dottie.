@@ -85,12 +85,19 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             ads.applyRemoteConfig(minDeaths, minIntervalMillis)
         }
     }
+    val statsSync = remember {
+        StatsSync(
+            context = context,
+            read = { store.syncState() },
+            write = { store.applySync(it) }
+        )
+    }
     val billing = remember {
         BillingManager(
             activity = activity,
             store = store,
             onAdsRemoved = { ads.disableAfterPurchase() },
-            onPatronOwned = {},
+            onPatronOwned = { statsSync.pullAndPublish() },
             onAdsRestored = { ads.enableAfterRevocation() },
             onPurchaseCompleted = { productId ->
                 analytics.log(Telemetry.iapPurchased(productId))
@@ -106,13 +113,6 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                 analytics.log(Telemetry.reviewRequested(trigger))
             },
             gate = reviewGate
-        )
-    }
-    val statsSync = remember {
-        StatsSync(
-            context = context,
-            read = { store.syncState() },
-            write = { store.applySync(it) }
         )
     }
 

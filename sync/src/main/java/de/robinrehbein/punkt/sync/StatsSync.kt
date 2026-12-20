@@ -114,6 +114,7 @@ class StatsSync(
      * — jetzt zusammengeführten — Stand hinterlegen.
      */
     fun pullAndPublish() {
+        if (!shouldPullSync(active)) return
         val client = dataClient ?: return
         try {
             client.dataItems.addOnSuccessListener { buffer ->
@@ -362,6 +363,8 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
         missionsDone = state.missionsDone.coerceAtLeast(0)
     )
 }
+
+internal fun shouldPullSync(active: Boolean): Boolean = active
 
 internal fun mergeIncomingStates(local: SyncState, incoming: List<SyncState>): SyncState {
     var merged = local

@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -110,6 +111,27 @@ private val WearCauseOnSand = Color(0xFFC0572E)
 internal fun clampedWearFontSp(base: Float, fontScale: Float, maxScale: Float = 1.15f): Float {
     if (!fontScale.isFinite() || fontScale <= 0f) return base
     return base * fontScale.coerceAtMost(maxScale) / fontScale
+}
+
+internal fun wearTopBannerHorizontalInsetDp(screenWidthDp: Float): Float =
+    maxOf(20f, screenWidthDp * 0.15f)
+
+internal fun wearFitFontSp(
+    availableWidthDp: Float,
+    text: String,
+    fontScale: Float,
+    baseSp: Float,
+    minSp: Float,
+    maxScale: Float = 1.15f
+): Float {
+    val safeScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val cappedVisualSp = baseSp * safeScale.coerceAtMost(maxScale)
+    val chars = text.length.coerceAtLeast(1)
+    val usableDp = availableWidthDp.coerceAtLeast(48f)
+    val letterSpacingDp = 0.5f * safeScale
+    val netDp = (usableDp - chars * letterSpacingDp).coerceAtLeast(usableDp * 0.5f)
+    val fittedVisualSp = (netDp / (chars * 0.52f)).coerceAtLeast(minSp)
+    return minOf(cappedVisualSp, fittedVisualSp) / safeScale
 }
 
 @Composable
@@ -649,7 +671,8 @@ private fun WearReadyOverlay(
     month: Int,
     onOpen: (WearPickerKind) -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val overlayWidth = maxWidth
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // TIPP steht ruhig (Plan 8.5 AP-24): Der Lauf startet erst mit
             // einem Tap im Grün, ein blinkendes TIPP lockte zum Tap zur
@@ -678,22 +701,29 @@ private fun WearReadyOverlay(
                 // Classic-Rekords: Tagesbest und Serie in einer Zeile —
                 // sie fehlt, solange beides bei 0 steht (wie am Phone).
                 if (dailyBestToday > 0 || dailyStreak > 0) {
+                    val dailyLineText = formatWearDailyLine(
+                        todayText = if (dailyBestToday > 0) {
+                            stringResource(R.string.today_score, dailyBestToday)
+                        } else {
+                            null
+                        },
+                        streakText = if (dailyStreak > 0) {
+                            stringResource(R.string.streak, dailyStreak)
+                        } else {
+                            null
+                        }
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = formatWearDailyLine(
-                            todayText = if (dailyBestToday > 0) {
-                                stringResource(R.string.today_score, dailyBestToday)
-                            } else {
-                                null
-                            },
-                            streakText = if (dailyStreak > 0) {
-                                stringResource(R.string.streak, dailyStreak)
-                            } else {
-                                null
-                            }
-                        ),
+                        text = dailyLineText,
                         color = WearDotBody,
-                        fontSize = wearSp(14f),
+                        fontSize = wearFitFontSp(
+                            availableWidthDp = (overlayWidth - 32.dp).value,
+                            text = dailyLineText,
+                            fontScale = LocalDensity.current.fontScale,
+                            baseSp = 14f,
+                            minSp = 9.5f
+                        ).sp,
                         fontFamily = WearBytesized,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -885,7 +915,8 @@ private fun WearRunningOverlay(
             )
         }
     }
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val overlayWidth = maxWidth
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = score.toString(),
@@ -950,17 +981,26 @@ private fun WearRunningOverlay(
             }
         }
         bannerRes?.let { res ->
+            val bannerText = stringResource(res)
+            val bannerInset = wearTopBannerHorizontalInsetDp(overlayWidth.value).dp
             Text(
-                text = stringResource(res),
+                text = bannerText,
                 color = WearBannerOrange,
-                fontSize = wearSp(14f),
+                fontSize = wearFitFontSp(
+                    availableWidthDp = (overlayWidth - bannerInset * 2).value,
+                    text = bannerText,
+                    fontScale = LocalDensity.current.fontScale,
+                    baseSp = 14f,
+                    minSp = 9.5f,
+                    maxScale = 1.1f
+                ).sp,
                 fontFamily = WearBytesized,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 28.dp, start = 20.dp, end = 20.dp)
+                    .padding(top = 28.dp, start = bannerInset, end = bannerInset)
                     .graphicsLayer {
                         val left = if (res == R.string.banner_record) recordBannerTimeLeft() else chainBannerTimeLeft()
                         alpha = (left / BANNER_FADE_SECONDS).coerceIn(0f, 1f)
@@ -985,7 +1025,8 @@ private fun WearOverOverlay(
     onToggleMode: () -> Unit
 ) {
     val m = rememberTasterMetrics()
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val overlayWidth = maxWidth
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // Score, Ursache, Medaille und Rekord liegen auf einem
             // Sand-Panel wie die Game-Over-Karte am Telefon; Spott, TIPP
@@ -1063,27 +1104,34 @@ private fun WearOverOverlay(
             // Nach einem Daily-Lauf: Tagesbest und Serie kompakt in einer
             // Zeile (wie die Daily-Zeile im GameOverOverlay am Phone).
             if (dailyMode && (dailyBestToday > 0 || dailyStreak > 0)) {
+                val dailyLineText = formatWearDailyLine(
+                    todayText = if (dailyBestToday > 0) {
+                        stringResource(R.string.today_score, dailyBestToday)
+                    } else {
+                        null
+                    },
+                    streakText = if (dailyStreak > 0) {
+                        stringResource(R.string.streak, dailyStreak)
+                    } else {
+                        null
+                    }
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = formatWearDailyLine(
-                        todayText = if (dailyBestToday > 0) {
-                            stringResource(R.string.today_score, dailyBestToday)
-                        } else {
-                            null
-                        },
-                        streakText = if (dailyStreak > 0) {
-                            stringResource(R.string.streak, dailyStreak)
-                        } else {
-                            null
-                        }
-                    ),
+                    text = dailyLineText,
                     color = WearDotBody,
-                    fontSize = wearSp(12f),
+                    fontSize = wearFitFontSp(
+                        availableWidthDp = (overlayWidth - 40.dp).value,
+                        text = dailyLineText,
+                        fontScale = LocalDensity.current.fontScale,
+                        baseSp = 12f,
+                        minSp = 9f
+                    ).sp,
                     fontFamily = WearBytesized,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
             }
             // Erst nach RESTART_LOCK zeigen, sonst wirkt ein Wut-Tap direkt
