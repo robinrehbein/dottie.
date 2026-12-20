@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -462,24 +464,32 @@ private fun StreakBadge(days: Int, modifier: Modifier = Modifier) {
 private fun CountBadge(count: Int, description: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(24.dp)
+            .height(24.dp)
+            .widthIn(min = 24.dp)
+            .drawBehind {
+                val border = 3.dp.toPx()
+                drawRect(color = OutlineColor)
+                val innerW = size.width - 2 * border
+                val innerH = size.height - 2 * border
+                if (innerW > 0f && innerH > 0f) {
+                    drawRect(
+                        color = RecordRed,
+                        topLeft = Offset(border, border),
+                        size = Size(innerW, innerH)
+                    )
+                }
+            }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val border = 3.dp.toPx()
-            drawRect(color = OutlineColor)
-            drawRect(
-                color = RecordRed,
-                topLeft = Offset(border, border),
-                size = Size(size.width - 2 * border, size.height - 2 * border)
-            )
-        }
         Text(
             text = count.toString(),
             fontFamily = Bytesized,
             fontSize = 13.sp,
-            color = Color.White
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 4.dp)
         )
     }
 }

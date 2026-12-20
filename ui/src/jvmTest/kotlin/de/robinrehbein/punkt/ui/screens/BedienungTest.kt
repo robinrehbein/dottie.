@@ -1,9 +1,13 @@
 package de.robinrehbein.punkt.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.PlatformContext
@@ -475,6 +479,36 @@ class BedienungTest {
                 switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
                 "Erinnerungsschalter blieb nach externem Widerruf an"
             )
+        }
+    }
+
+    @Test
+    fun dreistelligesSerienAbzeichenBleibtSauber() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        ProbeScene(width, height, density) {
+            Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                ReadyOverlay(
+                    bestScore = 45,
+                    hint = "TIPPE IM GRÜNEN",
+                    dailyStreak = 123,
+                    goal = null,
+                    onDaily = {},
+                    onSkins = {},
+                    onStats = {},
+                    onSettings = {},
+                    missionsOpen = 3
+                )
+            }
+        }.use { s ->
+            s.step(0.1)
+            val descriptions = s.descriptions()
+            assertTrue(
+                descriptions.any { it.contains("123") },
+                "Serien-Abzeichen 123 fehlt in $descriptions"
+            )
+            if (shotDir != null) {
+                s.save(File(shotDir, "ready-streak-123.png"))
+            }
         }
     }
 

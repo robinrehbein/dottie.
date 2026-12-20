@@ -171,7 +171,9 @@ fun GameOverOverlay(
                     text = stringResource(Res.string.game_over),
                     style = ScoreShadowStyle,
                     fontSize = if (compact) 40.sp else 48.sp,
-                    color = Color(0xFFFF8A3C)
+                    color = Color(0xFFFF8A3C),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 cause()
 
@@ -484,7 +486,9 @@ fun rememberTaunter(): (score: Int, previousBest: Int, isNewRecord: Boolean) -> 
                     score < previousBest / 2 -> low
                     else -> default
                 }
-                val line = pool[(score + previousBest) % pool.size]
+                if (pool.isEmpty()) return@remember ""
+                val idx = ((score + previousBest) % pool.size + pool.size) % pool.size
+                val line = pool[idx]
                 // Nur die "knapp daneben"-Zeilen tragen einen
                 // %1$d-Platzhalter. `String.format` gibt es nur auf der
                 // JVM — hier reicht Ersetzen.

@@ -255,6 +255,35 @@ class BausteineTest {
         }
     }
 
+    @Test
+    fun eckKnopfKehrtKanteBeimDrueckenUm() {
+        val zaehler = Zaehler()
+        val clicks = IntArray(2)
+        val licht = SandBevelLight.toArgb()
+        val schatten = SandBevelDark.toArgb()
+        // OverlayCloseButton bei (0, 60 dp), 48 × 48 dp, Rand 3 dp, Kante 1,5 dp, Schatten 4 dp.
+        val probeX = dp(24f)
+        val obenY = dp(60f + 3f + 0.75f)
+        val untenY = dp(60f + 48f - 3f - 0.75f)
+        scene(zaehler, clicks, { false }, {}).use { s ->
+            val ruhend = s.frame()
+            assertEquals(licht, ruhend.pixel(probeX, obenY), "Eckknopf oben ungedrückt nicht hell")
+            assertEquals(schatten, ruhend.pixel(probeX, untenY), "Eckknopf unten ungedrückt nicht dunkel")
+
+            s.press(dp(24f), dp(84f))
+            val gedrueckt = s.frame()
+            val p = dp(4f)
+            assertEquals(schatten, gedrueckt.pixel(probeX + p, obenY + p), "Eckknopf oben gedrückt nicht dunkel")
+            assertEquals(licht, gedrueckt.pixel(probeX + p, untenY + p), "Eckknopf unten gedrückt nicht hell")
+
+            s.release(dp(24f), dp(84f))
+            val losgelassen = s.frame()
+            assertEquals(1, clicks[1])
+            assertEquals(licht, losgelassen.pixel(probeX, obenY), "Eckknopf oben nach Loslassen nicht hell")
+            assertEquals(schatten, losgelassen.pixel(probeX, untenY), "Eckknopf unten nach Loslassen nicht dunkel")
+        }
+    }
+
     /** Werkzeug, kein Prüfstein: Bilder der Bausteine, nur mit SHOTS_DIR. */
     @Test
     fun bilder() {

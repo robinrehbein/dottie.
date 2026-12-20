@@ -60,7 +60,7 @@ fun CornerButton(
                 pressed = pressed,
                 shadowColor = CornerShadow
             ) {
-                drawCornerFace(border = CORNER_BORDER.toPx())
+                drawCornerFace(border = CORNER_BORDER.toPx(), pressed = pressed)
                 drawPixelIcon(icon, TextDark, RecordRed, PanelSand)
             }
         }
@@ -105,44 +105,58 @@ internal val SandBevelLight = Color(0xFFEFE9C2)
 internal val SandBevelDark = Color(0xFFC5BB87)
 
 /** Dunkler gerader Rand, Sandfläche, Bevel-Kante innen. */
-private fun DrawScope.drawCornerFace(border: Float) {
+private fun DrawScope.drawCornerFace(border: Float, pressed: Boolean = false) {
     drawRect(color = TextDark)
+    val innerW = size.width - 2f * border
+    val innerH = size.height - 2f * border
+    if (innerW <= 0f || innerH <= 0f) return
     drawRect(
         color = PanelSand,
         topLeft = Offset(border, border),
-        size = Size(size.width - 2f * border, size.height - 2f * border)
+        size = Size(innerW, innerH)
     )
     drawSandBevel(
         topLeft = Offset(border, border),
-        size = Size(size.width - 2f * border, size.height - 2f * border),
-        edge = border / 2f
+        size = Size(innerW, innerH),
+        edge = border / 2f,
+        pressed = pressed
     )
 }
 
 /**
  * Die Bevel-Kante auf einer Sandfläche bei [topLeft] mit [size]:
- * [edge] breit, hell oben und links, dunkel unten und rechts. Die helle
- * Kante liegt zuletzt oben, damit die Ecken oben rechts und unten links
- * je zur Hälfte hell und dunkel sind wie bei einem gedrehten Pixel-Knopf.
+ * [edge] breit, hell oben und links, dunkel unten und rechts. [pressed]
+ * tauscht Hell und Dunkel, damit sich ein gedrückter Knopf auch über die
+ * Kante als eingedrückt liest. Die oben-links-Kante liegt zuletzt oben,
+ * damit die Ecken oben rechts und unten links je zur Hälfte hell und
+ * dunkel sind wie bei einem gedrehten Pixel-Knopf.
  */
-internal fun DrawScope.drawSandBevel(topLeft: Offset, size: Size, edge: Float) {
+internal fun DrawScope.drawSandBevel(
+    topLeft: Offset,
+    size: Size,
+    edge: Float,
+    pressed: Boolean = false
+) {
+    if (size.width < edge * 3f || size.height < edge * 3f) return
+    val topLeftColor = if (pressed) SandBevelDark else SandBevelLight
+    val bottomRightColor = if (pressed) SandBevelLight else SandBevelDark
     drawRect(
-        color = SandBevelDark,
+        color = bottomRightColor,
         topLeft = Offset(topLeft.x, topLeft.y + size.height - edge),
         size = Size(size.width, edge)
     )
     drawRect(
-        color = SandBevelDark,
+        color = bottomRightColor,
         topLeft = Offset(topLeft.x + size.width - edge, topLeft.y),
         size = Size(edge, size.height)
     )
     drawRect(
-        color = SandBevelLight,
+        color = topLeftColor,
         topLeft = topLeft,
         size = Size(size.width - edge, edge)
     )
     drawRect(
-        color = SandBevelLight,
+        color = topLeftColor,
         topLeft = topLeft,
         size = Size(edge, size.height - edge)
     )
