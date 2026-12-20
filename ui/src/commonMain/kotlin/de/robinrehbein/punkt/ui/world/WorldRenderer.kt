@@ -376,13 +376,8 @@ internal fun DrawScope.drawPixelTree(
 
     // Krone: von unten (breit, dunkel) nach oben (schmal, hell); der Wind
     // greift oben stärker.
-    val layers = listOf(
-        Triple(s * 1.6f, s * 0.45f, dark),
-        Triple(s * 1.2f, s * 0.40f, body),
-        Triple(s * 0.7f, s * 0.35f, light)
-    )
     var layerTop = groundY - trunkH
-    layers.forEachIndexed { i, (lw, lh, color) ->
+    fun drawCrownLayer(i: Int, lw: Float, lh: Float, color: Color) {
         layerTop -= lh
         val lx = cx + sway * (0.35f + 0.35f * i)
         drawRect(
@@ -397,6 +392,9 @@ internal fun DrawScope.drawPixelTree(
         drawRect(leaf, Offset(lx - lw * 0.3f, layerTop + lh * 0.4f), Size(cell * 2f, cell))
         drawRect(leaf, Offset(lx + lw * (0.05f + 0.08f * i), layerTop + lh * 0.62f - cell), Size(cell, cell))
     }
+    drawCrownLayer(0, s * 1.6f, s * 0.45f, dark)
+    drawCrownLayer(1, s * 1.2f, s * 0.40f, body)
+    drawCrownLayer(2, s * 0.7f, s * 0.35f, light)
 }
 
 /**
@@ -414,13 +412,8 @@ internal fun DrawScope.drawPixelBush(
     body: Color,
     light: Color
 ) {
-    val layers = listOf(
-        Triple(s * 2.1f, s * 0.55f, dark), // Sockel
-        Triple(s * 2.7f, s * 0.70f, body), // Bauch — am breitesten
-        Triple(s * 1.5f, s * 0.55f, light) // Kuppe
-    )
     var layerTop = groundY
-    layers.forEachIndexed { i, (lw, lh, color) ->
+    fun drawBushLayer(i: Int, lw: Float, lh: Float, color: Color) {
         layerTop -= lh
         val lx = cx + sway * (0.2f + 0.3f * i)
         drawRect(
@@ -430,6 +423,9 @@ internal fun DrawScope.drawPixelBush(
         )
         bevelRect(color, Offset(lx - lw / 2f, layerTop), Size(lw, lh), cell)
     }
+    drawBushLayer(0, s * 2.1f, s * 0.55f, dark) // Sockel
+    drawBushLayer(1, s * 2.7f, s * 0.70f, body) // Bauch — am breitesten
+    drawBushLayer(2, s * 1.5f, s * 0.55f, light) // Kuppe
 
     // Licht-Tupfer auf dem Bauch
     val u = cell * 1.5f
@@ -667,16 +663,10 @@ internal fun DrawScope.drawPixelFir(
         size = Size(trunkW / 2f, trunkH)
     )
 
-    val layers = listOf(
-        Triple(s * 1.50f, s * 0.42f, dark),
-        Triple(s * 1.05f, s * 0.38f, body),
-        Triple(s * 0.60f, s * 0.34f, body)
-    )
     var layerTop = groundY - trunkH
-    var lx = cx
-    layers.forEachIndexed { i, (lw, lh, color) ->
+    fun drawFirLayer(i: Int, lw: Float, lh: Float, color: Color) {
         layerTop -= lh
-        lx = cx + sway * (0.3f + 0.3f * i)
+        val lx = cx + sway * (0.3f + 0.3f * i)
         drawRect(
             color = OutlineColor,
             topLeft = Offset(lx - lw / 2f - cell, layerTop - cell),
@@ -693,10 +683,13 @@ internal fun DrawScope.drawPixelFir(
             )
         }
     }
+    drawFirLayer(0, s * 1.50f, s * 0.42f, dark)
+    drawFirLayer(1, s * 1.05f, s * 0.38f, body)
+    drawFirLayer(2, s * 0.60f, s * 0.34f, body)
 
     val tw = s * 0.24f
     val th = s * 0.26f
-    lx = cx + sway * 1.2f
+    val lx = cx + sway * 1.2f
     drawRect(
         color = OutlineColor,
         topLeft = Offset(lx - tw / 2f - cell, layerTop - th - cell),
@@ -952,6 +945,8 @@ internal fun DrawScope.drawTrack(
             size = Size(b.outer + 2f * b.unit, b.outer + 2f * b.unit)
         )
     }
+    val hasFake = game.hasFakeZone
+    val fakeHalf = if (hasFake) game.fakeZoneHalf() else 0f
     for (k in 0 until segments) {
         val a = trackSlotAngle(k, segments)
         val px = cx + cos(a) * radius
@@ -964,9 +959,7 @@ internal fun DrawScope.drawTrack(
 
         // Die Fallenbreite kommt aus der Engine, nicht aus dem Renderer:
         // Die Falle misst sich wie die echte Zone.
-        val fakeHalf = game.fakeZoneHalf()
-        val relativeFake = TimingGame.wrapToPi(a - game.fakeZoneCenter)
-        val inFake = game.hasFakeZone && abs(relativeFake) <= fakeHalf
+        val inFake = hasFake && abs(TimingGame.wrapToPi(a - game.fakeZoneCenter)) <= fakeHalf
 
         // Die Falle ist eine Kette aus Minen statt aus Blöcken: Hier
         // bleibt die Bahn frei, die Minen kommen nach der Schleife — auf
@@ -978,10 +971,17 @@ internal fun DrawScope.drawTrack(
         // Nur im Notfall (winzige Bahn unter PULS, siehe trapChain) reicht
         // eine Mine an den Sand heran; dann bleibt dieser Block frei.
         // Gemessen an der gerundeten Lage, die wirklich gezeichnet wird.
-        val underMine = mineCenters.any {
-            mineTouchesBlock(it.x - b.centerX, it.y - b.centerY, minePx, b.outer / 2f)
+        if (mineCenters.isNotEmpty()) {
+            var underMine = false
+            for (m in mineCenters.indices) {
+                val center = mineCenters[m]
+                if (mineTouchesBlock(center.x - b.centerX, center.y - b.centerY, minePx, b.outer / 2f)) {
+                    underMine = true
+                    break
+                }
+            }
+            if (underMine) continue
         }
-        if (underMine) continue
         drawTrackBlock(b, style)
         // SPIEGEL und TEMPO zeigen sich auf der Bahn, bevor sie wirken
         // (ab v2.36, siehe LateTwistMarks.kt).
@@ -1233,16 +1233,18 @@ internal fun DrawScope.drawZoneBlock(block: TrackBlock, core: Boolean, mirrored:
         val f = n / 8f
         // Blätterbüschel: ein Pixel, sein rechter Nachbar und der darüber.
         val leaf = if (core) GrassLeafCore else GrassLight
-        for ((a, b) in ZONE_LEAVES) {
-            val col = (a * f).roundToInt()
-            val row = (b * f).roundToInt()
+        for (i in ZONE_LEAF_COLS.indices) {
+            val col = (ZONE_LEAF_COLS[i] * f).roundToInt()
+            val row = (ZONE_LEAF_ROWS[i] * f).roundToInt()
             pixel(col, row, leaf)
             pixel(col + 1, row, leaf)
             pixel(col, row - 1, leaf)
         }
         // Dunkle Tupfer, je ein Pixel.
         val deep = if (core) GrassDark else GrassDeep
-        for ((a, b) in ZONE_SPECKS) pixel((a * f).roundToInt(), (b * f).roundToInt(), deep)
+        for (i in ZONE_SPECK_COLS.indices) {
+            pixel((ZONE_SPECK_COLS[i] * f).roundToInt(), (ZONE_SPECK_ROWS[i] * f).roundToInt(), deep)
+        }
     }
     // Licht-Kante wie bei den Eckknöpfen (drawSandBevel), eine Stufe breit:
     // erst der Schatten unten und rechts, dann das Licht oben und links darüber.
@@ -1268,10 +1270,12 @@ internal fun DrawScope.drawZoneBlock(block: TrackBlock, core: Boolean, mirrored:
 }
 
 /** Lage der Blätterbüschel auf der Grasfläche, in Achteln (Spalte, Zeile). */
-private val ZONE_LEAVES = listOf(1 to 2, 4 to 1, 2 to 4)
+private val ZONE_LEAF_COLS = intArrayOf(1, 4, 2)
+private val ZONE_LEAF_ROWS = intArrayOf(2, 1, 4)
 
 /** Lage der dunklen Tupfer, in Achteln (Spalte, Zeile). */
-private val ZONE_SPECKS = listOf(4 to 4, 2 to 6, 5 to 2)
+private val ZONE_SPECK_COLS = intArrayOf(4, 2, 5)
+private val ZONE_SPECK_ROWS = intArrayOf(4, 6, 2)
 
 /**
  * Freischalt-Zelebration: ein goldener Ring aus Pixel-Blöcken, der von der

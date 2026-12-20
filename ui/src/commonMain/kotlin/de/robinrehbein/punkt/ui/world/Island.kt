@@ -39,17 +39,12 @@ internal fun DrawScope.drawPixelIsland(
     val water = groundY - cell * 2f
 
     // Sandhügel: drei Stufen, rechts im Schatten.
-    val mound = listOf(
-        s * 2.8f to s * 0.22f,
-        s * 2.0f to s * 0.18f,
-        s * 1.2f to s * 0.14f
-    )
-    val blocks = mutableListOf<Pair<Rect, Color>>()
+    val blocks = ArrayList<Pair<Rect, Color>>(6)
     var top = water
-    mound.forEach { (mw, mh) ->
-        val hh = snapUp(mh, cell)
+    for (i in MOUND_W.indices) {
+        val hh = snapUp(s * MOUND_H[i], cell)
         top -= hh
-        val half = snapUp(mw / 2f, cell)
+        val half = snapUp(s * MOUND_W[i] / 2f, cell)
         blocks += Rect(ox - half, top, half, hh) to sand
         blocks += Rect(ox, top, half, hh) to sandShade
     }
@@ -101,26 +96,20 @@ private fun DrawScope.drawPalm(
 
     // Wedel: je ein Pfad aus Blöcken (dx, dy in Einheiten u), außen
     // dunkler. Links und rechts hängen sie, oben stehen zwei ab.
-    val fronds = listOf(
-        // Lange Wedel links und rechts, die nach außen abknicken.
-        listOf(-1f to -0.2f, -2f to -0.2f, -3f to 0.3f, -3.8f to 1.1f, -4.3f to 2f),
-        listOf(1f to -0.2f, 2f to -0.2f, 3f to 0.3f, 3.8f to 1.1f, 4.3f to 2f),
-        // Kürzere, die nach oben abstehen.
-        listOf(-0.8f to -0.9f, -1.7f to -1.5f, -2.6f to -1.5f),
-        listOf(0.8f to -0.9f, 1.7f to -1.5f, 2.6f to -1.5f),
-        // Und zwei, die steil hängen.
-        listOf(-0.8f to 0.7f, -1.4f to 1.6f, -1.8f to 2.5f),
-        listOf(0.8f to 0.7f, 1.4f to 1.6f, 1.8f to 2.5f)
-    )
-    fronds.forEach { path ->
-        path.forEachIndexed { k, (dx, dy) ->
-            val color = if (k >= path.size - 2) frondDark else frond
+    for (f in PALM_FRONDS.indices) {
+        val path = PALM_FRONDS[f]
+        var idx = 0
+        while (idx < path.size) {
+            val dx = path[idx]
+            val dy = path[idx + 1]
+            val color = if (idx >= path.size - 4) frondDark else frond
             blocks += Rect(
                 topX + snap(dx * u - u / 2f, cell),
                 snap(topY + dy * u - u * 0.35f, cell),
                 u,
                 snapUp(u * 0.5f, cell)
             ) to color
+            idx += 2
         }
     }
     // Krone in der Mitte, zwei Kokosnüsse darunter.
@@ -129,6 +118,21 @@ private fun DrawScope.drawPalm(
     blocks += Rect(topX + u * 0.1f, topY + u * 0.5f, u * 0.6f, u * 0.6f) to trunkShade
     drawOutlinedBlocks(cell, blocks)
 }
+
+private val MOUND_W = floatArrayOf(2.8f, 2.0f, 1.2f)
+private val MOUND_H = floatArrayOf(0.22f, 0.18f, 0.14f)
+
+private val PALM_FRONDS: Array<FloatArray> = arrayOf(
+    // Lange Wedel links und rechts, die nach außen abknicken.
+    floatArrayOf(-1f, -0.2f, -2f, -0.2f, -3f, 0.3f, -3.8f, 1.1f, -4.3f, 2f),
+    floatArrayOf(1f, -0.2f, 2f, -0.2f, 3f, 0.3f, 3.8f, 1.1f, 4.3f, 2f),
+    // Kürzere, die nach oben abstehen.
+    floatArrayOf(-0.8f, -0.9f, -1.7f, -1.5f, -2.6f, -1.5f),
+    floatArrayOf(0.8f, -0.9f, 1.7f, -1.5f, 2.6f, -1.5f),
+    // Und zwei, die steil hängen.
+    floatArrayOf(-0.8f, 0.7f, -1.4f, 1.6f, -1.8f, 2.5f),
+    floatArrayOf(0.8f, 0.7f, 1.4f, 1.6f, 1.8f, 2.5f)
+)
 
 private fun snap(v: Float, cell: Float): Float = floor(v / cell) * cell
 

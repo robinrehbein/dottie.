@@ -576,6 +576,8 @@ private val CAR = arrayOf(
     "..66........66.."
 )
 
+private val CAR_ALT = Array(CAR.size) { r -> CAR[r].replace('1', '3').replace('2', '4') }
+
 /**
  * Zwei Autos auf der oberen Fahrspur, in Fahrtrichtung links, mit großem
  * Abstand. [lights] zeichnet nur die Lichter (nach dem Nachtschleier):
@@ -593,9 +595,7 @@ private fun DrawScope.drawCars(c: List<Long>, f: WorldFrame, lights: Boolean) {
         if (x < -cell * 40f || x > w + cell * 4f) continue
         val bx = px(x)
         if (!lights) {
-            val paint = if (i == 0) listOf(c[0], c[1], 0L, 0L, c[4], c[5], c[6], c[7])
-            else listOf(c[2], c[3], 0L, 0L, c[4], c[5], c[6], c[7])
-            mask(bx, y, cell, CAR, paint, outline = true)
+            mask(bx, y, cell, if (i == 0) CAR else CAR_ALT, c, outline = true)
         } else {
             val a = ((f.night - 0.25f) / 0.5f).coerceIn(0f, 1f)
             val head = Color(c[6])
