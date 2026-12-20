@@ -109,4 +109,20 @@ class ScoreCardWriteTest {
             ScoreCard.endShare()
         }
     }
+
+    @Test
+    fun resolveShareLaunchModeHandlesAliveDeadAndNonActivityContexts() {
+        assertEquals(
+            ScoreCard.ShareLaunchMode.ACTIVITY,
+            ScoreCard.resolveShareLaunchMode(hasActivity = true, activityAlive = true)
+        )
+        assertEquals(
+            ScoreCard.ShareLaunchMode.SKIP,
+            ScoreCard.resolveShareLaunchMode(hasActivity = true, activityAlive = false)
+        )
+        assertEquals(
+            ScoreCard.ShareLaunchMode.NEW_TASK,
+            ScoreCard.resolveShareLaunchMode(hasActivity = false, activityAlive = false)
+        )
+    }
 }

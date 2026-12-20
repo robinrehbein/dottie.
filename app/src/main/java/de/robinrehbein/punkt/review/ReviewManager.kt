@@ -46,7 +46,7 @@ class ReviewManager(
         attemptedThisSession = true
         try {
             val mainExecutor = ContextCompat.getMainExecutor(act)
-            val manager = ReviewManagerFactory.create(act)
+            val manager = ReviewManagerFactory.create(act.applicationContext)
             val request = manager.requestReviewFlow()
             request.addOnCompleteListener(mainExecutor) { task ->
                 try {

@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.share
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Handler
@@ -43,6 +44,20 @@ object ScoreCard {
 
     internal fun endShare() {
         shareInFlight.set(false)
+    }
+
+    internal enum class ShareLaunchMode { SKIP, ACTIVITY, NEW_TASK }
+
+    internal fun resolveShareLaunchMode(hasActivity: Boolean, activityAlive: Boolean): ShareLaunchMode = when {
+        !hasActivity -> ShareLaunchMode.NEW_TASK
+        activityAlive -> ShareLaunchMode.ACTIVITY
+        else -> ShareLaunchMode.SKIP
+    }
+
+    private tailrec fun Context.findShareActivity(): Activity? = when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext?.findShareActivity()
+        else -> null
     }
 
     /**
@@ -105,7 +120,12 @@ object ScoreCard {
                 val posted = mainHandler.post {
                     try {
                         val ctx = contextRef.get() ?: return@post
-                        if (ctx is Activity && (ctx.isFinishing || ctx.isDestroyed)) return@post
+                        val activity = ctx.findShareActivity()
+                        val launchMode = resolveShareLaunchMode(
+                            hasActivity = activity != null,
+                            activityAlive = activity != null && !activity.isFinishing && !activity.isDestroyed
+                        )
+                        if (launchMode == ShareLaunchMode.SKIP) return@post
                         try {
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "image/png"
@@ -118,9 +138,9 @@ object ScoreCard {
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             val chooser = Intent.createChooser(send, chooserTitle).apply {
-                                if (ctx !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                if (launchMode == ShareLaunchMode.NEW_TASK) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
-                            ctx.startActivity(chooser)
+                            (activity ?: ctx).startActivity(chooser)
                         } catch (_: Throwable) {
                             // Kein geeignetes Ziel oder Activity bereits beendet —
                             // still ignorieren statt abzustürzen.

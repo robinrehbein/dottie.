@@ -847,23 +847,33 @@ internal class WearGameController(context: Context) {
                     // Spott-Text vor dem Rekord-Update wählen — die Pools
                     // hängen am Abstand zum ALTEN Bestwert (wie am Phone).
                     taunt = pickTaunt(game.score, previousBest)
+                    val editor = prefs.edit()
+                    var prefsChanged = false
                     if (newBest) {
                         bestScore = game.score
-                        prefs.edit().putInt(KEY_BEST, bestScore).apply()
+                        editor.putInt(KEY_BEST, bestScore)
+                        prefsChanged = true
                     }
                     // Beste Perfekt-Serie fortschreiben (Skin-Freischaltung
                     // SCHATTEN), wie submitPerfectStreak im Phone-Store.
                     if (runMaxPerfect > bestPerfectStreak) {
                         bestPerfectStreak = runMaxPerfect
-                        prefs.edit().putInt(KEY_BEST_PERFECT, bestPerfectStreak).apply()
+                        editor.putInt(KEY_BEST_PERFECT, bestPerfectStreak)
+                        prefsChanged = true
                     }
                     // Ausdauer-Zähler fortschreiben (Läufe, Punktesumme,
                     // Tage, Monate, Saison) — sie tragen die Skins, die
                     // nicht am Rekord hängen.
-                    recordRun(game.score)
-                    if (dailyMode) {
-                        submitDailyRun(runEpochDay, game.score)
+                    val beforeProgress = readProgress()
+                    val afterProgress = beforeProgress.afterRun(game.score, LocalDate.ofEpochDay(runEpochDay))
+                    if (appendProgress(editor, beforeProgress, afterProgress)) {
+                        prefsChanged = true
                     }
+                    if (dailyMode && appendDailyRun(editor, runEpochDay, game.score)) {
+                        prefsChanged = true
+                    }
+                    if (prefsChanged) editor.apply()
+                    if (dailyMode) refreshDailyDisplay()
                     // Jeder beendete Lauf ist ein moeglicher neuer Stand
                     // fuers Telefon. Ohne Aenderung ist das ein No-op.
                     onStateChanged?.invoke()
@@ -975,17 +985,6 @@ internal class WearGameController(context: Context) {
         refreshClock(force = true)
     }
 
-    /**
-     * Ausdauer-Buchhaltung eines beendeten Laufs. Gerechnet wird mit dem
-     * Tag, dem der Lauf zugerechnet ist (fixiert beim Start), nicht mit
-     * "jetzt" — ein Lauf über Mitternacht darf nicht in zwei Töpfe fallen.
-     */
-    private fun recordRun(score: Int) {
-        val before = readProgress()
-        // Gerechnet wird in WearProgress — ohne Prefs und damit prüfbar.
-        writeProgress(before, before.afterRun(score, LocalDate.ofEpochDay(runEpochDay)))
-    }
-
     /** Der gespeicherte Ausdauer-Stand als reine Zahlen. */
     private fun readProgress(): WearProgress = WearProgress(
         runCount = prefs.getInt(KEY_RUNS, 0),
@@ -1000,9 +999,12 @@ internal class WearGameController(context: Context) {
     )
 
     /** Nur schreiben, was sich geändert hat — der Rest ist schon da. */
-    private fun writeProgress(before: WearProgress, after: WearProgress) {
-        if (after == before) return
-        val editor = prefs.edit()
+    private fun appendProgress(
+        editor: android.content.SharedPreferences.Editor,
+        before: WearProgress,
+        after: WearProgress
+    ): Boolean {
+        if (after == before) return false
         if (after.runCount != before.runCount) editor.putInt(KEY_RUNS, after.runCount)
         if (after.totalScore != before.totalScore) {
             editor.putInt(KEY_TOTAL_SCORE, after.totalScore)
@@ -1028,7 +1030,7 @@ internal class WearGameController(context: Context) {
         if (after.seasonLastDay != before.seasonLastDay) {
             editor.putLong(KEY_SEASON_LAST_DAY, after.seasonLastDay)
         }
-        editor.apply()
+        return true
     }
 
     /**
@@ -1038,27 +1040,26 @@ internal class WearGameController(context: Context) {
      * und setzt den Tagesbest neu; danach zählt für den Tag nur noch ein
      * besserer Tagesbest.
      */
-    private fun submitDailyRun(epochDay: Long, score: Int) {
-        val storedDay = prefs.getLong(KEY_DAILY_DAY, 0L)
-        if (storedDay != epochDay) {
-            val streak = DailyChallenge.nextStreak(
-                lastPlayedEpochDay = storedDay,
-                currentStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
-                todayEpochDay = epochDay
-            )
-            prefs.edit()
-                .putInt(KEY_DAILY_STREAK, streak)
-                // Der Bestwert wandert bei jedem Schreiben der Serie mit —
-                // fällt sie gleich hier auf 1 zurück, bleibt oben stehen,
-                // was einmal erreicht war.
-                .putInt(KEY_BEST_DAILY_STREAK, maxOf(bestDailyStreak(), streak))
-                .putLong(KEY_DAILY_DAY, epochDay)
-                .putInt(KEY_DAILY_BEST, score)
-                .apply()
-        } else if (score > prefs.getInt(KEY_DAILY_BEST, 0)) {
-            prefs.edit().putInt(KEY_DAILY_BEST, score).apply()
+    private fun appendDailyRun(
+        editor: android.content.SharedPreferences.Editor,
+        epochDay: Long,
+        score: Int
+    ): Boolean {
+        val update = WearDailyRun.compute(
+            storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
+            storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
+            storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            storedBestStreak = bestDailyStreak(),
+            epochDay = epochDay,
+            score = score
+        ) ?: return false
+        if (update.writeDay) {
+            editor.putInt(KEY_DAILY_STREAK, update.streak)
+            editor.putInt(KEY_BEST_DAILY_STREAK, update.bestStreak)
+            editor.putLong(KEY_DAILY_DAY, update.day)
         }
-        refreshDailyDisplay()
+        editor.putInt(KEY_DAILY_BEST, update.best)
+        return true
     }
 
     /**
@@ -1163,9 +1164,55 @@ internal object WearDailyDisplay {
     data class State(val bestToday: Int, val streak: Int)
 
     fun resolve(storedDay: Long, storedBest: Int, storedStreak: Int, today: Long): State {
-        val bestToday = if (storedDay == today) storedBest else 0
-        val streak = if (storedDay == today || storedDay == today - 1) storedStreak else 0
+        val bestToday = if (storedDay == today) storedBest.coerceAtLeast(0) else 0
+        val streak = if (storedDay == today || storedDay == today - 1) storedStreak.coerceAtLeast(0) else 0
         return State(bestToday = bestToday, streak = streak)
+    }
+}
+
+internal object WearDailyRun {
+    data class Update(
+        val writeDay: Boolean,
+        val day: Long,
+        val best: Int,
+        val streak: Int,
+        val bestStreak: Int
+    )
+
+    fun compute(
+        storedDay: Long,
+        storedBest: Int,
+        storedStreak: Int,
+        storedBestStreak: Int,
+        epochDay: Long,
+        score: Int
+    ): Update? {
+        val safeScore = score.coerceAtLeast(0)
+        if (storedDay != epochDay) {
+            val streak = DailyChallenge.nextStreak(
+                lastPlayedEpochDay = storedDay,
+                currentStreak = storedStreak,
+                todayEpochDay = epochDay
+            )
+            val bestStreak = maxOf(storedBestStreak, storedStreak, streak)
+            return Update(
+                writeDay = true,
+                day = epochDay,
+                best = safeScore,
+                streak = streak,
+                bestStreak = bestStreak
+            )
+        }
+        if (safeScore > storedBest) {
+            return Update(
+                writeDay = false,
+                day = epochDay,
+                best = safeScore,
+                streak = storedStreak,
+                bestStreak = maxOf(storedBestStreak, storedStreak)
+            )
+        }
+        return null
     }
 }
 

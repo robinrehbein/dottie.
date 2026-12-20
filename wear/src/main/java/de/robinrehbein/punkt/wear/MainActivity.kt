@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
      *    [WearKeys]).
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!::controller.isInitialized) return super.onKeyDown(keyCode, event)
         val action = WearKeys.onDown(
             keyCode = keyCode,
             repeatCount = event.repeatCount,
@@ -200,6 +201,7 @@ class MainActivity : ComponentActivity() {
      * Fehl-Tap nach dem gewollten.
      */
     override fun dispatchGenericMotionEvent(ev: MotionEvent?): Boolean {
+        if (!::controller.isInitialized) return super.dispatchGenericMotionEvent(ev)
         if (ev != null &&
             ev.action == MotionEvent.ACTION_SCROLL &&
             ev.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)
@@ -207,7 +209,7 @@ class MainActivity : ComponentActivity() {
             // Vorzeichen egal — beide Drehrichtungen sollen tappen, gezählt
             // wird nur der Betrag seit dem letzten Richtungswechsel.
             val delta = ev.getAxisValue(MotionEvent.AXIS_SCROLL)
-            if (delta != 0f) {
+            if (delta.isFinite() && delta != 0f) {
                 // Richtungswechsel verwirft den alten Rest — sonst könnten
                 // sich gegenläufige Wackler zu einem Phantom-Tap addieren.
                 if (sign(delta) != sign(rotaryAccumulated)) rotaryAccumulated = 0f
