@@ -985,7 +985,8 @@ class GameStore(private val prefs: KeyValueStore) {
         val before = syncState()
         if (before == state) return false
         var changed = false
-        val merged = mergedStats(state, before)
+        val mergedDaily = before.mergedWith(state)
+        val merged = mergedStats(state, before, mergedDaily.bestDailyStreak)
         prefs.edit {
             if (state.bestScore > before.bestScore) {
                 putInt(KEY_BEST, state.bestScore)
@@ -1028,13 +1029,13 @@ class GameStore(private val prefs: KeyValueStore) {
                 putInt(KEY_MISSIONS_DONE, state.missionsDone)
                 changed = true
             }
-            if (state.dailyDay != before.dailyDay ||
-                state.dailyBest != before.dailyBest ||
-                state.dailyStreak != before.dailyStreak
+            if (mergedDaily.dailyDay != before.dailyDay ||
+                mergedDaily.dailyBest != before.dailyBest ||
+                mergedDaily.dailyStreak != before.dailyStreak
             ) {
-                putLong(KEY_DAILY_DAY, state.dailyDay)
-                putInt(KEY_DAILY_BEST, state.dailyBest)
-                putInt(KEY_DAILY_STREAK, state.dailyStreak)
+                putLong(KEY_DAILY_DAY, mergedDaily.dailyDay)
+                putInt(KEY_DAILY_BEST, mergedDaily.dailyBest)
+                putInt(KEY_DAILY_STREAK, mergedDaily.dailyStreak)
                 changed = true
             }
             // Der Bestwert steht bewusst außerhalb dieses Blocks: Die aktuelle
@@ -1043,7 +1044,7 @@ class GameStore(private val prefs: KeyValueStore) {
             // mit dem aus syncState(): Ein Bestand ohne den Schlüssel leiht
             // sich seinen Bestwert von der laufenden Serie — genau die wird
             // hier gerade womöglich kleiner geschrieben.
-            val bestDaily = maxOf(state.bestDailyStreak, before.bestDailyStreak)
+            val bestDaily = maxOf(mergedDaily.bestDailyStreak, before.bestDailyStreak)
             if (bestDaily > prefs.int(KEY_BEST_DAILY_STREAK, 0)) {
                 putInt(KEY_BEST_DAILY_STREAK, bestDaily)
                 changed = true
@@ -1116,10 +1117,10 @@ class GameStore(private val prefs: KeyValueStore) {
      * geschrieben werden — Skin- und Kulissen-Prüfung liefen sonst gegen
      * den alten Stand und lehnten eine soeben verdiente Wahl ab.
      */
-    private fun mergedStats(state: SyncState, before: SyncState) = SkinStats(
+    private fun mergedStats(state: SyncState, before: SyncState, mergedDailyBestStreak: Int) = SkinStats(
         bestScore = maxOf(state.bestScore, before.bestScore),
         bestPerfectStreak = maxOf(state.bestPerfectStreak, before.bestPerfectStreak),
-        bestDailyStreak = maxOf(state.bestDailyStreak, before.bestDailyStreak),
+        bestDailyStreak = maxOf(state.bestDailyStreak, before.bestDailyStreak, mergedDailyBestStreak),
         runCount = maxOf(state.runCount, before.runCount),
         totalScore = maxOf(state.totalScore, before.totalScore),
         daysPlayed = maxOf(state.daysPlayed, before.daysPlayed),

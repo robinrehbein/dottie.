@@ -661,6 +661,7 @@ internal class WearGameController(context: Context) {
         val before = syncState()
         if (before == state) return false
         var changed = false
+        val mergedDaily = WearSyncMerge.mergedDaily(before, state)
         val editor = prefs.edit()
         if (state.bestScore > before.bestScore) {
             editor.putInt(KEY_BEST, state.bestScore)
@@ -674,13 +675,13 @@ internal class WearGameController(context: Context) {
             editor.putInt(KEY_BEST_PERFECT, state.bestPerfectStreak)
             changed = true
         }
-        if (state.dailyDay != before.dailyDay ||
-            state.dailyBest != before.dailyBest ||
-            state.dailyStreak != before.dailyStreak
+        if (mergedDaily.dailyDay != before.dailyDay ||
+            mergedDaily.dailyBest != before.dailyBest ||
+            mergedDaily.dailyStreak != before.dailyStreak
         ) {
-            editor.putLong(KEY_DAILY_DAY, state.dailyDay)
-            editor.putInt(KEY_DAILY_BEST, state.dailyBest)
-            editor.putInt(KEY_DAILY_STREAK, state.dailyStreak)
+            editor.putLong(KEY_DAILY_DAY, mergedDaily.dailyDay)
+            editor.putInt(KEY_DAILY_BEST, mergedDaily.dailyBest)
+            editor.putInt(KEY_DAILY_STREAK, mergedDaily.dailyStreak)
             changed = true
         }
         // Getrennt vom Block darüber: Die laufende Serie darf beim
@@ -689,7 +690,7 @@ internal class WearGameController(context: Context) {
         // Ein Bestand ohne den Schlüssel leiht sich seinen Bestwert von
         // der laufenden Serie — genau die wird hier gerade womöglich
         // kleiner geschrieben.
-        val bestDaily = maxOf(state.bestDailyStreak, before.bestDailyStreak)
+        val bestDaily = maxOf(mergedDaily.bestDailyStreak, before.bestDailyStreak)
         if (bestDaily > prefs.getInt(KEY_BEST_DAILY_STREAK, 0)) {
             editor.putInt(KEY_BEST_DAILY_STREAK, bestDaily)
             changed = true
@@ -734,7 +735,12 @@ internal class WearGameController(context: Context) {
         // WearSyncMerge). Für die Gönner-Skins zählt der lokale
         // Spiegel des Play-Kaufs; ohne Übernahme bleibt der Zeitstempel
         // stehen, damit die Wahl nach dem Kauf erneut ankommt.
-        WearSyncMerge.skinToAdopt(before, state, patronOwned)?.let { adopted ->
+        WearSyncMerge.skinToAdopt(
+            before,
+            state,
+            patronOwned,
+            localChangedAt = prefs.getLong(KEY_SKIN_CHANGED, 0L)
+        )?.let { adopted ->
             editor.putString(KEY_SKIN, adopted.name)
             editor.putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
             changed = true
@@ -743,7 +749,12 @@ internal class WearGameController(context: Context) {
         // Rechnung steckt in WearSyncMerge, damit sie ohne Prefs testbar
         // bleibt. null heißt: nichts übernehmen, Zeitstempel bleibt stehen
         // (siehe WearSyncMerge.sceneToAdopt).
-        WearSyncMerge.sceneToAdopt(before, state, patronOwned)?.let { adopted ->
+        WearSyncMerge.sceneToAdopt(
+            before,
+            state,
+            patronOwned,
+            localChangedAt = prefs.getLong(KEY_SCENE_CHANGED, 0L)
+        )?.let { adopted ->
             editor.putString(KEY_SCENE, adopted.name)
             editor.putLong(KEY_SCENE_CHANGED, state.sceneChangedAt)
             changed = true
@@ -752,7 +763,12 @@ internal class WearGameController(context: Context) {
         // gewinnt, aber nur, wenn sie hier auch verdient ist. Die Uhr
         // leitet das aus den zusammengeführten Zahlen ab und nicht aus
         // dem, was das Telefon behauptet.
-        WearSyncMerge.soundToAdopt(before, state, patronOwned)?.let { adopted ->
+        WearSyncMerge.soundToAdopt(
+            before,
+            state,
+            patronOwned,
+            localChangedAt = prefs.getLong(KEY_SOUND_CHANGED, 0L)
+        )?.let { adopted ->
             editor.putString(KEY_SOUND, adopted.name)
             editor.putLong(KEY_SOUND_CHANGED, state.soundChangedAt)
             changed = true

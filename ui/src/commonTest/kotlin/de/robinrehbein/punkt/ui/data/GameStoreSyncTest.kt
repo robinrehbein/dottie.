@@ -397,4 +397,62 @@ class GameStoreSyncTest {
         assertEquals(SceneId.WIESE, store.selectedScene)
         assertEquals(SoundSetId.KLASSIK, store.selectedSound)
     }
+
+    @Test
+    fun `leerer oder aelterer Daily-Stand ueberschreibt lokalen Stand nicht`() {
+        val store = store()
+        store.submitDailyRun(epochDay = 20_600L, score = 22)
+        store.submitDailyRun(epochDay = 20_601L, score = 15)
+        val revBefore = store.syncRevision
+
+        assertFalse(store.applySync(SyncState()))
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(20_601L, store.dailyDay)
+        assertEquals(15, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    dailyDay = 20_599L,
+                    dailyBest = 99,
+                    dailyStreak = 1,
+                    bestDailyStreak = 1
+                )
+            )
+        )
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(20_601L, store.dailyDay)
+        assertEquals(15, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+    }
+
+    @Test
+    fun `aufeinanderfolgende Daily-Tage verlaengern Serie und schalten PRISMA im selben Abgleich frei`() {
+        val store = store()
+        store.submitDailyRun(epochDay = 20_600L, score = 10)
+        store.submitDailyRun(epochDay = 20_601L, score = 12)
+        assertEquals(2, store.bestDailyStreak)
+
+        assertTrue(
+            store.applySync(
+                SyncState(
+                    dailyDay = 20_602L,
+                    dailyBest = 18,
+                    dailyStreak = 1,
+                    bestDailyStreak = 1,
+                    skin = SkinId.PRISMA.name,
+                    skinChangedAt = 9_000L
+                )
+            )
+        )
+        assertEquals(20_602L, store.dailyDay)
+        assertEquals(18, store.dailyBest)
+        assertEquals(3, store.dailyStreak)
+        assertEquals(3, store.bestDailyStreak)
+        assertEquals(SkinId.PRISMA, store.selectedSkin)
+        assertEquals(9_000L, store.syncState().skinChangedAt)
+    }
 }

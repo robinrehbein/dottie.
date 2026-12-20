@@ -150,4 +150,97 @@ class WearSyncMergeTest {
             WearSyncMerge.shareableSound(SoundSetId.ROBOTER, patronStats, changedAt = -5L)
         )
     }
+
+    @Test
+    fun `mergedDaily verliert keinen neueren Stand und verlaengert aufeinanderfolgende Tage`() {
+        val local = SyncState(
+            dailyDay = 20_601L,
+            dailyBest = 15,
+            dailyStreak = 2,
+            bestDailyStreak = 2
+        )
+        assertEquals(local, WearSyncMerge.mergedDaily(local, SyncState()))
+        assertEquals(
+            local,
+            WearSyncMerge.mergedDaily(
+                local,
+                SyncState(dailyDay = 20_600L, dailyBest = 99, dailyStreak = 1, bestDailyStreak = 1)
+            )
+        )
+
+        val sameDay = WearSyncMerge.mergedDaily(
+            local,
+            SyncState(dailyDay = 20_601L, dailyBest = 25, dailyStreak = 1, bestDailyStreak = 1)
+        )
+        assertEquals(20_601L, sameDay.dailyDay)
+        assertEquals(25, sameDay.dailyBest)
+        assertEquals(2, sameDay.dailyStreak)
+        assertEquals(2, sameDay.bestDailyStreak)
+
+        val nextDay = SyncState(dailyDay = 20_602L, dailyBest = 18, dailyStreak = 1, bestDailyStreak = 1)
+        val extended = WearSyncMerge.mergedDaily(local, nextDay)
+        assertEquals(20_602L, extended.dailyDay)
+        assertEquals(18, extended.dailyBest)
+        assertEquals(3, extended.dailyStreak)
+        assertEquals(3, extended.bestDailyStreak)
+
+        val mergedStatsAB = WearSyncMerge.skinStats(local, nextDay, patronOwned = false)
+        val mergedStatsBA = WearSyncMerge.skinStats(nextDay, local, patronOwned = false)
+        assertEquals(mergedStatsAB, mergedStatsBA)
+        assertEquals(3, mergedStatsAB.bestDailyStreak)
+        assertTrue(WearDotSkin.PRISMA.isUnlocked(mergedStatsAB))
+    }
+
+    @Test
+    fun `Auswahluebernahme respektiert rohen lokalen Zeitstempel`() {
+        val before = SyncState(
+            bestScore = 100,
+            runCount = 150,
+            totalScore = 10_000,
+            skin = "",
+            skinChangedAt = 0L,
+            scene = "",
+            sceneChangedAt = 0L,
+            sound = "",
+            soundChangedAt = 0L
+        )
+        val older = before.copy(
+            skin = WearDotSkin.MINZE.name,
+            skinChangedAt = 4_000L,
+            scene = SceneId.WUESTE.name,
+            sceneChangedAt = 4_000L,
+            sound = SoundSetId.ROBOTER.name,
+            soundChangedAt = 4_000L
+        )
+        assertEquals(
+            null,
+            WearSyncMerge.skinToAdopt(before, older, patronOwned = false, localChangedAt = 5_000L)
+        )
+        assertEquals(
+            null,
+            WearSyncMerge.sceneToAdopt(before, older, patronOwned = false, localChangedAt = 5_000L)
+        )
+        assertEquals(
+            null,
+            WearSyncMerge.soundToAdopt(before, older, patronOwned = false, localChangedAt = 5_000L)
+        )
+
+        val newer = older.copy(
+            skinChangedAt = 6_000L,
+            sceneChangedAt = 6_000L,
+            soundChangedAt = 6_000L
+        )
+        assertEquals(
+            WearDotSkin.MINZE,
+            WearSyncMerge.skinToAdopt(before, newer, patronOwned = false, localChangedAt = 5_000L)
+        )
+        assertEquals(
+            SceneId.WUESTE,
+            WearSyncMerge.sceneToAdopt(before, newer, patronOwned = false, localChangedAt = 5_000L)
+        )
+        assertEquals(
+            SoundSetId.ROBOTER,
+            WearSyncMerge.soundToAdopt(before, newer, patronOwned = false, localChangedAt = 5_000L)
+        )
+    }
 }
