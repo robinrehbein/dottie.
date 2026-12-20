@@ -305,6 +305,12 @@ private fun GameScreenContent(
             phase == GamePhase.OVER && game.elapsed < GAME_OVER_BAR_LOCK_SECONDS
         }
     }
+    val overRestartLocked by remember {
+        derivedStateOf {
+            frameTick
+            phase == GamePhase.OVER && game.elapsed < TimingGame.RESTART_LOCK_SECONDS
+        }
+    }
     // == /AP-14 ==
     // Der Rahmen der Score-Karte als vierte Sammlung. null heisst "nie
     // gewaehlt" und ist etwas anderes als SCHLICHT: Ohne Wahl traegt die
@@ -1275,6 +1281,7 @@ private fun GameScreenContent(
                         // == /AP-11 ==
                     },
                     barLocked = overBarLocked,
+                    restartLocked = overRestartLocked,
                     extras = {
                         GameOverRewardLines(
                             missionsDone = missionsDoneThisRun,

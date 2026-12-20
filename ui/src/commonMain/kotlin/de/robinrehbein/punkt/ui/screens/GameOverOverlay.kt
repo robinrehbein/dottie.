@@ -38,7 +38,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -123,6 +122,7 @@ fun GameOverOverlay(
      * setzt das, solange `game.elapsed < GAME_OVER_BAR_LOCK_SECONDS` in OVER.
      */
     barLocked: Boolean = false,
+    restartLocked: Boolean = false,
     /**
      * Zeilen unter den Feiern (ab v2.36): erledigte Tagesaufgaben und ein
      * eingesetzter Serien-Joker. Belohnung wie Medaille und Skin, deshalb
@@ -191,7 +191,13 @@ fun GameOverOverlay(
                                     )
                                 )
                             }
-                            MedalBadge(score = score, modifier = Modifier.scale(pop.value))
+                            MedalBadge(
+                                score = score,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = pop.value
+                                    scaleY = pop.value
+                                }
+                            )
                             Spacer(modifier = Modifier.height(4.dp))
                             val tier = MedalPaint.forScore(score)
                             Text(
@@ -336,7 +342,9 @@ fun GameOverOverlay(
                     style = ScoreShadowStyle,
                     fontSize = if (compact) 22.sp else 26.sp,
                     color = Color.White,
-                    modifier = Modifier.graphicsLayer { alpha = blinkAlpha.value }
+                    modifier = Modifier.graphicsLayer {
+                        alpha = if (restartLocked) 0f else blinkAlpha.value
+                    }
                 )
             }
         }

@@ -167,6 +167,22 @@ class BedienungTest {
     }
 
     @Test
+    fun neustartSperreVerbirgtHinweisBisNach045Sekunden() {
+        val game = TimingGame(Random(SEED))
+        gameOverScene(game).use { scene ->
+            scene.untilOverElapsed(game, 0.25f)
+            scene.tap(width / 2f, height * 0.6f)
+            scene.step(0.05)
+            assertEquals(GamePhase.OVER, game.phase, "Tap über der Leiste bei 0,25 s")
+
+            scene.untilOverElapsed(game, 0.65f)
+            scene.tap(width / 2f, height * 0.6f)
+            scene.step(0.05)
+            assertEquals(GamePhase.RUNNING, game.phase, "Tap über der Leiste bei 0,65 s")
+        }
+    }
+
+    @Test
     fun menueTicktUeberDasSpielFeedback() {
         val game = TimingGame(Random(SEED))
         val feedback = CountingFeedback()
