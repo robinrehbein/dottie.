@@ -122,12 +122,16 @@ private fun StopHelpContent() {
     HelpLine(stringResource(Res.string.help_line4), DotBody)
     HelpLine(stringResource(Res.string.help_line5))
 
+    val fontScale = LocalDensity.current.fontScale
+    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Spacer(modifier = Modifier.height(18.dp))
     Text(
         text = stringResource(Res.string.help_twists),
         style = ScoreShadowStyle,
-        fontSize = 24.sp,
-        color = Color(0xFFFF8A3C)
+        fontSize = (24f * textScale).sp,
+        color = Color(0xFFFF8A3C),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 24.dp)
     )
     Spacer(modifier = Modifier.height(8.dp))
 
@@ -193,10 +197,12 @@ private fun HelpHeading(text: String) {
 
 @Composable
 private fun HelpLine(text: String, color: Color = Color.White) {
+    val fontScale = LocalDensity.current.fontScale
+    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Text(
         text = text,
         fontFamily = Bytesized,
-        fontSize = 15.sp,
+        fontSize = (15f * textScale).sp,
         color = color,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp)
@@ -227,17 +233,19 @@ private fun TwistHelpRow(
             TwistSwatchIcon(color)
         }
         Spacer(modifier = Modifier.width(12.dp))
+        val fontScale = LocalDensity.current.fontScale
+        val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Column {
             Text(
                 text = title,
                 fontFamily = Bytesized,
-                fontSize = 15.sp,
+                fontSize = (15f * textScale).sp,
                 color = color
             )
             Text(
                 text = text,
                 fontFamily = Bytesized,
-                fontSize = 14.sp,
+                fontSize = (14f * textScale).sp,
                 color = Color.White.copy(alpha = 0.85f)
             )
         }

@@ -229,6 +229,8 @@ fun StatsOverlay(
 /** Eine Zeile "LAEUFE ........ 218" — Beschriftung links, Zahl rechts. */
 @Composable
 private fun StatRow(label: String, value: String) {
+    val fontScale = LocalDensity.current.fontScale
+    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -239,7 +241,7 @@ private fun StatRow(label: String, value: String) {
         Text(
             text = label,
             fontFamily = Bytesized,
-            fontSize = 16.sp,
+            fontSize = (16f * textScale).sp,
             color = Color.White.copy(alpha = 0.8f),
             modifier = Modifier
                 .weight(1f)
@@ -248,7 +250,7 @@ private fun StatRow(label: String, value: String) {
         Text(
             text = value,
             fontFamily = Bytesized,
-            fontSize = 18.sp,
+            fontSize = (18f * textScale).sp,
             color = DotBody
         )
     }
@@ -257,6 +259,8 @@ private fun StatRow(label: String, value: String) {
 /** Ein Ziel mit Balken: "FUSSBALL 218/300" und darunter der Fortschritt. */
 @Composable
 fun GoalRow(goal: Goal) {
+    val fontScale = LocalDensity.current.fontScale
+    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -265,7 +269,7 @@ fun GoalRow(goal: Goal) {
         Text(
             text = goalLabel(goal),
             fontFamily = Bytesized,
-            fontSize = 16.sp,
+            fontSize = (16f * textScale).sp,
             color = Color.White
         )
         Spacer(modifier = Modifier.height(4.dp))

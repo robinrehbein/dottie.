@@ -9,6 +9,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -40,6 +41,7 @@ import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.world.FxState
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
+import de.robinrehbein.punkt.ui.world.ringGeometry
 import de.robinrehbein.punkt.ui.data.FakeKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.platform.GameFeedback
@@ -1097,6 +1099,132 @@ class BedienungTest {
                     s.step(0.05)
                     s.save(File(shotDir, "fog-night-world.png"))
                 }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun scoreHudUndHilfeUndStatistikBleibenBeiGrosserSchriftSauber() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            val runningGame = TimingGame(Random(SEED))
+            while (runningGame.phase == GamePhase.READY) {
+                runningGame.update(1f / 240f)
+                if (runningGame.isInZone) runningGame.tap()
+            }
+            val ring = ringGeometry(Size(width.toFloat(), height.toFloat()))
+            val ringTop = ring.cy - ring.radius
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(runningGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    ScoreHud(
+                        score = 24,
+                        daily = true,
+                        recordHint = "FALTAM 2 PARA O RECORDE",
+                        banner = "RECORDE BATIDO!"
+                    )
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "scorehud-pt-largefont.png"))
+                }
+                val scoreNode = s.findText("24") ?: error("Score fehlt")
+                val bannerNode = s.findText("RECORDE BATIDO!") ?: error("Banner fehlt")
+                assertTrue(
+                    s.findText("FALTAM") == null,
+                    "Record-Hinweis darf bei aktivem Banner nicht zusätzlich erscheinen"
+                )
+                assertTrue(
+                    scoreNode.boundsInRoot.bottom <= ringTop && bannerNode.boundsInRoot.bottom <= ringTop,
+                    "ScoreHud kollidiert mit Ring (ringTop=$ringTop): score=${scoreNode.boundsInRoot}, banner=${bannerNode.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(runningGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    ScoreHud(
+                        score = 24,
+                        daily = true,
+                        recordHint = "FALTAM 2 PARA O RECORDE",
+                        banner = ""
+                    )
+                }
+            }.use { s ->
+                s.step(0.2)
+                val hintNode = s.findText("FALTAM") ?: error("Record-Hinweis fehlt")
+                assertTrue(
+                    hintNode.boundsInRoot.bottom <= ringTop,
+                    "Record-Hinweis kollidiert mit Ring (ringTop=$ringTop): hint=${hintNode.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                HelpOverlay(onClose = {})
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "help-pt-largefont.png"))
+                }
+                val title = s.findText("COMO JOGAR") ?: error("Hilfe-Titel fehlt")
+                val close = s.find("FECHAR") ?: error("Schließen-Knopf fehlt")
+                assertTrue(
+                    title.boundsInRoot.right <= close.boundsInRoot.left - 4f ||
+                        title.boundsInRoot.top >= close.boundsInRoot.bottom + 4f,
+                    "Hilfe-Titel kollidiert mit Schließen-Knopf: title=${title.boundsInRoot}, close=${close.boundsInRoot}"
+                )
+                assertTrue(
+                    title.boundsInRoot.height <= 48f * density,
+                    "Hilfe-Titel bricht unerwartet um: ${title.boundsInRoot}"
+                )
+            }
+
+            val stats = SkinStats(
+                bestScore = 30,
+                bestPerfectStreak = 6,
+                bestDailyStreak = 5,
+                runCount = 12,
+                totalScore = 150,
+                daysPlayed = 4,
+                monthsPlayed = 2
+            )
+            val missions = MissionDay(
+                epochDay = 20_600L,
+                tier = 0,
+                progress = listOf(1, 0, 2)
+            )
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                StatsOverlay(
+                    stats = stats,
+                    goals = Progress.nextGoals(stats, month = 6, seasonDays = 0),
+                    onClose = {},
+                    missionDay = missions
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "stats-pt-largefont.png"))
+                }
+                val title = s.findText("ESTATÍSTICAS") ?: error("Statistik-Titel fehlt")
+                val close = s.find("FECHAR") ?: error("Schließen-Knopf fehlt")
+                assertTrue(
+                    title.boundsInRoot.right <= close.boundsInRoot.left - 4f ||
+                        title.boundsInRoot.top >= close.boundsInRoot.bottom + 4f,
+                    "Statistik-Titel kollidiert mit Schließen-Knopf: title=${title.boundsInRoot}, close=${close.boundsInRoot}"
+                )
+                assertTrue(
+                    title.boundsInRoot.height <= 48f * density,
+                    "Statistik-Titel bricht unerwartet um: ${title.boundsInRoot}"
+                )
             }
         } finally {
             Locale.setDefault(prevLocale)

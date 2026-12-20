@@ -101,6 +101,8 @@ fun missionLabel(mission: Mission): String = when (mission.type) {
  */
 @Composable
 fun MissionRows(day: MissionDay) {
+    val fontScale = LocalDensity.current.fontScale
+    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     val missions = day.missions
     missions.forEachIndexed { i, mission ->
         val done = day.isDone(i)
@@ -117,7 +119,7 @@ fun MissionRows(day: MissionDay) {
                 Text(
                     text = missionLabel(mission),
                     fontFamily = Bytesized,
-                    fontSize = 15.sp,
+                    fontSize = (15f * textScale).sp,
                     color = if (done) DotBody else Color.White,
                     modifier = Modifier
                         .weight(1f)
@@ -126,7 +128,7 @@ fun MissionRows(day: MissionDay) {
                 Text(
                     text = stringResource(Res.string.mission_progress, day.progress[i], mission.target),
                     fontFamily = Bytesized,
-                    fontSize = 15.sp,
+                    fontSize = (15f * textScale).sp,
                     color = if (done) DotBody else Color.White.copy(alpha = 0.8f)
                 )
             }
@@ -209,10 +211,11 @@ fun AttentionBanner(text: String, onClick: () -> Unit) {
             }
             .padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
+        val fontScale = LocalDensity.current.fontScale
         Text(
             text = text,
             fontFamily = Bytesized,
-            fontSize = 14.sp,
+            fontSize = (14f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
             color = Color.White,
             textAlign = TextAlign.Center
         )

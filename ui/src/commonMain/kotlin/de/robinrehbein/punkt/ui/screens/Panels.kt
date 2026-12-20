@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -110,21 +111,25 @@ fun ScoreHud(
             bannerScale.snapTo(1f)
         }
     }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBars)
     ) {
+        val compact = maxHeight < 700.dp
+        val fontScale = LocalDensity.current.fontScale
+        val scoreFontScale = fontScale.coerceAtMost(1.1f) / fontScale
+        val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 40.dp)
+                .padding(top = if (compact) 14.dp else 40.dp)
         ) {
             Text(
                 text = score.toString(),
                 style = ScoreShadowStyle,
-                fontSize = 72.sp,
+                fontSize = ((if (compact) 62f else 72f) * scoreFontScale).sp,
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
@@ -132,11 +137,13 @@ fun ScoreHud(
                     scaleY = scoreScale.value
                 }
             )
-            if (recordHint.isNotEmpty()) {
+            // Banner und Rekord-Hinweis teilen sich den einen Platz unter dem Score,
+            // damit ein Banner auf kleinen Displays nie in den Ring rutscht.
+            if (recordHint.isNotEmpty() && banner.isEmpty()) {
                 Text(
                     text = recordHint,
                     style = ScoreShadowStyle,
-                    fontSize = 16.sp,
+                    fontSize = (16f * textScale).sp,
                     color = Color.White.copy(alpha = 0.9f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp)
@@ -145,9 +152,8 @@ fun ScoreHud(
             // Twist-Banner direkt unter der Punktzahl statt an einer festen
             // Bildschirmhöhe — so können sich beide nie überlappen.
             if (banner.isNotEmpty()) {
-                val fontScale = LocalDensity.current.fontScale
-                val bannerSize = (30f * fontScale.coerceAtMost(1.2f) / fontScale).sp
-                Spacer(modifier = Modifier.height(6.dp))
+                val bannerSize = ((if (compact) 20f else 30f) * textScale).sp
+                Spacer(modifier = Modifier.height(if (compact) 2.dp else 6.dp))
                 Text(
                     text = banner,
                     style = ScoreShadowStyle,
@@ -170,7 +176,7 @@ fun ScoreHud(
             Text(
                 text = stringResource(Res.string.daily),
                 style = ScoreShadowStyle,
-                fontSize = 18.sp,
+                fontSize = (18f * textScale).sp,
                 color = DotBody,
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -392,12 +398,14 @@ private val PLATINUM_SPARK_R = floatArrayOf(4f, 7f, 0.2f)
  */
 @Composable
 fun SkinFamilyHeading(text: String) {
+    val fontScale = LocalDensity.current.fontScale
     Spacer(modifier = Modifier.height(10.dp))
     Text(
         text = text,
         style = ScoreShadowStyle,
-        fontSize = 18.sp,
+        fontSize = (18f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
         color = Color(0xFFFF8A3C),
-        modifier = Modifier.padding(bottom = 2.dp)
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 2.dp)
     )
 }
