@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -86,7 +87,7 @@ internal fun SettingsOverlay(
     onToggleAnalytics: () -> Unit = {}
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
@@ -96,6 +97,7 @@ internal fun SettingsOverlay(
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
+        val rowWidth = minOf(SETTINGS_ROW_WIDTH, (maxWidth - 32.dp).coerceAtLeast(200.dp))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -121,7 +123,7 @@ internal fun SettingsOverlay(
                 checked = soundOn,
                 icon = if (soundOn) PixelIcon.SPEAKER_ON else PixelIcon.SPEAKER_OFF,
                 onCheckedChange = { onToggleSound() },
-                width = SETTINGS_ROW_WIDTH
+                width = rowWidth
             )
             if (reminderSupported) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -133,7 +135,7 @@ internal fun SettingsOverlay(
                     checked = reminderOn,
                     icon = if (reminderOn) PixelIcon.BELL_ON else PixelIcon.BELL_OFF,
                     onCheckedChange = { onToggleReminder() },
-                    width = SETTINGS_ROW_WIDTH
+                    width = rowWidth
                 )
             }
             if (analyticsSupported) {
@@ -143,7 +145,7 @@ internal fun SettingsOverlay(
                     checked = analyticsOn,
                     icon = if (analyticsOn) PixelIcon.STATS_ON else PixelIcon.STATS_OFF,
                     onCheckedChange = { onToggleAnalytics() },
-                    width = SETTINGS_ROW_WIDTH
+                    width = rowWidth
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -153,7 +155,7 @@ internal fun SettingsOverlay(
                 backgroundColor = PanelSand,
                 borderColor = TextDark,
                 textColor = TextDark,
-                width = SETTINGS_ROW_WIDTH,
+                width = rowWidth,
                 height = 48.dp,
                 borderWidth = 3.dp
             )
