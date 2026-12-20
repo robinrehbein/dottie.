@@ -24,7 +24,7 @@ import de.robinrehbein.punkt.R
 class Leaderboards(private val activity: Activity?) {
 
     private val enabled: Boolean =
-        activity != null && activity.getString(R.string.games_app_id) != "0"
+        isGamesAppIdConfigured(activity?.getString(R.string.games_app_id))
 
     /** Sign-in erfolgreich — erst dann zeigen wir den RANGLISTE-Button. */
     var available by mutableStateOf(false)
@@ -36,7 +36,7 @@ class Leaderboards(private val activity: Activity?) {
     fun connect() {
         if (!enabled || activity == null || !activity.isAlive()) return
         try {
-            PlayGamesSdk.initialize(activity)
+            PlayGamesSdk.initialize(activity.applicationContext)
             val mainExecutor = ContextCompat.getMainExecutor(activity)
             PlayGames.getGamesSignInClient(activity).isAuthenticated
                 .addOnCompleteListener(mainExecutor) { task ->
@@ -94,3 +94,6 @@ class Leaderboards(private val activity: Activity?) {
         const val TAG = "Leaderboards"
     }
 }
+
+internal fun isGamesAppIdConfigured(raw: String?): Boolean =
+    raw?.trim()?.let { it.isNotEmpty() && it != "0" } == true

@@ -54,11 +54,18 @@ object ScoreCard {
         else -> ShareLaunchMode.SKIP
     }
 
-    private tailrec fun Context.findShareActivity(): Activity? = when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext?.findShareActivity()
-        else -> null
+    private fun Context.findShareActivity(): Activity? {
+        var current: Context? = this
+        var steps = 0
+        while (current is ContextWrapper && current !is Activity && steps++ < MAX_CONTEXT_UNWRAP_DEPTH) {
+            val next = current.baseContext
+            if (next == null || next === current) return null
+            current = next
+        }
+        return current as? Activity
     }
+
+    private const val MAX_CONTEXT_UNWRAP_DEPTH = 32
 
     /**
      * Schreibt die Karte im Hintergrund als PNG in den Cache und öffnet

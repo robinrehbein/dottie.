@@ -276,11 +276,18 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     )
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext?.findActivity()
-    else -> null
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    var steps = 0
+    while (current is ContextWrapper && current !is Activity && steps++ < MAX_CONTEXT_UNWRAP_DEPTH) {
+        val next = current.baseContext
+        if (next == null || next === current) return null
+        current = next
+    }
+    return current as? Activity
 }
+
+private const val MAX_CONTEXT_UNWRAP_DEPTH = 32
 
 internal fun reconcileReminderPreference(
     enabled: Boolean,

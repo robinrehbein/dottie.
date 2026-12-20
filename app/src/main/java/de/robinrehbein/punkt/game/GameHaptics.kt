@@ -98,12 +98,17 @@ class GameHaptics(context: Context) : GameFeedback {
     // aus LocalContext, das ist die Activity (oder eine Hülle um sie).
     private fun findTouchView(context: Context): View? {
         var c: Context? = context
-        while (c is ContextWrapper && c !is Activity) {
+        var steps = 0
+        while (c is ContextWrapper && c !is Activity && steps++ < MAX_CONTEXT_UNWRAP_DEPTH) {
             val next = c.baseContext
             if (next == null || next === c) break
             c = next
         }
         return (c as? Activity)?.window?.decorView
+    }
+
+    private companion object {
+        const val MAX_CONTEXT_UNWRAP_DEPTH = 32
     }
 
     private fun vibrate(effect: VibrationEffect) {

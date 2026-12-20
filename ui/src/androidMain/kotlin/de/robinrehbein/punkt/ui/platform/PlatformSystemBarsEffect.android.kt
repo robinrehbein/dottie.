@@ -22,8 +22,15 @@ actual fun PlatformSystemBarsEffect(lightIcons: Boolean) {
     }
 }
 
-internal tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext?.findActivity()
-    else -> null
+internal fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    var steps = 0
+    while (current is ContextWrapper && current !is Activity && steps++ < MAX_CONTEXT_UNWRAP_DEPTH) {
+        val next = current.baseContext
+        if (next == null || next === current) return null
+        current = next
+    }
+    return current as? Activity
 }
+
+private const val MAX_CONTEXT_UNWRAP_DEPTH = 32
