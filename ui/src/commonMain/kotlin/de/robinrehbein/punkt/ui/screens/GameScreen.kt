@@ -603,14 +603,14 @@ private fun GameScreenContent(
         if (store.entitlementRevision == 0) return@LaunchedEffect
         patronOwned = store.patronOwned
         adsRemoved = store.adsRemoved
-        if (!hooks.adsEnabled && prompt == Prompt.RESCUE) {
+        if (!currentHooks.adsEnabled && prompt == Prompt.RESCUE) {
             prompt = null
         }
         if (phase == GamePhase.READY) {
             refreshReadyDayState()
         } else {
             refreshDayPasses(deviceCalendar().epochDay)
-            rescuable = hooks.adsEnabled && store.streakRescuableFor(deviceCalendar().epochDay)
+            rescuable = currentHooks.adsEnabled && store.streakRescuableFor(deviceCalendar().epochDay)
         }
         refreshCollection()
         if (showStats) {
@@ -1342,7 +1342,13 @@ private fun GameScreenContent(
                     // Derselbe Rahmen, den auch die geteilte Karte traegt —
                     // dieselbe Regel, dieselbe Tabelle. Sonst haette man von
                     // der Sammlung nur beim Teilen etwas.
-                    cardFrame = CardStyle.frame(cardFrame, store.stats()),
+                    cardFrame = CardStyle.frame(
+                        cardFrame,
+                        run {
+                            store.syncRevision
+                            store.stats()
+                        }
+                    ),
                     onShare = hooks.onShare?.let { teilen ->
                         {
                             // Beiname und Rahmen haengen am Gesamtstand, nicht
@@ -1670,6 +1676,7 @@ private fun GameScreenContent(
             // Saison-Fenster für die Balken der Saison-Skins: einmal je
             // Öffnen abgelesen, nicht pro Frame.
             val jetzt = remember { deviceCalendar() }
+            store.syncRevision
             CollectionOverlay(
                 // patronOwned wird hier bewusst noch einmal gelesen: Erst
                 // dieser Zugriff lässt die Sammlung nach dem Kauf neu zeichnen.

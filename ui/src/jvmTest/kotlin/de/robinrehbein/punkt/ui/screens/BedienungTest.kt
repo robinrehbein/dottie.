@@ -2200,6 +2200,50 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun sammlungZiehtFortschrittBeiLaufendemSyncNach() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            val store = GameStore(FakeKeyValueStore())
+            store.submitRun(0, 20_000L, 6, 2026)
+            store.submitRun(0, 20_000L, 6, 2026)
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(),
+                    game = TimingGame(Random(SEED)),
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.1)
+                val sammlung = s.find("SAMMLUNG") ?: error("SAMMLUNG fehlt in ${s.labels()}")
+                s.tapAt(sammlung.boundsInRoot.center)
+                s.step(0.1)
+
+                val matcha = s.find("MATCHA") ?: s.findText("MATCHA")
+                    ?: error("MATCHA fehlt in ${s.labels()}")
+                s.tapAt(matcha.boundsInRoot.center)
+                s.step(0.1)
+                assertTrue(
+                    s.findText("2/5 LÄUFE") != null,
+                    "Erwartet 2/5 LÄUFE vor Sync, gefunden: ${s.labels()}"
+                )
+
+                store.applySync(store.syncState().copy(runCount = 3))
+                s.step(0.1)
+                assertTrue(
+                    s.findText("3/5 LÄUFE") != null,
+                    "Erwartet 3/5 LÄUFE nach Sync, gefunden: ${s.labels()}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

@@ -280,7 +280,7 @@ fun CollectionOverlay(
     }
     // Was im Schaufenster steht, ist angesehen — auch das, was beim
     // Öffnen oder beim Reiterwechsel schon vorne steht.
-    LaunchedEffect(viewedKey) { see(viewedKey) }
+    LaunchedEffect(viewedKey, newKeys) { see(viewedKey) }
 
     fun skinAvailable(id: SkinId) = SkinPaint.isUnlocked(id, stats) || id == skinPass
     fun sceneAvailable(id: SceneId) = ScenePaint.isUnlocked(id, stats) || id == scenePass
