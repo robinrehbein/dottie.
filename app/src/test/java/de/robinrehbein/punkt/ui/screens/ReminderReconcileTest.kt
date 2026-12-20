@@ -1,0 +1,55 @@
+package de.robinrehbein.punkt.ui.screens
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ReminderReconcileTest {
+
+    @Test
+    fun schedulesWhenEnabledAndPermitted() {
+        var scheduled = 0
+        var revoked = 0
+        reconcileReminderPreference(
+            enabled = true,
+            canNotify = true,
+            onSchedule = { scheduled++ },
+            onRevoke = { revoked++ }
+        )
+        assertEquals(1, scheduled)
+        assertEquals(0, revoked)
+    }
+
+    @Test
+    fun revokesWhenEnabledAndPermissionMissing() {
+        var scheduled = 0
+        var revoked = 0
+        reconcileReminderPreference(
+            enabled = true,
+            canNotify = false,
+            onSchedule = { scheduled++ },
+            onRevoke = { revoked++ }
+        )
+        assertEquals(0, scheduled)
+        assertEquals(1, revoked)
+    }
+
+    @Test
+    fun doesNothingWhenDisabled() {
+        var scheduled = 0
+        var revoked = 0
+        reconcileReminderPreference(
+            enabled = false,
+            canNotify = true,
+            onSchedule = { scheduled++ },
+            onRevoke = { revoked++ }
+        )
+        reconcileReminderPreference(
+            enabled = false,
+            canNotify = false,
+            onSchedule = { scheduled++ },
+            onRevoke = { revoked++ }
+        )
+        assertEquals(0, scheduled)
+        assertEquals(0, revoked)
+    }
+}

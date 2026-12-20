@@ -15,6 +15,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
+import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -440,6 +442,39 @@ class BedienungTest {
             scene.tap(width - 32 * density, 32 * density)
             scene.step(0.1)
             assertEquals(1, closed)
+        }
+    }
+
+    @Test
+    fun erinnerungsSchalterFolgtExternemWiderruf() {
+        val store = GameStore(FakeKeyValueStore()).apply {
+            reminderEnabled = true
+        }
+        val game = TimingGame(Random(SEED))
+        ProbeScene(width, height, density) {
+            GameScreen(
+                store = store,
+                sounds = NoSounds(),
+                feedback = CountingFeedback(),
+                game = game,
+                runSeed = SEED,
+                hooks = PlatformHooks(reminderSupported = true)
+            )
+        }.use { s ->
+            s.step(0.2)
+            // Wie IosReminder.refresh() oder Android ON_START nach Widerruf.
+            store.reminderEnabled = false
+            val settingsButton = s.find("EINSTELLUNGEN") ?: s.find("SETTINGS")
+                ?: error("Kein Einstellungs-Knopf in ${s.labels()}")
+            s.tapAt(settingsButton.boundsInRoot.center)
+            s.step(0.2)
+            val switches = s.clickables().filter { it.second == Role.Switch }
+            assertEquals(2, switches.size, "Erwartet TON- und ERINNERUNG-Schalter: ${s.labels()}")
+            assertEquals(
+                ToggleableState.Off,
+                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                "Erinnerungsschalter blieb nach externem Widerruf an"
+            )
         }
     }
 

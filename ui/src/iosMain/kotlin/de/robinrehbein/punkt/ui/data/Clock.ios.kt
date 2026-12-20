@@ -1,11 +1,14 @@
 package de.robinrehbein.punkt.ui.data
 
 import platform.Foundation.NSCalendar
+import platform.Foundation.NSCalendarIdentifierGregorian
 import platform.Foundation.NSCalendarUnitDay
 import platform.Foundation.NSCalendarUnitHour
 import platform.Foundation.NSCalendarUnitMonth
 import platform.Foundation.NSCalendarUnitYear
 import platform.Foundation.NSDate
+import platform.Foundation.NSTimeZone
+import platform.Foundation.localTimeZone
 import platform.Foundation.timeIntervalSince1970
 
 actual fun epochMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
@@ -16,7 +19,7 @@ actual fun deviceHourAndMonth(): Pair<Int, Int> {
 }
 
 actual fun deviceCalendar(): DeviceCalendar {
-    val teile = NSCalendar.currentCalendar.components(
+    val teile = gregorianLocalCalendar().components(
         NSCalendarUnitYear or NSCalendarUnitMonth or NSCalendarUnitDay or NSCalendarUnitHour,
         fromDate = NSDate()
     )
@@ -28,6 +31,13 @@ actual fun deviceCalendar(): DeviceCalendar {
         year = jahr,
         hour = teile.hour.toInt()
     )
+}
+
+private fun gregorianLocalCalendar(): NSCalendar {
+    val calendar = NSCalendar.calendarWithIdentifier(NSCalendarIdentifierGregorian)
+        ?: NSCalendar.currentCalendar
+    calendar.timeZone = NSTimeZone.localTimeZone
+    return calendar
 }
 
 /**

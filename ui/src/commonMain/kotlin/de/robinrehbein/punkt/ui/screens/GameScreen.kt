@@ -1158,6 +1158,7 @@ private fun GameScreenContent(
                 },
                 onSettings = {
                     track(Telemetry.openScreen("settings"))
+                    reminderOn = store.reminderEnabled
                     showSettings = true
                 },
                 diagnostics = if (showDiagnostics) hooks.diagnostics else null,
@@ -1525,6 +1526,7 @@ private fun GameScreenContent(
             },
             onResume = {
                 sounds.resume()
+                reminderOn = store.reminderEnabled
                 if (phase == GamePhase.READY) refreshReadyDayState()
             }
         )

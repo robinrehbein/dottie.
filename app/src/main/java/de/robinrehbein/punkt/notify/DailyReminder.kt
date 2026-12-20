@@ -76,6 +76,20 @@ object DailyReminder {
                 context, Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Darf die App derzeit Benachrichtigungen anzeigen? Bei unerwarteten
+     * Systemfehlern liefert der Check `true`, damit eine vorübergehende
+     * Störung den gespeicherten Wunsch nicht löscht.
+     */
+    fun canNotify(context: Context): Boolean {
+        if (needsPermission(context)) return false
+        return try {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
     /** Plant beide täglichen Prüfungen; idempotent (KEEP bei bestehendem Job). */
     fun schedule(context: Context) {
         enqueue(context, WORK_NAME, REMINDER_TIME, KIND_DAILY)

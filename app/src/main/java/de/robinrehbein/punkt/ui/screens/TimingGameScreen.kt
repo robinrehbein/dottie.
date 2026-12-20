@@ -131,11 +131,6 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
         ads.start()
         billing.connect()
     }
-    // Falls die Erinnerung aktiv ist: Planung idempotent auffrischen
-    // (uebersteht App-Updates und geloeschte WorkManager-Jobs).
-    LaunchedEffect(Unit) {
-        if (store.reminderEnabled) DailyReminder.schedule(context)
-    }
     DisposableEffect(Unit) {
         onDispose {
             pendingReminder.clear()
@@ -152,6 +147,15 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             when (event) {
                 Lifecycle.Event.ON_START -> {
                     statsSync.start()
+                    reconcileReminderPreference(
+                        enabled = store.reminderEnabled,
+                        canNotify = DailyReminder.canNotify(context),
+                        onSchedule = { DailyReminder.schedule(context) },
+                        onRevoke = {
+                            DailyReminder.cancel(context)
+                            store.reminderEnabled = false
+                        }
+                    )
                     if (store.dailyDay == deviceCalendar().epochDay) {
                         DailyReminder.dismissNotification(context)
                     }
@@ -224,6 +228,10 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                             pendingReminder.complete(false)
                         }
                     }
+                    !DailyReminder.canNotify(context) -> {
+                        DailyReminder.cancel(context)
+                        onResult(false)
+                    }
                     else -> {
                         DailyReminder.schedule(context)
                         onResult(true)
@@ -251,6 +259,16 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                 "STATISTIK: ${if (!analytics.available) "aus (kein Projekt)" else if (store.analyticsConsent == true) "an" else "ohne Einwilligung"}"
         )
     )
+}
+
+internal fun reconcileReminderPreference(
+    enabled: Boolean,
+    canNotify: Boolean,
+    onSchedule: () -> Unit,
+    onRevoke: () -> Unit
+) {
+    if (!enabled) return
+    if (canNotify) onSchedule() else onRevoke()
 }
 
 internal class PendingReminderCallback {
