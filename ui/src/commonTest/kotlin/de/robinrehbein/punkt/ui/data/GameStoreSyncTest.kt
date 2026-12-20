@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.ui.data
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -239,5 +240,73 @@ class GameStoreSyncTest {
 
         assertEquals(SceneId.STADT, store.selectedScene)
         assertEquals(8_000L, store.syncState().sceneChangedAt)
+    }
+
+    @Test
+    fun `Teilmengen-Bitmasken melden keine falsche Aenderung`() {
+        val store = store()
+        assertTrue(
+            store.applySync(
+                SyncState(
+                    monthsPlayed = 0b0101,
+                    seasonEarned = 0b0011
+                )
+            )
+        )
+        val revBefore = store.syncRevision
+
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    monthsPlayed = 0b0001,
+                    seasonEarned = 0b0010
+                )
+            )
+        )
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(0b0101, store.monthsPlayedMask)
+        assertEquals(0b0011, store.seasonEarned)
+    }
+
+    @Test
+    fun `abgelaufener Tagespass-Fallback erlaubt Uebernahme einer Uhr-Wahl`() {
+        val store = store()
+        val day = 20_600L
+        store.grantSkinPass(day, SkinId.GOLD)
+        store.grantScenePass(day, SceneId.STADT)
+        store.grantSoundPass(day, SoundSetId.LASER)
+        store.selectedSkin = SkinId.GOLD
+        store.selectedScene = SceneId.STADT
+        store.selectedSound = SoundSetId.LASER
+
+        store.resetExpiredSkinFallback()
+        store.resetExpiredSceneFallback()
+        store.resetExpiredSoundFallback()
+
+        assertEquals(SkinId.KLASSIK, store.selectedSkin)
+        assertEquals(SceneId.WIESE, store.selectedScene)
+        assertEquals(SoundSetId.KLASSIK, store.selectedSound)
+        assertEquals(0L, store.syncState().skinChangedAt)
+        assertEquals(0L, store.syncState().sceneChangedAt)
+        assertEquals(0L, store.syncState().soundChangedAt)
+
+        assertTrue(
+            store.applySync(
+                SyncState(
+                    bestScore = 15,
+                    runCount = 100,
+                    totalScore = 10_000,
+                    skin = SkinId.MINZE.name,
+                    skinChangedAt = 1_000L,
+                    scene = SceneId.WUESTE.name,
+                    sceneChangedAt = 1_000L,
+                    sound = SoundSetId.ROBOTER.name,
+                    soundChangedAt = 1_000L
+                )
+            )
+        )
+        assertEquals(SkinId.MINZE, store.selectedSkin)
+        assertEquals(SceneId.WUESTE, store.selectedScene)
+        assertEquals(SoundSetId.ROBOTER, store.selectedSound)
     }
 }

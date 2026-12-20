@@ -239,6 +239,30 @@ class GameStore(private val prefs: KeyValueStore) {
             }
         }
 
+    /** Setzt eine abgelaufene Tagespass-Skin-Wahl zurück, ohne eine neuere Uhr-Wahl zu überschreiben. */
+    fun resetExpiredSkinFallback() {
+        prefs.edit {
+            putString(KEY_SKIN, SkinId.KLASSIK.name)
+            putLong(KEY_SKIN_CHANGED, 0L)
+        }
+    }
+
+    /** Setzt eine abgelaufene Tagespass-Welt-Wahl zurück, ohne eine neuere Uhr-Wahl zu überschreiben. */
+    fun resetExpiredSceneFallback() {
+        prefs.edit {
+            putString(KEY_SCENE, SceneId.WIESE.name)
+            putLong(KEY_SCENE_CHANGED, 0L)
+        }
+    }
+
+    /** Setzt eine abgelaufene Tagespass-Ton-Wahl zurück, ohne eine neuere Uhr-Wahl zu überschreiben. */
+    fun resetExpiredSoundFallback() {
+        prefs.edit {
+            putString(KEY_SOUND, SoundSetId.KLASSIK.name)
+            putLong(KEY_SOUND_CHANGED, 0L)
+        }
+    }
+
     // ===== Skin-Tagespass (Rewarded) =====
 
     /**
@@ -948,12 +972,14 @@ class GameStore(private val prefs: KeyValueStore) {
                 putLong(KEY_LAST_PLAYED_DAY, state.lastPlayedDay)
                 changed = true
             }
-            if (state.monthsPlayed != before.monthsPlayed) {
-                putInt(KEY_MONTHS_PLAYED, before.monthsPlayed or state.monthsPlayed)
+            val months = before.monthsPlayed or state.monthsPlayed
+            if (months != before.monthsPlayed) {
+                putInt(KEY_MONTHS_PLAYED, months)
                 changed = true
             }
-            if (state.seasonEarned != before.seasonEarned) {
-                putInt(KEY_SEASON_EARNED, before.seasonEarned or state.seasonEarned)
+            val seasons = before.seasonEarned or state.seasonEarned
+            if (seasons != before.seasonEarned) {
+                putInt(KEY_SEASON_EARNED, seasons)
                 changed = true
             }
             if (state.missionsDone > before.missionsDone) {

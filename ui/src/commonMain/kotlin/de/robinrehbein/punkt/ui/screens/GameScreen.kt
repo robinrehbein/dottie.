@@ -482,19 +482,19 @@ private fun GameScreenContent(
         skinPass = sPass
         if (!SkinPaint.isUnlocked(skin, store.stats()) && skin != sPass) {
             skin = SkinId.KLASSIK
-            store.selectedSkin = SkinId.KLASSIK
+            store.resetExpiredSkinFallback()
         }
         val scPass = store.scenePassFor(today)
         scenePass = scPass
         if (!ScenePaint.isUnlocked(scene, store.stats()) && scene != scPass) {
             scene = SceneId.WIESE
-            store.selectedScene = SceneId.WIESE
+            store.resetExpiredSceneFallback()
         }
         val soPass = store.soundPassFor(today)
         soundPass = soPass
         if (!SoundBank.isUnlocked(sound, store.stats()) && sound != soPass) {
             sound = SoundSetId.KLASSIK
-            store.selectedSound = SoundSetId.KLASSIK
+            store.resetExpiredSoundFallback()
             sounds.soundSet = SoundSetId.KLASSIK
         }
     }
