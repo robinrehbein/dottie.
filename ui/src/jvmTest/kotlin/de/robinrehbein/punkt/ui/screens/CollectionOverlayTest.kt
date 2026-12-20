@@ -318,4 +318,53 @@ class CollectionOverlayTest {
             assertEquals(listOf(SoundSetId.GLOCKE), calls.soundAds)
         }
     }
+
+    @Test
+    fun kachelReagiertSichtbarAufDruck() {
+        val calls = Calls()
+        scene(calls).use { s ->
+            s.step(0.2)
+            val tile = s.find("MINZE") ?: error("Kachel MINZE fehlt: ${s.labels()}")
+            val bounds = tile.boundsInRoot
+            val before = s.bitmap()
+            s.press("MINZE")
+            val pressed = s.bitmap()
+            var changed = 0
+            val x0 = bounds.left.toInt().coerceIn(0, width - 1)
+            val x1 = bounds.right.toInt().coerceIn(x0 + 1, width)
+            val y0 = bounds.top.toInt().coerceIn(0, height - 1)
+            val y1 = bounds.bottom.toInt().coerceIn(y0 + 1, height)
+            for (y in y0 until y1) {
+                for (x in x0 until x1) {
+                    if (before.getColor(x, y) != pressed.getColor(x, y)) changed++
+                }
+            }
+            assertTrue(changed > 50, "Kachel MINZE zeigte keine sichtbare Druckreaktion (changed=$changed)")
+            s.release()
+            assertEquals(listOf(SkinId.MINZE), calls.selected)
+        }
+    }
+
+    @Test
+    fun gesperrterPrachtRahmenVorschauBleibtImRahmen() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val calls = Calls()
+        scene(calls, fontScale = 1.5f).use { s ->
+            s.step(0.2)
+            s.tap("RAHMEN")
+            s.tap("KRONE")
+            s.step(0.2)
+            val badge = s.findText("VORSCHAU") ?: s.findText("PREVIEW")
+                ?: error("Vorschau-Badge fehlt")
+            val frameLeft = 16f * density
+            val frameRight = width - 16f * density
+            assertTrue(
+                badge.boundsInRoot.left >= frameLeft && badge.boundsInRoot.right <= frameRight,
+                "Vorschau-Badge ragt über den Rahmen hinaus: ${badge.boundsInRoot} (bounds=$frameLeft..$frameRight)"
+            )
+            if (shotDir != null) {
+                s.save(File(shotDir, "collection-frame-locked-largefont.png"))
+            }
+        }
+    }
 }

@@ -603,14 +603,19 @@ private fun Showcase(
             drawShowcaseFrame(frame, frameCache)
         }
         if (locked) {
+            val fontScale = LocalDensity.current.fontScale
+            val badgeFontSize = (14f * fontScale.coerceAtMost(1.2f) / fontScale).sp
             Text(
                 text = stringResource(Res.string.collection_locked_preview),
                 style = ScoreShadowStyle,
-                fontSize = 14.sp,
+                fontSize = badgeFontSize,
                 color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = depth + SHOWCASE_LABEL_TOP)
+                    .padding(start = depth + 8.dp, end = depth + 8.dp, top = depth + SHOWCASE_LABEL_TOP)
                     .background(OutlineColor.copy(alpha = 0.72f))
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             )
@@ -867,9 +872,13 @@ private fun ShowcaseInfo(
         )
         val axis = axisText(progress.axis)
         if (!progress.unlocked && axis != null) {
+            val fontScale = LocalDensity.current.fontScale
+            val clampedScale = fontScale.coerceAtMost(1.2f)
+            val progressTextSize = (13f * clampedScale / fontScale).sp
+            val barWidth = if (fontScale > 1.2f) 84.dp else 112.dp
             Spacer(modifier = Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalBar(fraction = progress.fraction, modifier = Modifier.width(120.dp), height = 10.dp)
+                GoalBar(fraction = progress.fraction, modifier = Modifier.width(barWidth), height = 10.dp)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(
@@ -879,10 +888,11 @@ private fun ShowcaseInfo(
                         axis
                     ),
                     fontFamily = Bytesized,
-                    fontSize = 13.sp,
+                    fontSize = progressTextSize,
                     color = Color.White,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
             }
         }
@@ -1115,10 +1125,15 @@ private fun CollectionTile(
         if (!open) append(", ").append(lockedText)
         if (isNew) append(", ").append(newText)
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = Modifier
             .aspectRatio(1f)
             .background(TileBackground)
+            .drawBehind {
+                if (pressed) drawRect(OutlineColor.copy(alpha = 0.24f))
+            }
             .border(
                 width = 3.dp,
                 color = when {
@@ -1127,12 +1142,16 @@ private fun CollectionTile(
                     else -> TileEdge
                 }
             )
-            .pixelPressable(onClick = onClick)
+            .pixelPressable(interactionSource = interactionSource, onClick = onClick)
             .semantics { contentDescription = cd }
     ) {
         Canvas(
             modifier = Modifier
                 .align(Alignment.Center)
+                .offset(
+                    x = if (pressed) 1.dp else 0.dp,
+                    y = if (pressed) 1.dp else 0.dp
+                )
                 .fillMaxSize(0.58f)
         ) {
             preview()
@@ -1186,11 +1205,15 @@ internal fun NewDot(modifier: Modifier = Modifier, dotSize: Dp = 12.dp) {
     Canvas(modifier = modifier.size(dotSize)) {
         val border = 2.dp.toPx()
         drawRect(color = TileEdge)
-        drawRect(
-            color = RecordRed,
-            topLeft = Offset(border, border),
-            size = Size(size.width - 2 * border, size.height - 2 * border)
-        )
+        val innerW = size.width - 2 * border
+        val innerH = size.height - 2 * border
+        if (innerW > 0f && innerH > 0f) {
+            drawRect(
+                color = RecordRed,
+                topLeft = Offset(border, border),
+                size = Size(innerW, innerH)
+            )
+        }
     }
 }
 
@@ -1254,16 +1277,20 @@ fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
                     drawRect(TileEdge, topLeft = Offset(s, s), size = size)
                 }
                 drawRect(OutlineColor)
-                val innerTopLeft = Offset(b, b)
-                val innerSize = Size(size.width - 2 * b, size.height - 2 * b)
-                drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
-                drawFaceBevel(
-                    base = RecordRed,
-                    topLeft = innerTopLeft,
-                    size = innerSize,
-                    edge = UI_BEVEL_EDGE.toPx(),
-                    pressed = pressed
-                )
+                val innerW = size.width - 2 * b
+                val innerH = size.height - 2 * b
+                if (innerW > 0f && innerH > 0f) {
+                    val innerTopLeft = Offset(b, b)
+                    val innerSize = Size(innerW, innerH)
+                    drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
+                    drawFaceBevel(
+                        base = RecordRed,
+                        topLeft = innerTopLeft,
+                        size = innerSize,
+                        edge = UI_BEVEL_EDGE.toPx(),
+                        pressed = pressed
+                    )
+                }
             }
             .padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
