@@ -1125,7 +1125,10 @@ internal fun DrawScope.drawWearSceneCoin(scene: SceneId) {
     val r = size.minDimension / 2f
     val cx = size.width / 2f
     val cy = size.height / 2f
-    val (sky, ground, accent) = ScenePaint.chips(scene).map { Color(it) }
+    val chips = ScenePaint.chips(scene)
+    val sky = Color(chips[0])
+    val ground = Color(chips[1])
+    val accent = Color(chips[2])
     drawWearPixelCircle(
         outline = WearOutlineColor,
         centerX = cx,
@@ -1149,8 +1152,9 @@ internal fun DrawScope.drawWearSoundBars(set: SoundSetId, color: Color) {
     val w = size.width
     val h = size.height
     val bar = floor(w / 5f).coerceAtLeast(1f)
-    SoundBank.chips(set).forEachIndexed { i, level ->
-        val barH = (h * (0.25f + 0.75f * level)).roundToInt().toFloat()
+    val chips = SoundBank.chips(set)
+    for (i in chips.indices) {
+        val barH = (h * (0.25f + 0.75f * chips[i])).roundToInt().toFloat()
         drawRect(color, Offset(bar * (i * 2f), h - barH), Size(bar, barH))
     }
 }

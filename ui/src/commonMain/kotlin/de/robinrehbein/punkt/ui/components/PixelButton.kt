@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -357,12 +356,19 @@ internal fun DrawScope.drawPixelButtonBevel(
     val schmalR = px(size.width - borderWidth * 2)
     val breitL = px(borderWidth)
     val breitR = px(size.width - borderWidth)
-    val bands = listOf(
-        Rect(schmalL, oben, schmalR, mitteOben),
-        Rect(breitL, mitteOben, breitR, mitteUnten),
-        Rect(schmalL, mitteUnten, schmalR, unten)
-    ).filter { it.height > 0f && it.width > 0f }
-    drawBandBevel(backgroundColor, bands, edge, pressed)
+    drawSteppedBevel(
+        base = backgroundColor,
+        narrowL = schmalL,
+        narrowR = schmalR,
+        wideL = breitL,
+        wideR = breitR,
+        top = oben,
+        midTop = mitteOben,
+        midBottom = mitteUnten,
+        bottom = unten,
+        edge = edge,
+        pressed = pressed
+    )
 }
 
 /**
@@ -375,6 +381,7 @@ private fun DrawScope.drawLeftSteppedBorder(
     height: Float
 ) {
     val steps = ((height - 2 * pixelSize) / pixelSize).toInt()
+    if (steps <= 0) return
     val stepHeight = (height - 2 * pixelSize) / steps
     
     for (i in 0 until steps) {
@@ -403,6 +410,7 @@ private fun DrawScope.drawRightSteppedBorder(
     height: Float
 ) {
     val steps = ((height - 2 * pixelSize) / pixelSize).toInt()
+    if (steps <= 0) return
     val stepHeight = (height - 2 * pixelSize) / steps
     
     for (i in 0 until steps) {

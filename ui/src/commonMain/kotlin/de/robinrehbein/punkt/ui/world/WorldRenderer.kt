@@ -278,7 +278,7 @@ private inline fun DrawScope.forEachProp(
 private const val PROP_SPACING = 0.42f
 
 /** Feste Versätze je Platz, als Anteil des Abstands. */
-private val PROP_JITTER = listOf(0f, 0.18f, -0.12f, 0.08f, -0.2f, 0.14f, -0.05f, 0.1f)
+private val PROP_JITTER = floatArrayOf(0f, 0.18f, -0.12f, 0.08f, -0.2f, 0.14f, -0.05f, 0.1f)
 
 /** Verteilt eine Requisite auf die Zeichnung ihrer Form. */
 internal fun DrawScope.drawProp(
@@ -326,7 +326,8 @@ internal fun DrawScope.drawProp(
  * Kontur des einen Blocks einen Balken über die Füllung des anderen.
  */
 internal fun DrawScope.drawOutlinedBlocks(cell: Float, blocks: List<Pair<Rect, Color>>) {
-    blocks.forEach { (r, _) ->
+    for (i in blocks.indices) {
+        val r = blocks[i].first
         drawRect(
             color = OutlineColor,
             topLeft = Offset(r.x - cell, r.y - cell),
@@ -335,7 +336,8 @@ internal fun DrawScope.drawOutlinedBlocks(cell: Float, blocks: List<Pair<Rect, C
     }
     // Jede Fläche mit Bevel (Kante eine Zelle): So erben Kaktus, Insel
     // und Palmen die Kante, ohne selbst davon zu wissen.
-    blocks.forEach { (r, color) ->
+    for (i in blocks.indices) {
+        val (r, color) = blocks[i]
         bevelRect(color, Offset(r.x, r.y), Size(r.w, r.h), cell)
     }
 }
@@ -536,16 +538,24 @@ internal fun DrawScope.drawPixelCactus(
     val rightY = groundY - stemH * 0.78f
     val lean = sway * 0.4f
 
-    drawOutlinedBlocks(
-        cell,
-        listOf(
-            Rect(cx - stemW / 2f, groundY - stemH, stemW, stemH) to body,
-            Rect(cx - s * 0.75f + lean, leftY, s * 0.75f, armW) to body,
-            Rect(cx - s * 0.75f + lean, leftY - s * 0.45f, armW, s * 0.45f + armW) to body,
-            Rect(cx + lean, rightY, s * 0.75f, armW) to body,
-            Rect(cx + s * 0.75f - armW + lean, rightY - s * 0.38f, armW, s * 0.38f + armW) to body
-        )
-    )
+    val stemX = cx - stemW / 2f
+    val stemY = groundY - stemH
+    val lArmX = cx - s * 0.75f + lean
+    val lArmH = s * 0.45f + armW
+    val rArmX = cx + lean
+    val rArmVertX = cx + s * 0.75f - armW + lean
+    val rArmH = s * 0.38f + armW
+    val pad = cell * 2f
+    drawRect(OutlineColor, Offset(stemX - cell, stemY - cell), Size(stemW + pad, stemH + pad))
+    drawRect(OutlineColor, Offset(lArmX - cell, leftY - cell), Size(s * 0.75f + pad, armW + pad))
+    drawRect(OutlineColor, Offset(lArmX - cell, leftY - s * 0.45f - cell), Size(armW + pad, lArmH + pad))
+    drawRect(OutlineColor, Offset(rArmX - cell, rightY - cell), Size(s * 0.75f + pad, armW + pad))
+    drawRect(OutlineColor, Offset(rArmVertX - cell, rightY - s * 0.38f - cell), Size(armW + pad, rArmH + pad))
+    bevelRect(body, Offset(stemX, stemY), Size(stemW, stemH), cell)
+    bevelRect(body, Offset(lArmX, leftY), Size(s * 0.75f, armW), cell)
+    bevelRect(body, Offset(lArmX, leftY - s * 0.45f), Size(armW, lArmH), cell)
+    bevelRect(body, Offset(rArmX, rightY), Size(s * 0.75f, armW), cell)
+    bevelRect(body, Offset(rArmVertX, rightY - s * 0.38f), Size(armW, rArmH), cell)
 
     // Schattenseite rechts, Lichtkante links — wie beim Vogel.
     drawRect(
@@ -927,10 +937,12 @@ internal fun DrawScope.drawTrack(
     val minePx = trap?.px ?: 0
     val mineRedPx = trap?.redPx ?: 0
     val mines = trap?.mines ?: emptyList()
-    val mineCenters = if (mines.isEmpty()) {
-        emptyList()
-    } else {
-        mines.map { Offset(cx + cos(it.angle) * radius, cy + sin(it.angle) * radius) }
+    val mineCount = mines.size
+    val mineX = if (mineCount == 0) EmptyFloatArray else FloatArray(mineCount) {
+        cx + cos(mines[it].angle) * radius
+    }
+    val mineY = if (mineCount == 0) EmptyFloatArray else FloatArray(mineCount) {
+        cy + sin(mines[it].angle) * radius
     }
     // Die Zone wird zur Mitte hin größer (zoneBlockScale). Kleine Blöcke
     // zuerst gezeichnet, damit die größeren oben liegen.
@@ -938,7 +950,8 @@ internal fun DrawScope.drawTrack(
     // Erst der goldene Saum des Perfekt-Kerns, dann alle Blöcke: Die
     // Nachbarn überdecken ihn, sichtbar bleibt er nur außen um den Kern.
     // Er ist eine Rasterstufe breit und folgt der gerundeten Außenkante.
-    for (z in zoneBlocks) {
+    for (i in zoneBlocks.indices) {
+        val z = zoneBlocks[i]
         if (!z.core && !beckonZone) continue
         val b = z.block
         drawRect(
@@ -972,11 +985,10 @@ internal fun DrawScope.drawTrack(
         // Nur im Notfall (winzige Bahn unter PULS, siehe trapChain) reicht
         // eine Mine an den Sand heran; dann bleibt dieser Block frei.
         // Gemessen an der gerundeten Lage, die wirklich gezeichnet wird.
-        if (mineCenters.isNotEmpty()) {
+        if (mineCount > 0) {
             var underMine = false
-            for (m in mineCenters.indices) {
-                val center = mineCenters[m]
-                if (mineTouchesBlock(center.x - b.centerX, center.y - b.centerY, minePx, b.outer / 2f)) {
+            for (m in 0 until mineCount) {
+                if (mineTouchesBlock(mineX[m] - b.centerX, mineY[m] - b.centerY, minePx, b.outer / 2f)) {
                     underMine = true
                     break
                 }
@@ -991,7 +1003,10 @@ internal fun DrawScope.drawTrack(
         }
     }
 
-    for (z in zoneBlocks) drawZoneBlock(z.block, z.core, z.mirrored, style.motif)
+    for (i in zoneBlocks.indices) {
+        val z = zoneBlocks[i]
+        drawZoneBlock(z.block, z.core, z.mirrored, style.motif)
+    }
 
     // Die Minen der Falle: so viele, wie TrapPaint.count aus der
     // Grundbreite ergibt, im Takt der Blöcke über die Breite
@@ -999,15 +1014,13 @@ internal fun DrawScope.drawTrack(
     // Benachbarte Minen teilen sich ihren Rand, die Kugeln berühren sich
     // nie (trapMinePixel).
     // Rote Minen sind immer eine Pixelstufe größer (trapLayout).
-    if (mines.isNotEmpty()) {
-        for (i in mines.indices) {
-            val c = mineCenters[i]
-            drawMineRim(c.x, c.y, if (mines[i].red) mineRedPx else minePx)
+    if (mineCount > 0) {
+        for (i in 0 until mineCount) {
+            drawMineRim(mineX[i], mineY[i], if (mines[i].red) mineRedPx else minePx)
         }
-        for (i in mines.indices) {
+        for (i in 0 until mineCount) {
             val mine = mines[i]
-            val c = mineCenters[i]
-            drawMineBody(c.x, c.y, if (mine.red) mineRedPx else minePx, mine.red)
+            drawMineBody(mineX[i], mineY[i], if (mine.red) mineRedPx else minePx, mine.red)
         }
     }
 }
@@ -1502,19 +1515,30 @@ internal fun DrawScope.drawBirdBurst(
     val rr = GRID / 2f - 0.25f
     val twoPi = 2f * PI.toFloat()
     val core = BURST_OUTER + BURST_INNER
-    val pieceOffsets = Array(core + 1) { piece ->
+    val pieceX = FloatArray(core + 1)
+    val pieceY = FloatArray(core + 1)
+    val hopY = (-BURST_HOP * time + 0.5f * DEATH_GRAVITY * time * time) * height
+    for (piece in 0..core) {
         // Außen BURST_OUTER schnelle Stücke, innen BURST_INNER langsamere
         // (um ein halbes Stück gedreht), zuletzt der Kern: Er hüpft nur.
-        val (a, speed) = when {
-            piece < BURST_OUTER ->
-                (piece + 0.5f) / BURST_OUTER * twoPi to BURST_SPEED * (0.8f + 0.2f * (piece % 3))
-            piece < core ->
-                (piece - BURST_OUTER + 1f) / BURST_INNER * twoPi to BURST_SPEED * (0.45f + 0.15f * (piece % 2))
-            else -> 0f to 0f
+        val a: Float
+        val speed: Float
+        when {
+            piece < BURST_OUTER -> {
+                a = (piece + 0.5f) / BURST_OUTER * twoPi
+                speed = BURST_SPEED * (0.8f + 0.2f * (piece % 3))
+            }
+            piece < core -> {
+                a = (piece - BURST_OUTER + 1f) / BURST_INNER * twoPi
+                speed = BURST_SPEED * (0.45f + 0.15f * (piece % 2))
+            }
+            else -> {
+                a = 0f
+                speed = 0f
+            }
         }
-        val dx = cos(a) * speed * time * height
-        val dy = (sin(a) * speed * time - BURST_HOP * time + 0.5f * DEATH_GRAVITY * time * time) * height
-        Offset(dx, dy)
+        pieceX[piece] = cos(a) * speed * time * height
+        pieceY[piece] = sin(a) * speed * time * height + hopY
     }
     for (row in 0 until n) {
         for (col in 0 until n) {
@@ -1528,13 +1552,12 @@ internal fun DrawScope.drawBirdBurst(
                 dist < BURST_INNER_RADIUS -> BURST_OUTER + ((turn * BURST_INNER + 0.5f).toInt() % BURST_INNER)
                 else -> (turn * BURST_OUTER).toInt() % BURST_OUTER
             }
-            val offset = pieceOffsets[piece]
             val color = if (dist > rr - 1.1f) OutlineColor else cell(col, row)
             drawRect(
                 color = color,
                 topLeft = Offset(
-                    (centerX - radius + col * u + offset.x).roundToInt().toFloat(),
-                    (centerY - radius + row * u + offset.y).roundToInt().toFloat()
+                    (centerX - radius + col * u + pieceX[piece]).roundToInt().toFloat(),
+                    (centerY - radius + row * u + pieceY[piece]).roundToInt().toFloat()
                 ),
                 size = Size(u + 0.5f, u + 0.5f),
                 alpha = alpha
@@ -1542,6 +1565,8 @@ internal fun DrawScope.drawBirdBurst(
         }
     }
 }
+
+private val EmptyFloatArray = FloatArray(0)
 
 /**
  * Weißer Rahmen um den Vogel, gezeichnet als vier Pixelbalken im
