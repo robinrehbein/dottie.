@@ -398,8 +398,16 @@ class CollectionOverlayTest {
             assertTrue(!hasUnClearedChildText(minze, "NEU"), "NewBadge sollte NEU nicht doppelt vorlesen")
 
             var foundOffer = false
-            repeat(8) {
-                if (s.clickables().any { (label, role, _) -> label.contains("2,99 €") && role == Role.Button }) {
+            repeat(12) {
+                val offer = s.clickables().firstOrNull { (label, role, _) ->
+                    label.contains("2,99 €") && role == Role.Button
+                }
+                if (offer != null && offer.third.boundsInRoot.bottom < height - 1f) {
+                    val offerBounds = offer.third.boundsInRoot
+                    assertTrue(
+                        offerBounds.height >= 48f * density - 1f,
+                        "Gönner-Tippfläche kleiner als 48 dp: $offerBounds"
+                    )
                     foundOffer = true
                     return@repeat
                 }
@@ -440,6 +448,45 @@ class CollectionOverlayTest {
         }.use { s ->
             s.step(0.1)
             assertTrue("NEU" in s.descriptions(), "ReadyOverlay NewDot-Beschreibung fehlt: ${s.descriptions()}")
+        }
+    }
+
+    @Test
+    fun sammlungKopfPasstAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            val calls = Calls()
+            ProbeScene(540, 1200, 2f, fontScale = 1.2f) {
+                CollectionOverlay(
+                    stats = stats,
+                    selected = SkinId.KLASSIK,
+                    onSelect = { calls.selected += it },
+                    selectedScene = SceneId.WIESE,
+                    onSelectScene = { calls.scenes += it },
+                    selectedSound = SoundSetId.KLASSIK,
+                    onSelectSound = { calls.sounds += it },
+                    onPreviewSound = { calls.previews += it },
+                    selectedCardFrame = null,
+                    onSelectCardFrame = { calls.frames += it },
+                    onClose = { calls.closed++ }
+                )
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-narrow.png"))
+                }
+                val title = s.findText("COLLECTION") ?: error("COLLECTION fehlt in ${s.labels()}")
+                val close = s.find("CLOSE") ?: error("CLOSE fehlt in ${s.labels()}")
+                assertTrue(title.boundsInRoot.left >= 0f, "COLLECTION links abgeschnitten: ${title.boundsInRoot}")
+                assertTrue(
+                    title.boundsInRoot.right <= close.boundsInRoot.left,
+                    "COLLECTION kollidiert mit CLOSE: title=${title.boundsInRoot}, close=${close.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
         }
     }
 }

@@ -64,4 +64,41 @@ class OverlayTitleSizeTest {
         assertEquals(64.sp, zero)
         assertEquals(64.sp, nan)
     }
+
+    @Test
+    fun collectionHeaderFitsNarrowViewportWithCustomMarginAndScaleCap() {
+        val normal = overlayTitleSize(
+            maxWidth = 360.dp,
+            text = "COLLECTION",
+            fontScale = 1.0f,
+            baseSp = 28f,
+            horizontalMargin = 144.dp,
+            maxFontScale = 1.15f
+        )
+        assertEquals(28.sp, normal)
+
+        val large = overlayTitleSize(
+            maxWidth = 360.dp,
+            text = "COLLECTION",
+            fontScale = 1.5f,
+            baseSp = 28f,
+            horizontalMargin = 144.dp,
+            maxFontScale = 1.15f
+        )
+        assertTrue(abs(large.value - (28f * 1.15f / 1.5f)) < 0.01f, "Expected capped 28*1.15/1.5, got $large")
+
+        val maxNarrow = 28f * 1.15f / 1.2f
+        val narrow = overlayTitleSize(
+            maxWidth = 270.dp,
+            text = "COLLECTION",
+            fontScale = 1.2f,
+            baseSp = 28f,
+            horizontalMargin = 144.dp,
+            maxFontScale = 1.15f
+        )
+        assertTrue(
+            narrow.value < maxNarrow,
+            "Expected narrow COLLECTION header to shrink below $maxNarrow, got $narrow"
+        )
+    }
 }

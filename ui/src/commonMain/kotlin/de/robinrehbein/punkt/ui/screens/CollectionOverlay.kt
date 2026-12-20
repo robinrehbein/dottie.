@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -286,7 +287,7 @@ fun CollectionOverlay(
     fun soundAvailable(id: SoundSetId) = SoundBank.isUnlocked(id, stats) || id == soundPass
 
     val currentOnClose by rememberUpdatedState(onClose)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor)
@@ -295,6 +296,7 @@ fun CollectionOverlay(
             }
             .windowInsetsPadding(WindowInsets.systemBars)
     ) {
+        val availableWidth = maxWidth
         Column(modifier = Modifier.fillMaxSize()) {
             // Der Kopf gehört zum Rand: Ein Tap auf ihn schließt wie
             // früher „TIPPEN ZUM SCHLIESSEN“, das X steht rechts.
@@ -312,10 +314,18 @@ fun CollectionOverlay(
                         .height(48.dp)
                 ) {
                     val headerFontScale = LocalDensity.current.fontScale
+                    val title = stringResource(Res.string.collection)
                     Text(
-                        text = stringResource(Res.string.collection),
+                        text = title,
                         style = ScoreShadowStyle,
-                        fontSize = (28f * headerFontScale.coerceAtMost(1.15f) / headerFontScale).sp,
+                        fontSize = overlayTitleSize(
+                            maxWidth = availableWidth,
+                            text = title,
+                            fontScale = headerFontScale,
+                            baseSp = 28f,
+                            horizontalMargin = 144.dp,
+                            maxFontScale = 1.15f
+                        ),
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -1290,20 +1300,37 @@ private fun PatronOffer(
 ) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val fontScale = LocalDensity.current.fontScale
-        Text(
-            text = when {
-                owned -> stringResource(Res.string.patron_owned)
-                adsAlreadyRemoved -> stringResource(Res.string.patron_pack_skins_only, price)
-                else -> stringResource(Res.string.patron_pack, price)
-            },
-            fontFamily = Bytesized,
-            fontSize = (15f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
-            color = DotBody,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .then(if (!owned) Modifier.pixelPressable(onClick = onPatron) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        )
+        val text = when {
+            owned -> stringResource(Res.string.patron_owned)
+            adsAlreadyRemoved -> stringResource(Res.string.patron_pack_skins_only, price)
+            else -> stringResource(Res.string.patron_pack, price)
+        }
+        if (!owned) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .pixelPressable(onClick = onPatron)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = text,
+                    fontFamily = Bytesized,
+                    fontSize = (15f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+                    color = DotBody,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            Text(
+                text = text,
+                fontFamily = Bytesized,
+                fontSize = (15f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+                color = DotBody,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
     }
 }
 

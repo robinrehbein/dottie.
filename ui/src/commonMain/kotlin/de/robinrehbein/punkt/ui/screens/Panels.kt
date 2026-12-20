@@ -80,10 +80,11 @@ internal fun overlayTitleSize(
     text: String,
     fontScale: Float,
     baseSp: Float = 32f,
-    horizontalMargin: Dp = 48.dp
+    horizontalMargin: Dp = 48.dp,
+    maxFontScale: Float = 1.2f
 ): TextUnit {
     val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
-    val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(1.2f)
+    val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(maxFontScale)
     val longestWord = text.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
     val availableDp = (maxWidth - horizontalMargin).value.coerceAtLeast(120f)
     val fittedVisualSp = (availableDp / (longestWord * 0.58f)).coerceAtLeast(18f)
