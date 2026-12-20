@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.share
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.FileProvider
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
 /**
@@ -31,7 +33,7 @@ object ScoreCard {
     private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "dottie-share-io").apply { isDaemon = true }
     }
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /**
      * Schreibt die Karte im Hintergrund als PNG in den Cache und öffnet
@@ -41,14 +43,36 @@ object ScoreCard {
      * Der Dateiname ist bewusst konstant: Es soll immer nur eine geteilte
      * Karte im Cache liegen, nicht eine je Lauf.
      */
+    internal fun writeAtomically(dir: File, filename: String, write: (File) -> Unit): File {
+        dir.mkdirs()
+        val tmp = File(dir, "$filename.tmp")
+        val target = File(dir, filename)
+        try {
+            write(tmp)
+        } catch (t: Throwable) {
+            runCatching { tmp.delete() }
+            throw t
+        }
+        if (!tmp.renameTo(target)) {
+            try {
+                tmp.copyTo(target, overwrite = true)
+            } finally {
+                runCatching { tmp.delete() }
+            }
+        }
+        return target
+    }
+
     fun share(context: Context, image: ImageBitmap, text: String, chooserTitle: String) {
         val bitmap = image.asAndroidBitmap()
         val appContext = context.applicationContext
+        val contextRef = WeakReference(context)
         ioExecutor.execute {
             val uri = try {
-                val dir = File(appContext.cacheDir, "share").apply { mkdirs() }
-                val file = File(dir, "punkt-score.png")
-                file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val dir = File(appContext.cacheDir, "share")
+                val file = writeAtomically(dir, "punkt-score.png") { tmp ->
+                    tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
                 FileProvider.getUriForFile(
                     appContext, "${appContext.packageName}.fileprovider", file
                 )
@@ -57,6 +81,8 @@ object ScoreCard {
             }
 
             mainHandler.post {
+                val ctx = contextRef.get() ?: return@post
+                if (ctx is Activity && (ctx.isFinishing || ctx.isDestroyed)) return@post
                 try {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "image/png"
@@ -68,7 +94,7 @@ object ScoreCard {
                         clipData = ClipData.newRawUri(null, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    context.startActivity(Intent.createChooser(send, chooserTitle))
+                    ctx.startActivity(Intent.createChooser(send, chooserTitle))
                 } catch (_: Throwable) {
                     // Kein geeignetes Ziel oder Activity bereits beendet —
                     // still ignorieren statt abzustürzen.

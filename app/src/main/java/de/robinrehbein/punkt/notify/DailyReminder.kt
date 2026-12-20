@@ -92,15 +92,22 @@ object DailyReminder {
             .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
             .setInputData(workDataOf(KEY_KIND to kind))
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            name, ExistingPeriodicWorkPolicy.KEEP, request
-        )
+        try {
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                name, ExistingPeriodicWorkPolicy.KEEP, request
+            )
+        } catch (_: Throwable) {
+            // Best-effort — seltene WorkManager-Init-/DB-Fehler dürfen Settings/Start nicht stürzen.
+        }
     }
 
     fun cancel(context: Context) {
-        val work = WorkManager.getInstance(context)
-        work.cancelUniqueWork(WORK_NAME)
-        work.cancelUniqueWork(RISK_WORK_NAME)
+        try {
+            val work = WorkManager.getInstance(context)
+            work.cancelUniqueWork(WORK_NAME)
+            work.cancelUniqueWork(RISK_WORK_NAME)
+        } catch (_: Throwable) {
+        }
         dismissNotification(context)
     }
 
@@ -115,18 +122,27 @@ object DailyReminder {
 
     internal fun show(context: Context, streak: Int, kind: String) {
         if (needsPermission(context)) return
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        val enabled = try {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        } catch (_: Throwable) {
+            return
+        }
+        if (!enabled) return
 
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.notif_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = context.getString(R.string.notif_channel_desc)
-            }
-        )
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        try {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.notif_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = context.getString(R.string.notif_channel_desc)
+                }
+            )
+        } catch (_: Throwable) {
+            return
+        }
 
         val openApp = PendingIntent.getActivity(
             context,

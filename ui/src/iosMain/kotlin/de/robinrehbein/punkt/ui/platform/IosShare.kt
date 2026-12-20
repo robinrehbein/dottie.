@@ -45,11 +45,12 @@ object IosShare {
         val daten = png.usePinned { fest ->
             NSData.create(bytes = fest.addressOf(0), length = png.size.toULong())
         }
-        val bild = UIImage(data = daten)
+        val bild = UIImage(data = daten) ?: return
         // Das Blatt darf nur vom Haupt-Thread aus praesentiert werden.
         // Der Druck auf TEILEN kommt zwar von dort, aber das ist eine
         // Annahme ueber Compose und keine Zusage — also ausdruecklich.
         dispatch_async(dispatch_get_main_queue()) {
+            if (presenter.presentedViewController != null) return@dispatch_async
             val teilen = UIActivityViewController(
                 activityItems = listOf(bild, text),
                 applicationActivities = null
