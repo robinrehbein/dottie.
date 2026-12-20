@@ -160,7 +160,7 @@ const val MARGIN_SHOWN_SECONDS = 0.5f
  */
 fun marginHundredths(cause: DeathCause, missSeconds: Float): String? {
     if (cause != DeathCause.EARLY && cause != DeathCause.LATE) return null
-    if (missSeconds <= 0f || missSeconds > MARGIN_SHOWN_SECONDS) return null
+    if (!missSeconds.isFinite() || missSeconds <= 0f || missSeconds > MARGIN_SHOWN_SECONDS) return null
     val hundredths = (missSeconds * 100f).roundToInt().coerceIn(1, 99)
     return hundredths.toString().padStart(2, '0')
 }

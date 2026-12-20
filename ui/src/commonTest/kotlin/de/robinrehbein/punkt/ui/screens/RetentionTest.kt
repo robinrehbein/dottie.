@@ -27,6 +27,14 @@ class RetentionTest {
     }
 
     @Test
+    fun `nicht endliche oder negative Abstaende liefern sicher null`() {
+        assertNull(marginHundredths(DeathCause.EARLY, Float.NaN))
+        assertNull(marginHundredths(DeathCause.LATE, Float.POSITIVE_INFINITY))
+        assertNull(marginHundredths(DeathCause.EARLY, Float.NEGATIVE_INFINITY))
+        assertNull(marginHundredths(DeathCause.LATE, -0.05f))
+    }
+
+    @Test
     fun `der Rekord-Zaehler kommt nur kurz davor`() {
         assertNull(recordGap(bestScore = 8, score = 7), "unter Rekord 10 nie")
         assertNull(recordGap(bestScore = 30, score = 20))
