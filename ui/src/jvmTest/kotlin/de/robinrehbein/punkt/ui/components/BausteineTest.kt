@@ -336,4 +336,38 @@ class BausteineTest {
         bild("bausteine.png", gedrueckt = false)
         bild("bausteine-gedrueckt.png", gedrueckt = true)
     }
+
+    @Test
+    fun winzigeKnoepfeRendernOhneAbsturz() {
+        ImageComposeScene(width = 100, height = 100, density = Density(density)) {
+            Column {
+                PixelButton(
+                    text = "A",
+                    onClick = {},
+                    width = 0.dp,
+                    height = 0.dp,
+                    borderWidth = 4.dp,
+                    shadow = 4.dp
+                )
+                PixelButton(
+                    text = "B",
+                    onClick = {},
+                    width = 2.dp,
+                    height = 2.dp,
+                    borderWidth = 4.dp,
+                    shadow = 0.dp
+                )
+                PixelIconButton(
+                    icon = PixelIcon.SLIDERS,
+                    contentDescription = "Winzig",
+                    onClick = {},
+                    buttonSize = 2.dp,
+                    borderWidth = 4.dp,
+                    highlightColor = Color.White
+                )
+            }
+        }.use { s ->
+            s.frame()
+        }
+    }
 }

@@ -63,12 +63,18 @@ private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
     val toothW = c * 5f
     val turfLight = Color(ground.turfLight)
     val turfDark = Color(ground.turfDark)
-    // Vier einzelne Farben statt zweier Paare: Der Boden läuft in jedem
-    // Frame, und ein Pair wäre jedes Mal ein Objekt.
-    val lightEdgeLight = Color(BevelPaint.light(ground.turfLight))
-    val lightEdgeDark = Color(GroundPaint.turfShade(ground.turfLight))
-    val darkEdgeLight = Color(BevelPaint.light(ground.turfDark))
-    val darkEdgeDark = Color(GroundPaint.turfShade(ground.turfDark))
+    if (cachedTurfLightArgb != ground.turfLight || cachedTurfDarkArgb != ground.turfDark) {
+        cachedTurfLightArgb = ground.turfLight
+        cachedTurfDarkArgb = ground.turfDark
+        cachedLightEdgeLight = Color(BevelPaint.light(ground.turfLight))
+        cachedLightEdgeDark = Color(GroundPaint.turfShade(ground.turfLight))
+        cachedDarkEdgeLight = Color(BevelPaint.light(ground.turfDark))
+        cachedDarkEdgeDark = Color(GroundPaint.turfShade(ground.turfDark))
+    }
+    val lightEdgeLight = cachedLightEdgeLight
+    val lightEdgeDark = cachedLightEdgeDark
+    val darkEdgeLight = cachedDarkEdgeLight
+    val darkEdgeDark = cachedDarkEdgeDark
     var x = 0f
     var k = 0
     while (x < w) {
@@ -92,13 +98,33 @@ private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
 }
 
-/** Palette der halb eingesunkenen Wüstenkiesel; fest, also einmal angelegt. */
-private val DunePebblePalette: Map<Char, Color> = mapOf(
-    'O' to OutlineColor,
-    'L' to Color(GroundPaint.DUNE_PEBBLE_LIGHT),
-    'B' to Color(GroundPaint.DUNE_PEBBLE_BODY),
-    'D' to Color(GroundPaint.DUNE_PEBBLE_DARK)
-)
+private var cachedTurfLightArgb = -1L
+private var cachedTurfDarkArgb = -1L
+private var cachedLightEdgeLight = Color.Unspecified
+private var cachedLightEdgeDark = Color.Unspecified
+private var cachedDarkEdgeLight = Color.Unspecified
+private var cachedDarkEdgeDark = Color.Unspecified
+
+private val DunePebbleLight = Color(GroundPaint.DUNE_PEBBLE_LIGHT)
+private val DunePebbleBody = Color(GroundPaint.DUNE_PEBBLE_BODY)
+private val DunePebbleDark = Color(GroundPaint.DUNE_PEBBLE_DARK)
+
+private fun DrawScope.drawDunePebble(x: Float, y: Float, u: Float) {
+    val rows = PropSprites.DUNE_PEBBLE
+    for (r in rows.indices) {
+        val row = rows[r]
+        for (k in row.indices) {
+            val col = when (row[k]) {
+                'O' -> OutlineColor
+                'L' -> DunePebbleLight
+                'B' -> DunePebbleBody
+                'D' -> DunePebbleDark
+                else -> continue
+            }
+            drawRect(col, Offset(x + k * u, y + r * u), Size(u, u))
+        }
+    }
+}
 
 /**
  * Plätze der Wüstenkiesel: Anteil der Breite ([DunePebbleX]) und Zellen
@@ -146,7 +172,7 @@ private fun DrawScope.drawDuneGround(c: Float, top: Float, ground: Ground) {
     drawRect(Color(ground.sandShade), Offset(0f, top + c * 4), Size(w, c))
 
     for (i in DunePebbleX.indices) {
-        pixelMap(snap(DunePebbleX[i] * w, c), top + c * DunePebbleY[i], c, PropSprites.DUNE_PEBBLE, DunePebblePalette)
+        drawDunePebble(snap(DunePebbleX[i] * w, c), top + c * DunePebbleY[i], c)
     }
 }
 

@@ -222,11 +222,13 @@ fun PixelIconButton(
                 )
                 if (highlightColor != null) {
                     val border = borderWidth.toPx()
-                    drawRect(
-                        color = highlightColor,
-                        topLeft = Offset(border * 2f, border),
-                        size = Size(size.width - border * 4f, border)
-                    )
+                    if (size.width > border * 4f) {
+                        drawRect(
+                            color = highlightColor,
+                            topLeft = Offset(border * 2f, border),
+                            size = Size(size.width - border * 4f, border)
+                        )
+                    }
                 }
                 drawPixelIcon(icon, iconColor, strikeColor, backgroundColor)
             }
@@ -241,61 +243,62 @@ internal fun DrawScope.drawPixelIcon(
     backgroundColor: Color
 ) {
     val u = size.minDimension / 16f
-    fun block(x: Float, y: Float, w: Float, h: Float, c: Color = color) {
-        drawRect(color = c, topLeft = Offset(x * u, y * u), size = Size(w * u, h * u))
-    }
     when (icon) {
         PixelIcon.SPEAKER_ON, PixelIcon.SPEAKER_OFF -> {
             // Driver box plus cone opening to the right
-            block(3f, 6f, 2.5f, 4f)
-            block(5.5f, 5f, 1.5f, 6f)
-            block(7f, 4f, 1.5f, 8f)
+            drawIconBlock(u, 3f, 6f, 2.5f, 4f, color)
+            drawIconBlock(u, 5.5f, 5f, 1.5f, 6f, color)
+            drawIconBlock(u, 7f, 4f, 1.5f, 8f, color)
             if (icon == PixelIcon.SPEAKER_ON) {
                 // Two blocky sound waves
-                block(10f, 6f, 1.2f, 4f)
-                block(12f, 4.5f, 1.2f, 7f)
+                drawIconBlock(u, 10f, 6f, 1.2f, 4f, color)
+                drawIconBlock(u, 12f, 4.5f, 1.2f, 7f, color)
             }
         }
         PixelIcon.BELL_ON, PixelIcon.BELL_OFF -> {
             // Knob, dome, body, lip, clapper
-            block(7.2f, 2.5f, 1.6f, 1.5f)
-            block(5.5f, 3.8f, 5f, 2.2f)
-            block(4.5f, 6f, 7f, 3.5f)
-            block(3.5f, 9.3f, 9f, 1.6f)
-            block(7.2f, 11.2f, 1.6f, 1.6f)
+            drawIconBlock(u, 7.2f, 2.5f, 1.6f, 1.5f, color)
+            drawIconBlock(u, 5.5f, 3.8f, 5f, 2.2f, color)
+            drawIconBlock(u, 4.5f, 6f, 7f, 3.5f, color)
+            drawIconBlock(u, 3.5f, 9.3f, 9f, 1.6f, color)
+            drawIconBlock(u, 7.2f, 11.2f, 1.6f, 1.6f, color)
         }
         PixelIcon.STATS_ON, PixelIcon.STATS_OFF -> {
             // Three ascending pixel bars on baseline y = 13
-            block(3f, 9f, 2.5f, 4f)
-            block(6.75f, 6f, 2.5f, 7f)
-            block(10.5f, 3f, 2.5f, 10f)
+            drawIconBlock(u, 3f, 9f, 2.5f, 4f, color)
+            drawIconBlock(u, 6.75f, 6f, 2.5f, 7f, color)
+            drawIconBlock(u, 10.5f, 3f, 2.5f, 10f, color)
         }
         PixelIcon.SLIDERS -> {
             // Three sliders with staggered knobs — the settings icon.
             // Deliberately not a gear: at 48 dp the gear's teeth blur into
             // a blob, while three bars with knobs stay unmistakable.
-            block(3f, 4f, 10f, 1.5f)
-            block(3f, 7.25f, 10f, 1.5f)
-            block(3f, 10.5f, 10f, 1.5f)
-            block(9.2f, 3.1f, 2.6f, 3.3f)
-            block(4.8f, 6.35f, 2.6f, 3.3f)
-            block(9.8f, 9.6f, 2.6f, 3.3f)
+            drawIconBlock(u, 3f, 4f, 10f, 1.5f, color)
+            drawIconBlock(u, 3f, 7.25f, 10f, 1.5f, color)
+            drawIconBlock(u, 3f, 10.5f, 10f, 1.5f, color)
+            drawIconBlock(u, 9.2f, 3.1f, 2.6f, 3.3f, color)
+            drawIconBlock(u, 4.8f, 6.35f, 2.6f, 3.3f, color)
+            drawIconBlock(u, 9.8f, 9.6f, 2.6f, 3.3f, color)
         }
         PixelIcon.CLOSE -> {
             // Ein X aus 2 × 2 großen Blöcken auf den beiden Diagonalen,
             // derselbe Rand wie bei den Schiebern (3 bis 13).
             for (i in 0 until 5) {
-                block(3f + i * 2f, 3f + i * 2f, 2f, 2f)
-                if (i != 2) block(11f - i * 2f, 3f + i * 2f, 2f, 2f)
+                drawIconBlock(u, 3f + i * 2f, 3f + i * 2f, 2f, 2f, color)
+                if (i != 2) drawIconBlock(u, 11f - i * 2f, 3f + i * 2f, 2f, 2f, color)
             }
         }
     }
     if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.BELL_OFF || icon == PixelIcon.STATS_OFF) {
         // Stepped diagonal strike, top-left to bottom-right
         for (i in 0 until 6) {
-            block(2.5f + i * 1.9f, 2.5f + i * 1.9f, 2.2f, 2.2f, strikeColor)
+            drawIconBlock(u, 2.5f + i * 1.9f, 2.5f + i * 1.9f, 2.2f, 2.2f, strikeColor)
         }
     }
+}
+
+private fun DrawScope.drawIconBlock(u: Float, x: Float, y: Float, w: Float, h: Float, color: Color) {
+    drawRect(color = color, topLeft = Offset(x * u, y * u), size = Size(w * u, h * u))
 }
 
 /**
@@ -308,29 +311,31 @@ private fun DrawScope.drawPixelBorder(
 ) {
     val width = size.width
     val height = size.height
+    if (width <= 0f || height <= 0f) return
     val pixelSize = borderWidth
-    
+
     // Fill background
     drawRect(
         color = backgroundColor,
-        
         topLeft = Offset(0f, 0f),
         size = Size(width, height)
     )
-    
+
     // Draw top border (solid)
     drawRect(
         color = borderColor,
         topLeft = Offset(0f, 0f),
-        size = Size(width, pixelSize)
+        size = Size(width, minOf(pixelSize, height))
     )
-    
+
     // Draw bottom border (solid)
-    drawRect(
-        color = borderColor,
-        topLeft = Offset(0f, height - pixelSize),
-        size = Size(width, pixelSize)
-    )
+    if (height >= pixelSize) {
+        drawRect(
+            color = borderColor,
+            topLeft = Offset(0f, height - pixelSize),
+            size = Size(width, pixelSize)
+        )
+    }
     
     // Draw left stepped border
     drawLeftSteppedBorder(borderColor, pixelSize, width, height)
@@ -354,15 +359,14 @@ internal fun DrawScope.drawPixelButtonBevel(
     val steps = ((size.height - 2 * borderWidth) / borderWidth).toInt()
     if (steps <= 0) return
     val stepHeight = (size.height - 2 * borderWidth) / steps
-    fun px(v: Float) = v.roundToInt().toFloat()
-    val oben = px(borderWidth)
-    val mitteOben = px(borderWidth + (steps / 4) * stepHeight)
-    val mitteUnten = px(borderWidth + (steps * 3 / 4) * stepHeight)
-    val unten = px(size.height - borderWidth)
-    val schmalL = px(borderWidth * 2)
-    val schmalR = px(size.width - borderWidth * 2)
-    val breitL = px(borderWidth)
-    val breitR = px(size.width - borderWidth)
+    val oben = borderWidth.roundToInt().toFloat()
+    val mitteOben = (borderWidth + (steps / 4) * stepHeight).roundToInt().toFloat()
+    val mitteUnten = (borderWidth + (steps * 3 / 4) * stepHeight).roundToInt().toFloat()
+    val unten = (size.height - borderWidth).roundToInt().toFloat()
+    val schmalL = (borderWidth * 2).roundToInt().toFloat()
+    val schmalR = (size.width - borderWidth * 2).roundToInt().toFloat()
+    val breitL = borderWidth.roundToInt().toFloat()
+    val breitR = (size.width - borderWidth).roundToInt().toFloat()
     drawSteppedBevel(
         base = backgroundColor,
         narrowL = schmalL,
