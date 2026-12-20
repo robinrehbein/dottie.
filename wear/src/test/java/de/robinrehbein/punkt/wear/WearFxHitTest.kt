@@ -84,4 +84,29 @@ class WearFxHitTest {
         assertFalse(WearNotYet.beckonZone(GamePhase.READY, 0.55f))
         assertFalse(WearNotYet.beckonZone(GamePhase.RUNNING, 0.65f))
     }
+
+    @Test
+    fun wearFxStepIgnoresNonFiniteAndNegativeDt() {
+        val fx = WearFx()
+        fx.died()
+        fx.celebrate()
+        fx.hit(0.5f, WearHitKind.NORMAL)
+        fx.step(0.05f)
+        val flash = fx.flashAlpha
+        val shake = fx.shakeTime
+        val celebrate = fx.celebrateTime
+        val death = fx.deathTime
+        val spawn = fx.zoneSpawnAge
+        val burstAge = fx.hitBursts.single().age
+
+        for (badDt in listOf(Float.NaN, -0.2f, 0f, Float.POSITIVE_INFINITY)) {
+            fx.step(badDt)
+            assertEquals(flash, fx.flashAlpha, 0f)
+            assertEquals(shake, fx.shakeTime, 0f)
+            assertEquals(celebrate, fx.celebrateTime, 0f)
+            assertEquals(death, fx.deathTime, 0f)
+            assertEquals(spawn, fx.zoneSpawnAge, 0f)
+            assertEquals(burstAge, fx.hitBursts.single().age, 0f)
+        }
+    }
 }

@@ -73,17 +73,18 @@ fun FxState.addTapEcho(position: Offset) {
  * Fingerspitze.
  */
 fun advanceStartCoach(fx: FxState, game: TimingGame, dt: Float) {
-    fx.notYetTime = (fx.notYetTime - dt).coerceAtLeast(0f)
+    val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
+    fx.notYetTime = (fx.notYetTime - safeDt).coerceAtLeast(0f)
     if (fx.tapEchoes.isNotEmpty()) {
         val iterator = fx.tapEchoes.iterator()
         while (iterator.hasNext()) {
             val echo = iterator.next()
-            echo.age += dt
+            echo.age += safeDt
             if (echo.age > TAP_ECHO_SECONDS) iterator.remove()
         }
     }
     if (fx.handEchoTime >= 0f) {
-        fx.handEchoTime += dt
+        fx.handEchoTime += safeDt
         if (fx.handEchoTime > HAND_ECHO_SECONDS) fx.handEchoTime = -1f
     }
     val pressed = game.phase == GamePhase.READY && game.isInZone
@@ -93,7 +94,8 @@ fun advanceStartCoach(fx: FxState, game: TimingGame, dt: Float) {
 
 /** Die waagrechte Auslenkung beim Wackeln, in Vielfachen von [unit] (Mockup :605). */
 fun notYetWobble(notYetTime: Float, unit: Float): Float =
-    if (notYetTime <= 0f) 0f else sin(notYetTime * 40f) * 4f * unit * notYetTime
+    if (!notYetTime.isFinite() || !unit.isFinite() || notYetTime <= 0f) 0f
+    else sin(notYetTime * 40f) * 4f * unit * notYetTime
 
 /**
  * Kurzes goldenes Blinken um die gesamte grüne Zone nach einem Fehltap in READY,

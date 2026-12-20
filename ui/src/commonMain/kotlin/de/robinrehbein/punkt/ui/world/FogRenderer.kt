@@ -435,12 +435,13 @@ private fun DrawScope.drawFogSpeck(color: Color, x: Float, y: Float, w: Float, h
  * Außerhalb von RUNNING ist nichts zu sehen. Einmal je Frame aufrufen.
  */
 fun trackFog(fx: FxState, game: TimingGame, dt: Float) {
+    val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
     if (fx.fogInTime >= 0f) {
-        fx.fogInTime += dt
+        fx.fogInTime += safeDt
         if (fx.fogInTime > FOG_PUFF_SECONDS) fx.fogInTime = -1f
     }
     if (fx.fogOutTime >= 0f) {
-        fx.fogOutTime += dt
+        fx.fogOutTime += safeDt
         if (fx.fogOutTime > FOG_PUFF_SECONDS) fx.fogOutTime = -1f
     }
     if (game.phase != GamePhase.RUNNING) {

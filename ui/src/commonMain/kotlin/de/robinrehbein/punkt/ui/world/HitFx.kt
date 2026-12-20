@@ -385,24 +385,27 @@ internal fun DrawScope.drawThudPuff(
     val outlineColor = OutlineColor.copy(alpha = alpha * 0.65f)
     val dustColor = dust.copy(alpha = alpha)
 
-    for (dir in -1..1 step 2) {
-        for (k in 0 until 3) {
-            val spread = cell * ((1.5f + k * 1.4f) + ease * (4.0f + k * 2.2f))
-            val hop = cell * (3.2f - k * 0.6f) * arc
-            val s = max(1f, (cell * (2.6f - k * 0.35f - q * 1.0f)).roundToInt().toFloat())
-            val px = (impactX + dir * spread - s / 2f).roundToInt().toFloat()
-            val py = (groundY - hop - s).roundToInt().toFloat()
+    for (k in 0 until 3) {
+        val spread = cell * ((1.5f + k * 1.4f) + ease * (4.0f + k * 2.2f))
+        val hop = cell * (3.2f - k * 0.6f) * arc
+        val s = max(1f, (cell * (2.6f - k * 0.35f - q * 1.0f)).roundToInt().toFloat())
+        val halfS = s / 2f
+        val py = (groundY - hop - s).roundToInt().toFloat()
+        val dustSize = Size(s, s)
+        val outlineSize = Size(s + cell, s + cell)
+        for (dir in -1..1 step 2) {
+            val px = (impactX + dir * spread - halfS).roundToInt().toFloat()
             if (drawOutline) {
                 drawRect(
                     color = outlineColor,
                     topLeft = Offset(px - halfCell, py - halfCell),
-                    size = Size(s + cell, s + cell)
+                    size = outlineSize
                 )
             }
             drawRect(
                 color = dustColor,
                 topLeft = Offset(px, py),
-                size = Size(s, s)
+                size = dustSize
             )
         }
     }

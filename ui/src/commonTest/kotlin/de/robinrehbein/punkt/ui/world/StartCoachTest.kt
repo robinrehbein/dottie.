@@ -252,4 +252,33 @@ class StartCoachTest {
             }
         }
     }
+
+    @Test
+    fun `advanceStartCoach und notYetWobble ignorieren nicht-endliche Werte`() {
+        val game = TimingGame(Random(3))
+        val fx = FxState()
+        fx.notYetTime = 0.5f
+        fx.handEchoTime = 0.2f
+        fx.addTapEcho(Offset(10f, 20f))
+        val echo = fx.tapEchoes.single()
+
+        for (badDt in listOf(Float.NaN, -0.5f, Float.POSITIVE_INFINITY)) {
+            advanceStartCoach(fx, game, badDt)
+            assertEquals(0.5f, fx.notYetTime)
+            assertEquals(0.2f, fx.handEchoTime)
+            assertEquals(0f, echo.age)
+            assertEquals(1, fx.tapEchoes.size)
+        }
+
+        assertEquals(0f, notYetWobble(Float.NaN, 1f))
+        assertEquals(0f, notYetWobble(Float.POSITIVE_INFINITY, 1f))
+        assertEquals(0f, notYetWobble(0.5f, Float.NaN))
+        assertEquals(0f, notYetWobble(0.5f, Float.POSITIVE_INFINITY))
+
+        // Die Hand aktualisiert ihren Zustand auch bei nicht-endlichem dt.
+        game.runReadyUntil(inZone = true)
+        advanceStartCoach(fx, game, Float.NaN)
+        assertTrue(fx.handPressed)
+        assertEquals(0f, fx.handEchoTime)
+    }
 }

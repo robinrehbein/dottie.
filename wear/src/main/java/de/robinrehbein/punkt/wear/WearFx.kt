@@ -141,23 +141,22 @@ internal class WearFx {
 
     /** Ein Frame von [dt] Sekunden. */
     fun step(dt: Float) {
+        if (!dt.isFinite() || dt <= 0f) return
         flashAlpha = (flashAlpha - dt * FLASH_FADE_PER_SECOND).coerceAtLeast(0f)
         shakeTime = (shakeTime - dt).coerceAtLeast(0f)
         celebrateTime = (celebrateTime - dt).coerceAtLeast(0f)
         if (deathTime >= 0f) deathTime += dt
-        if (dt.isFinite() && dt > 0f) {
-            if (hitBursts.isNotEmpty()) {
-                val iterator = hitBursts.iterator()
-                while (iterator.hasNext()) {
-                    val burst = iterator.next()
-                    burst.age += dt
-                    if (burst.age >= burst.duration()) iterator.remove()
-                }
+        if (hitBursts.isNotEmpty()) {
+            val iterator = hitBursts.iterator()
+            while (iterator.hasNext()) {
+                val burst = iterator.next()
+                burst.age += dt
+                if (burst.age >= burst.duration()) iterator.remove()
             }
-            if (zoneSpawnAge >= 0f) {
-                zoneSpawnAge += dt
-                if (zoneSpawnAge >= ZONE_SPAWN_SECONDS) zoneSpawnAge = -1f
-            }
+        }
+        if (zoneSpawnAge >= 0f) {
+            zoneSpawnAge += dt
+            if (zoneSpawnAge >= ZONE_SPAWN_SECONDS) zoneSpawnAge = -1f
         }
     }
 

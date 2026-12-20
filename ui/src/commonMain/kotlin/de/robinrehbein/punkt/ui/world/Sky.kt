@@ -210,8 +210,9 @@ internal fun DrawScope.drawSkyBody(phase: Float, sky: Color, time: Float, cell: 
                     drawRect(sun, Offset(cx - gap - ray, cy - cell / 2f), Size(ray, cell), alpha = alpha)
                     drawRect(sun, Offset(cx + gap, cy - cell / 2f), Size(ray, cell), alpha = alpha)
                     val d = cell * (r + 1)
+                    val rayDotSize = Size(cell, cell)
                     for (sx in RAY_SIGNS) for (sy in RAY_SIGNS) {
-                        drawRect(sun, Offset(cx + sx * d - cell / 2f, cy + sy * d - cell / 2f), Size(cell, cell), alpha = alpha)
+                        drawRect(sun, Offset(cx + sx * d - cell / 2f, cy + sy * d - cell / 2f), rayDotSize, alpha = alpha)
                     }
                 }
                 pixelDisc(cx, cy, r, cell, sun, alpha = alpha)

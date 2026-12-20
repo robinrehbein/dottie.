@@ -517,6 +517,20 @@ class FogRendererTest {
         assertTrue(reused.contentEquals(fresh), "Wiederverwendete Nebelpuffer weichen von frischem FxState ab")
     }
 
+    @Test
+    fun `trackFog ignoriert nicht-endliche und negative dt-Werte`() {
+        val game = fogGame(hits = 0)
+        val fx = FxState()
+        fx.fogInTime = 0.1f
+        fx.fogOutTime = 0.2f
+
+        for (badDt in listOf(Float.NaN, -0.2f, Float.POSITIVE_INFINITY)) {
+            trackFog(fx, game, badDt)
+            assertEquals(0.1f, fx.fogInTime)
+            assertEquals(0.2f, fx.fogOutTime)
+        }
+    }
+
     private fun renderWithFx(
         game: TimingGame,
         skin: SkinId,
