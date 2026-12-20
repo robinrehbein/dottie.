@@ -1,0 +1,88 @@
+package de.robinrehbein.punkt.game
+
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GameAudioCacheTest {
+
+    private fun withTempDir(block: (File) -> Unit) {
+        val dir = createTempDirectory("game-audio-cache-test").toFile()
+        try {
+            block(dir)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun validHitWav(): ByteArray =
+        ChipSynth.toWav(ChipSynth.effects(SoundSetId.KLASSIK).getValue("hit"))
+
+    @Test
+    fun acceptsValidSynthesizedWav() = withTempDir { dir ->
+        val wav = validHitWav()
+        val file = File(dir, "KLASSIK-hit.wav")
+        file.writeBytes(wav)
+        assertTrue(isValidWavCache(file))
+    }
+
+    @Test
+    fun rejectsMissingEmptyHeaderOnlyTruncatedAndCorruptedWavs() = withTempDir { dir ->
+        val wav = validHitWav()
+
+        val missing = File(dir, "missing.wav")
+        assertFalse(isValidWavCache(missing))
+
+        val empty = File(dir, "empty.wav").apply { writeBytes(ByteArray(0)) }
+        assertFalse(isValidWavCache(empty))
+
+        val headerOnly = File(dir, "header-only.wav").apply { writeBytes(wav.copyOf(44)) }
+        assertFalse(isValidWavCache(headerOnly))
+
+        val truncated = File(dir, "truncated.wav").apply { writeBytes(wav.copyOf(wav.size - 4)) }
+        assertFalse(isValidWavCache(truncated))
+
+        val wrongMagic = File(dir, "wrong-magic.wav").apply {
+            val bad = wav.copyOf()
+            bad[0] = 'X'.code.toByte()
+            writeBytes(bad)
+        }
+        assertFalse(isValidWavCache(wrongMagic))
+
+        val badDataSize = File(dir, "bad-data-size.wav").apply {
+            val bad = wav.copyOf()
+            bad[40] = (bad[40].toInt() xor 0x04).toByte()
+            writeBytes(bad)
+        }
+        assertFalse(isValidWavCache(badDataSize))
+    }
+
+    @Test
+    fun writeWavAtomicallyReplacesCorruptFilesAndLeavesNoTempFile() = withTempDir { dir ->
+        val wav = validHitWav()
+        val target = File(dir, "KLASSIK-hit.wav")
+
+        assertTrue(writeWavAtomically(target, wav))
+        assertTrue(isValidWavCache(target))
+        assertArrayEquals(wav, target.readBytes())
+        assertFalse(File(dir, "${target.name}.tmp").exists())
+
+        // Replace 0-byte corrupt file
+        target.writeBytes(ByteArray(0))
+        assertFalse(isValidWavCache(target))
+        assertTrue(writeWavAtomically(target, wav))
+        assertTrue(isValidWavCache(target))
+        assertFalse(File(dir, "${target.name}.tmp").exists())
+
+        // Replace truncated corrupt file
+        target.writeBytes(wav.copyOf(wav.size - 8))
+        assertFalse(isValidWavCache(target))
+        assertTrue(writeWavAtomically(target, wav))
+        assertTrue(isValidWavCache(target))
+        assertArrayEquals(wav, target.readBytes())
+        assertFalse(File(dir, "${target.name}.tmp").exists())
+    }
+}

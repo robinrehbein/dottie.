@@ -60,34 +60,40 @@ class GameAudio(context: Context) : GameSounds {
             // Der Cache-Ordner ist versioniert: Ändert sich die Synthese,
             // Namen hochzählen — sonst spielen alte Dateien weiter. v2 trennt
             // die Sets in eigene Dateinamen.
-            val dir = File(appContext.cacheDir, "sfx-v2").apply { mkdirs() }
+            val dir = try {
+                File(appContext.cacheDir, "sfx-v2").apply { mkdirs() }
+            } catch (_: Throwable) {
+                return@thread
+            }
             val ids = HashMap<SoundSetId, Map<String, Int>>()
             for (set in SoundSetId.entries) {
+                if (released) return@thread
                 val proSet = HashMap<String, Int>()
                 val missing = SoundBank.EVENTS.any { event ->
-                    !File(dir, "${set.name}-${event.name.lowercase()}.wav").exists()
+                    !isValidWavCache(File(dir, "${set.name}-${event.name.lowercase()}.wav"))
                 }
                 val effects = if (missing) ChipSynth.effects(set) else null
                 for (event in SoundBank.EVENTS) {
+                    if (released) return@thread
                     val name = event.name.lowercase()
                     val file = File(dir, "${set.name}-$name.wav")
-                    if (!file.exists()) {
+                    if (!isValidWavCache(file)) {
                         val samples = effects?.get(name) ?: continue
-                        file.writeBytes(ChipSynth.toWav(samples))
+                        if (!writeWavAtomically(file, ChipSynth.toWav(samples))) continue
                     }
                     val soundId = synchronized(poolLock) {
                         if (released) return@thread
                         try {
                             soundPool.load(file.path, 1)
                         } catch (_: Throwable) {
-                            return@thread
+                            0
                         }
                     }
-                    proSet[name] = soundId
+                    if (soundId != 0) proSet[name] = soundId
                 }
-                ids[set] = proSet
+                if (proSet.isNotEmpty()) ids[set] = proSet
             }
-            soundIds = ids
+            if (!released) soundIds = ids
         }
     }
 
@@ -156,3 +162,67 @@ class GameAudio(context: Context) : GameSounds {
         }
     }
 }
+
+internal fun isValidWavCache(file: File): Boolean {
+    if (!file.isFile) return false
+    val length = file.length()
+    if (length <= 44L) return false
+    val header = ByteArray(44)
+    val read = try {
+        file.inputStream().use { input ->
+            var offset = 0
+            while (offset < header.size) {
+                val n = input.read(header, offset, header.size - offset)
+                if (n <= 0) break
+                offset += n
+            }
+            offset
+        }
+    } catch (_: Throwable) {
+        return false
+    }
+    if (read != 44) return false
+    if (header[0] != 'R'.code.toByte() ||
+        header[1] != 'I'.code.toByte() ||
+        header[2] != 'F'.code.toByte() ||
+        header[3] != 'F'.code.toByte()
+    ) return false
+    if (header[8] != 'W'.code.toByte() ||
+        header[9] != 'A'.code.toByte() ||
+        header[10] != 'V'.code.toByte() ||
+        header[11] != 'E'.code.toByte()
+    ) return false
+    if (header[36] != 'd'.code.toByte() ||
+        header[37] != 'a'.code.toByte() ||
+        header[38] != 't'.code.toByte() ||
+        header[39] != 'a'.code.toByte()
+    ) return false
+    val riffSize = readLeUInt32(header, 4)
+    val dataSize = readLeUInt32(header, 40)
+    return dataSize > 0L && riffSize == 36L + dataSize && length == 44L + dataSize
+}
+
+internal fun writeWavAtomically(target: File, wav: ByteArray): Boolean {
+    val parent = target.parentFile ?: return false
+    val tmp = File(parent, "${target.name}.tmp")
+    return try {
+        if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory) return false
+        tmp.writeBytes(wav)
+        if (tmp.renameTo(target)) return true
+        if (target.delete() && tmp.renameTo(target)) return true
+        tmp.delete()
+        false
+    } catch (_: Throwable) {
+        try {
+            tmp.delete()
+        } catch (_: Throwable) {
+        }
+        false
+    }
+}
+
+private fun readLeUInt32(bytes: ByteArray, offset: Int): Long =
+    (bytes[offset].toLong() and 0xFFL) or
+        ((bytes[offset + 1].toLong() and 0xFFL) shl 8) or
+        ((bytes[offset + 2].toLong() and 0xFFL) shl 16) or
+        ((bytes[offset + 3].toLong() and 0xFFL) shl 24)
