@@ -1794,6 +1794,81 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun kartenUndScoreHudPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val minLeft = 12f * narrowDensity - 1f
+        val maxRight = narrowW - 12f * narrowDensity + 1f
+
+        ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+            PromptCard(
+                title = "STATISTIK HELFEN?",
+                text = "DARF DOTTIE ANONYME SPIELDATEN SENDEN, UM DAS TIMING UND DIE TWISTS ZU VERBESSERN?",
+                fine = "KEINE WERBE-ID. JEDERZEIT IN DEN EINSTELLUNGEN ABSCHALTBAR.",
+                yes = "JA, HELFEN",
+                onYes = {},
+                no = "NEIN, DANKE",
+                onNo = {},
+                onClose = {}
+            )
+        }.use { s ->
+            s.step(0.1)
+            if (shotDir != null) {
+                s.save(File(shotDir, "prompt-card-narrow.png"))
+            }
+            val yes = s.find("JA, HELFEN") ?: error("JA, HELFEN fehlt in ${s.labels()}")
+            val no = s.find("NEIN, DANKE") ?: error("NEIN, DANKE fehlt in ${s.labels()}")
+            assertTrue(
+                yes.boundsInRoot.left >= minLeft && yes.boundsInRoot.right <= maxRight,
+                "JA-Knopf überragt schmale Karte: ${yes.boundsInRoot}"
+            )
+            assertTrue(
+                no.boundsInRoot.left >= minLeft && no.boundsInRoot.right <= maxRight,
+                "NEIN-Knopf überragt schmale Karte: ${no.boundsInRoot}"
+            )
+        }
+
+        ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+            DailyIntroCard(onStart = {}, onClose = {})
+        }.use { s ->
+            s.step(0.1)
+            if (shotDir != null) {
+                s.save(File(shotDir, "daily-intro-narrow.png"))
+            }
+            val start = s.find("START") ?: error("START fehlt in ${s.labels()}")
+            assertTrue(
+                start.boundsInRoot.left >= minLeft && start.boundsInRoot.right <= maxRight,
+                "START-Knopf überragt schmale Karte: ${start.boundsInRoot}"
+            )
+        }
+
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    ScoreHud(score = 124, daily = true, banner = "RECORDE BATIDO!")
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "scorehud-narrow.png"))
+                }
+                val dailyNode = s.findText("DIÁRIO") ?: error("DIÁRIO fehlt in ${s.labels()}")
+                val scoreNode = s.findText("124") ?: error("124 fehlt in ${s.labels()}")
+                assertTrue(
+                    dailyNode.boundsInRoot.right <= scoreNode.boundsInRoot.left,
+                    "DIÁRIO (${dailyNode.boundsInRoot}) berührt Score 124 (${scoreNode.boundsInRoot})"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

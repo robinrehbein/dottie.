@@ -250,7 +250,7 @@ fun PromptCard(
     onClose: () -> Unit
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
@@ -258,20 +258,32 @@ fun PromptCard(
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
+        val narrow = maxWidth < 320.dp
         Box(
             modifier = Modifier
-                .padding(top = 72.dp, bottom = 24.dp, start = 24.dp, end = 24.dp)
+                .padding(
+                    top = 72.dp,
+                    bottom = 24.dp,
+                    start = if (narrow) 12.dp else 24.dp,
+                    end = if (narrow) 12.dp else 24.dp
+                )
                 .verticalScroll(rememberScrollState())
         ) {
             val fontScale = LocalDensity.current.fontScale
             val scale = fontScale.coerceAtMost(1.2f) / fontScale
-            PixelPanel {
+            PixelPanel(
+                horizontalPadding = if (narrow) 16.dp else 32.dp,
+                verticalPadding = if (narrow) 16.dp else 24.dp
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .widthIn(max = 300.dp)
                         .pointerInput(Unit) { detectTapGestures { } }
-                        .padding(horizontal = 20.dp, vertical = 20.dp)
+                        .padding(
+                            horizontal = if (narrow) 4.dp else 20.dp,
+                            vertical = if (narrow) 8.dp else 20.dp
+                        )
                 ) {
                     Text(
                         text = title,
@@ -303,7 +315,7 @@ fun PromptCard(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        val buttonWidth = minOf(220.dp, (maxWidth - PIXEL_SHADOW).coerceAtLeast(160.dp))
+                        val buttonWidth = minOf(220.dp, (maxWidth - PIXEL_SHADOW).coerceAtLeast(120.dp))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             PixelButton(
                                 text = yes,

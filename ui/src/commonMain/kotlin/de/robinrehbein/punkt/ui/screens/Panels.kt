@@ -142,6 +142,7 @@ fun ScoreHud(
             .windowInsetsPadding(WindowInsets.systemBars)
     ) {
         val compact = maxHeight < 700.dp
+        val narrow = maxWidth < 320.dp
         val fontScale = LocalDensity.current.fontScale
         val scoreFontScale = fontScale.coerceAtMost(1.1f) / fontScale
         val textScale = fontScale.coerceAtMost(1.2f) / fontScale
@@ -154,7 +155,7 @@ fun ScoreHud(
             Text(
                 text = score.toString(),
                 style = ScoreShadowStyle,
-                fontSize = ((if (compact) 62f else 72f) * scoreFontScale).sp,
+                fontSize = ((if (compact && narrow) 48f else if (compact) 62f else 72f) * scoreFontScale).sp,
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
@@ -201,11 +202,11 @@ fun ScoreHud(
             Text(
                 text = stringResource(Res.string.daily),
                 style = ScoreShadowStyle,
-                fontSize = (18f * textScale).sp,
+                fontSize = ((if (narrow) 14f else 18f) * textScale).sp,
                 color = DotBody,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = 12.dp, start = 16.dp)
+                    .padding(top = 12.dp, start = if (narrow) 10.dp else 16.dp)
             )
         }
     }
@@ -237,6 +238,7 @@ private val PANEL_FRAME_CELL = 1.5.dp
 @Composable
 fun PixelPanel(
     frame: CardFrame = CardFrame.SCHLICHT,
+    horizontalPadding: Dp = 32.dp,
     verticalPadding: Dp = 24.dp,
     content: @Composable () -> Unit
 ) {
@@ -302,7 +304,7 @@ fun PixelPanel(
         }
         Box(
             modifier = Modifier.padding(
-                horizontal = (rand + 6.dp).coerceAtLeast(32.dp),
+                horizontal = (rand + 6.dp).coerceAtLeast(horizontalPadding),
                 vertical = (rand + 6.dp).coerceAtLeast(verticalPadding)
             )
         ) {

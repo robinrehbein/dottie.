@@ -84,7 +84,7 @@ fun dailyTap(armed: Boolean, introSeen: Boolean): DailyTap = when {
 @Composable
 fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
     val currentOnClose by rememberUpdatedState(onClose)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
@@ -96,24 +96,36 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
+        val narrow = maxWidth < 320.dp
         // Seitenrand, damit die Karte auf schmalen Geräten nicht an den
         // Bildrand stößt. Nur um die Karte: Das X sitzt wie in jedem
         // Overlay an der Stelle der Einstellungen.
         Box(
             modifier = Modifier
-                .padding(top = 72.dp, bottom = 24.dp, start = 24.dp, end = 24.dp)
+                .padding(
+                    top = 72.dp,
+                    bottom = 24.dp,
+                    start = if (narrow) 12.dp else 24.dp,
+                    end = if (narrow) 12.dp else 24.dp
+                )
                 .verticalScroll(rememberScrollState())
         ) {
             val fontScale = LocalDensity.current.fontScale
             val scale = fontScale.coerceAtMost(1.2f) / fontScale
-            PixelPanel {
+            PixelPanel(
+                horizontalPadding = if (narrow) 16.dp else 32.dp,
+                verticalPadding = if (narrow) 16.dp else 24.dp
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .widthIn(max = 300.dp)
                         // Taps auf die Karte selbst schließen nicht.
                         .pointerInput(Unit) { detectTapGestures { } }
-                        .padding(horizontal = 20.dp, vertical = 20.dp)
+                        .padding(
+                            horizontal = if (narrow) 4.dp else 20.dp,
+                            vertical = if (narrow) 8.dp else 20.dp
+                        )
                 ) {
                     Text(
                         text = stringResource(Res.string.daily_intro_title),
@@ -143,7 +155,7 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        val buttonWidth = minOf(200.dp, (maxWidth - PIXEL_SHADOW).coerceAtLeast(160.dp))
+                        val buttonWidth = minOf(200.dp, (maxWidth - PIXEL_SHADOW).coerceAtLeast(120.dp))
                         PixelButton(
                             text = stringResource(Res.string.daily_intro_start),
                             onClick = onStart,
