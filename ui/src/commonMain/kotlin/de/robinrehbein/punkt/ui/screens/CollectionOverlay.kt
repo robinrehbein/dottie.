@@ -84,6 +84,8 @@ import de.robinrehbein.punkt.ui.components.CORNER_BUTTON_PADDING
 import de.robinrehbein.punkt.ui.components.OverlayCloseButton
 import de.robinrehbein.punkt.ui.components.PIXEL_SHADOW
 import de.robinrehbein.punkt.ui.components.PixelButton
+import de.robinrehbein.punkt.ui.components.UI_BEVEL_EDGE
+import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.components.drawSandBevel
 import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.data.CollectionSeen
@@ -1173,7 +1175,10 @@ fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
         modifier = Modifier
             .padding(top = 6.dp, start = 24.dp, end = 24.dp)
             .pixelPressable(interactionSource = interactionSource, onClick = onClick)
-            .offset(y = if (pressed) PIXEL_SHADOW else 0.dp)
+            .offset(
+                x = if (pressed) PIXEL_SHADOW else 0.dp,
+                y = if (pressed) PIXEL_SHADOW else 0.dp
+            )
             .drawBehind {
                 val s = PIXEL_SHADOW.toPx()
                 val b = 3.dp.toPx()
@@ -1181,7 +1186,16 @@ fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
                     drawRect(TileEdge, topLeft = Offset(s, s), size = size)
                 }
                 drawRect(OutlineColor)
-                drawRect(RecordRed, topLeft = Offset(b, b), size = Size(size.width - 2 * b, size.height - 2 * b))
+                val innerTopLeft = Offset(b, b)
+                val innerSize = Size(size.width - 2 * b, size.height - 2 * b)
+                drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
+                drawFaceBevel(
+                    base = RecordRed,
+                    topLeft = innerTopLeft,
+                    size = innerSize,
+                    edge = UI_BEVEL_EDGE.toPx(),
+                    pressed = pressed
+                )
             }
             .padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
