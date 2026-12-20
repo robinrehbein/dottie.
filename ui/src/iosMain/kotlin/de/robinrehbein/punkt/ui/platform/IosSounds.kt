@@ -34,17 +34,29 @@ class IosSounds : GameSounds {
 
     override var muted: Boolean = false
         set(value) {
+            if (field == value) return
             field = value
-            if (value) pause()
+            if (value) {
+                pause()
+            } else if (!released) {
+                AVAudioSession.sharedInstance().setActive(true, null)
+                playersFor(soundSet)
+            }
         }
     override var soundSet: SoundSetId = SoundSetId.KLASSIK
         set(value) {
+            if (field == value) return
             field = value
-            if (!muted) playersFor(value)
+            if (!muted && !released) playersFor(value)
         }
 
     /** Ton-Set -> Name -> Spieler; je Set erst beim ersten Bedarf synthetisiert. */
     private val players = mutableMapOf<SoundSetId, Map<String, AVAudioPlayer>>()
+
+    /** Einzelne Fanfare je Set fuer die Hoerprobe, ohne alle 16 Sounds zu bauen. */
+    private val previewPlayers = mutableMapOf<SoundSetId, AVAudioPlayer>()
+
+    private var released = false
 
     init {
         // Ambient: Das Spiel unterbricht keine laufende Musik.
@@ -64,22 +76,39 @@ class IosSounds : GameSounds {
     override fun thud() = play("thud")
     override fun newRecord() = play("record")
 
-    override fun preview(set: SoundSetId) = play("unlock", set)
+    override fun preview(set: SoundSetId) {
+        if (muted || released) return
+        val spieler = previewPlayerFor(set) ?: return
+        spieler.currentTime = 0.0
+        spieler.play()
+    }
 
     override fun pause() {
         players.values.forEach { entries -> entries.values.forEach { it.stop() } }
+        previewPlayers.values.forEach { it.stop() }
     }
 
     override fun resume() {
+        if (released || muted) return
         AVAudioSession.sharedInstance().setActive(true, null)
-        if (!muted) {
-            players[soundSet]?.values?.forEach { it.prepareToPlay() }
-        }
+        players[soundSet]?.values?.forEach { it.prepareToPlay() }
     }
 
     override fun release() {
+        released = true
         players.values.forEach { entries -> entries.values.forEach { it.stop() } }
         players.clear()
+        previewPlayers.values.forEach { it.stop() }
+        previewPlayers.clear()
+    }
+
+    private fun previewPlayerFor(set: SoundSetId): AVAudioPlayer? {
+        players[set]?.get("unlock")?.let { return it }
+        previewPlayers[set]?.let { return it }
+        val built = createPlayer(ChipSynth.render(SoundBank.voice(set, SoundEvent.UNLOCK))) ?: return null
+        built.prepareToPlay()
+        previewPlayers[set] = built
+        return built
     }
 
     private fun playersFor(set: SoundSetId): Map<String, AVAudioPlayer> =
@@ -87,8 +116,14 @@ class IosSounds : GameSounds {
             buildMap {
                 SoundBank.EVENTS.forEach { event ->
                     if (event != SoundEvent.HIT && event != SoundEvent.PERFECT) {
-                        player(ChipSynth.render(SoundBank.voice(set, event)))
-                            ?.let { put(event.name.lowercase(), it) }
+                        val name = event.name.lowercase()
+                        val player = if (event == SoundEvent.UNLOCK) {
+                            previewPlayers.remove(set)
+                                ?: createPlayer(ChipSynth.render(SoundBank.voice(set, event)))
+                        } else {
+                            createPlayer(ChipSynth.render(SoundBank.voice(set, event)))
+                        }
+                        player?.let { put(name, it) }
                     }
                 }
                 // Treffer-Blip: fuenf Pentatonik-Stufen (score % 5).
@@ -96,14 +131,14 @@ class IosSounds : GameSounds {
                     val samples = ChipSynth.render(
                         SoundBank.voice(set, SoundEvent.HIT), ChipSynth.hitRate(step)
                     )
-                    player(samples)?.let { put("hit$step", it) }
+                    createPlayer(samples)?.let { put("hit$step", it) }
                 }
                 // Muenz-Sound: fuenf Serien-Stufen (Deckel bei 5).
                 for (streak in 1..5) {
                     val samples = ChipSynth.render(
                         SoundBank.voice(set, SoundEvent.PERFECT), ChipSynth.perfectRate(streak)
                     )
-                    player(samples)?.let { put("perfect$streak", it) }
+                    createPlayer(samples)?.let { put("perfect$streak", it) }
                 }
             }.also { built ->
                 built.values.forEach { it.prepareToPlay() }
@@ -111,7 +146,7 @@ class IosSounds : GameSounds {
         }
 
     private fun play(name: String, set: SoundSetId? = null) {
-        if (muted) return
+        if (muted || released) return
         val spieler = playersFor(set ?: soundSet)[name] ?: return
         // Zuruecksetzen statt neu bauen: Ein zweiter Treffer waehrend des
         // ersten soll den Klang neu ansetzen, nicht verschlucken.
@@ -119,7 +154,7 @@ class IosSounds : GameSounds {
         spieler.play()
     }
 
-    private fun MutableMap<String, AVAudioPlayer>.player(samples: FloatArray): AVAudioPlayer? {
+    private fun createPlayer(samples: FloatArray): AVAudioPlayer? {
         val wav = ChipSynth.toWav(samples)
         if (wav.isEmpty()) return null
         val daten = wav.usePinned { pinned ->

@@ -29,6 +29,8 @@ class IosFeedback : GameFeedback {
         light.prepare()
         medium.prepare()
         heavy.prepare()
+        notice.prepare()
+        selection.prepare()
     }
 
     override fun score() {
@@ -41,20 +43,33 @@ class IosFeedback : GameFeedback {
         medium.prepare()
     }
 
-    override fun unlock() =
+    override fun unlock() {
         notice.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
+        notice.prepare()
+    }
 
-    override fun death() = heavy.impactOccurred()
+    override fun death() {
+        heavy.impactOccurred()
+        heavy.prepare()
+    }
 
-    override fun thud() = medium.impactOccurred()
+    override fun thud() {
+        medium.impactOccurred()
+        medium.prepare()
+    }
 
-    override fun newRecord() =
+    override fun newRecord() {
         notice.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
+        notice.prepare()
+    }
 
     /**
      * Der Knopf-Tick: der leichteste Ausschlag, den iOS kennt, derselbe
      * wie beim Drehen einer Auswahlrolle. Mit „Systemhaptik“ aus bleibt
      * er stumm.
      */
-    override fun tap() = selection.selectionChanged()
+    override fun tap() {
+        selection.selectionChanged()
+        selection.prepare()
+    }
 }

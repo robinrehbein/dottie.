@@ -57,6 +57,9 @@ import platform.darwin.dispatch_get_main_queue
  */
 class IosReminder(private val store: GameStore) {
 
+    private var setSeq = 0
+    private var pendingSetCount = 0
+
     /**
      * Der Schalter wurde umgelegt. Beim Einschalten haengt alles an der
      * Berechtigung: Ein aktivierter Schalter ohne Zustellung waere eine
@@ -64,12 +67,19 @@ class IosReminder(private val store: GameStore) {
      * Beim Ausschalten wird die wartende Anmeldung entfernt.
      */
     fun set(wanted: Boolean, onResult: (Boolean) -> Unit) {
+        val seq = ++setSeq
         if (!wanted) {
             cancel()
             onResult(false)
             return
         }
-        arm(onResult)
+        pendingSetCount++
+        arm { granted ->
+            pendingSetCount--
+            if (seq != setSeq) return@arm
+            if (granted) schedule() else cancel()
+            onResult(granted)
+        }
     }
 
     /**
@@ -94,6 +104,8 @@ class IosReminder(private val store: GameStore) {
         if (store.dailyDay == deviceCalendar().epochDay) {
             dismissDelivered()
         }
+        if (pendingSetCount > 0) return
+        val seq = setSeq
         if (!store.reminderEnabled) {
             // Aufraeumen: Was ohne Wunsch noch wartet, hat hier nichts
             // mehr zu suchen (z. B. nach einem Abbruch beim Ausschalten).
@@ -102,7 +114,13 @@ class IosReminder(private val store: GameStore) {
             return
         }
         arm { granted ->
-            if (!granted) store.reminderEnabled = false
+            if (seq != setSeq || !store.reminderEnabled) return@arm
+            if (granted) {
+                schedule()
+            } else {
+                cancel()
+                store.reminderEnabled = false
+            }
             onUpdated(granted)
         }
     }
@@ -121,7 +139,7 @@ class IosReminder(private val store: GameStore) {
      * [onResult] fasst den Compose-Zustand des Einstellungs-Blattes an,
      * und Compose gehoert dem Haupt-Faden.
      */
-    private fun arm(onResult: (Boolean) -> Unit) {
+    private fun arm(onGranted: (Boolean) -> Unit) {
         UNUserNotificationCenter.currentNotificationCenter()
             .requestAuthorizationWithOptions(
                 // Banner und Ton genuegen; ein Zaehler am App-Symbol
@@ -129,8 +147,7 @@ class IosReminder(private val store: GameStore) {
                 UNAuthorizationOptionAlert or UNAuthorizationOptionSound
             ) { granted, _ ->
                 dispatch_async(dispatch_get_main_queue()) {
-                    if (granted) schedule() else cancel()
-                    onResult(granted)
+                    onGranted(granted)
                 }
             }
     }

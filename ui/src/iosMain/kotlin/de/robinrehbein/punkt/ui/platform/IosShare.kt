@@ -11,6 +11,7 @@ import kotlinx.cinterop.usePinned
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
+import platform.Foundation.NSThread
 import platform.Foundation.create
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIImage
@@ -43,6 +44,7 @@ object IosShare {
      * das man schon hat.
      */
     fun present(presenter: UIViewController, image: ImageBitmap, text: String) {
+        if (NSThread.isMainThread && presenter.presentedViewController != null) return
         val png = pngBytes(image) ?: return
         val daten = png.usePinned { fest ->
             NSData.create(bytes = fest.addressOf(0), length = png.size.toULong())
