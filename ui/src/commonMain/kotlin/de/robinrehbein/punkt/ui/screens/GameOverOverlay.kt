@@ -46,6 +46,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.CardFrame
@@ -291,14 +293,17 @@ fun GameOverOverlay(
 
                 if (daily) {
                     Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+                    val dailyLayout = gameOverDailyLayout(
+                        availableWidth = (availableWidth - 48.dp).coerceAtLeast(24.dp),
+                        daily = stringResource(Res.string.daily),
+                        todayScore = stringResource(Res.string.today_score, dailyBest),
+                        streak = if (dailyStreak > 0) streakLabel(dailyStreak) else null,
+                        fontScale = rawFontScale
+                    )
                     Text(
-                        text = listOfNotNull(
-                            stringResource(Res.string.daily),
-                            stringResource(Res.string.today_score, dailyBest),
-                            if (dailyStreak > 0) streakLabel(dailyStreak) else null
-                        ).joinToString("  ·  "),
+                        text = dailyLayout.text,
                         style = ScoreShadowStyle,
-                        fontSize = (16f * textScale).sp,
+                        fontSize = dailyLayout.fontSize,
                         color = DotBody,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -414,6 +419,59 @@ fun GameOverOverlay(
             )
         }
     }
+}
+
+internal data class GameOverDailyLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun gameOverDailyLayout(
+    availableWidth: Dp,
+    daily: String,
+    todayScore: String,
+    streak: String?,
+    fontScale: Float
+): GameOverDailyLayout {
+    val safeScale = safeFontScale(fontScale)
+    val prefix = "$daily  ·  $todayScore"
+    if (streak == null) {
+        return GameOverDailyLayout(
+            text = prefix,
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = prefix,
+                fontScale = fontScale,
+                baseSp = 16f,
+                minSp = 12f
+            )
+        )
+    }
+    val singleLine = "$prefix  ·  $streak"
+    val singleLineSize = singleLineFitSize(
+        availableWidth = availableWidth,
+        text = singleLine,
+        fontScale = fontScale,
+        baseSp = 16f,
+        minSp = 1f
+    )
+    if (singleLineSize.value * safeScale >= 13f) {
+        return GameOverDailyLayout(
+            text = singleLine,
+            fontSize = singleLineSize
+        )
+    }
+    val longestLine = if (prefix.length >= streak.length) prefix else streak
+    return GameOverDailyLayout(
+        text = "$prefix\n$streak",
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = longestLine,
+            fontScale = fontScale,
+            baseSp = 16f,
+            minSp = 12f
+        )
+    )
 }
 
 /**

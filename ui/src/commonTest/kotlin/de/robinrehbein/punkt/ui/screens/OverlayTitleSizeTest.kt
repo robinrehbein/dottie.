@@ -363,4 +363,133 @@ class OverlayTitleSizeTest {
             "Expected narrow ES BlindPop to shrink below $maxBlindLarge, got $blindNarrow"
         )
     }
+
+    @Test
+    fun gameOverDailyCauseAndNudgeFitStandardAndNarrowViewports() {
+        val deStd = gameOverDailyLayout(
+            availableWidth = 312.dp,
+            daily = "DAILY",
+            todayScore = "HEUTE: 36",
+            streak = "SERIE: 5 TAGE",
+            fontScale = 1.0f
+        )
+        assertTrue('\n' !in deStd.text, "Expected DE standard daily line single-line: ${deStd.text}")
+        assertTrue(deStd.fontSize.value >= 13f, "Expected >= 13sp, got ${deStd.fontSize}")
+
+        val enStd = gameOverDailyLayout(
+            availableWidth = 312.dp,
+            daily = "DAILY",
+            todayScore = "TODAY: 36",
+            streak = "STREAK: 5 DAYS",
+            fontScale = 1.0f
+        )
+        assertTrue('\n' !in enStd.text, "Expected EN standard daily line single-line: ${enStd.text}")
+        assertTrue(enStd.fontSize.value >= 13f, "Expected >= 13sp, got ${enStd.fontSize}")
+
+        val ptStd = gameOverDailyLayout(
+            availableWidth = 312.dp,
+            daily = "DIÁRIO",
+            todayScore = "HOJE: 36",
+            streak = "SEQUÊNCIA: 5 DIAS",
+            fontScale = 1.0f
+        )
+        assertTrue('\n' !in ptStd.text, "Expected PT standard daily line single-line: ${ptStd.text}")
+        assertTrue(ptStd.fontSize.value >= 13f, "Expected >= 13sp, got ${ptStd.fontSize}")
+
+        val frNarrow = gameOverDailyLayout(
+            availableWidth = 222.dp,
+            daily = "DU JOUR",
+            todayScore = "AUJOURD'HUI : 36",
+            streak = "SÉRIE : 5 JOURS",
+            fontScale = 1.2f
+        )
+        assertTrue('\n' in frNarrow.text, "Expected FR narrow daily line split cleanly: ${frNarrow.text}")
+        assertTrue(
+            !frNarrow.text.substringBefore('\n').trimEnd().endsWith("·"),
+            "Unexpected trailing separator in FR line 1: ${frNarrow.text}"
+        )
+
+        val ptNarrow = gameOverDailyLayout(
+            availableWidth = 222.dp,
+            daily = "DIÁRIO",
+            todayScore = "HOJE: 36",
+            streak = "SEQUÊNCIA: 5 DIAS",
+            fontScale = 1.2f
+        )
+        assertTrue('\n' in ptNarrow.text, "Expected PT narrow daily line split cleanly: ${ptNarrow.text}")
+        assertTrue(
+            !ptNarrow.text.substringBefore('\n').trimEnd().endsWith("·"),
+            "Unexpected trailing separator in PT line 1: ${ptNarrow.text}"
+        )
+
+        val noStreak = gameOverDailyLayout(
+            availableWidth = 312.dp,
+            daily = "DAILY",
+            todayScore = "TODAY: 12",
+            streak = null,
+            fontScale = 1.0f
+        )
+        assertEquals("DAILY  ·  TODAY: 12", noStreak.text)
+        assertEquals(16.sp, noStreak.fontSize)
+
+        val zeroScale = gameOverDailyLayout(
+            availableWidth = 312.dp,
+            daily = "DAILY",
+            todayScore = "TODAY: 12",
+            streak = null,
+            fontScale = 0f
+        )
+        val nanScale = gameOverDailyLayout(
+            availableWidth = 312.dp,
+            daily = "DAILY",
+            todayScore = "TODAY: 12",
+            streak = null,
+            fontScale = Float.NaN
+        )
+        assertEquals(16.sp, zeroScale.fontSize)
+        assertEquals(16.sp, nanScale.fontSize)
+
+        val causeStd = singleLineFitSize(
+            availableWidth = 328.dp,
+            text = "ZU SPÄT · FAST! 0,03 S",
+            fontScale = 1.0f,
+            baseSp = 20f,
+            minSp = 11f
+        )
+        assertEquals(20.sp, causeStd)
+
+        val causeNarrow = singleLineFitSize(
+            availableWidth = 238.dp,
+            text = "TARDE DEMAIS · QUASE! 0,03 S",
+            fontScale = 1.2f,
+            baseSp = 20f,
+            minSp = 11f
+        )
+        val maxCauseNarrow = 20f * 1.2f / 1.2f
+        assertTrue(
+            causeNarrow.value < maxCauseNarrow && causeNarrow.value >= 11f / 1.2f,
+            "Expected narrow DeathCauseSmall to shrink below $maxCauseNarrow, got $causeNarrow"
+        )
+
+        val nudgeStd = singleLineFitSize(
+            availableWidth = 260.dp,
+            text = "REMOVE ADS — $1.99",
+            fontScale = 1.0f,
+            baseSp = 13f,
+            minSp = 9.5f
+        )
+        assertEquals(13.sp, nudgeStd)
+
+        val nudgeNarrow = singleLineFitSize(
+            availableWidth = 162.dp,
+            text = "REMOVER ANÚNCIOS — R$ 4,99",
+            fontScale = 1.2f,
+            baseSp = 13f,
+            minSp = 9.5f
+        )
+        assertTrue(
+            nudgeNarrow.value < 13f && nudgeNarrow.value >= 9.5f / 1.2f,
+            "Expected narrow nudge label to shrink cleanly, got $nudgeNarrow"
+        )
+    }
 }

@@ -1818,7 +1818,7 @@ internal fun RemoveAdsNudgeBanner(
             .background(OutlineColor.copy(alpha = 0.88f))
             .border(2.dp, PanelSand.copy(alpha = 0.7f))
     ) {
-        Box(
+        BoxWithConstraints(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -1826,11 +1826,16 @@ internal fun RemoveAdsNudgeBanner(
                 .pixelPressable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            val fontScale = safeFontScale(LocalDensity.current.fontScale)
             Text(
                 text = text,
                 style = ScoreShadowStyle,
-                fontSize = (13f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+                fontSize = singleLineFitSize(
+                    availableWidth = maxWidth,
+                    text = text,
+                    fontScale = LocalDensity.current.fontScale,
+                    baseSp = 13f,
+                    minSp = 9.5f
+                ),
                 color = PanelSand,
                 textAlign = TextAlign.Center
             )

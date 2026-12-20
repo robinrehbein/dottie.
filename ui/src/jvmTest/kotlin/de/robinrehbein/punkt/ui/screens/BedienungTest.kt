@@ -2798,6 +2798,31 @@ class BedienungTest {
                         "'$label' außerhalb: ${node.boundsInRoot}"
                     )
                 }
+                val causeNode = s.findText("TARDE DEMAIS") ?: error("TARDE DEMAIS fehlt in ${s.labels()}")
+                assertTrue(
+                    causeNode.boundsInRoot.left >= 0f && causeNode.boundsInRoot.right <= narrowW + 1f,
+                    "TARDE DEMAIS außerhalb: ${causeNode.boundsInRoot}"
+                )
+                assertTrue(
+                    causeNode.boundsInRoot.height < 36f * narrowDensity,
+                    "TARDE DEMAIS umgebrochen: ${causeNode.boundsInRoot}"
+                )
+                val dailyNode = s.findText("DIÁRIO") ?: error("DIÁRIO fehlt in ${s.labels()}")
+                assertTrue(
+                    dailyNode.boundsInRoot.left >= 0f && dailyNode.boundsInRoot.right <= narrowW + 1f,
+                    "DIÁRIO außerhalb: ${dailyNode.boundsInRoot}"
+                )
+                val dailyText = dailyNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    '\n' in dailyText && !dailyText.substringBefore('\n').trimEnd().endsWith("·"),
+                    "DIÁRIO-Zeile hat verwaisten Trennpunkt: '$dailyText'"
+                )
+                val nudgeNode = s.findText("REMOVER ANÚNCIOS — R$ 4,99")
+                    ?: error("Nudge-Text fehlt in ${s.labels()}")
+                assertTrue(
+                    nudgeNode.boundsInRoot.height < 28f * narrowDensity,
+                    "Nudge-Text umgebrochen: ${nudgeNode.boundsInRoot}"
+                )
             }
 
             Locale.setDefault(Locale.FRANCE)

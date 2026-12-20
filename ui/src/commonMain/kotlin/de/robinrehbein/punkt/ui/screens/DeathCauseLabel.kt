@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -198,16 +199,27 @@ fun DeathCauseLabel(
 fun DeathCauseSmall(cause: DeathCause, modifier: Modifier = Modifier, margin: String? = null) {
     val text = deathCauseText(cause) ?: return
     val label = stringResource(text)
-    val rawFontScale = LocalDensity.current.fontScale
-    val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
-    Text(
-        // „ZU FRÜH · KNAPP! 0,03 S" — der Abstand steht hinter der Ursache,
-        // damit die Zeile auch ohne ihn aussieht wie bisher.
-        text = if (margin == null) label else stringResource(Res.string.death_cause_margin, label, margin),
-        style = ScoreShadowStyle,
-        fontSize = (20f * safeFontScale.coerceAtMost(1.2f) / safeFontScale).sp,
-        color = CauseColor,
-        textAlign = TextAlign.Center,
-        modifier = modifier.padding(horizontal = 16.dp)
-    )
+    // „ZU FRÜH · KNAPP! 0,03 S" — der Abstand steht hinter der Ursache,
+    // damit die Zeile auch ohne ihn aussieht wie bisher.
+    val fullText = if (margin == null) label else stringResource(Res.string.death_cause_margin, label, margin)
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = fullText,
+            style = ScoreShadowStyle,
+            fontSize = singleLineFitSize(
+                availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
+                text = fullText,
+                fontScale = fontScale,
+                baseSp = 20f,
+                minSp = 11f
+            ),
+            color = CauseColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+    }
 }
