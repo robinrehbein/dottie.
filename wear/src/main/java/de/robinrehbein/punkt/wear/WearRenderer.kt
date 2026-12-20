@@ -14,6 +14,7 @@ import de.robinrehbein.punkt.game.FogSpeck
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
+import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.SoundBank
@@ -195,7 +196,7 @@ internal fun DrawScope.drawWearWorld(
         // nächste Lauf startet. Am Phone regelt das fx.deathTime genauso.
         if (game.phase != GamePhase.OVER && game.isDotVisible) {
             drawWearStreakShimmer(game, cx, cy, radius, cell)
-            drawWearDot(game, cx, cy, radius, d, skin, hour, month, dotWobble)
+            drawWearDot(game, cx, cy, radius, d, skin, hour, month, dotWobble, fx)
         }
         if (fx != null) {
             drawWearHitBursts(fx, cx, cy, radius, cell)
@@ -881,7 +882,8 @@ private fun DrawScope.drawWearDot(
     skin: WearDotSkin,
     hour: Int,
     month: Int,
-    wobble: Float
+    wobble: Float,
+    fx: WearFx?
 ) {
     val r = minDimension * WEAR_DOT_RADIUS_SHARE * wearDotHitScale(game)
     val px = cx + cos(game.angle) * radius + wobble * (r * 2f) / WEAR_GRID
@@ -918,6 +920,7 @@ private fun DrawScope.drawWearDot(
     // Glanzfarbe einmal je Bild: Die Kugel-Stufen brauchen sie für jedes
     // der 169 Felder, und bewegte Skins rechnen sie aus der Zeit.
     val shineArgb = skin.shineArgb(state)
+    val birdCells = fx?.birdCellsFor(skin.id, state, shineArgb)
 
     // Schweif-Skins (Tinte) lassen Nachbilder auf der Bahn zurück; die
     // Positionen werden wie am Phone aus dem Winkel zurückgerechnet.
@@ -928,6 +931,7 @@ private fun DrawScope.drawWearDot(
                 game = game,
                 skin = skin,
                 state = state,
+                birdCells = birdCells,
                 shineArgb = shineArgb,
                 r = r,
                 centerX = cx + cos(a) * radius,
@@ -938,13 +942,15 @@ private fun DrawScope.drawWearDot(
     }
 
     if (trapDeath && burstTime > 0f) {
-        drawWearBirdBurst(px, py, r, burstTime, size.height) { col, row -> skin.kugelCell(col, row, state, shineArgb) }
+        drawWearBirdBurst(px, py, r, burstTime, size.height) { col, row ->
+            if (birdCells != null) Color(birdCells[row * 13 + col]) else skin.kugelCell(col, row, state, shineArgb)
+        }
     } else if (flip > 0f) {
         rotate(degrees = flip, pivot = Offset(px, py)) {
-            drawWearBird(game, skin, state, shineArgb, r, px, py)
+            drawWearBird(game, skin, state, birdCells, shineArgb, r, px, py)
         }
     } else {
-        drawWearBird(game, skin, state, shineArgb, r, px, py)
+        drawWearBird(game, skin, state, birdCells, shineArgb, r, px, py)
     }
 
     // Todesmarker wie am Telefon: Im Freeze steht ein weißer Pixelrahmen
@@ -958,6 +964,7 @@ private fun DrawScope.drawWearBird(
     game: TimingGame,
     skin: WearDotSkin,
     state: SkinState,
+    birdCells: LongArray?,
     shineArgb: Long,
     r: Float,
     centerX: Float,
@@ -973,7 +980,9 @@ private fun DrawScope.drawWearBird(
         centerY = centerY,
         radius = r,
         alpha = alpha
-    ) { col, row -> skin.kugelCell(col, row, state, shineArgb) }
+    ) { col, row ->
+        if (birdCells != null) Color(birdCells[row * 13 + col]) else skin.kugelCell(col, row, state, shineArgb)
+    }
 
     val u = (r * 2f) / WEAR_GRID
     // Auge/Glanzpunkt folgen der sichtbaren Flugrichtung wie am Phone
@@ -1253,6 +1262,57 @@ internal val WEAR_CIRCLE_MASK: ByteArray = ByteArray(169).also { mask ->
                 dist > rr - 1.1f -> WEAR_CIRCLE_OUTLINE
                 else -> WEAR_CIRCLE_FILL
             }
+        }
+    }
+}
+
+internal val WEAR_KUGEL_TIER: ByteArray = ByteArray(169).also { tiers ->
+    val n = WEAR_GRID.toInt()
+    val mid = (WEAR_GRID - 1f) / 2f
+    val rr = WEAR_GRID / 2f - 0.25f
+    val denom = rr * sqrt(2f)
+    for (row in 0 until n) {
+        for (col in 0 until n) {
+            val s = ((col - mid) + (row - mid)) / denom
+            tiers[row * n + col] = when {
+                s < -0.42f -> 1
+                s < -0.12f -> 2
+                s > 0.55f -> 3
+                else -> 0
+            }.toByte()
+        }
+    }
+}
+
+internal fun fillWearKugelBirdCells(out: LongArray, skin: SkinId, state: SkinState, shineArgb: Long) {
+    val n = WEAR_GRID.toInt()
+    val mask = WEAR_CIRCLE_MASK
+    val tiers = WEAR_KUGEL_TIER
+    var lastBase = -1L
+    var t0 = -1L
+    var t1 = -1L
+    var t2 = -1L
+    var t3 = -1L
+    for (row in 0 until n) {
+        val rowOffset = row * n
+        for (col in 0 until n) {
+            val idx = rowOffset + col
+            if (mask[idx] != WEAR_CIRCLE_FILL) continue
+            val base = SkinPaint.cell(skin, col, row, state)
+            if (base != lastBase) {
+                lastBase = base
+                t0 = -1L
+                t1 = -1L
+                t2 = -1L
+                t3 = -1L
+            }
+            val color = when (tiers[idx].toInt()) {
+                0 -> if (t0 >= 0L) t0 else BevelPaint.kugel(col, row, base, shineArgb).also { t0 = it }
+                1 -> if (t1 >= 0L) t1 else BevelPaint.kugel(col, row, base, shineArgb).also { t1 = it }
+                2 -> if (t2 >= 0L) t2 else BevelPaint.kugel(col, row, base, shineArgb).also { t2 = it }
+                else -> if (t3 >= 0L) t3 else BevelPaint.kugel(col, row, base, shineArgb).also { t3 = it }
+            }
+            out[idx] = color
         }
     }
 }

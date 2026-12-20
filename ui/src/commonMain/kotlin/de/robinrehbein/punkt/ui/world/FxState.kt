@@ -6,6 +6,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.Stroke
+import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SkinPaint
+import de.robinrehbein.punkt.game.SkinState
 
 /**
  * Nicht-Compose-State fuer Effekte, wird pro Frame im Canvas gelesen.
@@ -85,6 +88,23 @@ class FxState {
         }
     }
 
+    private var cachedBirdSkin: SkinId? = null
+    private var cachedBirdFrameKey: Int = Int.MIN_VALUE
+    private var cachedBirdShine: Long = 0L
+    private val birdCells = LongArray(169)
+
+    /** Gecachtes 13×13-Kugel-Raster des Vogels, geschlüsselt über [SkinPaint.frameKey]. */
+    internal fun birdCellsFor(skin: SkinId, state: SkinState, shineArgb: Long): LongArray {
+        val frameKey = SkinPaint.frameKey(skin, state)
+        if (cachedBirdSkin != skin || cachedBirdFrameKey != frameKey || cachedBirdShine != shineArgb) {
+            fillKugelBirdCells(birdCells, skin, state, shineArgb)
+            cachedBirdSkin = skin
+            cachedBirdFrameKey = frameKey
+            cachedBirdShine = shineArgb
+        }
+        return birdCells
+    }
+
     /** Die laufenden Treffer-Impulse auf der Bahn, ältestes zuerst. */
     val hitBursts = ArrayList<HitBurst>()
 
@@ -156,6 +176,7 @@ class FxState {
         fogInTime = -1f
         fogOutTime = -1f
         fogWasIn = -1
+        cachedBirdSkin = null
         // == /AP-23 ==
     }
 }

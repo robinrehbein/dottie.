@@ -1495,6 +1495,7 @@ internal fun DrawScope.drawTimingDot(
     // zu Weiß — so bleibt ein goldener Vogel golden. Die Glanzfarbe steht
     // einmal pro Frame fest, nicht pro Zelle.
     val shineArgb = SkinPaint.shine(skin, state)
+    val birdCells = fx.birdCellsFor(skin, state, shineArgb)
 
     // Schweif-Skins (Tinte) lassen Nachbilder auf der Bahn zurück. Die
     // Positionen werden aus dem Winkel zurückgerechnet statt gespeichert —
@@ -1505,7 +1506,7 @@ internal fun DrawScope.drawTimingDot(
             drawTimingBird(
                 game = game,
                 skin = skin,
-                state = state,
+                birdCells = birdCells,
                 shineArgb = shineArgb,
                 r = r,
                 centerX = cx + cos(a) * radius,
@@ -1517,14 +1518,14 @@ internal fun DrawScope.drawTimingDot(
 
     if (trapDeath && burstTime > 0f) {
         drawBirdBurst(px, py, r, burstTime, h) { col, row ->
-            Color(BevelPaint.kugel(col, row, SkinPaint.cell(skin, col, row, state), shineArgb))
+            Color(birdCells[row * 13 + col])
         }
     } else if (flip > 0f) {
         rotate(degrees = flip, pivot = Offset(px, py)) {
-            drawTimingBird(game, skin, state, shineArgb, r, px, py)
+            drawTimingBird(game, skin, birdCells, shineArgb, r, px, py)
         }
     } else {
-        drawTimingBird(game, skin, state, shineArgb, r, px, py)
+        drawTimingBird(game, skin, birdCells, shineArgb, r, px, py)
     }
 
     // Todesmarker (Plan 3.2): Im Freeze steht ein weißer Pixelrahmen um
@@ -1538,7 +1539,7 @@ internal fun DrawScope.drawTimingDot(
 private fun DrawScope.drawTimingBird(
     game: TimingGame,
     skin: SkinId,
-    state: SkinState,
+    birdCells: LongArray,
     shineArgb: Long,
     r: Float,
     centerX: Float,
@@ -1551,7 +1552,7 @@ private fun DrawScope.drawTimingBird(
         centerY = centerY,
         radius = r,
         alpha = alpha
-    ) { col, row -> Color(BevelPaint.kugel(col, row, SkinPaint.cell(skin, col, row, state), shineArgb)) }
+    ) { col, row -> Color(birdCells[row * 13 + col]) }
 
     val u = (r * 2f) / GRID
     // Glanzpunkt und Auge folgen der sichtbaren Flugrichtung: Die

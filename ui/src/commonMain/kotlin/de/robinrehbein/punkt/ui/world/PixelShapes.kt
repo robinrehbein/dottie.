@@ -5,6 +5,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SkinPaint
+import de.robinrehbein.punkt.game.SkinState
+import kotlin.math.sqrt
 
 /**
  * Die Bausteine des Pixel-Looks: ein blockiger Kreis und eine Wolke.
@@ -35,6 +39,62 @@ internal val PIXEL_CIRCLE_MASK: ByteArray = ByteArray(169).also { mask ->
                 dist > rr - 1.1f -> PIXEL_CIRCLE_OUTLINE
                 else -> PIXEL_CIRCLE_FILL
             }
+        }
+    }
+}
+
+internal val KUGEL_TIER: ByteArray = ByteArray(169).also { tiers ->
+    val n = GRID.toInt()
+    val mid = (GRID - 1f) / 2f
+    val rr = GRID / 2f - 0.25f
+    val denom = rr * sqrt(2f)
+    for (row in 0 until n) {
+        for (col in 0 until n) {
+            val s = ((col - mid) + (row - mid)) / denom
+            tiers[row * n + col] = when {
+                s < -0.42f -> 1
+                s < -0.12f -> 2
+                s > 0.55f -> 3
+                else -> 0
+            }.toByte()
+        }
+    }
+}
+
+/**
+ * Füllt das 13×13-Feld [out] mit den Kugel-Farben des Vogels. Nutzt einen
+ * 1-Slot-Farbcache je Lichtstufe über [BevelPaint.kugel] — bitgenau, aber
+ * ohne wiederholte Oklab-Mischungen für gleichfarbige Zellen.
+ */
+internal fun fillKugelBirdCells(out: LongArray, skin: SkinId, state: SkinState, shineArgb: Long) {
+    val n = GRID.toInt()
+    val mask = PIXEL_CIRCLE_MASK
+    val tiers = KUGEL_TIER
+    var lastBase = -1L
+    var t0 = -1L
+    var t1 = -1L
+    var t2 = -1L
+    var t3 = -1L
+    for (row in 0 until n) {
+        val rowOffset = row * n
+        for (col in 0 until n) {
+            val idx = rowOffset + col
+            if (mask[idx] != PIXEL_CIRCLE_FILL) continue
+            val base = SkinPaint.cell(skin, col, row, state)
+            if (base != lastBase) {
+                lastBase = base
+                t0 = -1L
+                t1 = -1L
+                t2 = -1L
+                t3 = -1L
+            }
+            val color = when (tiers[idx].toInt()) {
+                0 -> if (t0 >= 0L) t0 else BevelPaint.kugel(col, row, base, shineArgb).also { t0 = it }
+                1 -> if (t1 >= 0L) t1 else BevelPaint.kugel(col, row, base, shineArgb).also { t1 = it }
+                2 -> if (t2 >= 0L) t2 else BevelPaint.kugel(col, row, base, shineArgb).also { t2 = it }
+                else -> if (t3 >= 0L) t3 else BevelPaint.kugel(col, row, base, shineArgb).also { t3 = it }
+            }
+            out[idx] = color
         }
     }
 }

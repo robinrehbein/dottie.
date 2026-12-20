@@ -1,12 +1,16 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
+import de.robinrehbein.punkt.game.SkinPaint
+import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrapPaint
 import de.robinrehbein.punkt.game.Twist
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -203,5 +207,35 @@ class WearSceneryTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `WearFx birdCellsFor stimmt bitgenau fuer alle Skins und invalidiert per frameKey`() {
+        val fx = WearFx()
+        val state = SkinState(elapsed = 1.2f, score = 17, perfectStreak = 3, hour = 21, month = 10)
+        for (wearSkin in WearDotSkin.entries) {
+            val shine = wearSkin.shineArgb(state)
+            val cached = fx.birdCellsFor(wearSkin.id, state, shine)
+            for (row in 0 until 13) {
+                for (col in 0 until 13) {
+                    val idx = row * 13 + col
+                    if (WEAR_CIRCLE_MASK[idx] != WEAR_CIRCLE_FILL) continue
+                    val expected = BevelPaint.kugel(col, row, SkinPaint.cell(wearSkin.id, col, row, state), shine)
+                    assertEquals("Mismatch for $wearSkin at ($col,$row)", expected, cached[idx])
+                }
+            }
+        }
+        val base = SkinState(elapsed = 0f, score = 0, perfectStreak = 0, hour = 12, month = 6)
+        val a = fx.birdCellsFor(WearDotSkin.KLASSIK.id, base, WearDotSkin.KLASSIK.shineArgb(base))
+        val b = fx.birdCellsFor(WearDotSkin.KLASSIK.id, base.copy(elapsed = 3f), WearDotSkin.KLASSIK.shineArgb(base))
+        assertSame(a, b)
+
+        val rb0 = fx.birdCellsFor(WearDotSkin.REGENBOGEN.id, base, WearDotSkin.REGENBOGEN.shineArgb(base)).clone()
+        val rb1 = fx.birdCellsFor(WearDotSkin.REGENBOGEN.id, base.copy(elapsed = 0.5f), WearDotSkin.REGENBOGEN.shineArgb(base))
+        assertNotEquals(rb0.toList(), rb1.toList())
+
+        val day12 = fx.birdCellsFor(WearDotSkin.TAGESZEIT.id, base, WearDotSkin.TAGESZEIT.shineArgb(base)).clone()
+        val day23 = fx.birdCellsFor(WearDotSkin.TAGESZEIT.id, base.copy(hour = 23), WearDotSkin.TAGESZEIT.shineArgb(base))
+        assertNotEquals(day12.toList(), day23.toList())
     }
 }

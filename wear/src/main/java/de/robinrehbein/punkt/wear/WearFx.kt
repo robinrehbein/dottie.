@@ -2,6 +2,9 @@ package de.robinrehbein.punkt.wear
 
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SkinPaint
+import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.TimingGame
 
 /**
@@ -95,6 +98,23 @@ internal class WearFx {
     internal fun fogYBuffer(): FloatArray = fogYs
     internal fun fogAngleBuffer(): FloatArray = fogAngles
 
+    private var cachedBirdSkin: SkinId? = null
+    private var cachedBirdFrameKey: Int = Int.MIN_VALUE
+    private var cachedBirdShine: Long = 0L
+    private val birdCells = LongArray(169)
+
+    /** Gecachtes 13×13-Kugel-Raster des Vogels, geschlüsselt über [SkinPaint.frameKey]. */
+    internal fun birdCellsFor(skin: SkinId, state: SkinState, shineArgb: Long): LongArray {
+        val frameKey = SkinPaint.frameKey(skin, state)
+        if (cachedBirdSkin != skin || cachedBirdFrameKey != frameKey || cachedBirdShine != shineArgb) {
+            fillWearKugelBirdCells(birdCells, skin, state, shineArgb)
+            cachedBirdSkin = skin
+            cachedBirdFrameKey = frameKey
+            cachedBirdShine = shineArgb
+        }
+        return birdCells
+    }
+
     /** Ein Frame von [dt] Sekunden. */
     fun step(dt: Float) {
         flashAlpha = (flashAlpha - dt * FLASH_FADE_PER_SECOND).coerceAtLeast(0f)
@@ -174,6 +194,7 @@ internal class WearFx {
         skyStart = 0f
         skyTarget = 0f
         skyElapsed = SKY_TRANSITION_SECONDS
+        cachedBirdSkin = null
     }
 
     companion object {
