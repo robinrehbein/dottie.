@@ -309,4 +309,43 @@ class GameStoreSyncTest {
         assertEquals(SceneId.WUESTE, store.selectedScene)
         assertEquals(SoundSetId.ROBOTER, store.selectedSound)
     }
+
+    @Test
+    fun `leere Namen im Abgleich ueberschreiben keine gewaehlte Auswahl`() {
+        val store = store()
+        store.applySync(
+            SyncState(
+                bestScore = 15,
+                runCount = 100,
+                totalScore = 10_000,
+                skin = SkinId.MINZE.name,
+                skinChangedAt = 1_000L,
+                scene = SceneId.WUESTE.name,
+                sceneChangedAt = 1_000L,
+                sound = SoundSetId.ROBOTER.name,
+                soundChangedAt = 1_000L
+            )
+        )
+        val revBefore = store.syncRevision
+
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    skin = "",
+                    skinChangedAt = 9_000L,
+                    scene = "   ",
+                    sceneChangedAt = 9_000L,
+                    sound = "",
+                    soundChangedAt = 9_000L
+                )
+            )
+        )
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(SkinId.MINZE, store.selectedSkin)
+        assertEquals(SceneId.WUESTE, store.selectedScene)
+        assertEquals(SoundSetId.ROBOTER, store.selectedSound)
+        assertEquals(1_000L, store.syncState().skinChangedAt)
+        assertEquals(1_000L, store.syncState().sceneChangedAt)
+        assertEquals(1_000L, store.syncState().soundChangedAt)
+    }
 }

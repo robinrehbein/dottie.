@@ -38,14 +38,19 @@ internal data class WearProgress(
      * zwei Tagestöpfe fallen.
      */
     fun afterRun(score: Int, date: LocalDate): WearProgress {
+        val safeScore = score.coerceAtLeast(0)
         val epochDay = date.toEpochDay()
         // Der letzte Tag steht als Marke daneben, damit mehrere Läufe an
         // einem Tag nur einen Tag zählen.
         val newDay = lastPlayedDay != epochDay
         return copy(
-            runCount = runCount + 1,
-            totalScore = totalScore + score,
-            daysPlayed = if (newDay) daysPlayed + 1 else daysPlayed,
+            runCount = (runCount.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            totalScore = (totalScore.toLong() + safeScore).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            daysPlayed = if (newDay) {
+                (daysPlayed.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            } else {
+                daysPlayed
+            },
             lastPlayedDay = if (newDay) epochDay else lastPlayedDay,
             monthsPlayed = monthsPlayed or (1 shl (date.monthValue - 1))
         ).withSeasonProgress(date, epochDay)

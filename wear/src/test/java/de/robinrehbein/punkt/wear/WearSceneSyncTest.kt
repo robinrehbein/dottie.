@@ -150,4 +150,28 @@ class WearChoiceSyncTest {
         assertNull(WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = false))
         assertEquals(WearDotSkin.DIAMANT, WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = true))
     }
+
+    @Test
+    fun `Leere Namen werden trotz neuerem Zeitstempel nicht uebernommen`() {
+        val uhr = state("WUESTE", 1_000L, "ROBOTER", 1_000L).copy(
+            skin = WearDotSkin.MINZE.name,
+            skinChangedAt = 1_000L
+        )
+        val incomingEmpty = uhr.copy(
+            skin = "",
+            skinChangedAt = 5_000L,
+            scene = "",
+            sceneChangedAt = 5_000L,
+            sound = "",
+            soundChangedAt = 5_000L
+        )
+        val incomingBlank = incomingEmpty.copy(skin = "   ", scene = "   ", sound = "   ")
+
+        assertNull(WearSyncMerge.skinToAdopt(uhr, incomingEmpty, patronOwned = true))
+        assertNull(WearSyncMerge.sceneToAdopt(uhr, incomingEmpty, patronOwned = true))
+        assertNull(WearSyncMerge.soundToAdopt(uhr, incomingEmpty, patronOwned = true))
+        assertNull(WearSyncMerge.skinToAdopt(uhr, incomingBlank, patronOwned = true))
+        assertNull(WearSyncMerge.sceneToAdopt(uhr, incomingBlank, patronOwned = true))
+        assertNull(WearSyncMerge.soundToAdopt(uhr, incomingBlank, patronOwned = true))
+    }
 }

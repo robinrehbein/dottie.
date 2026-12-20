@@ -151,4 +151,53 @@ class GameStoreRetentionTest {
         store.analyticsConsent = null
         assertNull(store.analyticsConsent)
     }
+
+    @Test
+    fun `Aufgaben-Abschluss schreibt atomar und ein zweiter gleicher Lauf spart den Schreibvorgang`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+        val editsBefore = prefs.editCount
+
+        val update = store.submitMissionRun(tag, alles)
+        assertTrue(update.allDoneNow)
+        assertTrue(update.jokerEarned)
+        assertEquals(editsBefore + 1, prefs.editCount)
+
+        val repeat = store.submitMissionRun(tag, alles)
+        assertTrue(repeat.completed.isEmpty())
+        assertFalse(repeat.allDoneNow)
+        assertEquals(editsBefore + 1, prefs.editCount)
+    }
+
+    @Test
+    fun `submitRun und submitDailyRun begrenzen negative Werte, Ueberlaeufe und Monate`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+
+        assertFalse(store.submitRun(score = -5, epochDay = tag, month = 0, year = 2026))
+        assertEquals(0, store.bestScore)
+        assertEquals(0, store.totalScore)
+        assertEquals(1, store.runCount)
+        assertEquals(1, store.daysPlayed)
+        assertEquals(0, store.monthsPlayedMask)
+
+        assertFalse(store.submitRun(score = -10, epochDay = tag + 1, month = 13, year = 2026))
+        assertEquals(0, store.totalScore)
+        assertEquals(0, store.monthsPlayedMask)
+
+        assertFalse(store.submitDailyRun(tag, score = -7))
+        assertEquals(0, store.dailyBest)
+
+        prefs.edit {
+            putInt("run_count_timing", Int.MAX_VALUE)
+            putInt("total_score", Int.MAX_VALUE - 3)
+            putInt("days_played", Int.MAX_VALUE)
+            putInt("best_score_timing", 50)
+        }
+        assertFalse(store.submitRun(score = 10, epochDay = tag + 2, month = 6, year = 2026))
+        assertEquals(Int.MAX_VALUE, store.runCount)
+        assertEquals(Int.MAX_VALUE, store.totalScore)
+        assertEquals(Int.MAX_VALUE, store.daysPlayed)
+        assertEquals(1 shl 5, store.monthsPlayedMask)
+    }
 }

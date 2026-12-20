@@ -13,6 +13,8 @@ package de.robinrehbein.punkt.ui.data
 internal class FakeKeyValueStore : KeyValueStore {
 
     private val werte = mutableMapOf<String, Any>()
+    var editCount: Int = 0
+        private set
 
     override fun int(key: String, fallback: Int): Int = werte[key] as? Int ?: fallback
 
@@ -24,6 +26,7 @@ internal class FakeKeyValueStore : KeyValueStore {
     override fun string(key: String): String? = werte[key] as? String
 
     override fun edit(block: KeyValueEditor.() -> Unit) {
+        editCount++
         object : KeyValueEditor {
             override fun putInt(key: String, value: Int) { werte[key] = value }
             override fun putLong(key: String, value: Long) { werte[key] = value }

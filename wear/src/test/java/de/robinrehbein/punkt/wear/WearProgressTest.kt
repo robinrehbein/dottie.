@@ -149,4 +149,23 @@ class WearProgressTest {
         }
         assertEquals(Season.KUERBIS.bit or Season.HERZ.bit, p.seasonEarned)
     }
+
+    @Test
+    fun `Negative Punkte werden geklemmt und Zaehler laufen nicht ueber`() {
+        val clamped = WearProgress().afterRun(-12, oct(1))
+        assertEquals(1, clamped.runCount)
+        assertEquals(0, clamped.totalScore)
+        assertEquals(1, clamped.daysPlayed)
+
+        val saturated = WearProgress(
+            runCount = Int.MAX_VALUE,
+            totalScore = Int.MAX_VALUE - 4,
+            daysPlayed = Int.MAX_VALUE,
+            lastPlayedDay = oct(1).toEpochDay()
+        ).afterRun(10, oct(2))
+        assertEquals(Int.MAX_VALUE, saturated.runCount)
+        assertEquals(Int.MAX_VALUE, saturated.totalScore)
+        assertEquals(Int.MAX_VALUE, saturated.daysPlayed)
+        assertEquals(oct(2).toEpochDay(), saturated.lastPlayedDay)
+    }
 }
