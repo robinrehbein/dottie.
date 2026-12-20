@@ -31,6 +31,7 @@ class ReviewManager(
 
     fun release() {
         released = true
+        activityRef?.clear()
     }
 
     private fun liveActivity(): Activity? =

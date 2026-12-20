@@ -219,4 +219,24 @@ class BillingManagerTest {
         assertNull(normalizedFormattedPrice("   "))
         assertEquals("0,99 €", normalizedFormattedPrice(" 0,99 € "))
     }
+
+    @Test
+    fun canLaunchFlowBlocksReleasedMissingDetailsOrDeadActivity() {
+        val manager = BillingManager(
+            activity = null,
+            store = GameStore(MemoryStore()),
+            onAdsRemoved = {},
+            runOnMain = { it() }
+        )
+
+        assertTrue(manager.canLaunchFlow(hasDetails = true, activityAlive = true))
+        assertFalse(manager.canLaunchFlow(hasDetails = false, activityAlive = true))
+        assertFalse(manager.canLaunchFlow(hasDetails = true, activityAlive = false))
+
+        manager.release()
+        assertFalse(manager.canLaunchFlow(hasDetails = true, activityAlive = true))
+
+        manager.connect()
+        assertTrue(manager.canLaunchFlow(hasDetails = true, activityAlive = true))
+    }
 }

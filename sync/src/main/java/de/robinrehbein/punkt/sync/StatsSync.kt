@@ -335,7 +335,10 @@ class StatsSync(
 internal fun sanitizeSyncState(state: SyncState): SyncState {
     val safeDailyStreak = state.dailyStreak.coerceAtLeast(0)
     val safeBestDailyStreak = maxOf(state.bestDailyStreak.coerceAtLeast(0), safeDailyStreak)
-    val safeOwnedScenes = state.ownedScenes.filterTo(LinkedHashSet()) { it.isNotBlank() }
+    val safeOwnedScenes = state.ownedScenes.mapNotNullTo(LinkedHashSet()) { it.trim().takeIf(String::isNotEmpty) }
+    val safeSkin = state.skin.trim()
+    val safeScene = state.scene.trim()
+    val safeSound = state.sound.trim()
     return state.copy(
         bestScore = state.bestScore.coerceAtLeast(0),
         runCount = state.runCount.coerceAtLeast(0),
@@ -348,9 +351,13 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
         daysPlayed = state.daysPlayed.coerceAtLeast(0),
         lastPlayedDay = state.lastPlayedDay.coerceAtLeast(0L),
         monthsPlayed = state.monthsPlayed and 0xFFF,
-        skinChangedAt = state.skinChangedAt.coerceAtLeast(0L),
-        sceneChangedAt = state.sceneChangedAt.coerceAtLeast(0L),
-        soundChangedAt = state.soundChangedAt.coerceAtLeast(0L),
+        seasonEarned = state.seasonEarned.coerceAtLeast(0),
+        skin = safeSkin,
+        skinChangedAt = if (safeSkin.isEmpty()) 0L else state.skinChangedAt.coerceAtLeast(0L),
+        scene = safeScene,
+        sceneChangedAt = if (safeScene.isEmpty()) 0L else state.sceneChangedAt.coerceAtLeast(0L),
+        sound = safeSound,
+        soundChangedAt = if (safeSound.isEmpty()) 0L else state.soundChangedAt.coerceAtLeast(0L),
         ownedScenes = safeOwnedScenes,
         missionsDone = state.missionsDone.coerceAtLeast(0)
     )

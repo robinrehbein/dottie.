@@ -152,4 +152,65 @@ class StatsSyncMergeTest {
         assertEquals(0L, cleaned.sceneChangedAt)
         assertEquals(0L, cleaned.soundChangedAt)
     }
+
+    @Test
+    fun sanitizeSyncStateClampsNegativeSeasonMaskTrimsNamesAndZeroesBlankTimestamps() {
+        val local = SyncState(
+            seasonEarned = 0b0101,
+            skin = "LAVA",
+            skinChangedAt = 100L,
+            scene = "BERG",
+            sceneChangedAt = 200L,
+            sound = "ORGEL",
+            soundChangedAt = 300L
+        )
+        val blankPeer = sanitizeSyncState(
+            SyncState(
+                seasonEarned = -1,
+                skin = "   ",
+                skinChangedAt = 999L,
+                scene = "\t\n",
+                sceneChangedAt = 999L,
+                sound = " ",
+                soundChangedAt = 999L
+            )
+        )
+        assertEquals(0, blankPeer.seasonEarned)
+        assertEquals("", blankPeer.skin)
+        assertEquals(0L, blankPeer.skinChangedAt)
+        assertEquals("", blankPeer.scene)
+        assertEquals(0L, blankPeer.sceneChangedAt)
+        assertEquals("", blankPeer.sound)
+        assertEquals(0L, blankPeer.soundChangedAt)
+
+        val merged = mergeIncomingStates(local, listOf(blankPeer))
+        assertEquals(0b0101, merged.seasonEarned)
+        assertEquals("LAVA", merged.skin)
+        assertEquals(100L, merged.skinChangedAt)
+        assertEquals("BERG", merged.scene)
+        assertEquals(200L, merged.sceneChangedAt)
+        assertEquals("ORGEL", merged.sound)
+        assertEquals(300L, merged.soundChangedAt)
+
+        val padded = sanitizeSyncState(
+            SyncState(
+                seasonEarned = Int.MIN_VALUE,
+                skin = " GOLD ",
+                skinChangedAt = 50L,
+                scene = " MEER ",
+                sceneChangedAt = 60L,
+                sound = " GLOCKE ",
+                soundChangedAt = 70L,
+                ownedScenes = setOf(" WIESE ", " ")
+            )
+        )
+        assertEquals(0, padded.seasonEarned)
+        assertEquals("GOLD", padded.skin)
+        assertEquals(50L, padded.skinChangedAt)
+        assertEquals("MEER", padded.scene)
+        assertEquals(60L, padded.sceneChangedAt)
+        assertEquals("GLOCKE", padded.sound)
+        assertEquals(70L, padded.soundChangedAt)
+        assertEquals(setOf("WIESE"), padded.ownedScenes)
+    }
 }

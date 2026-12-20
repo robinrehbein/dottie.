@@ -160,6 +160,7 @@ class AdsManager(
     /** Löst Referenzen auf geladene Anzeigen und blockiert spätere Async-Callbacks. */
     fun release() {
         released = true
+        activityRef?.clear()
         rewarded = null
         interstitial = null
         rewardedReady = false

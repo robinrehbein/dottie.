@@ -299,21 +299,24 @@ class BillingManager(
     /** Startet den Kaufdialog für das Gönner-Paket. */
     fun purchasePatron(activity: Activity) = launchFlow(activity, patronDetails)
 
+    internal fun canLaunchFlow(hasDetails: Boolean, activityAlive: Boolean): Boolean =
+        !released && hasDetails && activityAlive
+
     private fun launchFlow(activity: Activity, details: ProductDetails?) {
-        if (activity.isFinishing || activity.isDestroyed) return
-        if (details == null) return
+        if (!canLaunchFlow(hasDetails = details != null, activityAlive = !activity.isFinishing && !activity.isDestroyed)) return
+        val product = details ?: return
         val billing = client
         if (billing == null || !connection.isConnected || !billing.isReady) {
             connect()
             return
         }
-        val offer = details.oneTimePurchaseOfferDetailsList?.firstOrNull() ?: return
+        val offer = product.oneTimePurchaseOfferDetailsList?.firstOrNull() ?: return
         try {
             val flowParams = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(
                     listOf(
                         BillingFlowParams.ProductDetailsParams.newBuilder()
-                            .setProductDetails(details)
+                            .setProductDetails(product)
                             .apply { offer.offerToken?.let { setOfferToken(it) } }
                             .build()
                     )
