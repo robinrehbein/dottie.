@@ -576,6 +576,8 @@ private fun Showcase(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = depth + SHOWCASE_LABEL_TOP)
+                    .background(OutlineColor.copy(alpha = 0.72f))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }
     }

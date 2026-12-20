@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
@@ -134,9 +135,9 @@ fun GameOverOverlay(
      */
     removeAdsNudge: @Composable () -> Unit = {}
 ) {
-    val blink by rememberInfiniteTransition(label = "overBlink").animateFloat(
+    val blinkAlpha = rememberInfiniteTransition(label = "overBlink").animateFloat(
         initialValue = 1f,
-        targetValue = 0.3f,
+        targetValue = 0.45f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 500, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
@@ -334,7 +335,8 @@ fun GameOverOverlay(
                     text = stringResource(Res.string.tap_retry),
                     style = ScoreShadowStyle,
                     fontSize = if (compact) 22.sp else 26.sp,
-                    color = Color.White.copy(alpha = blink)
+                    color = Color.White,
+                    modifier = Modifier.graphicsLayer { alpha = blinkAlpha.value }
                 )
             }
         }
