@@ -758,7 +758,7 @@ private fun DrawScope.drawShowcase(
     val px = cx + cos(game.angle) * radius
     val py = cy + sin(game.angle) * radius
     scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
-        drawTimingDot(game, fx, cx, cy, radius, skin, hour, month)
+        drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell)
     }
 }
 

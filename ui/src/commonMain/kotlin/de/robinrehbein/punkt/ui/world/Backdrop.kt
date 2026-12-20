@@ -204,6 +204,13 @@ private fun DrawScope.drawMesa(
 
 // ===== Horizont (MEER) =====
 
+internal const val SEA_GLINT_COUNT = 16
+internal val SEA_GLINT_HX = FloatArray(SEA_GLINT_COUNT) { hash(it * 3 + 11) }
+internal val SEA_GLINT_HY = FloatArray(SEA_GLINT_COUNT) { hash(it * 3 + 12) }
+internal val SEA_GLINT_LEN_CELLS = IntArray(SEA_GLINT_COUNT) { 2 + (hash(it * 3 + 13) * 3f).toInt() }
+internal val SEA_GLINT_SPEED = FloatArray(SEA_GLINT_COUNT) { 1.3f + hash(it + 77) * 1.5f }
+internal val SEA_GLINT_PHASE = FloatArray(SEA_GLINT_COUNT) { it * 1.7f }
+
 /**
  * Das offene Meer bis zum Horizont: ein Wasserband über dem Boden mit
  * glitzernden Strichen, dahinter zieht sehr langsam eine Insel mit
@@ -230,11 +237,11 @@ private fun DrawScope.drawHorizon(colors: List<Long>, raw: List<Long>, time: Flo
     if (rows > 0) {
         val gDrift = time * h * 0.006f
         val fade = 1f - night * 0.5f
-        for (i in 0 until 16) {
-            val gx = ((hash(i * 3 + 11) * w - gDrift) % w + w) % w
-            val gy = horizon + cell * (2 + (hash(i * 3 + 12) * rows).toInt())
-            val len = cell * (2 + (hash(i * 3 + 13) * 3f).toInt())
-            val a = (0.2f + 0.6f * sin(time * (1.3f + hash(i + 77) * 1.5f) + i * 1.7f)).coerceIn(0f, 1f)
+        for (i in 0 until SEA_GLINT_COUNT) {
+            val gx = ((SEA_GLINT_HX[i] * w - gDrift) % w + w) % w
+            val gy = horizon + cell * (2 + (SEA_GLINT_HY[i] * rows).toInt())
+            val len = cell * SEA_GLINT_LEN_CELLS[i]
+            val a = (0.2f + 0.6f * sin(time * SEA_GLINT_SPEED[i] + SEA_GLINT_PHASE[i])).coerceIn(0f, 1f)
             drawRect(glint, Offset(gx.roundToInt().toFloat(), gy), Size(len, cell), alpha = a * fade)
         }
     }

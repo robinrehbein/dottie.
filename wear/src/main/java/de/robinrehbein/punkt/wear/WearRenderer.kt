@@ -530,6 +530,10 @@ private fun DrawScope.drawWearTrack(
         }
     }
 
+    val neutralSize = Size(neutralOuter, neutralOuter)
+    val neutralInnerSize = Size(neutralInner, neutralInner)
+    val hasTrackMarks = (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) &&
+        (game.hasTempo || game.isMirrorZone)
     for (k in 0 until segments) {
         val a = WEAR_TRACK_ANGLES[k]
         val px = cx + WEAR_TRACK_COS[k] * radius
@@ -546,37 +550,35 @@ private fun DrawScope.drawWearTrack(
         // der Zone, gewinnt die Zone: Grün bleibt Grün.
         if (inFake) continue
 
-        val outer = neutralOuter
         // Die Minen liegen nicht auf dem Segment-Raster: Ein Sandblock,
         // den eine Mine berühren würde, bleibt ebenfalls frei.
-        if (mineCount > 0 && wearBlockHitsMine(px, py, outer / 2f, mineX, mineY, mineCount, mineHalf)) continue
-        val inner = neutralInner
+        if (mineCount > 0 && wearBlockHitsMine(px, py, neutralOuter / 2f, mineX, mineY, mineCount, mineHalf)) continue
 
         drawRect(
             color = WearOutlineColor,
-            topLeft = Offset(px - outer / 2f, py - outer / 2f),
-            size = Size(outer, outer)
+            topLeft = Offset(px - neutralOuter / 2f, py - neutralOuter / 2f),
+            size = neutralSize
         )
-        val innerTopLeft = Offset(px - inner / 2f, py - inner / 2f)
+        val innerTopLeft = Offset(px - neutralInner / 2f, py - neutralInner / 2f)
         // SPIEGEL und TEMPO (ab v2.36): Auf der Uhr trägt der Block nur
         // die Farbe der Markierung — für Pfeil oder Pause-Striche ist
         // die Fläche mit rund acht Pixeln zu klein. Welche Farbe, sagt
         // TrackMarks in :core, wie am Telefon.
-        val mark = TrackMarks.at(game, a, segments)
+        val mark = if (hasTrackMarks) TrackMarks.at(game, a, segments) else null
         when (mark) {
             TrackMark.ONWARD -> wearBevelRect(
-                WearMarkOnwardFace, innerTopLeft, Size(inner, inner), trackEdge,
+                WearMarkOnwardFace, innerTopLeft, neutralInnerSize, trackEdge,
                 WearMarkOnwardLight, WearMarkOnwardDark
             )
             TrackMark.FAST -> wearBevelRect(
-                WearMarkFastFace, innerTopLeft, Size(inner, inner), trackEdge,
+                WearMarkFastFace, innerTopLeft, neutralInnerSize, trackEdge,
                 WearMarkFastLight, WearMarkFastDark
             )
             TrackMark.SLOW -> wearBevelRect(
-                WearMarkSlowFace, innerTopLeft, Size(inner, inner), trackEdge,
+                WearMarkSlowFace, innerTopLeft, neutralInnerSize, trackEdge,
                 WearMarkSlowLight, WearMarkSlowDark
             )
-            null -> wearBevelRect(trackBlock, innerTopLeft, Size(inner, inner), trackEdge, trackLight, trackDark)
+            null -> wearBevelRect(trackBlock, innerTopLeft, neutralInnerSize, trackEdge, trackLight, trackDark)
         }
     }
 

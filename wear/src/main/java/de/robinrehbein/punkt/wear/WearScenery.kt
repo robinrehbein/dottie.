@@ -300,7 +300,14 @@ private fun DrawScope.drawWearMountain(
 // ===== Sternenhimmel (WELTRAUM) =====
 
 /** Weniger Sterne als am Telefon (110): Die Uhr hat ein Zehntel der Fläche. */
-private const val WEAR_STAR_COUNT = 48
+internal const val WEAR_STAR_COUNT = 48
+
+internal val WEAR_STAR_HX = FloatArray(WEAR_STAR_COUNT) { wearHash(it * 2 + 1) }
+internal val WEAR_STAR_HY = FloatArray(WEAR_STAR_COUNT) { wearHash(it * 2 + 2) }
+internal val WEAR_STAR_KIND = FloatArray(WEAR_STAR_COUNT) { wearHash(it + 7919) }
+internal val WEAR_STAR_COLOR_IDX = IntArray(WEAR_STAR_COUNT) { (WEAR_STAR_KIND[it] * 3f).toInt().coerceIn(0, 2) }
+internal val WEAR_STAR_SPEED = FloatArray(WEAR_STAR_COUNT) { 1.1f + wearHash(it + 104729) * 2.2f }
+internal val WEAR_STAR_PHASE = FloatArray(WEAR_STAR_COUNT) { wearHash(it + 1299709) * 6.28f }
 
 /**
  * Funkelnde Sterne und ab und zu eine Sternschnuppe — Lage und Takt aus
@@ -314,26 +321,27 @@ private fun DrawScope.drawWearStarfield(colors: List<Long>, time: Float, cell: F
     val c1 = Color(colors[1])
     val c2 = Color(colors[2])
     val drift = time * h * 0.002f
+    val crossH = Size(cell * 3f, cell)
+    val crossV = Size(cell, cell * 3f)
+    val dotSize = Size(cell, cell)
     for (i in 0 until WEAR_STAR_COUNT) {
-        val x = ((wearHash(i * 2 + 1) * w - drift) % w + w) % w
-        val y = wearHash(i * 2 + 2) * h
-        val kind = wearHash(i + 7919)
-        val color = when ((kind * 3f).toInt().coerceIn(0, 2)) {
+        val x = ((WEAR_STAR_HX[i] * w - drift) % w + w) % w
+        val y = WEAR_STAR_HY[i] * h
+        val color = when (WEAR_STAR_COLOR_IDX[i]) {
             0 -> c0
             1 -> c1
             else -> c2
         }
-        val speed = 1.1f + wearHash(i + 104729) * 2.2f
-        val twinkle = 0.7f + 0.3f * sin(time * speed + wearHash(i + 1299709) * 6.28f)
+        val twinkle = 0.7f + 0.3f * sin(time * WEAR_STAR_SPEED[i] + WEAR_STAR_PHASE[i])
         // Waagrecht auf ganze Pixel statt auf ganze Zellen: Die Sterne
         // driften langsam und sprangen sonst alle paar Sekunden eine Zelle.
         val px = x.roundToInt().toFloat()
         val py = floor(y / cell) * cell
-        if (kind > 0.9f) {
-            drawRect(color, Offset(px - cell, py), Size(cell * 3f, cell), alpha = twinkle)
-            drawRect(color, Offset(px, py - cell), Size(cell, cell * 3f), alpha = twinkle)
+        if (WEAR_STAR_KIND[i] > 0.9f) {
+            drawRect(color, Offset(px - cell, py), crossH, alpha = twinkle)
+            drawRect(color, Offset(px, py - cell), crossV, alpha = twinkle)
         } else {
-            drawRect(color, Offset(px, py), Size(cell, cell), alpha = twinkle)
+            drawRect(color, Offset(px, py), dotSize, alpha = twinkle)
         }
     }
     // Sternschnuppe alle 7,5 s für 0,7 s, schräg nach unten links.

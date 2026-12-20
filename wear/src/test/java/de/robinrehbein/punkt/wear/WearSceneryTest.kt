@@ -305,4 +305,17 @@ class WearSceneryTest {
             }
         }
     }
+
+    @Test
+    fun `Wear Sternenhimmel-Tabellen stimmen exakt`() {
+        for (i in 0 until WEAR_STAR_COUNT) {
+            assertEquals(wearHash(i * 2 + 1), WEAR_STAR_HX[i], 0f)
+            assertEquals(wearHash(i * 2 + 2), WEAR_STAR_HY[i], 0f)
+            val kind = wearHash(i + 7919)
+            assertEquals(kind, WEAR_STAR_KIND[i], 0f)
+            assertEquals((kind * 3f).toInt().coerceIn(0, 2), WEAR_STAR_COLOR_IDX[i])
+            assertEquals(1.1f + wearHash(i + 104729) * 2.2f, WEAR_STAR_SPEED[i], 0f)
+            assertEquals(wearHash(i + 1299709) * 6.28f, WEAR_STAR_PHASE[i], 0f)
+        }
+    }
 }

@@ -305,4 +305,28 @@ class PixelCircleMaskTest {
             }
         }
     }
+
+    @Test
+    fun `Schnee Gluehwuermchen und Meeresglitzern-Tabellen stimmen exakt`() {
+        for (i in 0 until SNOW_COUNT) {
+            assertEquals(0.8f + 0.4f * worldHash(i * 3 + 700), SNOW_V_MULT[i], 0f)
+            assertEquals(worldHash(i * 3 + 701), SNOW_Y0[i], 0f)
+            assertEquals(0.5f + worldHash(i + 55) * 0.6f, SNOW_SWAY_SPEED[i], 0f)
+            assertEquals(i * 1.9f, SNOW_SWAY_PHASE[i], 0f)
+            assertEquals(worldHash(i * 3 + 702), SNOW_X0[i], 0f)
+        }
+        for (i in 0 until FIREFLY_COUNT) {
+            assertEquals(worldHash(i * 4 + 900), FIREFLY_HX[i], 0f)
+            assertEquals(worldHash(i * 4 + 901), FIREFLY_HY[i], 0f)
+            assertEquals(1.2f + worldHash(i * 4 + 902) * 1.6f, FIREFLY_BLINK_SPEED[i], 0f)
+            assertEquals(i * 2.7f, FIREFLY_BLINK_PHASE[i], 0f)
+        }
+        for (i in 0 until SEA_GLINT_COUNT) {
+            assertEquals(worldHash(i * 3 + 11), SEA_GLINT_HX[i], 0f)
+            assertEquals(worldHash(i * 3 + 12), SEA_GLINT_HY[i], 0f)
+            assertEquals(2 + (worldHash(i * 3 + 13) * 3f).toInt(), SEA_GLINT_LEN_CELLS[i])
+            assertEquals(1.3f + worldHash(i + 77) * 1.5f, SEA_GLINT_SPEED[i], 0f)
+            assertEquals(i * 1.7f, SEA_GLINT_PHASE[i], 0f)
+        }
+    }
 }

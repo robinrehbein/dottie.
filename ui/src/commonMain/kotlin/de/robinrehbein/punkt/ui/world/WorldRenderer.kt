@@ -103,8 +103,11 @@ fun DrawScope.drawTimingWorld(
         val sky = Color(DayCycle.sky(scene, phase))
         drawRect(color = sky, topLeft = Offset(-40f, -40f), size = Size(w + 80f, h + 80f))
 
-        val ring = ringGeometry(size)
-        val frame = worldFrame(time, cell, night, ring, ScenePaint.groundY(h), sky)
+        val cx = w / 2f
+        val cy = h * 0.44f
+        val radius = min(w * 0.36f, h * 0.28f)
+        val groundY = ScenePaint.groundY(h)
+        val frame = updateWorldFrame(fx.worldFrame, time, cell, night, cx, cy, radius, groundY, sky)
 
         // Im WELTRAUM stehen eigene Sterne und keine Sonne.
         if (kulisse.backdrop?.kind != BackdropKind.STERNENHIMMEL) {
@@ -155,7 +158,6 @@ fun DrawScope.drawTimingWorld(
         // ein Vorteil: Zone, Kern und Minen bleiben in jeder Welt dieselben.
         // Die Kulisse wechselt nur das Material der normalen Blöcke und ein
         // Motiv von ein paar Pixeln auf der Zone (ScenePaint.track).
-        val (cx, cy, radius) = ring
         drawTrack(
             game,
             cx,
@@ -172,10 +174,10 @@ fun DrawScope.drawTimingWorld(
         // == /AP-22 ==
         if (game.isDotVisible) {
             drawStreakShimmer(game, cx, cy, radius, cell)
-            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month)
+            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell)
         }
         drawHitBursts(fx, cx, cy, radius, cell)
-        drawThudPuff(fx, cx, radius, ScenePaint.groundY(h), cell, scene)
+        drawThudPuff(fx, cx, radius, groundY, cell, scene)
         // == AP-23 nebel ==
         // Die Nebelbank liegt über dem Vogel: Er gleitet an ihrer Kontur
         // hinein und heraus. Grenzen allein aus der Engine.
@@ -1060,6 +1062,8 @@ internal fun DrawScope.drawTrack(
     val sandHalfOuter = sandOuter / 2f
     val sandUnit = zoneUnit
     val sandInner = sandOuter - 2f * sandUnit
+    val hasTrackMarks = (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) &&
+        (game.hasTempo || game.isMirrorZone)
     for (k in 0 until segments) {
         val a = TRACK_ANGLES[k]
         val px = cx + TRACK_COS[k] * radius
@@ -1100,8 +1104,10 @@ internal fun DrawScope.drawTrack(
         drawTrackBlock(bLeft, bTop, sandOuter, sandUnit, style)
         // SPIEGEL und TEMPO zeigen sich auf der Bahn, bevor sie wirken
         // (ab v2.36, siehe LateTwistMarks.kt).
-        TrackMarks.at(game, a, segments)?.let { mark ->
-            drawTrackMark(bLeft + sandUnit, bTop + sandUnit, sandInner, sandUnit, mark, travelOctant(a, game.direction))
+        if (hasTrackMarks) {
+            TrackMarks.at(game, a, segments)?.let { mark ->
+                drawTrackMark(bLeft + sandUnit, bTop + sandUnit, sandInner, sandUnit, mark, travelOctant(a, game.direction))
+            }
         }
     }
 
@@ -1575,7 +1581,8 @@ internal fun DrawScope.drawTimingDot(
     radius: Float,
     skin: SkinId,
     hour: Int,
-    month: Int
+    month: Int,
+    cell: Float = floor(size.height / 220f).coerceAtLeast(2f)
 ) {
     val h = size.height
     // == AP-31 release ==
@@ -1657,7 +1664,7 @@ internal fun DrawScope.drawTimingDot(
     // den Vogel — genau dort ist es passiert. Mit dem Hüpfer ist er weg,
     // dann steht die Ursache als Text unter dem Ring.
     if (fx.deathTime >= 0f && fx.deathTime < TimingGame.DEATH_FREEZE_SECONDS) {
-        drawDeathFrame(px, py, r, floor(h / 220f).coerceAtLeast(2f))
+        drawDeathFrame(px, py, r, cell)
     }
 }
 

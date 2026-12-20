@@ -50,6 +50,7 @@ class FxState {
 
     /** Wiederverwendetes Paint für den Nachtschleier — keine Allokation pro Frame. */
     internal val veilPaint = Paint()
+    internal val worldFrame = WorldFrame()
     private var hasVeilColor = false
     private var cachedVeilColor = Color.Unspecified
     private var cachedVeilBounds: Rect? = null
