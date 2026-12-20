@@ -150,9 +150,10 @@ internal class WearGameController(context: Context) {
 
     val game = TimingGame()
 
-    private val haptics = WearHaptics(context)
-    private val audio = WearAudio(context)
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val initialSoundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
+    private val haptics = WearHaptics(context)
+    private val audio = WearAudio(context, initialSet = initialSoundSet)
 
     /** Für die Spott-Text-Ressourcen; ApplicationContext leakt nicht. */
     private val appContext = context.applicationContext
@@ -199,7 +200,7 @@ internal class WearGameController(context: Context) {
         private set
 
     /** Das gewählte Ton-Set (siehe [KEY_SOUND]). */
-    var soundSet by mutableStateOf(SoundBank.fromName(prefs.getString(KEY_SOUND, null)))
+    var soundSet by mutableStateOf(initialSoundSet)
         private set
 
     /** Welcher Wähler offen ist, null = keiner. Nur aus dem READY-Overlay erreichbar. */

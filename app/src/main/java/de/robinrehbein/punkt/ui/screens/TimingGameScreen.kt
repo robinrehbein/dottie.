@@ -58,7 +58,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     // Karten-Texten in :ui — gelesen wird er hier, weil nur Android
     // ueberhaupt einen Chooser hat.
     val chooserTitle = stringResource(Res.string.share_chooser)
-    val sounds = remember { GameAudio(context) }
+    val sounds = remember { GameAudio(context, initialSet = store.selectedSound) }
     val feedback = remember { GameHaptics(context) }
 
     // Nutzungsstatistik: ohne Firebase-Projekt komplett inaktiv, mit

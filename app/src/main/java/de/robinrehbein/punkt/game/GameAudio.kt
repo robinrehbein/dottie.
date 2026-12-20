@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 /**
@@ -20,7 +21,10 @@ import kotlin.concurrent.thread
  * (WearAudio) auf einem Hintergrund-Thread, damit der erste Frame ohne
  * Start-Ruckler erscheint.
  */
-class GameAudio(context: Context) : GameSounds {
+class GameAudio(
+    context: Context,
+    initialSet: SoundSetId = SoundSetId.KLASSIK
+) : GameSounds {
 
     private val appContext = context.applicationContext
 
@@ -53,7 +57,7 @@ class GameAudio(context: Context) : GameSounds {
      * (die Auswahl lässt es nicht antippen).
      */
     @Volatile
-    override var soundSet: SoundSetId = SoundSetId.KLASSIK
+    override var soundSet: SoundSetId = initialSet
 
     init {
         thread(name = "phone-sfx-init", isDaemon = true) {
@@ -66,7 +70,7 @@ class GameAudio(context: Context) : GameSounds {
                 return@thread
             }
             val ids = HashMap<SoundSetId, Map<String, Int>>()
-            for (set in SoundSetId.entries) {
+            for (set in soundSetLoadOrder(initialSet)) {
                 if (released) return@thread
                 val proSet = HashMap<String, Int>()
                 val missing = SoundBank.EVENTS.any { event ->
@@ -91,9 +95,11 @@ class GameAudio(context: Context) : GameSounds {
                     }
                     if (soundId != 0) proSet[name] = soundId
                 }
-                if (proSet.isNotEmpty()) ids[set] = proSet
+                if (proSet.isNotEmpty()) {
+                    ids[set] = proSet
+                    if (!released) soundIds = HashMap(ids)
+                }
             }
-            if (!released) soundIds = ids
         }
     }
 
@@ -202,9 +208,19 @@ internal fun isValidWavCache(file: File): Boolean {
     return dataSize > 0L && riffSize == 36L + dataSize && length == 44L + dataSize
 }
 
+private val wavTempSeq = AtomicLong(0L)
+
+internal fun soundSetLoadOrder(preferred: SoundSetId): List<SoundSetId> =
+    buildList(SoundSetId.entries.size) {
+        add(preferred)
+        for (set in SoundSetId.entries) {
+            if (set != preferred) add(set)
+        }
+    }
+
 internal fun writeWavAtomically(target: File, wav: ByteArray): Boolean {
     val parent = target.parentFile ?: return false
-    val tmp = File(parent, "${target.name}.tmp")
+    val tmp = File(parent, "${target.name}.${wavTempSeq.incrementAndGet()}.tmp")
     return try {
         if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory) return false
         tmp.writeBytes(wav)

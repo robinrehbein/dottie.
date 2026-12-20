@@ -3,8 +3,12 @@ package de.robinrehbein.punkt.wear
 import de.robinrehbein.punkt.game.ChipSynth
 import de.robinrehbein.punkt.game.SoundSetId
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import kotlin.io.path.createTempDirectory
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,6 +89,47 @@ class WearAudioCacheTest {
         assertTrue(writeWavAtomically(target, wav))
         assertTrue(isValidWavCache(target))
         assertArrayEquals(wav, target.readBytes())
-        assertFalse(File(dir, "${target.name}.tmp").exists())
+        assertTrue(dir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
+    }
+
+    @Test
+    fun soundSetLoadOrderPrioritizesPreferredWithoutDuplicates() {
+        for (preferred in SoundSetId.entries) {
+            val order = soundSetLoadOrder(preferred)
+            assertEquals(preferred, order.first())
+            assertEquals(SoundSetId.entries.size, order.size)
+            assertEquals(SoundSetId.entries.toSet(), order.toSet())
+        }
+    }
+
+    @Test
+    fun writeWavAtomicallyHandlesConcurrentWritesWithoutTempLeaks() = withTempDir { dir ->
+        val wav = validHitWav()
+        val target = File(dir, "KLASSIK-hit.wav")
+        val threads = 6
+        val writesPerThread = 12
+        val ready = CountDownLatch(threads)
+        val start = CountDownLatch(1)
+        val failed = AtomicBoolean(false)
+
+        val workers = (0 until threads).map {
+            thread {
+                ready.countDown()
+                start.await()
+                repeat(writesPerThread) {
+                    if (!writeWavAtomically(target, wav)) {
+                        failed.set(true)
+                    }
+                }
+            }
+        }
+        ready.await()
+        start.countDown()
+        workers.forEach { it.join() }
+
+        assertFalse(failed.get())
+        assertTrue(isValidWavCache(target))
+        assertArrayEquals(wav, target.readBytes())
+        assertTrue(dir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
     }
 }
