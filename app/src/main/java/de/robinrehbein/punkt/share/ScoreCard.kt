@@ -13,6 +13,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -36,6 +37,13 @@ object ScoreCard {
     }
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val tempSeq = AtomicLong(0L)
+    private val shareInFlight = AtomicBoolean(false)
+
+    internal fun tryBeginShare(): Boolean = shareInFlight.compareAndSet(false, true)
+
+    internal fun endShare() {
+        shareInFlight.set(false)
+    }
 
     /**
      * Schreibt die Karte im Hintergrund als PNG in den Cache und öffnet
@@ -66,49 +74,65 @@ object ScoreCard {
     }
 
     fun share(context: Context, image: ImageBitmap, text: String, chooserTitle: String) {
-        val bitmap = image.asAndroidBitmap()
+        if (!tryBeginShare()) return
+        val bitmap = try {
+            image.asAndroidBitmap()
+        } catch (_: Throwable) {
+            endShare()
+            return
+        }
         val appContext = context.applicationContext
         val contextRef = WeakReference(context)
-        ioExecutor.execute {
-            val uri = try {
-                val dir = File(appContext.cacheDir, "share")
-                val file = writeAtomically(dir, "punkt-score.png") { tmp ->
-                    tmp.outputStream().use { out ->
-                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
-                            "Score-Karte konnte nicht als PNG geschrieben werden"
+        try {
+            ioExecutor.execute {
+                val uri = try {
+                    val dir = File(appContext.cacheDir, "share")
+                    val file = writeAtomically(dir, "punkt-score.png") { tmp ->
+                        tmp.outputStream().use { out ->
+                            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                                "Score-Karte konnte nicht als PNG geschrieben werden"
+                            }
                         }
                     }
-                }
-                FileProvider.getUriForFile(
-                    appContext, "${appContext.packageName}.fileprovider", file
-                )
-            } catch (_: Throwable) {
-                return@execute
-            }
-
-            mainHandler.post {
-                val ctx = contextRef.get() ?: return@post
-                if (ctx is Activity && (ctx.isFinishing || ctx.isDestroyed)) return@post
-                try {
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "image/png"
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        putExtra(Intent.EXTRA_TEXT, text)
-                        // Ab Android 10 zeigt das System-Sharesheet die
-                        // Score-Karte als echtes Vorschaubild, wenn ClipData
-                        // den URI trägt.
-                        clipData = ClipData.newRawUri(null, uri)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    val chooser = Intent.createChooser(send, chooserTitle).apply {
-                        if (ctx !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    ctx.startActivity(chooser)
+                    FileProvider.getUriForFile(
+                        appContext, "${appContext.packageName}.fileprovider", file
+                    )
                 } catch (_: Throwable) {
-                    // Kein geeignetes Ziel oder Activity bereits beendet —
-                    // still ignorieren statt abzustürzen.
+                    endShare()
+                    return@execute
                 }
+
+                val posted = mainHandler.post {
+                    try {
+                        val ctx = contextRef.get() ?: return@post
+                        if (ctx is Activity && (ctx.isFinishing || ctx.isDestroyed)) return@post
+                        try {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_TEXT, text)
+                                // Ab Android 10 zeigt das System-Sharesheet die
+                                // Score-Karte als echtes Vorschaubild, wenn ClipData
+                                // den URI trägt.
+                                clipData = ClipData.newRawUri(null, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            val chooser = Intent.createChooser(send, chooserTitle).apply {
+                                if (ctx !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            ctx.startActivity(chooser)
+                        } catch (_: Throwable) {
+                            // Kein geeignetes Ziel oder Activity bereits beendet —
+                            // still ignorieren statt abzustürzen.
+                        }
+                    } finally {
+                        endShare()
+                    }
+                }
+                if (!posted) endShare()
             }
+        } catch (_: Throwable) {
+            endShare()
         }
     }
 }

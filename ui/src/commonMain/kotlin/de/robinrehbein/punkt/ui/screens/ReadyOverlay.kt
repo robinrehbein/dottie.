@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -148,6 +149,7 @@ fun ReadyOverlay(
             val compact = maxHeight < COMPACT_HEIGHT
             val fontScale = LocalDensity.current.fontScale
             val textScale = fontScale.coerceAtMost(1.2f) / fontScale
+            val currentOnToggleDiagnostics by rememberUpdatedState(onToggleDiagnostics)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -162,7 +164,7 @@ fun ReadyOverlay(
                     fontSize = ((if (compact) 44f else 64f) * fontScale.coerceAtMost(1.15f) / fontScale).sp,
                     color = Color.White,
                     modifier = Modifier.pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { onToggleDiagnostics() })
+                        detectTapGestures(onLongPress = { currentOnToggleDiagnostics() })
                     }
                 )
                 if (bestScore > 0) {

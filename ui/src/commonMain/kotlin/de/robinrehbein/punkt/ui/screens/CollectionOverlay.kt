@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -283,12 +284,13 @@ fun CollectionOverlay(
     fun sceneAvailable(id: SceneId) = ScenePaint.isUnlocked(id, stats) || id == scenePass
     fun soundAvailable(id: SoundSetId) = SoundBank.isUnlocked(id, stats) || id == soundPass
 
+    val currentOnClose by rememberUpdatedState(onClose)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor)
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClose() })
+                detectTapGestures(onTap = { currentOnClose() })
             }
             .windowInsetsPadding(WindowInsets.systemBars)
     ) {

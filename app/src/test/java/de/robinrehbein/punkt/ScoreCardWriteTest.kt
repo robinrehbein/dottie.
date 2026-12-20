@@ -96,4 +96,17 @@ class ScoreCardWriteTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun tryBeginShareBlocksConcurrentCallsUntilEndShare() {
+        ScoreCard.endShare()
+        try {
+            assertTrue(ScoreCard.tryBeginShare())
+            assertFalse(ScoreCard.tryBeginShare())
+            ScoreCard.endShare()
+            assertTrue(ScoreCard.tryBeginShare())
+        } finally {
+            ScoreCard.endShare()
+        }
+    }
 }

@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -267,6 +268,7 @@ private fun GameScreenContent(
         sounds.muted = store.soundMuted
         sounds.soundSet = store.selectedSound
     }
+    val currentHooks by rememberUpdatedState(hooks)
     val fx = remember { FxState() }
     val bannerState = remember { BannerState() }
     // Schon beim Aufbau die Uhr lesen: Der Vogel kreist auch im
@@ -447,10 +449,10 @@ private fun GameScreenContent(
     // einmal — doppelt hält hier besser als einmal zu wenig.
     var analyticsOn by remember { mutableStateOf(store.analyticsConsent == true) }
     fun track(event: AnalyticsEvent) {
-        if (hooks.analyticsSupported && store.analyticsConsent == true) hooks.onAnalytics(event)
+        if (currentHooks.analyticsSupported && store.analyticsConsent == true) currentHooks.onAnalytics(event)
     }
     fun flushEarlyFunnel() {
-        if (!hooks.analyticsSupported || store.analyticsConsent != true || store.earlyFunnelSent) return
+        if (!currentHooks.analyticsSupported || store.analyticsConsent != true || store.earlyFunnelSent) return
         store.consumeEarlyFunnelSummary()?.let { summary ->
             track(Telemetry.earlyFunnelSummary(summary.runs, summary.bestEarlyScore, summary.topCause))
         }
@@ -479,21 +481,22 @@ private fun GameScreenContent(
      * verfallen und eine Sitzung diesen Wechsel ueberleben kann.
      */
     fun refreshDayPasses(today: Long) {
+        val currentStats = store.stats()
         val sPass = store.skinPassFor(today)
         skinPass = sPass
-        if (!SkinPaint.isUnlocked(skin, store.stats()) && skin != sPass) {
+        if (!SkinPaint.isUnlocked(skin, currentStats) && skin != sPass) {
             skin = SkinId.KLASSIK
             store.resetExpiredSkinFallback()
         }
         val scPass = store.scenePassFor(today)
         scenePass = scPass
-        if (!ScenePaint.isUnlocked(scene, store.stats()) && scene != scPass) {
+        if (!ScenePaint.isUnlocked(scene, currentStats) && scene != scPass) {
             scene = SceneId.WIESE
             store.resetExpiredSceneFallback()
         }
         val soPass = store.soundPassFor(today)
         soundPass = soPass
-        if (!SoundBank.isUnlocked(sound, store.stats()) && sound != soPass) {
+        if (!SoundBank.isUnlocked(sound, currentStats) && sound != soPass) {
             sound = SoundSetId.KLASSIK
             store.resetExpiredSoundFallback()
             sounds.soundSet = SoundSetId.KLASSIK
@@ -532,10 +535,28 @@ private fun GameScreenContent(
             )
         }
         val wasRescuable = rescuable
+        rescuable = currentHooks.adsEnabled && store.streakRescuableFor(today)
+        if (rescuable) {
+            currentHooks.onRewardedNeeded()
+            if (!wasRescuable) track(Telemetry.streakRescue("shown", store.dailyStreak))
+        }
+    }
+
+    var lastAdsEnabled by remember { mutableStateOf(hooks.adsEnabled) }
+    LaunchedEffect(hooks.adsEnabled) {
+        if (lastAdsEnabled == hooks.adsEnabled) return@LaunchedEffect
+        lastAdsEnabled = hooks.adsEnabled
+        if (!hooks.adsEnabled && prompt == Prompt.RESCUE) {
+            prompt = null
+        }
+        val today = deviceCalendar().epochDay
+        val wasRescuable = rescuable
         rescuable = hooks.adsEnabled && store.streakRescuableFor(today)
         if (rescuable) {
-            hooks.onRewardedNeeded()
-            if (!wasRescuable) track(Telemetry.streakRescue("shown", store.dailyStreak))
+            currentHooks.onRewardedNeeded()
+            if (!wasRescuable && phase == GamePhase.READY) {
+                track(Telemetry.streakRescue("shown", store.dailyStreak))
+            }
         }
     }
 
@@ -870,7 +891,7 @@ private fun GameScreenContent(
                         dailyBestToday = store.dailyBestFor(runState.epochDay)
                         dailyStreak = store.dailyStreak
                         jokerUsedThisRun = store.lastDailyJokersUsed > 0
-                        hooks.onSubmitDaily(game.score)
+                        currentHooks.onSubmitDaily(game.score)
                         if (firstDailyToday) {
                             track(
                                 Telemetry.dailyEnd(
@@ -881,7 +902,7 @@ private fun GameScreenContent(
                             )
                         }
                     }
-                    hooks.onSubmitBest(game.score)
+                    currentHooks.onSubmitBest(game.score)
                     // Tagesaufgaben vor der Skin-Prüfung: Die letzte
                     // Aufgabe kann STERNCHEN, ORDEN oder POKAL
                     // freischalten, und das soll dieses Game-Over feiern.
@@ -958,7 +979,7 @@ private fun GameScreenContent(
                     // Jeder beendete Lauf ist ein moeglicher neuer
                     // Stand fuer die Uhr. Ohne Aenderung ist der
                     // Aufruf ein No-op.
-                    hooks.onPublishSync()
+                    currentHooks.onPublishSync()
                     if (isNewRecord && !bannerState.recordCelebrated) {
                         feedback.newRecord()
                     }
@@ -983,9 +1004,9 @@ private fun GameScreenContent(
                     // entscheidet allein das Gate. Die Daily bleibt
                     // ausgenommen, sie ist der ruhige Tageslauf.
                     if (!dailyMode) {
-                        hooks.onRunEnded()
+                        currentHooks.onRunEnded()
                     }
-                    hooks.onRunMilestone(game.score, isNewRecord, dailyStreak, store.runCount)
+                    currentHooks.onRunMilestone(game.score, isNewRecord, dailyStreak, store.runCount)
                 }
                 else -> Unit
             }
@@ -1038,6 +1059,9 @@ private fun GameScreenContent(
         frameTick++
     }
 
+    val currentPrepareRun by rememberUpdatedState { prepareRun() }
+    val currentStepFrame by rememberUpdatedState { dt: Float -> stepFrame(dt) }
+
     // Game-Loop: ein Update pro gerendertem Frame.
     LaunchedEffect(Unit) {
         var lastFrameNanos = 0L
@@ -1045,7 +1069,7 @@ private fun GameScreenContent(
             androidx.compose.runtime.withFrameNanos { now ->
                 val dt = if (lastFrameNanos == 0L) 0f else (now - lastFrameNanos) / 1_000_000_000f
                 lastFrameNanos = now
-                stepFrame(dt)
+                currentStepFrame(dt)
             }
         }
     }
@@ -1072,10 +1096,10 @@ private fun GameScreenContent(
                     if ((game.phase == GamePhase.READY && game.isInZone) ||
                         (game.phase == GamePhase.OVER && game.elapsed >= TimingGame.RESTART_LOCK_SECONDS)
                     ) {
-                        prepareRun()
+                        currentPrepareRun()
                     }
                     game.tap()
-                    stepFrame(0f)
+                    currentStepFrame(0f)
                     down.consume()
                 }
             }

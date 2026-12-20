@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -81,6 +83,7 @@ fun dailyTap(armed: Boolean, introSeen: Boolean): DailyTap = when {
  */
 @Composable
 fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
+    val currentOnClose by rememberUpdatedState(onClose)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -88,7 +91,7 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
             .pointerInput(Unit) {
                 // Ein Tap daneben schließt und wird verbraucht, damit er
                 // nicht als Spiel-Tap durchschlägt.
-                detectTapGestures(onTap = { onClose() })
+                detectTapGestures(onTap = { currentOnClose() })
             }
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
