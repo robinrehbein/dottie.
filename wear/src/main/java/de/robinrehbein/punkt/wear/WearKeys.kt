@@ -3,6 +3,8 @@ package de.robinrehbein.punkt.wear
 import android.view.KeyEvent
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.TimingGame
+import kotlin.math.abs
+import kotlin.math.sign
 
 /**
  * Was eine Hardware-Taste im Spiel bewirkt. Die Entscheidung steht hier,
@@ -87,7 +89,7 @@ internal object WearKeys {
                 if (repeatCount > 0) WearKeyAction.SWALLOW else WearKeyAction.TAP
             GamePhase.DYING -> WearKeyAction.SWALLOW
             GamePhase.OVER ->
-                if (phaseElapsed < BACK_GRACE_SECONDS) WearKeyAction.SWALLOW else WearKeyAction.SYSTEM
+                if (!phaseElapsed.isFinite() || phaseElapsed < BACK_GRACE_SECONDS) WearKeyAction.SWALLOW else WearKeyAction.SYSTEM
             GamePhase.READY -> WearKeyAction.SYSTEM
         }
     }
@@ -97,4 +99,65 @@ internal object WearKeys {
      * Sperre, in der auch ein Finger-Tap noch nichts neu startet.
      */
     const val BACK_GRACE_SECONDS = TimingGame.RESTART_LOCK_SECONDS
+}
+
+internal sealed interface WearRotaryAction {
+    data object None : WearRotaryAction
+    data object Tap : WearRotaryAction
+    data class MovePicker(val steps: Int) : WearRotaryAction
+}
+
+/**
+ * Sammelt Rotary-Einheiten (AXIS_SCROLL) für Spiel-Tap und Wähler-Cursor:
+ * - Im Wähler bleiben Rest-Bruchteile kontinuierlicher Kronen (z. B. Pixel Watch)
+ *   erhalten und gebündelte Mehrfach-Rasten werden (gedeckelt) übernommen.
+ * - Im Lauf entprellt [tapDebounceMs] Schwungdreher, ohne dass der allererste
+ *   Tap kurz nach dem Gerätestart (elapsedRealtime < 250 ms) geschluckt wird.
+ * - Richtungswechsel oder Moduswechsel (Wähler ↔ Spiel) verwerfen alte Reste.
+ */
+internal class WearRotaryAccumulator(
+    private val unitsPerStep: Float = 1f,
+    private val tapDebounceMs: Long = 250L,
+    private val maxPickerStepsPerEvent: Int = 5
+) {
+    private var accumulated = 0f
+    private var lastTapMs: Long? = null
+    private var lastPickerOpen: Boolean? = null
+
+    fun onScroll(delta: Float, pickerOpen: Boolean, nowMs: Long): WearRotaryAction {
+        if (!delta.isFinite() || delta == 0f) return WearRotaryAction.None
+        if (lastPickerOpen != null && lastPickerOpen != pickerOpen) {
+            accumulated = 0f
+        }
+        lastPickerOpen = pickerOpen
+        if (accumulated != 0f && sign(delta) != sign(accumulated)) {
+            accumulated = 0f
+        }
+        accumulated += delta
+        if (pickerOpen) {
+            val rawSteps = (accumulated / unitsPerStep).toInt()
+            if (rawSteps == 0) return WearRotaryAction.None
+            return if (abs(rawSteps) > maxPickerStepsPerEvent) {
+                accumulated = 0f
+                WearRotaryAction.MovePicker(rawSteps.coerceIn(-maxPickerStepsPerEvent, maxPickerStepsPerEvent))
+            } else {
+                accumulated -= rawSteps * unitsPerStep
+                WearRotaryAction.MovePicker(rawSteps)
+            }
+        }
+        if (abs(accumulated) < unitsPerStep) return WearRotaryAction.None
+        accumulated = 0f
+        val last = lastTapMs
+        if (last == null || nowMs < last || nowMs - last >= tapDebounceMs) {
+            lastTapMs = nowMs
+            return WearRotaryAction.Tap
+        }
+        return WearRotaryAction.None
+    }
+
+    fun reset() {
+        accumulated = 0f
+        lastTapMs = null
+        lastPickerOpen = null
+    }
 }
