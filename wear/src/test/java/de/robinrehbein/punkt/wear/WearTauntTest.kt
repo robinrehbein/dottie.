@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -29,5 +30,17 @@ class WearTauntTest {
     fun replacesGapPlaceholder() {
         val pool = arrayOf("ONLY %1\$d AWAY")
         assertEquals("ONLY 2 AWAY", selectWearTaunt(pool, score = 8, previousBest = 10))
+    }
+
+    @Test
+    fun replacesGapPlaceholderWithAsciiDigitsInArabicLocale() {
+        val prev = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+            val pool = arrayOf("ONLY %1\$d AWAY")
+            assertEquals("ONLY 2 AWAY", selectWearTaunt(pool, score = 8, previousBest = 10))
+        } finally {
+            Locale.setDefault(prev)
+        }
     }
 }

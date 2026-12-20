@@ -393,6 +393,7 @@ internal class WearGameController(context: Context) {
         if (!owned || patronOwned) return false
         patronOwned = true
         prefs.edit().putBoolean(KEY_PATRON, true).apply()
+        refreshOpenPicker()
         return true
     }
 
@@ -445,7 +446,7 @@ internal class WearGameController(context: Context) {
      * Ton-Sets gelten nach denselben Regeln wie am Telefon als offen
      * (ScenePaint/SoundBank in :core, samt Besitz-Menge der Welten).
      */
-    fun openPicker(kind: WearPickerKind) {
+    private fun populatePicker(kind: WearPickerKind) {
         val stats = skinStats()
         val core = stats.toSkinStats()
         when (kind) {
@@ -458,6 +459,15 @@ internal class WearGameController(context: Context) {
             WearPickerKind.SOUND ->
                 unlockedSounds = SoundSetId.entries.filter { SoundBank.isUnlocked(it, core) }
         }
+    }
+
+    private fun refreshOpenPicker() {
+        val current = picker ?: return
+        populatePicker(current)
+    }
+
+    fun openPicker(kind: WearPickerKind) {
+        populatePicker(kind)
         openedWith = Triple(skin, scene, soundSet)
         picker = kind
     }
@@ -746,6 +756,8 @@ internal class WearGameController(context: Context) {
             scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null))
             soundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
             audio.soundSet = soundSet
+        } else {
+            refreshOpenPicker()
         }
         refreshDailyDisplay()
         return true
@@ -1163,7 +1175,8 @@ internal fun selectWearTaunt(pool: Array<String>, score: Int, previousBest: Int)
     val line = pool[idx]
     val gap = previousBest - score
     // Nur die "knapp daneben"-Zeilen tragen einen %1$d-Platzhalter.
-    return if (line.contains("%1\$d")) line.format(gap) else line
+    // Ersetzen statt format(), damit arabische/persische Locales ASCII-Ziffern behalten.
+    return if (line.contains("%1\$d")) line.replace("%1\$d", gap.toString()) else line
 }
 
 internal class WearBlindTracker {
