@@ -1,5 +1,7 @@
 package de.robinrehbein.punkt.ui.world
 
+import androidx.compose.ui.graphics.Paint
+
 /**
  * Nicht-Compose-State fuer Effekte, wird pro Frame im Canvas gelesen.
  *
@@ -37,6 +39,9 @@ class FxState {
 
     /** Die laufenden Tipp-Echos, ältestes zuerst. */
     val tapEchoes = ArrayList<TapEcho>()
+
+    /** Wiederverwendetes Paint für den Nachtschleier — keine Allokation pro Frame. */
+    internal val veilPaint = Paint()
 
     /** Die laufenden Treffer-Impulse auf der Bahn, ältestes zuerst. */
     val hitBursts = ArrayList<HitBurst>()

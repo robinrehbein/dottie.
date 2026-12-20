@@ -140,9 +140,10 @@ fun DrawScope.drawTimingWorld(
                 green = 1f - veil * (1f - tint.green),
                 blue = 1f - veil * (1f - tint.blue)
             )
+            fx.veilPaint.colorFilter = ColorFilter.tint(mod, BlendMode.Modulate)
             drawContext.canvas.saveLayer(
                 androidx.compose.ui.geometry.Rect(-40f, frame.bandTop - h * 0.2f, w + 40f, h + 40f),
-                Paint().apply { colorFilter = ColorFilter.tint(mod, BlendMode.Modulate) }
+                fx.veilPaint
             )
         }
         drawScenery(game, cell, kulisse.props, night)
@@ -920,7 +921,11 @@ internal fun DrawScope.drawTrack(
     val trap = trapLayout(game, segments, zoneHalf, radius, cell)
     val minePx = trap.px
     val mines = trap.mines
-    val mineCenters = mines.map { Offset(cx + cos(it.angle) * radius, cy + sin(it.angle) * radius) }
+    val mineCenters = if (mines.isEmpty()) {
+        emptyList()
+    } else {
+        mines.map { Offset(cx + cos(it.angle) * radius, cy + sin(it.angle) * radius) }
+    }
     // Die Zone wird zur Mitte hin größer (zoneBlockScale). Kleine Blöcke
     // zuerst gezeichnet, damit die größeren oben liegen.
     val zoneBlocks = zoneSlots(game, cx, cy, radius, cell)

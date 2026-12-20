@@ -46,19 +46,22 @@ internal fun travelOctant(angle: Float, direction: Int): Int {
     return ((oct % 8) + 8) % 8
 }
 
+private val StraightArrowCells = listOf(0 to 0, 1 to 1, 0 to 2) // nach rechts
+private val DiagonalArrowCells = listOf(0 to 2, 1 to 2, 2 to 2, 2 to 1, 2 to 0) // nach rechts unten
+
+private val ArrowCellsByOctant: Array<List<Pair<Int, Int>>> = Array(8) { octant ->
+    var cells = if (octant % 2 == 0) StraightArrowCells else DiagonalArrowCells
+    // Je eine Vierteldrehung im Uhrzeigersinn: (x, y) -> (2 - y, x).
+    repeat(octant / 2) { cells = cells.map { (x, y) -> (2 - y) to x } }
+    cells
+}
+
 /**
  * Pfeilspitze in 3×3 Rasterstufen für eine der acht Richtungen. Die
  * geraden Richtungen sind ein Winkel „>“, die schrägen eine Ecke „┘“.
  */
-internal fun arrowCells(octant: Int): List<Pair<Int, Int>> {
-    val straight = listOf(0 to 0, 1 to 1, 0 to 2) // nach rechts
-    val diagonal = listOf(0 to 2, 1 to 2, 2 to 2, 2 to 1, 2 to 0) // nach rechts unten
-    val base = if (octant % 2 == 0) straight else diagonal
-    // Je eine Vierteldrehung im Uhrzeigersinn: (x, y) -> (2 - y, x).
-    var cells = base
-    repeat(octant / 2) { cells = cells.map { (x, y) -> (2 - y) to x } }
-    return cells
-}
+internal fun arrowCells(octant: Int): List<Pair<Int, Int>> =
+    ArrowCellsByOctant[((octant % 8) + 8) % 8]
 
 /** Pause-Striche „||“ für langsamer, in 3×3 Rasterstufen. */
 private val PauseCells = listOf(0 to 0, 0 to 1, 0 to 2, 2 to 0, 2 to 1, 2 to 2)
@@ -77,9 +80,10 @@ internal fun DrawScope.drawTrackMark(b: TrackBlock, mark: TrackMark, octant: Int
     // liegt und nichts zwischen zwei Rasterstufen fällt.
     val n = (b.inner / e).roundToInt()
     val spare = (n - 3).coerceAtLeast(0)
-    val dx = if (spare > 0 && octant in listOf(7, 0, 1)) spare else 0
-    val dy = if (spare > 0 && octant in listOf(1, 2, 3)) spare else 0
-    for ((x, y) in cells) {
+    val dx = if (spare > 0 && (octant == 7 || octant == 0 || octant == 1)) spare else 0
+    val dy = if (spare > 0 && octant in 1..3) spare else 0
+    for (i in cells.indices) {
+        val (x, y) = cells[i]
         drawRect(
             color = OutlineColor,
             topLeft = Offset(b.faceLeft + (x + dx) * e, b.faceTop + (y + dy) * e),
