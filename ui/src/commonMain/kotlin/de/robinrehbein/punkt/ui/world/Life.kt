@@ -431,9 +431,21 @@ private const val DOLPHIN_JUMP = 1.5f
  * Boden gezeichnet — beim Ein- und Auftauchen verdecken ihn die Wellen.
  */
 private fun DrawScope.drawDolphin(c: List<Long>, f: WorldFrame) {
-    val jump = dolphinJump(f) ?: return
-    val (x, y, shear, flip) = jump
-    mask(px(x), px(y), f.cell, DOLPHIN, c, flip = flip, shear = shear, outline = true)
+    val w = size.width
+    val cell = f.cell
+    val cycle = floor(f.time / DOLPHIN_PERIOD).toInt()
+    val local = f.time - cycle * DOLPHIN_PERIOD
+    if (local > DOLPHIN_JUMP) return
+    val q = local / DOLPHIN_JUMP
+    val x0 = w * (0.12f + 0.76f * worldHash(cycle * 5 + 2))
+    val dir = if (worldHash(cycle * 5 + 3) > 0.5f) 1f else -1f
+    val span = w * 0.2f
+    val height = size.height * 0.055f
+    val x = x0 + dir * span * (q - 0.5f) - cell * 6f
+    val y = f.groundY + cell * 3f - 4f * q * (1f - q) * height
+    // Steigung der Bahn: vorn hoch beim Auftauchen, vorn tief beim Eintauchen.
+    val shear = -(1f - 2f * q) * 0.55f
+    mask(px(x), px(y), cell, DOLPHIN, c, flip = dir < 0f, shear = shear, outline = true)
 }
 
 /** Gischt, wo der Delfin auftaucht und wieder eintaucht — vor den Wellen. */
@@ -459,26 +471,6 @@ private fun DrawScope.drawDolphinSplash(c: List<Long>, f: WorldFrame) {
             drawRect(foam, Offset(px(sx + ox), px(f.groundY - cell * 2f + oy)), Size(cell, cell), alpha = fade)
         }
     }
-}
-
-private data class Jump(val x: Float, val y: Float, val shear: Float, val flip: Boolean)
-
-private fun DrawScope.dolphinJump(f: WorldFrame): Jump? {
-    val w = size.width
-    val cell = f.cell
-    val cycle = floor(f.time / DOLPHIN_PERIOD).toInt()
-    val local = f.time - cycle * DOLPHIN_PERIOD
-    if (local > DOLPHIN_JUMP) return null
-    val q = local / DOLPHIN_JUMP
-    val x0 = w * (0.12f + 0.76f * worldHash(cycle * 5 + 2))
-    val dir = if (worldHash(cycle * 5 + 3) > 0.5f) 1f else -1f
-    val span = w * 0.2f
-    val height = size.height * 0.055f
-    val x = x0 + dir * span * (q - 0.5f) - cell * 6f
-    val y = f.groundY + cell * 3f - 4f * q * (1f - q) * height
-    // Steigung der Bahn: vorn hoch beim Auftauchen, vorn tief beim Eintauchen.
-    val shear = -(1f - 2f * q) * 0.55f
-    return Jump(x, y, shear, dir < 0f)
 }
 
 // ===== BERG =====

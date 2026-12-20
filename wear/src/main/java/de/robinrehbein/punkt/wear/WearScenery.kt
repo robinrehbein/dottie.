@@ -167,8 +167,8 @@ private fun DrawScope.drawWearGround(ground: Ground, top: Float, cell: Float) {
 // ===== Gebirge (BERG) =====
 
 /** Gipfelhöhen als Anteil der Bildhöhe, zyklisch — wie am Telefon. */
-private val WEAR_FAR_PEAKS = listOf(0.15f, 0.11f, 0.13f, 0.10f)
-private val WEAR_NEAR_PEAKS = listOf(0.09f, 0.115f, 0.075f)
+private val WEAR_FAR_PEAKS = floatArrayOf(0.15f, 0.11f, 0.13f, 0.10f)
+private val WEAR_NEAR_PEAKS = floatArrayOf(0.09f, 0.115f, 0.075f)
 
 /**
  * Zwei Ketten gestufter Berge auf dem Boden, die hintere heller. Am
@@ -179,21 +179,36 @@ private fun DrawScope.drawWearMountains(backdrop: Backdrop, time: Float, base: F
     val c = backdrop.colors
     val w = size.width
     val h = size.height
-    fun range(peaks: List<Float>, spacing: Float, drift: Float, body: Color, shade: Color, outline: Boolean) {
-        var count = peaks.size
-        while (count * spacing < w + spacing * 3f) count += peaks.size
-        val total = count * spacing
-        for (k in 0 until count) {
-            val x = ((k * spacing - drift) % total + total) % total - spacing
-            drawWearMountain(
-                x, base, h * peaks[k % peaks.size], cell, body, shade,
-                Color(c[4]), Color(c[5]), outline
-            )
-        }
-    }
-    range(WEAR_FAR_PEAKS, w * 0.36f, time * h * 0.003f, Color(c[0]), Color(c[1]), outline = false)
-    range(WEAR_NEAR_PEAKS, w * 0.5f, time * h * 0.006f, Color(c[2]), Color(c[3]), outline = true)
+    val snow = Color(c[4])
+    val snowShade = Color(c[5])
+    drawWearRange(WEAR_FAR_PEAKS, w * 0.36f, time * h * 0.003f, base, cell, Color(c[0]), Color(c[1]), snow, snowShade, outline = false)
+    drawWearRange(WEAR_NEAR_PEAKS, w * 0.5f, time * h * 0.006f, base, cell, Color(c[2]), Color(c[3]), snow, snowShade, outline = true)
 }
+
+private fun DrawScope.drawWearRange(
+    peaks: FloatArray,
+    spacing: Float,
+    drift: Float,
+    base: Float,
+    cell: Float,
+    body: Color,
+    shade: Color,
+    snow: Color,
+    snowShade: Color,
+    outline: Boolean
+) {
+    val w = size.width
+    val h = size.height
+    var count = peaks.size
+    while (count * spacing < w + spacing * 3f) count += peaks.size
+    val total = count * spacing
+    for (k in 0 until count) {
+        val x = ((k * spacing - drift) % total + total) % total - spacing
+        drawWearMountain(x, base, h * peaks[k % peaks.size], cell, body, shade, snow, snowShade, outline)
+    }
+}
+
+private fun wearSnap(v: Float, cell: Float): Float = floor(v / cell) * cell
 
 /** Ein Berg als Treppe aus Stufen, Gipfel bei [cx], rechte Seite im Schatten. */
 private fun DrawScope.drawWearMountain(
@@ -211,21 +226,20 @@ private fun DrawScope.drawWearMountain(
     val rows = (height / step).toInt().coerceAtLeast(3)
     val halfBase = height * 1.2f
     val snowRows = (rows * 0.34f).toInt().coerceAtLeast(1)
-    fun snap(v: Float) = floor(v / cell) * cell
     if (outline) {
         for (r in 0 until rows) {
-            val half = snap(halfBase * (rows - r) / rows)
+            val half = wearSnap(halfBase * (rows - r) / rows, cell)
             val top = base - (r + 1) * step
             drawRect(WearOutlineColor, Offset(cx - half - cell, top - cell), Size(half * 2f + cell * 2f, step + cell))
         }
     }
     for (r in 0 until rows) {
-        val half = snap(halfBase * (rows - r) / rows)
+        val half = wearSnap(halfBase * (rows - r) / rows, cell)
         val top = base - (r + 1) * step
         drawRect(body, Offset(cx - half, top), Size(half, step))
         drawRect(shade, Offset(cx, top), Size(half, step))
         if (r >= rows - snowRows) {
-            val snowHalf = if (r == rows - snowRows) snap(half * 0.55f) else half
+            val snowHalf = if (r == rows - snowRows) wearSnap(half * 0.55f, cell) else half
             drawRect(snow, Offset(cx - snowHalf, top), Size(snowHalf, step))
             drawRect(snowShade, Offset(cx, top), Size(snowHalf, step))
         }

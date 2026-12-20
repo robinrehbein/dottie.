@@ -1312,48 +1312,58 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
             alpha = alpha
         )
     }
-    fun block(color: Long, x: Float, y: Float, bw: Float, bh: Float, a: Float = alpha) =
-        drawRect(color = Color(color), topLeft = Offset(d * x, d * y), size = Size(d * bw, d * bh), alpha = a)
     val backdrop = paint.backdrop
     when {
         // WELTRAUM: Sterne und eine kleine Galaxie statt Requisiten.
         backdrop?.kind == BackdropKind.STERNENHIMMEL -> {
             val c = backdrop.colors
             for (i in SPACE_PREVIEW_STARS.indices step 2) {
-                block(c[(i / 2) % 3], SPACE_PREVIEW_STARS[i], SPACE_PREVIEW_STARS[i + 1], 0.05f, 0.05f)
+                drawPreviewBlock(d, c[(i / 2) % 3], SPACE_PREVIEW_STARS[i], SPACE_PREVIEW_STARS[i + 1], 0.05f, 0.05f, alpha)
             }
-            block(c[4], 0.44f, 0.5f, 0.3f, 0.08f, alpha * 0.8f)
-            block(c[5], 0.36f, 0.56f, 0.18f, 0.06f, alpha * 0.7f)
-            block(c[3], 0.52f, 0.49f, 0.1f, 0.1f)
+            drawPreviewBlock(d, c[4], 0.44f, 0.5f, 0.3f, 0.08f, alpha * 0.8f)
+            drawPreviewBlock(d, c[5], 0.36f, 0.56f, 0.18f, 0.06f, alpha * 0.7f)
+            drawPreviewBlock(d, c[3], 0.52f, 0.49f, 0.1f, 0.1f, alpha)
         }
         // BERG: ein verschneiter Gipfel hinter einer Tanne.
         backdrop?.kind == BackdropKind.GEBIRGE -> {
             val c = backdrop.colors
-            block(c[0], 0.14f, horizon / d - 0.14f, 0.6f, 0.14f)
-            block(c[0], 0.24f, horizon / d - 0.26f, 0.4f, 0.12f)
-            block(c[4], 0.32f, horizon / d - 0.36f, 0.24f, 0.1f)
+            drawPreviewBlock(d, c[0], 0.14f, horizon / d - 0.14f, 0.6f, 0.14f, alpha)
+            drawPreviewBlock(d, c[0], 0.24f, horizon / d - 0.26f, 0.4f, 0.12f, alpha)
+            drawPreviewBlock(d, c[4], 0.32f, horizon / d - 0.36f, 0.24f, 0.1f, alpha)
             val tanne = paint.props.first()
-            block(tanne.dark, 0.6f, horizon / d - 0.18f, 0.22f, 0.18f)
-            block(tanne.body, 0.64f, horizon / d - 0.3f, 0.14f, 0.12f)
-            block(tanne.light, 0.67f, horizon / d - 0.36f, 0.08f, 0.06f)
+            drawPreviewBlock(d, tanne.dark, 0.6f, horizon / d - 0.18f, 0.22f, 0.18f, alpha)
+            drawPreviewBlock(d, tanne.body, 0.64f, horizon / d - 0.3f, 0.14f, 0.12f, alpha)
+            drawPreviewBlock(d, tanne.light, 0.67f, horizon / d - 0.36f, 0.08f, 0.06f, alpha)
         }
         // MEER: Insel mit Palme.
         paint.props.first().shape == PropShape.INSEL -> {
             val insel = paint.props.first()
-            block(insel.light, 0.2f, horizon / d - 0.08f, 0.44f, 0.08f)
-            block(insel.stem, 0.36f, horizon / d - 0.3f, 0.06f, 0.22f)
-            block(insel.body, 0.24f, horizon / d - 0.36f, 0.3f, 0.07f)
-            block(insel.dark, 0.2f, horizon / d - 0.3f, 0.08f, 0.06f)
-            block(insel.dark, 0.48f, horizon / d - 0.3f, 0.08f, 0.06f)
+            drawPreviewBlock(d, insel.light, 0.2f, horizon / d - 0.08f, 0.44f, 0.08f, alpha)
+            drawPreviewBlock(d, insel.stem, 0.36f, horizon / d - 0.3f, 0.06f, 0.22f, alpha)
+            drawPreviewBlock(d, insel.body, 0.24f, horizon / d - 0.36f, 0.3f, 0.07f, alpha)
+            drawPreviewBlock(d, insel.dark, 0.2f, horizon / d - 0.3f, 0.08f, 0.06f, alpha)
+            drawPreviewBlock(d, insel.dark, 0.48f, horizon / d - 0.3f, 0.08f, 0.06f, alpha)
         }
         // Sonst: die größte Form der Welt als drei Blöcke.
         else -> {
             val prop = paint.props.first()
-            block(prop.dark, 0.22f, horizon / d - 0.22f, 0.26f, 0.22f)
-            block(prop.body, 0.28f, horizon / d - 0.34f, 0.16f, 0.14f)
-            block(prop.light, 0.58f, horizon / d - 0.16f, 0.18f, 0.16f)
+            drawPreviewBlock(d, prop.dark, 0.22f, horizon / d - 0.22f, 0.26f, 0.22f, alpha)
+            drawPreviewBlock(d, prop.body, 0.28f, horizon / d - 0.34f, 0.16f, 0.14f, alpha)
+            drawPreviewBlock(d, prop.light, 0.58f, horizon / d - 0.16f, 0.18f, 0.16f, alpha)
         }
     }
+}
+
+private fun DrawScope.drawPreviewBlock(
+    d: Float,
+    color: Long,
+    x: Float,
+    y: Float,
+    bw: Float,
+    bh: Float,
+    alpha: Float
+) {
+    drawRect(color = Color(color), topLeft = Offset(d * x, d * y), size = Size(d * bw, d * bh), alpha = alpha)
 }
 
 /**
@@ -1379,7 +1389,8 @@ private fun DrawScope.drawSoundPreview(sound: SoundSetId, alpha: Float) {
     // Blöcke — nur senkrecht, weil hier keine Strecke gemeint ist.
     val chips = SoundBank.chips(sound)
     val breite = innen / (chips.size * 2f - 1f)
-    chips.forEachIndexed { index, anteil ->
+    for (index in chips.indices) {
+        val anteil = chips[index]
         // Auch das tiefste Set bleibt sichtbar: ein Fünftel Mindesthöhe.
         val hoehe = innen * (0.2f + 0.75f * anteil)
         drawRect(

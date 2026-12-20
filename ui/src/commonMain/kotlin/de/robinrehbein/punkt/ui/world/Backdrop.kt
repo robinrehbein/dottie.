@@ -407,11 +407,11 @@ private fun DrawScope.drawMountains(colors: List<Long>, time: Float, cell: Float
 }
 
 /** Gipfelhöhen als Anteil der Bildhöhe, zyklisch. */
-private val FAR_PEAKS = listOf(0.15f, 0.11f, 0.13f, 0.10f)
-private val NEAR_PEAKS = listOf(0.09f, 0.115f, 0.075f)
+private val FAR_PEAKS = floatArrayOf(0.15f, 0.11f, 0.13f, 0.10f)
+private val NEAR_PEAKS = floatArrayOf(0.09f, 0.115f, 0.075f)
 
 private fun DrawScope.drawRange(
-    peaks: List<Float>,
+    peaks: FloatArray,
     spacing: Float,
     drift: Float,
     base: Float,
@@ -498,7 +498,9 @@ private fun snap(v: Float, cell: Float): Float = floor(v / cell) * cell
 private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float) {
     val w = size.width
     val h = size.height
-    val starColors = listOf(Color(colors[0]), Color(colors[1]), Color(colors[2]))
+    val c0 = Color(colors[0])
+    val c1 = Color(colors[1])
+    val c2 = Color(colors[2])
 
     drawGalaxy(
         cx = w * 0.22f, cy = h * 0.11f, radius = w * 0.17f, turn = time * 0.06f,
@@ -516,7 +518,11 @@ private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float
         val x = ((hx * w - drift) % w + w) % w
         val y = hy * h
         val kind = hash(i + 7919)
-        val color = starColors[(kind * 3f).toInt().coerceIn(0, 2)]
+        val color = when ((kind * 3f).toInt().coerceIn(0, 2)) {
+            0 -> c0
+            1 -> c1
+            else -> c2
+        }
         // Funkeln: eigener Takt und eigene Phase je Stern.
         val speed = 1.1f + hash(i + 104729) * 2.2f
         val twinkle = 0.7f + 0.3f * sin(time * speed + hash(i + 1299709) * 6.28f)
@@ -536,7 +542,7 @@ private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float
         }
     }
 
-    drawShootingStar(time, cell, starColors[0])
+    drawShootingStar(time, cell, c0)
 }
 
 private const val STAR_COUNT = 110

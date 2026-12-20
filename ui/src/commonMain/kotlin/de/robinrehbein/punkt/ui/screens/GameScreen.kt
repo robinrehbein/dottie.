@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
@@ -349,11 +351,18 @@ private fun GameScreenContent(
     }
     val notYetText = stringResource(Res.string.start_not_yet)
     val notYetMeasurer = rememberTextMeasurer()
-    val notYetStyle = ScoreShadowStyle.copy(
-        fontFamily = Bytesized,
-        fontSize = 22.sp,
-        color = Color.White
-    )
+    val baseNotYetStyle = ScoreShadowStyle
+    val notYetStyle = remember(baseNotYetStyle) {
+        baseNotYetStyle.copy(
+            fontSize = 22.sp,
+            color = Color.White
+        )
+    }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val notYetLayout = remember(notYetText, notYetStyle, density, layoutDirection) {
+        if (notYetText.isEmpty()) null else notYetMeasurer.measure(notYetText, notYetStyle)
+    }
     // == /AP-22 ==
     var skin by remember { mutableStateOf(store.selectedSkin) }
     // Die Kulisse ist die zweite Sammlung: kein Tagespass, kein
@@ -1068,7 +1077,7 @@ private fun GameScreenContent(
             // von der Uhr — sie werden je Lauf einmal abgelesen.
             drawTimingWorld(game, fx, skin, scene, runState.hour, runState.month)
             // == AP-22 start ==
-            drawNotYet(fx, notYetText, notYetMeasurer, notYetStyle)
+            drawNotYet(fx, notYetText, notYetMeasurer, notYetStyle, premeasured = notYetLayout)
             drawTapEchoes(fx)
             // == /AP-22 ==
         }

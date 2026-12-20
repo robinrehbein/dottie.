@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -242,7 +243,7 @@ fun DrawScope.drawStartHand(
             color = Color.White.copy(alpha = 1f - q),
             topLeft = Offset(tipX - s / 2f, tipY - s / 2f),
             size = Size(s, s),
-            style = Stroke(width = u * 0.9f)
+            style = fx.strokeFor(u * 0.9f)
         )
     }
 }
@@ -277,8 +278,9 @@ fun DrawScope.drawStartCoach(
  */
 fun DrawScope.drawTapEchoes(fx: FxState) {
     if (fx.tapEchoes.isEmpty()) return
-    val stroke = Stroke(width = 3.dp.toPx())
-    for (echo in fx.tapEchoes) {
+    val stroke = fx.strokeFor(3.dp.toPx())
+    for (i in fx.tapEchoes.indices) {
+        val echo = fx.tapEchoes[i]
         val q = (echo.age / TAP_ECHO_SECONDS).coerceIn(0f, 1f)
         val s = (8f + q * 30f).dp.toPx()
         drawRect(
@@ -304,12 +306,15 @@ fun DrawScope.drawNotYet(
     fx: FxState,
     text: String,
     measurer: TextMeasurer,
-    style: TextStyle
+    style: TextStyle,
+    premeasured: TextLayoutResult? = null
 ) {
     if (fx.notYetTime <= 0f || text.isEmpty()) return
-    val layout = measurer.measure(text, style)
+    val layout = premeasured ?: measurer.measure(text, style)
     val center = notYetCenter(size)
-    val x = center.x - layout.size.width / 2f + notYetWobble(fx.notYetTime, 1.dp.toPx())
+    val pad = 8.dp.toPx()
+    val maxX = (size.width - layout.size.width - pad).coerceAtLeast(pad)
+    val x = (center.x - layout.size.width / 2f + notYetWobble(fx.notYetTime, 1.dp.toPx())).coerceIn(pad, maxX)
     val y = center.y - layout.size.height / 2f
     drawText(layout, topLeft = Offset(x, y))
 }

@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
@@ -165,7 +164,7 @@ internal fun DrawScope.drawHitBursts(
 ) {
     if (fx.hitBursts.isEmpty()) return
     val twoPi = 2f * PI.toFloat()
-    val ringStroke = Stroke(width = max(1f, cell))
+    val ringStroke = fx.strokeFor(max(1f, cell))
     for (i in fx.hitBursts.indices) {
         val burst = fx.hitBursts[i]
         val q = (burst.age / burst.duration()).coerceIn(0f, 1f)

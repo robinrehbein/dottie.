@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -257,15 +258,16 @@ private fun TwistSwatchIcon(color: Color) {
 internal fun ChainIcon(color: Color) {
     Canvas(modifier = Modifier.size(16.dp)) {
         val u = size.minDimension / 8f
-        fun block(x: Float, y: Float) {
-            drawRect(OutlineColor, Offset(x, y), Size(u * 5f, u * 5f))
-            val inner = Size(u * 3f, u * 3f)
-            drawRect(color, Offset(x + u, y + u), inner)
-            drawFaceBevel(color, Offset(x + u, y + u), inner, edge = u)
-        }
-        block(0f, 0f)
-        block(u * 3f, u * 3f)
+        drawChainBlock(0f, 0f, u, color)
+        drawChainBlock(u * 3f, u * 3f, u, color)
     }
+}
+
+private fun DrawScope.drawChainBlock(x: Float, y: Float, u: Float, color: Color) {
+    drawRect(OutlineColor, Offset(x, y), Size(u * 5f, u * 5f))
+    val inner = Size(u * 3f, u * 3f)
+    drawRect(color, Offset(x + u, y + u), inner)
+    drawFaceBevel(color, Offset(x + u, y + u), inner, edge = u)
 }
 
 /** Bahn-Block mit Pfeil ">" fuer SPIEGEL und TEMPO (wie drawTrackMark). */

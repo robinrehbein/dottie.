@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.ui.world
 
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.Stroke
 
 /**
  * Nicht-Compose-State fuer Effekte, wird pro Frame im Canvas gelesen.
@@ -42,6 +43,18 @@ class FxState {
 
     /** Wiederverwendetes Paint für den Nachtschleier — keine Allokation pro Frame. */
     internal val veilPaint = Paint()
+
+    private var cachedStrokeWidth = -1f
+    private var cachedStroke: Stroke? = null
+
+    internal fun strokeFor(width: Float): Stroke {
+        val current = cachedStroke
+        if (current != null && cachedStrokeWidth == width) return current
+        return Stroke(width = width).also {
+            cachedStrokeWidth = width
+            cachedStroke = it
+        }
+    }
 
     /** Die laufenden Treffer-Impulse auf der Bahn, ältestes zuerst. */
     val hitBursts = ArrayList<HitBurst>()
