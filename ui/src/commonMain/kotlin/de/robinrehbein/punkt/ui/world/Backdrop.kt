@@ -116,14 +116,17 @@ private fun DrawScope.drawHills(colors: List<Long>, time: Float, cell: Float) {
     val shift = floor(nearDrift / cell).toInt()
     val off = (nearDrift - shift * cell).roundToInt().toFloat()
     val cols = (size.width / cell).toInt() + 2
+    val crownTopSize = Size(cell * 3f, cell * 3f)
+    val crownMidSize = Size(cell * 5f, cell * 2f)
+    val cellSize = Size(cell, cell)
     for (i in -3..cols) {
         val c = i + shift
         if (hash(c * 7 + 3) < 0.9f) continue
         val x = i * cell - off
         val top = base - snap(nearHill(c, h), cell) - cell * 2f
-        drawRect(crown, Offset(x - cell, top), Size(cell * 3f, cell * 3f))
-        drawRect(crown, Offset(x - cell * 2f, top + cell), Size(cell * 5f, cell * 2f))
-        drawRect(crownLight, Offset(x - cell, top), Size(cell, cell))
+        drawRect(crown, Offset(x - cell, top), crownTopSize)
+        drawRect(crown, Offset(x - cell * 2f, top + cell), crownMidSize)
+        drawRect(crownLight, Offset(x - cell, top), cellSize)
     }
 }
 
@@ -271,8 +274,9 @@ private fun DrawScope.drawFarIsland(
     val red = Color(colors[5])
     val tx = x + cell
     val towerH = 10
+    val stripeSize = Size(cell * 3f, cell)
     for (r in 0 until towerH) {
-        drawRect(if ((r / 2) % 2 == 0) white else red, Offset(tx, top - cell * (r + 1)), Size(cell * 3f, cell))
+        drawRect(if ((r / 2) % 2 == 0) white else red, Offset(tx, top - cell * (r + 1)), stripeSize)
     }
     val lampY = top - cell * (towerH + 2)
     val lampRaw = Color(raw[6])
@@ -340,6 +344,10 @@ private fun DrawScope.drawTowerRow(
     val shift = floor(drift / slot).toInt()
     val off = (drift - shift * slot).roundToInt().toFloat()
     val slots = (size.width / slot).toInt() + 2
+    val antennaSize = Size(cell, cell * 5f)
+    val cellSize = Size(cell, cell)
+    val beaconGlowSize = Size(cell * 3f, cell * 3f)
+    val windowSize = Size(cell, cell * 2f)
     for (i in -1..slots) {
         val n = i + shift
         val bw = snap(slot * (0.6f + 0.35f * hash(n * 5 + seed)), cell)
@@ -352,10 +360,10 @@ private fun DrawScope.drawTowerRow(
         // Antenne auf jedem dritten Dach, nachts mit Blinklicht.
         if (hash(n * 5 + seed + 303) > 0.66f) {
             val ax = x + snap(bw * 0.4f, cell)
-            drawRect(shade, Offset(ax, top - cell * 5f), Size(cell, cell * 5f))
+            drawRect(shade, Offset(ax, top - cell * 5f), antennaSize)
             if (beacon != null && sin(time * 3f + n) > 0.3f) {
-                drawRect(beacon, Offset(ax, top - cell * 6f), Size(cell, cell))
-                drawRect(beacon, Offset(ax - cell, top - cell * 7f), Size(cell * 3f, cell * 3f), alpha = 0.3f)
+                drawRect(beacon, Offset(ax, top - cell * 6f), cellSize)
+                drawRect(beacon, Offset(ax - cell, top - cell * 7f), beaconGlowSize, alpha = 0.3f)
             }
         }
         // Am Tag: senkrechte Fensterbänder. Nachts: einzelne helle Fenster.
@@ -374,7 +382,7 @@ private fun DrawScope.drawTowerRow(
                 var wx = x + cell * 2f
                 while (wx < x + bw - cell * 2f) {
                     if (hash(n * 977 + row * 31 + col * 7 + seed) < share) {
-                        drawRect(lit, Offset(wx, wy), Size(cell, cell * 2f))
+                        drawRect(lit, Offset(wx, wy), windowSize)
                     }
                     wx += cell * 3f
                     col++
@@ -520,6 +528,12 @@ private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float
     )
 
     val drift = time * h * 0.002f
+    val cellSize = Size(cell, cell)
+    val bigStarSize = Size(cell * 2f, cell * 2f)
+    val crossH1 = Size(cell * 3f, cell)
+    val crossV1 = Size(cell, cell * 3f)
+    val crossH2 = Size(cell * 5f, cell)
+    val crossV2 = Size(cell, cell * 5f)
     for (i in 0 until STAR_COUNT) {
         val x = ((STAR_HX[i] * w - drift) % w + w) % w
         val y = STAR_HY[i] * h
@@ -538,12 +552,13 @@ private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float
         when {
             kind > 0.9f -> {
                 // Heller Stern als Kreuz, sein Arm atmet mit.
-                val arm = cell * (1f + (twinkle > 0.85f).toInt())
-                drawRect(color, Offset(px - arm, py), Size(cell * 1f + arm * 2f, cell), alpha = twinkle)
-                drawRect(color, Offset(px, py - arm), Size(cell, cell * 1f + arm * 2f), alpha = twinkle)
+                val big = twinkle > 0.85f
+                val arm = if (big) cell * 2f else cell
+                drawRect(color, Offset(px - arm, py), if (big) crossH2 else crossH1, alpha = twinkle)
+                drawRect(color, Offset(px, py - arm), if (big) crossV2 else crossV1, alpha = twinkle)
             }
-            kind > 0.7f -> drawRect(color, Offset(px, py), Size(cell * 2f, cell * 2f), alpha = twinkle)
-            else -> drawRect(color, Offset(px, py), Size(cell, cell), alpha = twinkle)
+            kind > 0.7f -> drawRect(color, Offset(px, py), bigStarSize, alpha = twinkle)
+            else -> drawRect(color, Offset(px, py), cellSize, alpha = twinkle)
         }
     }
 
@@ -598,8 +613,6 @@ internal fun galaxyPalette(arm: Long): GalaxyPalette = when (arm) {
     WELTRAUM_ARM_1 -> WELTRAUM_PALETTE_1
     else -> buildGalaxyPalette(arm)
 }
-
-private fun Boolean.toInt(): Int = if (this) 1 else 0
 
 /**
  * Spiralgalaxie aus zwei Armen, als Pixelblöcke auf dem Raster. [turn]
@@ -678,12 +691,14 @@ private fun DrawScope.drawShootingStar(time: Float, cell: Float, color: Color) {
     val headX = startX - len * q
     val headY = startY + len * 0.45f * q
     val block = cell * 2f
+    val headSize = Size(block, block)
+    val tailSize = Size(cell * 1.5f, cell)
     for (k in 0 until 8) {
         val back = k * block
         val x = (headX + back).roundToInt().toFloat()
         val y = (headY - back * 0.45f).roundToInt().toFloat()
         val fade = (1f - k / 8f) * (1f - q * 0.6f)
-        drawRect(color, Offset(x, y), Size(if (k == 0) block else cell * 1.5f, if (k == 0) block else cell), alpha = fade)
+        drawRect(color, Offset(x, y), if (k == 0) headSize else tailSize, alpha = fade)
     }
 }
 

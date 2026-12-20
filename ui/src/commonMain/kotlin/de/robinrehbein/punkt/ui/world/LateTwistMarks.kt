@@ -135,6 +135,7 @@ internal fun DrawScope.drawTrackMark(
     val spare = (n - 3).coerceAtLeast(0)
     val dx = if (spare > 0 && (octant == 7 || octant == 0 || octant == 1)) spare else 0
     val dy = if (spare > 0 && octant in 1..3) spare else 0
+    val cellSize = Size(e, e)
     var i = 0
     while (i < packed.size) {
         val x = packed[i]
@@ -142,7 +143,7 @@ internal fun DrawScope.drawTrackMark(
         drawRect(
             color = OutlineColor,
             topLeft = Offset(faceLeft + (x + dx) * e, faceTop + (y + dy) * e),
-            size = Size(e, e)
+            size = cellSize
         )
         i += 2
     }

@@ -1454,6 +1454,7 @@ private fun DrawScope.drawZoneBlock(
     val left = blockLeft + unit
     val top = blockTop + unit
     val n = (inner / unit).roundToInt()
+    val unitSize = Size(unit, unit)
     drawRect(color = OutlineColor, topLeft = Offset(blockLeft, blockTop), size = Size(blockOuter, blockOuter))
     drawRect(color = if (core) GrassLight else GrassDark, topLeft = Offset(left, top), size = Size(inner, inner))
     // Blätter und Tupfer gehören zur Wiese. Die anderen Welten setzen ihr
@@ -1466,15 +1467,15 @@ private fun DrawScope.drawZoneBlock(
         for (i in ZONE_LEAF_COLS.indices) {
             val col = (ZONE_LEAF_COLS[i] * f).roundToInt()
             val row = (ZONE_LEAF_ROWS[i] * f).roundToInt()
-            drawZonePixel(left, top, unit, n, mirrored, col, row, leaf)
-            drawZonePixel(left, top, unit, n, mirrored, col + 1, row, leaf)
-            drawZonePixel(left, top, unit, n, mirrored, col, row - 1, leaf)
+            drawZonePixel(left, top, unit, unitSize, n, mirrored, col, row, leaf)
+            drawZonePixel(left, top, unit, unitSize, n, mirrored, col + 1, row, leaf)
+            drawZonePixel(left, top, unit, unitSize, n, mirrored, col, row - 1, leaf)
         }
         // Dunkle Tupfer, je ein Pixel.
         val deep = if (core) GrassDark else GrassDeep
         for (i in ZONE_SPECK_COLS.indices) {
             drawZonePixel(
-                left, top, unit, n, mirrored,
+                left, top, unit, unitSize, n, mirrored,
                 (ZONE_SPECK_COLS[i] * f).roundToInt(),
                 (ZONE_SPECK_ROWS[i] * f).roundToInt(),
                 deep
@@ -1500,7 +1501,7 @@ private fun DrawScope.drawZoneBlock(
     val px = ScenePaint.motif(motif, core)
     for (i in px.indices) {
         val p = px[i]
-        drawRect(Color(p.color), Offset(mx + p.dx * unit, my + p.dy * unit), Size(unit, unit))
+        drawRect(Color(p.color), Offset(mx + p.dx * unit, my + p.dy * unit), unitSize)
     }
 }
 
@@ -1509,6 +1510,7 @@ private fun DrawScope.drawZonePixel(
     left: Float,
     top: Float,
     unit: Float,
+    unitSize: Size,
     n: Int,
     mirrored: Boolean,
     col: Int,
@@ -1517,7 +1519,7 @@ private fun DrawScope.drawZonePixel(
 ) {
     if (col !in 0 until n || row !in 0 until n) return
     val c = if (mirrored) n - 1 - col else col
-    drawRect(color = color, topLeft = Offset(left + c * unit, top + row * unit), size = Size(unit, unit))
+    drawRect(color = color, topLeft = Offset(left + c * unit, top + row * unit), size = unitSize)
 }
 
 /** Lage der Blätterbüschel auf der Grasfläche, in Achteln (Spalte, Zeile). */

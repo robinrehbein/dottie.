@@ -490,20 +490,25 @@ private fun DrawScope.drawFogPuff(
     val distance = (FOG_BALL_MIN + 1f + q * 6f) * u
     val side = u * 1.6f * (1f - q)
     if (side <= 0f) return
+    val alpha = 1f - q
+    val halfSide = side / 2f
+    val outlinePad = u * 0.25f
+    val outlineSize = Size(side + u * 0.5f, side + u * 0.5f)
+    val puffSize = Size(side, side)
     for (k in 0 until FOG_PUFF_COUNT) {
         val x = px + FOG_PUFF_COS[k] * distance
         val y = py + FOG_PUFF_SIN[k] * distance
         drawRect(
             color = OutlineColor,
-            topLeft = Offset(x - side / 2f - u * 0.25f, y - side / 2f - u * 0.25f),
-            size = Size(side + u * 0.5f, side + u * 0.5f),
-            alpha = 1f - q
+            topLeft = Offset(x - halfSide - outlinePad, y - halfSide - outlinePad),
+            size = outlineSize,
+            alpha = alpha
         )
         drawRect(
             color = color,
-            topLeft = Offset(x - side / 2f, y - side / 2f),
-            size = Size(side, side),
-            alpha = 1f - q
+            topLeft = Offset(x - halfSide, y - halfSide),
+            size = puffSize,
+            alpha = alpha
         )
     }
 }

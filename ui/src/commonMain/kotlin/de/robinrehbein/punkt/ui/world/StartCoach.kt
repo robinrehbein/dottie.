@@ -228,11 +228,12 @@ fun DrawScope.drawStartHand(
     // Kein Schlagschatten mehr (Bevel-Look: keine Schlagschatten, kein
     // 2.5D) — die Tiefe trägt jetzt die Kante auf dem Handballen.
     val tones = if (pressed) HAND_TONES_PRESSED else HAND_TONES
+    val cellSize = Size(u, u)
     for (row in HAND.indices) {
         for (col in 0 until HAND_COLUMNS) {
             val tone = tones[row][col]
             if (tone == 0L) continue
-            drawRect(color = Color(tone), topLeft = Offset(ox + col * u, oy + row * u), size = Size(u, u))
+            drawRect(color = Color(tone), topLeft = Offset(ox + col * u, oy + row * u), size = cellSize)
         }
     }
     val t = fx.handEchoTime
