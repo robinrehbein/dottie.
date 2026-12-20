@@ -15,6 +15,7 @@ import platform.Foundation.create
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIImage
 import platform.UIKit.UIViewController
+import platform.UIKit.popoverPresentationController
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
@@ -56,11 +57,14 @@ object IosShare {
                 activityItems = listOf(bild, text),
                 applicationActivities = null
             )
-            // Ohne Popover-Verankerung: Die App ist iPhone-only
-            // (TARGETED_DEVICE_FAMILY 1 in ios/project.yml), und dort
-            // faehrt das Blatt von unten herein. Auf einem iPad braeuchte
-            // es eine sourceView — dann aber zusammen mit allem anderen,
-            // was ein iPad-Layout verlangt.
+            // Popover-Verankerung für den iPad-Kompatibilitätsmodus (ohne sie
+            // wirft UIActivityViewController dort NSGenericException); auf dem
+            // iPhone bleibt popoverPresentationController null.
+            teilen.popoverPresentationController?.let { pop ->
+                pop.sourceView = presenter.view
+                pop.sourceRect = presenter.view.bounds
+                pop.permittedArrowDirections = 0uL
+            }
             presenter.presentViewController(teilen, animated = true, completion = null)
         }
     }

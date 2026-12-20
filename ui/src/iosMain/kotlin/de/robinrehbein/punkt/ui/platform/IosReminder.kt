@@ -3,6 +3,7 @@
 package de.robinrehbein.punkt.ui.platform
 
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.deviceCalendar
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSDateComponents
 import platform.Foundation.NSUserDefaults
@@ -90,6 +91,9 @@ class IosReminder(private val store: GameStore) {
      * zurueckgeholter Wunsch auf einem Geraet, das nie gefragt wurde.
      */
     fun refresh(onUpdated: (Boolean) -> Unit = {}) {
+        if (store.dailyDay == deviceCalendar().epochDay) {
+            dismissDelivered()
+        }
         if (!store.reminderEnabled) {
             // Aufraeumen: Was ohne Wunsch noch wartet, hat hier nichts
             // mehr zu suchen (z. B. nach einem Abbruch beim Ausschalten).
@@ -101,6 +105,12 @@ class IosReminder(private val store: GameStore) {
             if (!granted) store.reminderEnabled = false
             onUpdated(granted)
         }
+    }
+
+    /** Entfernt eine bereits zugestellte Erinnerung, ohne den taeglichen Trigger zu loeschen. */
+    fun dismissDelivered() {
+        UNUserNotificationCenter.currentNotificationCenter()
+            .removeDeliveredNotificationsWithIdentifiers(listOf(REQUEST_ID))
     }
 
     /**

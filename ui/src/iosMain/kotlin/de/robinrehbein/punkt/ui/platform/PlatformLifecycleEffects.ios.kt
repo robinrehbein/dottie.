@@ -5,6 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationWillResignActiveNotification
@@ -30,14 +31,14 @@ actual fun PlatformPauseEffect(onPause: () -> Unit, onResume: () -> Unit) {
         val pauseObserver = center.addObserverForName(
             name = UIApplicationWillResignActiveNotification,
             `object` = null,
-            queue = null
+            queue = NSOperationQueue.mainQueue
         ) { _ ->
             currentOnPause()
         }
         val resumeObserver = center.addObserverForName(
             name = UIApplicationDidBecomeActiveNotification,
             `object` = null,
-            queue = null
+            queue = NSOperationQueue.mainQueue
         ) { _ ->
             currentOnResume()
         }

@@ -24,15 +24,19 @@ import platform.Foundation.create
  * [ChipSynth] rechnet ihn aus und verpackt ihn als WAV. Hier wird nur
  * abgespielt.
  *
- * Alle Klaenge werden beim Start einmal vorgerechnet: Drei Ton-Sets sind
- * zusammen kein Speicherproblem, und die Hoerprobe in der Auswahl muss
- * sofort kommen. Die Tonhoehen-Varianten (Treffer-Pentatonik,
+ * Die Ton-Sets werden bei Bedarf je Set erzeugt: So bleibt der Start
+ * schlank, und nach dem ersten Aufruf kommt die Hoerprobe in der Auswahl
+ * sofort. Die Tonhoehen-Varianten (Treffer-Pentatonik,
  * Perfekt-Serie) stehen als eigene Puffer da — Android pitcht beim
  * Abspielen (SoundPool-Rate), AVAudioPlayer kann das nicht.
  */
 class IosSounds : GameSounds {
 
     override var muted: Boolean = false
+        set(value) {
+            field = value
+            if (value) pause()
+        }
     override var soundSet: SoundSetId = SoundSetId.KLASSIK
         set(value) {
             field = value
@@ -75,6 +79,7 @@ class IosSounds : GameSounds {
 
     override fun release() {
         players.values.forEach { entries -> entries.values.forEach { it.stop() } }
+        players.clear()
     }
 
     private fun playersFor(set: SoundSetId): Map<String, AVAudioPlayer> =

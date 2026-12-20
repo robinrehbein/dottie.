@@ -55,6 +55,7 @@ fun MainViewController(): UIViewController {
                 hooks = PlatformHooks(
                     reminderSupported = true,
                     setReminder = reminder::set,
+                    onSubmitDaily = { reminder.dismissDelivered() },
                     onShare = { anfrage ->
                         wurzel?.let { IosShare.present(it, anfrage.image, anfrage.text) }
                     },
