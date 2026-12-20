@@ -19,6 +19,7 @@ import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrackMark
 import de.robinrehbein.punkt.game.TrackMarks
 import de.robinrehbein.punkt.game.TrapPaint
 import de.robinrehbein.punkt.game.Twist
@@ -168,7 +169,7 @@ internal fun DrawScope.drawWearWorld(
         // der Vogel nicht vom Band, sondern von der Engine (isDotVisible) —
         // das Band zeigt nur, wo das passiert. Farben und Partikel sind die
         // des Nebels der Welt (ScenePaint.of(scene).fog).
-        drawFogBand(game, cx, cy, radius, dotRadius, kulisse.fog)
+        drawFogBand(game, cx, cy, radius, dotRadius, kulisse.fog, fx)
         // In OVER ist der Vogel bereits unten aus dem Bild gefallen
         // (Mario-Hüpfer in der DYING-Phase) — die Bahn bleibt leer, bis der
         // nächste Lauf startet. Am Phone regelt das fx.deathTime genauso.
@@ -372,6 +373,16 @@ private fun DrawScope.drawWearHitBursts(
 }
 private val WearBoomSmoke = Color(0xFF8A8A8A)
 
+private val WearMarkOnwardFace = Color(TrackMarks.face(TrackMark.ONWARD))
+private val WearMarkOnwardLight = Color(BevelPaint.light(TrackMarks.face(TrackMark.ONWARD)))
+private val WearMarkOnwardDark = Color(BevelPaint.dark(TrackMarks.face(TrackMark.ONWARD)))
+private val WearMarkFastFace = Color(TrackMarks.face(TrackMark.FAST))
+private val WearMarkFastLight = Color(BevelPaint.light(TrackMarks.face(TrackMark.FAST)))
+private val WearMarkFastDark = Color(BevelPaint.dark(TrackMarks.face(TrackMark.FAST)))
+private val WearMarkSlowFace = Color(TrackMarks.face(TrackMark.SLOW))
+private val WearMarkSlowLight = Color(BevelPaint.light(TrackMarks.face(TrackMark.SLOW)))
+private val WearMarkSlowDark = Color(BevelPaint.dark(TrackMarks.face(TrackMark.SLOW)))
+
 /**
  * Die Kreisbahn als Kette blockiger Zellen — dieselbe Zeichnung wie
  * drawTrack am Phone, nur dass die Blockgrößen hier aus dem
@@ -459,15 +470,20 @@ private fun DrawScope.drawWearTrack(
         // die Fläche mit rund acht Pixeln zu klein. Welche Farbe, sagt
         // TrackMarks in :core, wie am Telefon.
         val mark = TrackMarks.at(game, a, segments)
-        if (mark != null) {
-            val face = Color(TrackMarks.face(mark))
-            wearBevelRect(
-                face, innerTopLeft, Size(inner, inner), trackEdge,
-                Color(BevelPaint.light(TrackMarks.face(mark))),
-                Color(BevelPaint.dark(TrackMarks.face(mark)))
+        when (mark) {
+            TrackMark.ONWARD -> wearBevelRect(
+                WearMarkOnwardFace, innerTopLeft, Size(inner, inner), trackEdge,
+                WearMarkOnwardLight, WearMarkOnwardDark
             )
-        } else {
-            wearBevelRect(trackBlock, innerTopLeft, Size(inner, inner), trackEdge, trackLight, trackDark)
+            TrackMark.FAST -> wearBevelRect(
+                WearMarkFastFace, innerTopLeft, Size(inner, inner), trackEdge,
+                WearMarkFastLight, WearMarkFastDark
+            )
+            TrackMark.SLOW -> wearBevelRect(
+                WearMarkSlowFace, innerTopLeft, Size(inner, inner), trackEdge,
+                WearMarkSlowLight, WearMarkSlowDark
+            )
+            null -> wearBevelRect(trackBlock, innerTopLeft, Size(inner, inner), trackEdge, trackLight, trackDark)
         }
     }
 
@@ -707,7 +723,8 @@ private fun DrawScope.drawFogBand(
     cy: Float,
     radius: Float,
     dotRadius: Float,
-    fog: FogPaint
+    fog: FogPaint,
+    fx: WearFx?
 ) {
     if (game.phase != GamePhase.RUNNING || Twist.GHOST !in game.activeTwists) return
     // Ein Band-Pixel = ein Vogel-Pixel, wie die Wolke am Telefon.
@@ -717,12 +734,31 @@ private fun DrawScope.drawFogBand(
     val mid = outer - 2f * edge
     val core = mid - 4f * edge
     // Blöcke im Abstand eines halben Blocks: Das Band hat keine Lücken.
-    val angles = wearFogAngles(game, step = (outer / 2f) / radius)
-    if (angles.isEmpty()) return
-    val xs = FloatArray(angles.size)
-    val ys = FloatArray(angles.size)
-    for (i in angles.indices) {
-        val a = angles[i]
+    val step = (outer / 2f) / radius
+    if (!(step > 0f)) return
+    val from = game.fogStart()
+    val to = game.fogEnd()
+    if (to < from) return
+    val n = ceil((to - from) / step).toInt().coerceAtLeast(1)
+    val count = n + 1
+    val angles: FloatArray
+    val xs: FloatArray
+    val ys: FloatArray
+    if (fx != null) {
+        fx.ensureFogBuffers(count)
+        angles = fx.fogAngleBuffer()
+        xs = fx.fogXBuffer()
+        ys = fx.fogYBuffer()
+    } else {
+        angles = FloatArray(count)
+        xs = FloatArray(count)
+        ys = FloatArray(count)
+    }
+    val span = to - from
+    for (i in 0 until count) {
+        val rel = from + span * i / n
+        val a = TimingGame.wrapTwoPi(game.zoneCenter + game.direction * rel)
+        angles[i] = a
         xs[i] = round(cx + cos(a) * radius)
         ys[i] = round(cy + sin(a) * radius)
     }
@@ -735,15 +771,15 @@ private fun DrawScope.drawFogBand(
     val dark = Color(BevelPaint.fogTone(fog, BevelPaint.Edge.DARK, nearTop = false, speckle = false))
     val light = Color(BevelPaint.fogTone(fog, BevelPaint.Edge.LIGHT, nearTop = false, speckle = false))
     val lit = wearBevelFits(outer, outer, edge)
-    drawWearFogLayer(xs, ys, outer, dark, light, edge, withLight = true, lit = lit)
-    drawWearFogLayer(xs, ys, mid, Color(fog.mid), light, edge, withLight = false, lit = lit)
-    drawWearFogLayer(xs, ys, core, Color(fog.inner), light, edge, withLight = false, lit = lit)
+    drawWearFogLayer(xs, ys, count, outer, dark, light, edge, withLight = true, lit = lit)
+    drawWearFogLayer(xs, ys, count, mid, Color(fog.mid), light, edge, withLight = false, lit = lit)
+    drawWearFogLayer(xs, ys, count, core, Color(fog.inner), light, edge, withLight = false, lit = lit)
     // Partikel: im Kern, damit sie nie über den Rand ragen.
     val speck = Color(fog.speck)
     val reach = core / 2f - edge
     if (reach > 0f) {
         val seed = game.hits * 131
-        for (i in angles.indices step 3) {
+        for (i in 0 until count step 3) {
             val angle = angles[i]
             val offset = (wearHash(seed + i) * 2f - 1f) * reach
             val px = round(cx + cos(angle) * (radius + offset))
@@ -761,6 +797,7 @@ private fun DrawScope.drawFogBand(
 private fun DrawScope.drawWearFogLayer(
     xs: FloatArray,
     ys: FloatArray,
+    count: Int,
     extent: Float,
     color: Color,
     light: Color,
@@ -771,7 +808,7 @@ private fun DrawScope.drawWearFogLayer(
     if (extent <= 0f) return
     val half = extent / 2f
     val blockSize = Size(extent, extent)
-    for (i in xs.indices) {
+    for (i in 0 until count) {
         drawRect(
             color = color,
             topLeft = Offset(xs[i] - half, ys[i] - half),
@@ -779,7 +816,7 @@ private fun DrawScope.drawWearFogLayer(
         )
     }
     if (withLight && lit) {
-        for (i in xs.indices) {
+        for (i in 0 until count) {
             wearCloudLight(light, Offset(xs[i] - half, ys[i] - half), blockSize, edge)
         }
     }
@@ -977,6 +1014,70 @@ private fun DrawScope.drawWearBirdRect(
  * fallen mit Gravitation und blassen aus. [time] = Sekunden seit dem Ende
  * des Todes-Freeze.
  */
+private const val WEAR_BURST_OUTER = 12
+private const val WEAR_BURST_INNER = 6
+private const val WEAR_BURST_CORE = WEAR_BURST_OUTER + WEAR_BURST_INNER
+private const val WEAR_BURST_OUTLINE_BIT = 0x40
+private const val WEAR_BURST_PIECE_MASK = 0x3F
+
+private val WEAR_BURST_CELLS: ByteArray = ByteArray(169).also { table ->
+    val n = WEAR_GRID.toInt()
+    val mid = (WEAR_GRID - 1f) / 2f
+    val rr = WEAR_GRID / 2f - 0.25f
+    val twoPi = 2f * Math.PI.toFloat()
+    for (row in 0 until n) {
+        for (col in 0 until n) {
+            val dx = col - mid
+            val dy = row - mid
+            val dist = sqrt(dx * dx + dy * dy)
+            if (dist > rr) {
+                table[row * n + col] = -1
+            } else {
+                val turn = (kotlin.math.atan2(dy, dx) + twoPi) / twoPi
+                val piece = when {
+                    dist < 1.5f -> WEAR_BURST_CORE
+                    dist < 3.8f -> WEAR_BURST_OUTER + ((turn * WEAR_BURST_INNER + 0.5f).toInt() % WEAR_BURST_INNER)
+                    else -> (turn * WEAR_BURST_OUTER).toInt() % WEAR_BURST_OUTER
+                }
+                val outlineBit = if (dist > rr - 1.1f) WEAR_BURST_OUTLINE_BIT else 0
+                table[row * n + col] = (piece or outlineBit).toByte()
+            }
+        }
+    }
+}
+
+private val WEAR_BURST_VX = FloatArray(WEAR_BURST_CORE + 1).also { vx ->
+    val twoPi = 2f * Math.PI.toFloat()
+    for (piece in 0 until WEAR_BURST_CORE) {
+        val a: Float
+        val speed: Float
+        if (piece < WEAR_BURST_OUTER) {
+            a = (piece + 0.5f) / WEAR_BURST_OUTER * twoPi
+            speed = 0.35f * (0.8f + 0.2f * (piece % 3))
+        } else {
+            a = (piece - WEAR_BURST_OUTER + 1f) / WEAR_BURST_INNER * twoPi
+            speed = 0.35f * (0.45f + 0.15f * (piece % 2))
+        }
+        vx[piece] = cos(a) * speed
+    }
+}
+
+private val WEAR_BURST_VY = FloatArray(WEAR_BURST_CORE + 1).also { vy ->
+    val twoPi = 2f * Math.PI.toFloat()
+    for (piece in 0 until WEAR_BURST_CORE) {
+        val a: Float
+        val speed: Float
+        if (piece < WEAR_BURST_OUTER) {
+            a = (piece + 0.5f) / WEAR_BURST_OUTER * twoPi
+            speed = 0.35f * (0.8f + 0.2f * (piece % 3))
+        } else {
+            a = (piece - WEAR_BURST_OUTER + 1f) / WEAR_BURST_INNER * twoPi
+            speed = 0.35f * (0.45f + 0.15f * (piece % 2))
+        }
+        vy[piece] = sin(a) * speed
+    }
+}
+
 private fun DrawScope.drawWearBirdBurst(
     centerX: Float,
     centerY: Float,
@@ -985,59 +1086,33 @@ private fun DrawScope.drawWearBirdBurst(
     height: Float,
     cell: (col: Int, row: Int) -> Color
 ) {
-    val outer = 12
-    val inner = 6
-    val core = outer + inner
     val alpha = (1f - (time - 0.5f) / 0.5f).coerceIn(0f, 1f)
     if (alpha <= 0f) return
     val n = WEAR_GRID.toInt()
     val u = (radius * 2f) / WEAR_GRID
-    val mid = (WEAR_GRID - 1f) / 2f
-    val rr = WEAR_GRID / 2f - 0.25f
-    val twoPi = 2f * Math.PI.toFloat()
-    val pieceX = FloatArray(core + 1)
-    val pieceY = FloatArray(core + 1)
+    val left0 = centerX - radius
+    val top0 = centerY - radius
+    val cellSize = Size(u + 0.5f, u + 0.5f)
+    val scale = time * height
     val gravY = (-0.8f * time + 0.5f * WEAR_DEATH_GRAVITY * time * time) * height
-    for (piece in 0..core) {
-        val a: Float
-        val speed: Float
-        when {
-            piece < outer -> {
-                a = (piece + 0.5f) / outer * twoPi
-                speed = 0.35f * (0.8f + 0.2f * (piece % 3))
-            }
-            piece < core -> {
-                a = (piece - outer + 1f) / inner * twoPi
-                speed = 0.35f * (0.45f + 0.15f * (piece % 2))
-            }
-            else -> {
-                a = 0f
-                speed = 0f
-            }
-        }
-        pieceX[piece] = cos(a) * speed * time * height
-        pieceY[piece] = sin(a) * speed * time * height + gravY
-    }
+    val cells = WEAR_BURST_CELLS
+    val pieceVx = WEAR_BURST_VX
+    val pieceVy = WEAR_BURST_VY
     for (row in 0 until n) {
+        val rowOffset = row * n
+        val baseY = top0 + row * u + gravY
         for (col in 0 until n) {
-            val dx = col - mid
-            val dy = row - mid
-            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
-            if (dist > rr) continue
-            val turn = (kotlin.math.atan2(dy, dx) + twoPi) / twoPi
-            val piece = when {
-                dist < 1.5f -> core
-                dist < 3.8f -> outer + ((turn * inner + 0.5f).toInt() % inner)
-                else -> (turn * outer).toInt() % outer
-            }
-            val color = if (dist > rr - 1.1f) WearOutlineColor else cell(col, row)
+            val entry = cells[rowOffset + col].toInt()
+            if (entry < 0) continue
+            val piece = entry and WEAR_BURST_PIECE_MASK
+            val color = if ((entry and WEAR_BURST_OUTLINE_BIT) != 0) WearOutlineColor else cell(col, row)
             drawRect(
                 color = color,
                 topLeft = Offset(
-                    (centerX - radius + col * u + pieceX[piece]).roundToInt().toFloat(),
-                    (centerY - radius + row * u + pieceY[piece]).roundToInt().toFloat()
+                    (left0 + col * u + pieceVx[piece] * scale).roundToInt().toFloat(),
+                    (baseY + pieceVy[piece] * scale).roundToInt().toFloat()
                 ),
-                size = Size(u + 0.5f, u + 0.5f),
+                size = cellSize,
                 alpha = alpha
             )
         }
@@ -1135,6 +1210,28 @@ internal fun DrawScope.drawWearSkinCoin(skin: WearDotSkin, hour: Int, month: Int
  * Die Füllfarbe kommt pro Feld aus [cell], damit gemusterte und bewegte
  * Skins auf der Uhr genauso aussehen wie am Phone.
  */
+internal const val WEAR_CIRCLE_OUTSIDE: Byte = 0
+internal const val WEAR_CIRCLE_FILL: Byte = 1
+internal const val WEAR_CIRCLE_OUTLINE: Byte = 2
+
+internal val WEAR_CIRCLE_MASK: ByteArray = ByteArray(169).also { mask ->
+    val n = WEAR_GRID.toInt()
+    val mid = (WEAR_GRID - 1f) / 2f
+    val rr = WEAR_GRID / 2f - 0.25f
+    for (row in 0 until n) {
+        for (col in 0 until n) {
+            val dx = col - mid
+            val dy = row - mid
+            val dist = sqrt(dx * dx + dy * dy)
+            mask[row * n + col] = when {
+                dist > rr -> WEAR_CIRCLE_OUTSIDE
+                dist > rr - 1.1f -> WEAR_CIRCLE_OUTLINE
+                else -> WEAR_CIRCLE_FILL
+            }
+        }
+    }
+}
+
 private inline fun DrawScope.drawWearPixelCircle(
     outline: Color,
     centerX: Float,
@@ -1145,23 +1242,24 @@ private inline fun DrawScope.drawWearPixelCircle(
 ) {
     val n = WEAR_GRID.toInt()
     val u = (radius * 2f) / WEAR_GRID
-    val mid = (WEAR_GRID - 1f) / 2f
-    val rr = WEAR_GRID / 2f - 0.25f
+    val left0 = centerX - radius
+    val top0 = centerY - radius
+    val cellSize = Size(u + 0.5f, u + 0.5f)
+    val mask = WEAR_CIRCLE_MASK
 
     for (row in 0 until n) {
+        val rowOffset = row * n
+        val y = top0 + row * u
         for (col in 0 until n) {
-            val dx = col - mid
-            val dy = row - mid
-            val dist = sqrt(dx * dx + dy * dy)
-            if (dist <= rr) {
-                val cellColor = if (dist > rr - 1.1f) outline else cell(col, row)
-                drawRect(
-                    color = cellColor,
-                    topLeft = Offset(centerX - radius + col * u, centerY - radius + row * u),
-                    size = Size(u + 0.5f, u + 0.5f),
-                    alpha = alpha
-                )
-            }
+            val kind = mask[rowOffset + col]
+            if (kind == WEAR_CIRCLE_OUTSIDE) continue
+            val cellColor = if (kind == WEAR_CIRCLE_OUTLINE) outline else cell(col, row)
+            drawRect(
+                color = cellColor,
+                topLeft = Offset(left0 + col * u, y),
+                size = cellSize,
+                alpha = alpha
+            )
         }
     }
 }

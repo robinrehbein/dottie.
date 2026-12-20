@@ -7,11 +7,13 @@ import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrapPaint
 import de.robinrehbein.punkt.game.Twist
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.round
+import kotlin.math.sqrt
 
 /**
  * Kulisse, Nebel-Partikel, Lauflicht und Effekte auf der Uhr: geprüft
@@ -157,5 +159,49 @@ class WearSceneryTest {
         assertEquals(5.5f, fx.skyPhase, 1e-4f)
         fx.stepSky(5, WearFx.SKY_TRANSITION_SECONDS / 2f)
         assertEquals(5f, fx.skyPhase, 1e-5f)
+    }
+
+    @Test
+    fun `WearFx ensureFogBuffers verwendet Puffer wieder und waechst bei Bedarf`() {
+        val fx = WearFx()
+        fx.ensureFogBuffers(16)
+        val xs16 = fx.fogXBuffer()
+        val ys16 = fx.fogYBuffer()
+        val angles16 = fx.fogAngleBuffer()
+        assertTrue(xs16.size >= 16 && ys16.size >= 16 && angles16.size >= 16)
+
+        fx.ensureFogBuffers(10)
+        assertSame(xs16, fx.fogXBuffer())
+        assertSame(ys16, fx.fogYBuffer())
+        assertSame(angles16, fx.fogAngleBuffer())
+
+        fx.ensureFogBuffers(32)
+        assertTrue(fx.fogXBuffer().size >= 32)
+        assertTrue(fx.fogYBuffer().size >= 32)
+        assertTrue(fx.fogAngleBuffer().size >= 32)
+    }
+
+    @Test
+    fun `WEAR_CIRCLE_MASK entspricht exakt der Radiusformel`() {
+        val n = 13
+        val mid = (n - 1f) / 2f
+        val rr = n / 2f - 0.25f
+        for (row in 0 until n) {
+            for (col in 0 until n) {
+                val dx = col - mid
+                val dy = row - mid
+                val dist = sqrt(dx * dx + dy * dy)
+                val expected = when {
+                    dist > rr -> WEAR_CIRCLE_OUTSIDE
+                    dist > rr - 1.1f -> WEAR_CIRCLE_OUTLINE
+                    else -> WEAR_CIRCLE_FILL
+                }
+                assertEquals(
+                    "Abweichung bei ($col, $row)",
+                    expected,
+                    WEAR_CIRCLE_MASK[row * n + col]
+                )
+            }
+        }
     }
 }

@@ -79,6 +79,22 @@ internal class WearFx {
         }
     }
 
+    private var fogXs = FloatArray(0)
+    private var fogYs = FloatArray(0)
+    private var fogAngles = FloatArray(0)
+
+    internal fun ensureFogBuffers(size: Int) {
+        if (fogXs.size < size) {
+            fogXs = FloatArray(size)
+            fogYs = FloatArray(size)
+            fogAngles = FloatArray(size)
+        }
+    }
+
+    internal fun fogXBuffer(): FloatArray = fogXs
+    internal fun fogYBuffer(): FloatArray = fogYs
+    internal fun fogAngleBuffer(): FloatArray = fogAngles
+
     /** Ein Frame von [dt] Sekunden. */
     fun step(dt: Float) {
         flashAlpha = (flashAlpha - dt * FLASH_FADE_PER_SECOND).coerceAtLeast(0f)

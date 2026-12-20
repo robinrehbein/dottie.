@@ -103,10 +103,11 @@ internal fun DrawScope.drawWearScenery(
                 val lap = w * 1.4f
                 val y = floor((cy - trackOuter) * 0.45f / cell) * cell
                 val c = Color(cloud)
+                val shade = Color(BevelPaint.cloudShade(cloud))
                 val x1 = ((w * 0.3f - drift) % lap + lap) % lap - w * 0.2f
                 val x2 = ((w * 1.0f - drift) % lap + lap) % lap - w * 0.2f
-                drawWearCloud(x1, y, cell, c)
-                drawWearCloud(x2, y, cell, c)
+                drawWearCloud(x1, y, cell, c, shade)
+                drawWearCloud(x2, y, cell, c, shade)
             }
         }
     }
@@ -119,12 +120,11 @@ internal fun DrawScope.drawWearScenery(
  * darüber die Oberkanten der drei Stufen und der linke Rand in Weiß.
  * Ohne Outline, wie bisher; eine Kontur machte aus der Wolke einen Stein.
  */
-private fun DrawScope.drawWearCloud(x: Float, y: Float, cell: Float, color: Color) {
+private fun DrawScope.drawWearCloud(x: Float, y: Float, cell: Float, color: Color, shade: Color) {
     val u = cell
     drawRect(color = color, topLeft = Offset(x, y + u * 2), size = Size(u * 14, u * 3))
     drawRect(color = color, topLeft = Offset(x + u * 2, y), size = Size(u * 7, u * 2))
     drawRect(color = color, topLeft = Offset(x + u * 4, y - u * 1.5f), size = Size(u * 4, u * 1.5f))
-    val shade = Color(BevelPaint.cloudShade(color.toArgbLong()))
     drawRect(color = shade, topLeft = Offset(x, y + u * 5 - cell), size = Size(u * 14, cell))
     drawRect(color = shade, topLeft = Offset(x + u * 14 - cell, y + u * 2), size = Size(cell, u * 3))
     drawRect(color = Color.White, topLeft = Offset(x, y + u * 2), size = Size(u * 2, cell))
@@ -153,8 +153,14 @@ private fun DrawScope.drawWearGround(ground: Ground, top: Float, cell: Float) {
     drawRect(color = Color(ground.turfDark), topLeft = Offset(0f, top), size = Size(w, cell * 3))
     val tooth = cell * 3f
     val turfLight = Color(ground.turfLight)
-    drawRect(color = Color(BevelPaint.light(ground.turfDark)), topLeft = Offset(0f, top), size = Size(w, cell))
-    val toothEdge = Color(BevelPaint.light(ground.turfLight))
+    if (cachedWearTurfDarkArgb != ground.turfDark || cachedWearTurfLightArgb != ground.turfLight) {
+        cachedWearTurfDarkArgb = ground.turfDark
+        cachedWearTurfLightArgb = ground.turfLight
+        cachedWearTurfDarkEdge = Color(BevelPaint.light(ground.turfDark))
+        cachedWearTurfLightEdge = Color(BevelPaint.light(ground.turfLight))
+    }
+    drawRect(color = cachedWearTurfDarkEdge, topLeft = Offset(0f, top), size = Size(w, cell))
+    val toothEdge = cachedWearTurfLightEdge
     var x = 0f
     while (x < w) {
         drawRect(color = turfLight, topLeft = Offset(x, top), size = Size(tooth, cell * 2))
@@ -163,6 +169,11 @@ private fun DrawScope.drawWearGround(ground: Ground, top: Float, cell: Float) {
     }
     drawRect(color = WearOutlineColor, topLeft = Offset(0f, top - cell), size = Size(w, cell))
 }
+
+private var cachedWearTurfDarkArgb = -1L
+private var cachedWearTurfLightArgb = -1L
+private var cachedWearTurfDarkEdge = Color.Unspecified
+private var cachedWearTurfLightEdge = Color.Unspecified
 
 // ===== Gebirge (BERG) =====
 
