@@ -59,4 +59,13 @@ class WearBlindPopLayoutTest {
         assertEquals(right.y, left.y)
         assertEquals(viewport - (right.x + textW), left.x)
     }
+
+    @Test
+    fun clampedWearFontSpCapsLargeFontsAndGuardsInvalidScale() {
+        assertEquals(14f, clampedWearFontSp(14f, fontScale = 1.0f), 1e-5f)
+        val scaled = clampedWearFontSp(14f, fontScale = 1.5f, maxScale = 1.15f)
+        assertEquals(14f * 1.15f, scaled * 1.5f, 1e-4f)
+        assertEquals(14f, clampedWearFontSp(14f, fontScale = 0f), 1e-5f)
+        assertEquals(14f, clampedWearFontSp(14f, fontScale = Float.NaN), 1e-5f)
+    }
 }

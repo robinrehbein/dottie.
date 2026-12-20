@@ -37,6 +37,40 @@ class ScoreCardRendererTest {
     fun fittedCardFontSizeGuardsNonPositiveWidths() {
         assertEquals(68f, fittedCardFontSize(68f, measuredWidth = 0f, maxWidth = 800f))
         assertEquals(68f, fittedCardFontSize(68f, measuredWidth = 900f, maxWidth = 0f))
+        assertEquals(68f, fittedCardFontSize(68f, measuredWidth = Float.NaN, maxWidth = 800f))
+        assertEquals(68f, fittedCardFontSize(68f, measuredWidth = 900f, maxWidth = Float.POSITIVE_INFINITY))
+    }
+
+    @Test
+    fun blankEpithetAndDailyLineRenderCleanly() {
+        var rendered: ImageBitmap? = null
+        val content = ScoreCardContent(
+            score = 12,
+            skin = SkinId.KLASSIK,
+            scene = SceneId.WIESE,
+            frame = CardFrame.SCHLICHT,
+            hour = 12,
+            month = 6,
+            dailyLine = "   ",
+            epithet = "   ",
+            pointsLine = "POINTS",
+            sceneLine = "WORLD: MEADOW",
+            recordLine = "BEST: 12",
+            recordHighlighted = false,
+            challengeLine = "BEAT THAT?"
+        )
+        ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
+            val measurer = rememberTextMeasurer()
+            val font = Bytesized
+            SideEffect {
+                rendered = renderScoreCard(content, measurer, font)
+            }
+        }.use { scene ->
+            scene.render(0L).close()
+            scene.render(16_000_000L).close()
+        }
+        val bitmap = checkNotNull(rendered)
+        assertTrue(bitmap.width == 1080 && bitmap.height == 1350)
     }
 
     @Test

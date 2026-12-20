@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -94,6 +95,15 @@ private val MODE_HALF = 56.dp
 
 /** Die Todesursache auf Sand: das Banner-Orange wäre dort zu hell. */
 private val WearCauseOnSand = Color(0xFFC0572E)
+
+internal fun clampedWearFontSp(base: Float, fontScale: Float, maxScale: Float = 1.15f): Float {
+    if (!fontScale.isFinite() || fontScale <= 0f) return base
+    return base * fontScale.coerceAtMost(maxScale) / fontScale
+}
+
+@Composable
+private fun wearSp(base: Float, maxScale: Float = 1.15f): TextUnit =
+    clampedWearFontSp(base, LocalDensity.current.fontScale, maxScale).sp
 
 @Composable
 private fun rememberTasterMetrics(): WearTasterMetrics {
@@ -318,7 +328,7 @@ internal fun WearGameScreen(controller: WearGameController) {
                             Text(
                                 text = stringResource(if (controller.soundOn) R.string.sound_on else R.string.sound_off),
                                 color = WearTextDark,
-                                fontSize = 14.sp,
+                                fontSize = wearSp(14f),
                                 fontFamily = WearBytesized,
                                 modifier = Modifier.offset(x = sink, y = sink)
                             )
@@ -386,7 +396,7 @@ private fun <T> WearPickerList(
                 Text(
                     text = header,
                     color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 13.sp,
+                    fontSize = wearSp(13f),
                     fontFamily = WearBytesized
                 )
             }
@@ -399,7 +409,7 @@ private fun <T> WearPickerList(
                 Text(
                     text = stringResource(R.string.back),
                     color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 13.sp,
+                    fontSize = wearSp(13f),
                     fontFamily = WearBytesized,
                     modifier = Modifier
                         .pointerInput(Unit) {
@@ -445,7 +455,7 @@ private fun WearPickerRow(
         Text(
             text = label,
             color = if (selected) WearTextDark else Color.White,
-            fontSize = 14.sp,
+            fontSize = wearSp(14f),
             fontFamily = WearBytesized,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -486,8 +496,7 @@ internal fun wearBlindPopOffset(
 @Composable
 private fun WearBlindPop(points: Int, angle: Float) {
     val density = LocalDensity.current
-    val fontScale = density.fontScale
-    val popSize = (14f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+    val popSize = wearSp(14f, maxScale = 1.2f)
     val marginPx = with(density) { 12.dp.roundToPx() }
     Box(
         modifier = Modifier
@@ -601,14 +610,14 @@ private fun WearReadyOverlay(
                     Text(
                         text = stringResource(R.string.not_yet),
                         color = WearBannerOrange,
-                        fontSize = 20.sp,
+                        fontSize = wearSp(20f),
                         fontFamily = WearBytesized
                     )
                 } else {
                     Text(
                         text = stringResource(R.string.tap),
                         color = Color.White,
-                        fontSize = 26.sp,
+                        fontSize = wearSp(26f),
                         fontFamily = WearBytesized
                     )
                 }
@@ -633,7 +642,7 @@ private fun WearReadyOverlay(
                             }
                         ),
                         color = WearDotBody,
-                        fontSize = 14.sp,
+                        fontSize = wearSp(14f),
                         fontFamily = WearBytesized,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -653,7 +662,7 @@ private fun WearReadyOverlay(
                     Text(
                         text = stringResource(R.string.best, bestScore),
                         color = Color.White,
-                        fontSize = 16.sp,
+                        fontSize = wearSp(16f),
                         fontFamily = WearBytesized
                     )
                 }
@@ -761,7 +770,7 @@ private fun WearModeHalf(label: String, active: Boolean) {
         Text(
             text = label,
             color = WearTextDark.copy(alpha = if (active) 1f else 0.5f),
-            fontSize = 12.sp,
+            fontSize = wearSp(12f, maxScale = 1.1f),
             fontFamily = WearBytesized,
             maxLines = 1,
             softWrap = false,
@@ -796,7 +805,7 @@ private fun WearRunningOverlay(
             Text(
                 text = score.toString(),
                 color = Color.White,
-                fontSize = 44.sp,
+                fontSize = wearSp(44f, maxScale = 1.1f),
                 fontFamily = WearBytesized,
                 modifier = Modifier.graphicsLayer {
                     scaleX = scoreScale.value
@@ -810,7 +819,7 @@ private fun WearRunningOverlay(
                 Text(
                     text = stringResource(R.string.daily),
                     color = WearDotBody,
-                    fontSize = 12.sp,
+                    fontSize = wearSp(12f),
                     fontFamily = WearBytesized
                 )
             }
@@ -824,13 +833,13 @@ private fun WearRunningOverlay(
                     cause != null -> Text(
                         text = stringResource(cause),
                         color = WearBannerOrange,
-                        fontSize = 16.sp,
+                        fontSize = wearSp(16f),
                         fontFamily = WearBytesized
                     )
                     perfectPoints > 0 -> Text(
                         text = stringResource(R.string.perfect_plus, perfectPoints),
                         color = WearCelebrateGold,
-                        fontSize = 15.sp,
+                        fontSize = wearSp(15f),
                         fontFamily = WearBytesized
                     )
                 }
@@ -859,7 +868,7 @@ private fun WearRunningOverlay(
             Text(
                 text = stringResource(res),
                 color = WearBannerOrange,
-                fontSize = 14.sp,
+                fontSize = wearSp(14f),
                 fontFamily = WearBytesized,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -906,7 +915,7 @@ private fun WearOverOverlay(
                 Text(
                     text = score.toString(),
                     color = WearTextDark,
-                    fontSize = 34.sp,
+                    fontSize = wearSp(34f, maxScale = 1.1f),
                     fontFamily = WearBytesized
                 )
                 // Warum es vorbei ist, klein unter dem Score — wie am Telefon
@@ -915,7 +924,7 @@ private fun WearOverOverlay(
                     Text(
                         text = stringResource(cause),
                         color = WearCauseOnSand,
-                        fontSize = 12.sp,
+                        fontSize = wearSp(12f),
                         fontFamily = WearBytesized
                     )
                 }
@@ -929,7 +938,7 @@ private fun WearOverOverlay(
                         Text(
                             text = stringResource(tier.nameRes),
                             color = WearTextDark,
-                            fontSize = 12.sp,
+                            fontSize = wearSp(12f),
                             fontFamily = WearBytesized
                         )
                     }
@@ -937,7 +946,7 @@ private fun WearOverOverlay(
                 Text(
                     text = stringResource(R.string.best, bestScore),
                     color = if (isNewRecord) WearRecordRed else WearTextDark,
-                    fontSize = 15.sp,
+                    fontSize = wearSp(15f),
                     fontFamily = WearBytesized
                 )
             }
@@ -956,7 +965,7 @@ private fun WearOverOverlay(
                     lesson != null -> WearDotBody
                     else -> Color.White.copy(alpha = 0.8f)
                 },
-                fontSize = 12.sp,
+                fontSize = wearSp(12f),
                 fontFamily = WearBytesized,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -981,7 +990,7 @@ private fun WearOverOverlay(
                         }
                     ),
                     color = WearDotBody,
-                    fontSize = 12.sp,
+                    fontSize = wearSp(12f),
                     fontFamily = WearBytesized,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -996,7 +1005,7 @@ private fun WearOverOverlay(
             Text(
                 text = stringResource(R.string.tap),
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = wearSp(16f),
                 fontFamily = WearBytesized,
                 modifier = Modifier.graphicsLayer { alpha = if (tapHintVisible) 1f else 0f }
             )

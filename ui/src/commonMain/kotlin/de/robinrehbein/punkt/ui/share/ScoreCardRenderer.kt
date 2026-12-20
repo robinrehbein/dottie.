@@ -132,11 +132,11 @@ private fun DrawScope.drawScoreCard(
     // Beiname können einzeln oder zusammen auftreten, und zwei feste
     // Zeilen ständen im Leerfall schief.
     var subline = hoehe * layout.subline
-    content.dailyLine?.let {
+    content.dailyLine?.takeIf { it.isNotBlank() }?.let {
         zeile(measurer, font, it, subline, layout.sublineSize, GOLD, maxTextWidth)
         subline += hoehe * CardPlan.DAILY_GAP
     }
-    content.epithet?.let { titel ->
+    content.epithet?.takeIf { it.isNotBlank() }?.let { titel ->
         // Der Beiname bekommt ein dunkles Schild statt nur einen
         // Schatten: In dieser Höhe stehen die Wolken, und heller Text auf
         // heller Wolke ist genau die Stelle, an der eine geteilte Karte
@@ -253,7 +253,10 @@ internal fun fittedCardFontSize(
     measuredWidth: Float,
     maxWidth: Float
 ): Float {
-    if (measuredWidth <= maxWidth || measuredWidth <= 0f || maxWidth <= 0f) {
+    if (!requestedSize.isFinite() || requestedSize <= 0f ||
+        !measuredWidth.isFinite() || !maxWidth.isFinite() ||
+        measuredWidth <= maxWidth || measuredWidth <= 0f || maxWidth <= 0f
+    ) {
         return requestedSize
     }
     return (requestedSize * (maxWidth / measuredWidth)).coerceAtLeast(requestedSize * 0.5f)
