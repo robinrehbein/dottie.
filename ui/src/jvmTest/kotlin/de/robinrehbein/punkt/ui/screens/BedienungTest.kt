@@ -781,6 +781,76 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun startBildschirmUndTasterUeberstehenGrosseSchrift() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            val goal = Progress.nextGoal(
+                SkinStats(bestScore = 10, bestPerfectStreak = 0, bestDailyStreak = 0),
+                month = 6,
+                seasonDays = 0
+            )
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    ReadyOverlay(
+                        bestScore = 45,
+                        hint = "TIPPE, WENN DER PUNKT IM GRÜNEN IST",
+                        dailyStreak = 123,
+                        goal = goal,
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {},
+                        dailyArmed = true,
+                        collectionHasNew = true,
+                        missionsOpen = 3
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-largefont.png"))
+                }
+                val controls = s.clickables()
+                assertTrue(controls.size >= 4, "Taster/Knöpfe fehlen: ${s.labels()}")
+                for ((label, _, node) in controls) {
+                    assertTrue(
+                        node.boundsInRoot.left >= -1f && node.boundsInRoot.right <= width + 1f,
+                        "Element außerhalb des Bildschirms ($label): ${node.boundsInRoot}"
+                    )
+                }
+            }
+
+            Locale.setDefault(Locale.forLanguageTag("es-ES"))
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    ReadyOverlay(
+                        bestScore = 45,
+                        hint = "TOCA EN VERDE",
+                        dailyStreak = 14,
+                        goal = null,
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {},
+                        dailyArmed = true,
+                        missionsOpen = 3
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-es-largefont.png"))
+                }
+                assertTrue(s.clickables().size >= 4, "Taster/Knöpfe fehlen für es-ES: ${s.labels()}")
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

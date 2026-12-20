@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -145,6 +146,7 @@ fun ReadyOverlay(
             // Titel wird kleiner, damit Rekord und Welten-Banner über
             // „NOCH NICHT“ und der Hand enden (Plan 8.5 AP-22).
             val compact = maxHeight < COMPACT_HEIGHT
+            val fontScale = LocalDensity.current.fontScale
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -156,7 +158,7 @@ fun ReadyOverlay(
                     // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
                     text = "DOTTIE.",
                     style = ScoreShadowStyle,
-                    fontSize = if (compact) 48.sp else 64.sp,
+                    fontSize = ((if (compact) 48f else 64f) * fontScale.coerceAtMost(1.15f) / fontScale).sp,
                     color = Color.White,
                     modifier = Modifier.pointerInput(Unit) {
                         detectTapGestures(onLongPress = { onToggleDiagnostics() })
@@ -202,9 +204,11 @@ fun ReadyOverlay(
                     Text(
                         text = goalHeadline(goal),
                         style = ScoreShadowStyle,
-                        fontSize = 15.sp,
+                        fontSize = (15f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
                         color = Color.White,
                         textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .padding(horizontal = 20.dp)
                             .background(OutlineColor.copy(alpha = 0.72f))
@@ -280,7 +284,7 @@ private fun TasterBar(
                     days = dailyStreak,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 6.dp)
+                        .padding(top = 5.dp, end = 5.dp)
                 )
             }
         }
@@ -299,7 +303,7 @@ private fun TasterBar(
                 NewDot(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 8.dp)
+                        .padding(top = 6.dp, end = 6.dp)
                 )
             }
             // == /AP-15 ==
@@ -321,7 +325,7 @@ private fun TasterBar(
                     description = stringResource(Res.string.missions_badge_cd, missionsOpen),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 6.dp)
+                        .padding(top = 5.dp, end = 5.dp)
                 )
             }
         }
@@ -386,16 +390,19 @@ internal fun Taster(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = bottomInset)
+                .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = bottomInset)
                 .offset(y = if (pressed) PIXEL_SHADOW else 0.dp),
             contentAlignment = Alignment.Center
         ) {
-            val size = when {
-                text.length >= 12 && maxWidth < 130.dp -> 11.sp
-                text.length >= 10 && maxWidth < 150.dp -> 12.sp
-                text.length >= 9 && maxWidth < 130.dp -> 13.sp
-                else -> 16.sp
+            val fontScale = LocalDensity.current.fontScale
+            val scale = fontScale.coerceAtMost(1.15f) / fontScale
+            val baseSize = when {
+                text.length >= 12 && maxWidth < 130.dp -> 11f
+                text.length >= 10 && maxWidth < 150.dp -> 12f
+                text.length >= 9 && maxWidth < 130.dp -> 13f
+                else -> 16f
             }
+            val size = (baseSize * scale).sp
             Text(
                 text = text,
                 fontFamily = Bytesized,
@@ -433,12 +440,14 @@ private fun ReadyHint(hint: String) {
                 contentAlignment = Alignment.TopCenter,
                 modifier = Modifier
                     .offset(x = area.left.toDp(), y = area.top.toDp())
-                    .size(width = area.width.toDp(), height = area.height.toDp())
+                    .width(area.width.toDp())
+                    .heightIn(min = area.height.toDp())
             ) {
+                val fontScale = density.fontScale
                 Text(
                     text = hint,
                     style = ScoreShadowStyle,
-                    fontSize = 18.sp,
+                    fontSize = (18f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
                     color = Color.White,
                     textAlign = TextAlign.Center
                 )
@@ -463,12 +472,14 @@ private fun StreakBadge(days: Int, modifier: Modifier = Modifier) {
 /** Das rote Zahlen-Abzeichen am Taster — für Serie und offene Aufgaben. */
 @Composable
 private fun CountBadge(count: Int, description: String, modifier: Modifier = Modifier) {
+    val fontScale = LocalDensity.current.fontScale
+    val countSize = (12f * fontScale.coerceAtMost(1.15f) / fontScale).sp
     Box(
         modifier = modifier
-            .height(24.dp)
-            .widthIn(min = 24.dp)
+            .height(20.dp)
+            .widthIn(min = 20.dp)
             .drawBehind {
-                val border = 3.dp.toPx()
+                val border = 2.dp.toPx()
                 drawRect(color = OutlineColor)
                 val innerW = size.width - 2 * border
                 val innerH = size.height - 2 * border
@@ -486,7 +497,7 @@ private fun CountBadge(count: Int, description: String, modifier: Modifier = Mod
         Text(
             text = count.toString(),
             fontFamily = Bytesized,
-            fontSize = 13.sp,
+            fontSize = countSize,
             color = Color.White,
             maxLines = 1,
             softWrap = false,
