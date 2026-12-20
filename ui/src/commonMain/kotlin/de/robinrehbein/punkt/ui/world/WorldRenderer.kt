@@ -164,7 +164,8 @@ fun DrawScope.drawTimingWorld(
             cell,
             scene,
             zoneScale = zoneSpawnScale(fx.zoneSpawnAge),
-            beckonZone = notYetBeckonZone(game.phase, fx.notYetTime)
+            beckonZone = notYetBeckonZone(game.phase, fx.notYetTime),
+            fx = fx
         )
         // == AP-22 start ==
         drawStartCoach(game, fx, cx, cy, radius, cell)
@@ -973,7 +974,8 @@ internal fun DrawScope.drawTrack(
     cell: Float,
     scene: SceneId,
     zoneScale: Float = 1f,
-    beckonZone: Boolean = false
+    beckonZone: Boolean = false,
+    fx: FxState? = null
 ) {
     val style = ScenePaint.track(scene)
     // 60 statt 72 Segmente: Die einzelnen Kettenglieder bekommen sichtbaren
@@ -990,34 +992,73 @@ internal fun DrawScope.drawTrack(
     val mineRedPx = trap?.redPx ?: 0
     val mines = trap?.mines ?: emptyList()
     val mineCount = mines.size
-    val mineX = if (mineCount == 0) EmptyFloatArray else FloatArray(mineCount) {
-        cx + cos(mines[it].angle) * radius
-    }
-    val mineY = if (mineCount == 0) EmptyFloatArray else FloatArray(mineCount) {
-        cy + sin(mines[it].angle) * radius
+    val mineX: FloatArray
+    val mineY: FloatArray
+    if (mineCount == 0) {
+        mineX = EmptyFloatArray
+        mineY = EmptyFloatArray
+    } else {
+        if (fx != null) {
+            fx.ensureMineBuffers(mineCount)
+            mineX = fx.mineXBuffer()
+            mineY = fx.mineYBuffer()
+        } else {
+            mineX = FloatArray(mineCount)
+            mineY = FloatArray(mineCount)
+        }
+        for (i in 0 until mineCount) {
+            val angle = mines[i].angle
+            mineX[i] = cx + cos(angle) * radius
+            mineY[i] = cy + sin(angle) * radius
+        }
     }
     // Die Zone wird zur Mitte hin größer (zoneBlockScale). Kleine Blöcke
     // zuerst gezeichnet, damit die größeren oben liegen.
-    val zoneBlocks = zoneSlots(game, cx, cy, radius, cell, zoneScale)
-    // Erst der goldene Saum des Perfekt-Kerns, dann alle Blöcke: Die
-    // Nachbarn überdecken ihn, sichtbar bleibt er nur außen um den Kern.
-    // Er ist eine Rasterstufe breit und folgt der gerundeten Außenkante.
-    for (i in zoneBlocks.indices) {
-        val z = zoneBlocks[i]
-        if (!z.core && !beckonZone) continue
-        val b = z.block
-        drawRect(
-            color = ZoneCoreHalo,
-            topLeft = Offset(b.left - b.unit, b.top - b.unit),
-            size = Size(b.outer + 2f * b.unit, b.outer + 2f * b.unit)
-        )
+    val zoneUnitInt = trackUnit(cell)
+    val zoneUnit = zoneUnitInt.toFloat()
+    val zoneBlocks: List<ZoneSlot>?
+    val zoneCount: Int
+    if (fx != null) {
+        zoneBlocks = null
+        zoneCount = fillZoneSlots(game, cx, cy, radius, cell, zoneScale, fx)
+        val order = fx.zoneOrder
+        val zLeft = fx.zoneLeft
+        val zTop = fx.zoneTop
+        val zOuter = fx.zoneOuter
+        val zCore = fx.zoneCore
+        for (i in 0 until zoneCount) {
+            val idx = order[i]
+            if (!zCore[idx] && !beckonZone) continue
+            val outer = zOuter[idx]
+            drawRect(
+                color = ZoneCoreHalo,
+                topLeft = Offset(zLeft[idx] - zoneUnit, zTop[idx] - zoneUnit),
+                size = Size(outer + 2f * zoneUnit, outer + 2f * zoneUnit)
+            )
+        }
+    } else {
+        zoneBlocks = zoneSlots(game, cx, cy, radius, cell, zoneScale)
+        zoneCount = zoneBlocks.size
+        // Erst der goldene Saum des Perfekt-Kerns, dann alle Blöcke: Die
+        // Nachbarn überdecken ihn, sichtbar bleibt er nur außen um den Kern.
+        // Er ist eine Rasterstufe breit und folgt der gerundeten Außenkante.
+        for (i in zoneBlocks.indices) {
+            val z = zoneBlocks[i]
+            if (!z.core && !beckonZone) continue
+            val b = z.block
+            drawRect(
+                color = ZoneCoreHalo,
+                topLeft = Offset(b.left - b.unit, b.top - b.unit),
+                size = Size(b.outer + 2f * b.unit, b.outer + 2f * b.unit)
+            )
+        }
     }
     val fakeHalf = if (hasFake) game.fakeZoneHalf() else 0f
-    val sandUnitInt = trackUnit(cell)
+    val sandUnitInt = zoneUnitInt
     val sandUnits = floor(cell * 3f / sandUnitInt + 1e-4f).toInt().coerceAtLeast(3)
     val sandOuter = (sandUnits * sandUnitInt).toFloat()
     val sandHalfOuter = sandOuter / 2f
-    val sandUnit = sandUnitInt.toFloat()
+    val sandUnit = zoneUnit
     val sandInner = sandOuter - 2f * sandUnit
     for (k in 0 until segments) {
         val a = TRACK_ANGLES[k]
@@ -1064,9 +1105,23 @@ internal fun DrawScope.drawTrack(
         }
     }
 
-    for (i in zoneBlocks.indices) {
-        val z = zoneBlocks[i]
-        drawZoneBlock(z.block, z.core, z.mirrored, style.motif)
+    if (fx != null) {
+        val order = fx.zoneOrder
+        val zLeft = fx.zoneLeft
+        val zTop = fx.zoneTop
+        val zOuter = fx.zoneOuter
+        val zCore = fx.zoneCore
+        val zMirrored = fx.zoneMirrored
+        for (i in 0 until zoneCount) {
+            val idx = order[i]
+            drawZoneBlock(zLeft[idx], zTop[idx], zOuter[idx], zoneUnit, zCore[idx], zMirrored[idx], style.motif)
+        }
+    } else {
+        val slots = zoneBlocks!!
+        for (i in slots.indices) {
+            val z = slots[i]
+            drawZoneBlock(z.block, z.core, z.mirrored, style.motif)
+        }
     }
 
     // Die Minen der Falle: so viele, wie TrapPaint.count aus der
@@ -1253,6 +1308,65 @@ internal fun zoneSlots(
 }
 
 /**
+ * Befüllt die wiederverwendbaren Zonenpuffer in [fx] ohne Listen- oder
+ * Objektallokation pro Frame und liefert die Anzahl der aktiven Blöcke.
+ */
+internal fun fillZoneSlots(
+    game: TimingGame,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    cell: Float,
+    zoneScale: Float,
+    fx: FxState
+): Int {
+    val segments = TRACK_SEGMENTS
+    val unit = trackUnit(cell)
+    val zoneHalf = game.effectiveZoneHalf()
+    val taper = zoneHalf + PI.toFloat() / segments
+    val perfectHalf = game.perfectHalf()
+    val zLeft = fx.zoneLeft
+    val zTop = fx.zoneTop
+    val zOuter = fx.zoneOuter
+    val zScales = fx.zoneScales
+    val zCore = fx.zoneCore
+    val zMirrored = fx.zoneMirrored
+    val order = fx.zoneOrder
+    var count = 0
+    for (k in 0 until segments) {
+        val a = TRACK_ANGLES[k]
+        val rel = abs(TimingGame.wrapToPi(a - game.zoneCenter))
+        if (rel > zoneHalf) continue
+        val scale = zoneBlockScale(rel / taper)
+        val x = cx + TRACK_COS[k] * radius
+        val y = cy + TRACK_SIN[k] * radius
+        val units = (cell * scale * zoneScale * 5f / unit).roundToInt().coerceAtLeast(4)
+        val outer = units * unit
+        val left = ((x - outer / 2f) / unit).roundToInt() * unit
+        val top = ((y - outer / 2f) / unit).roundToInt() * unit
+        zLeft[count] = left.toFloat()
+        zTop[count] = top.toFloat()
+        zOuter[count] = outer.toFloat()
+        zScales[count] = scale
+        zCore[count] = rel <= perfectHalf
+        zMirrored[count] = k % 2 == 1
+        order[count] = count
+        count++
+    }
+    for (i in 1 until count) {
+        val key = order[i]
+        val keyScale = zScales[key]
+        var j = i - 1
+        while (j >= 0 && zScales[order[j]] > keyScale) {
+            order[j + 1] = order[j]
+            j--
+        }
+        order[j + 1] = key
+    }
+    return count
+}
+
+/**
  * Wie groß ein Zonenblock im Abstand [d] von der Zonenmitte ist (0 =
  * Mitte, 1 = einen halben Block hinter dem Rand), als Anteil der vollen
  * Größe: in der Mitte 1, bei 1 genau 0,6 — so groß wie ein Sandblock (3
@@ -1301,12 +1415,23 @@ internal fun zoneBlockScale(d: Float): Float =
  * ([ScenePaint.motif]); der Kern-Akzent ist nie rot oder rosa.
  */
 internal fun DrawScope.drawZoneBlock(block: TrackBlock, core: Boolean, mirrored: Boolean, motif: ZoneMotif) {
-    val unit = block.unit
-    val inner = block.inner
-    val left = block.faceLeft
-    val top = block.faceTop
+    drawZoneBlock(block.left, block.top, block.outer, block.unit, core, mirrored, motif)
+}
+
+private fun DrawScope.drawZoneBlock(
+    blockLeft: Float,
+    blockTop: Float,
+    blockOuter: Float,
+    unit: Float,
+    core: Boolean,
+    mirrored: Boolean,
+    motif: ZoneMotif
+) {
+    val inner = blockOuter - 2f * unit
+    val left = blockLeft + unit
+    val top = blockTop + unit
     val n = (inner / unit).roundToInt()
-    drawRect(color = OutlineColor, topLeft = Offset(block.left, block.top), size = Size(block.outer, block.outer))
+    drawRect(color = OutlineColor, topLeft = Offset(blockLeft, blockTop), size = Size(blockOuter, blockOuter))
     drawRect(color = if (core) GrassLight else GrassDark, topLeft = Offset(left, top), size = Size(inner, inner))
     // Blätter und Tupfer gehören zur Wiese. Die anderen Welten setzen ihr
     // eigenes Motiv (unten, nach der Kante); zwei Muster übereinander

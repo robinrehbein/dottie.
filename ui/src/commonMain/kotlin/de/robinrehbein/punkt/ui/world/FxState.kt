@@ -149,6 +149,27 @@ class FxState {
     private var fogPlacedCols = IntArray(32)
     private var fogPlacedRows = IntArray(32)
 
+    private var mineXs = FloatArray(0)
+    private var mineYs = FloatArray(0)
+
+    internal fun ensureMineBuffers(size: Int) {
+        if (mineXs.size < size) {
+            mineXs = FloatArray(size)
+            mineYs = FloatArray(size)
+        }
+    }
+
+    internal fun mineXBuffer(): FloatArray = mineXs
+    internal fun mineYBuffer(): FloatArray = mineYs
+
+    internal val zoneLeft = FloatArray(TRACK_SEGMENTS)
+    internal val zoneTop = FloatArray(TRACK_SEGMENTS)
+    internal val zoneOuter = FloatArray(TRACK_SEGMENTS)
+    internal val zoneScales = FloatArray(TRACK_SEGMENTS)
+    internal val zoneCore = BooleanArray(TRACK_SEGMENTS)
+    internal val zoneMirrored = BooleanArray(TRACK_SEGMENTS)
+    internal val zoneOrder = IntArray(TRACK_SEGMENTS)
+
     internal fun ensureFogCircleBuffers(capacity: Int) {
         if (fogCircleX.size < capacity) {
             fogCircleX = FloatArray(capacity)

@@ -111,6 +111,14 @@ internal class WearFx {
     internal fun mineXBuffer(): FloatArray = mineXs
     internal fun mineYBuffer(): FloatArray = mineYs
 
+    internal val zoneLeft = FloatArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneTop = FloatArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneOuter = FloatArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneScales = FloatArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneCore = BooleanArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneMirrored = BooleanArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneOrder = IntArray(WEAR_TRACK_SEGMENTS)
+
     private var cachedBirdSkin: SkinId? = null
     private var cachedBirdFrameKey: Int = Int.MIN_VALUE
     private var cachedBirdShine: Long = 0L

@@ -122,6 +122,67 @@ internal fun wearZoneSlots(
 }
 
 /**
+ * Befüllt die wiederverwendbaren Zonenpuffer in [fx] ohne Listen- oder
+ * Objektallokation pro Frame und liefert die Anzahl der aktiven Blöcke.
+ */
+internal fun fillWearZoneSlots(
+    game: TimingGame,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    coreHalf: Float,
+    spacing: Float,
+    zoneOuter: Float,
+    zoneScale: Float,
+    fx: WearFx
+): Int {
+    val segments = WEAR_TRACK_SEGMENTS
+    val unit = wearZoneUnit(spacing)
+    val fullUnits = (zoneOuter / unit).roundToInt().coerceAtLeast(4)
+    val zoneHalf = game.effectiveZoneHalf()
+    val taper = zoneHalf + PI.toFloat() / segments
+    val zLeft = fx.zoneLeft
+    val zTop = fx.zoneTop
+    val zOuter = fx.zoneOuter
+    val zScales = fx.zoneScales
+    val zCore = fx.zoneCore
+    val zMirrored = fx.zoneMirrored
+    val order = fx.zoneOrder
+    var count = 0
+    for (k in 0 until segments) {
+        val a = WEAR_TRACK_ANGLES[k]
+        val rel = abs(TimingGame.wrapToPi(a - game.zoneCenter))
+        if (rel > zoneHalf) continue
+        val scale = wearZoneBlockScale(rel / taper)
+        val x = cx + WEAR_TRACK_COS[k] * radius
+        val y = cy + WEAR_TRACK_SIN[k] * radius
+        val units = (fullUnits * scale * zoneScale).roundToInt().coerceAtLeast(4)
+        val outer = units * unit
+        val left = ((x - outer / 2f) / unit).roundToInt() * unit
+        val top = ((y - outer / 2f) / unit).roundToInt() * unit
+        zLeft[count] = left.toFloat()
+        zTop[count] = top.toFloat()
+        zOuter[count] = outer.toFloat()
+        zScales[count] = scale
+        zCore[count] = rel <= coreHalf
+        zMirrored[count] = k % 2 == 1
+        order[count] = count
+        count++
+    }
+    for (i in 1 until count) {
+        val key = order[i]
+        val keyScale = zScales[key]
+        var j = i - 1
+        while (j >= 0 && zScales[order[j]] > keyScale) {
+            order[j + 1] = order[j]
+            j--
+        }
+        order[j + 1] = key
+    }
+    return count
+}
+
+/**
  * Die ganze Zone: erst der goldene Saum um die Kernblöcke (die Nachbarn
  * überdecken ihn, sichtbar bleibt er außen um den Kern), dann alle
  * Blöcke.
@@ -143,6 +204,35 @@ internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif,
     }
 }
 
+internal fun DrawScope.drawWearZone(
+    fx: WearFx,
+    count: Int,
+    unit: Float,
+    motif: ZoneMotif,
+    beckonZone: Boolean = false
+) {
+    val order = fx.zoneOrder
+    val zLeft = fx.zoneLeft
+    val zTop = fx.zoneTop
+    val zOuter = fx.zoneOuter
+    val zCore = fx.zoneCore
+    val zMirrored = fx.zoneMirrored
+    for (i in 0 until count) {
+        val idx = order[i]
+        if (!zCore[idx] && !beckonZone) continue
+        val outer = zOuter[idx]
+        drawRect(
+            WearZoneCoreHalo,
+            Offset(zLeft[idx] - unit, zTop[idx] - unit),
+            Size(outer + 2f * unit, outer + 2f * unit)
+        )
+    }
+    for (i in 0 until count) {
+        val idx = order[i]
+        drawWearZoneBlock(zLeft[idx], zTop[idx], zOuter[idx], unit, zCore[idx], zMirrored[idx], motif)
+    }
+}
+
 /**
  * Ein Block der Zone wie drawZoneBlock am Telefon: Umriss eine Stufe,
  * Grasfläche (im Kern heller), in der WIESE Blätterbüschel und dunkle
@@ -150,12 +240,23 @@ internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif,
  * um die Mitte der Grasfläche.
  */
 internal fun DrawScope.drawWearZoneBlock(block: WearZoneBlock, core: Boolean, mirrored: Boolean, motif: ZoneMotif) {
-    val unit = block.unit
-    val inner = block.inner
-    val left = block.faceLeft
-    val top = block.faceTop
+    drawWearZoneBlock(block.left, block.top, block.outer, block.unit, core, mirrored, motif)
+}
+
+private fun DrawScope.drawWearZoneBlock(
+    blockLeft: Float,
+    blockTop: Float,
+    blockOuter: Float,
+    unit: Float,
+    core: Boolean,
+    mirrored: Boolean,
+    motif: ZoneMotif
+) {
+    val inner = blockOuter - 2f * unit
+    val left = blockLeft + unit
+    val top = blockTop + unit
     val n = (inner / unit).roundToInt()
-    drawRect(WearOutlineColor, Offset(block.left, block.top), Size(block.outer, block.outer))
+    drawRect(WearOutlineColor, Offset(blockLeft, blockTop), Size(blockOuter, blockOuter))
     drawRect(if (core) WearGrassLight else WearGrassDark, Offset(left, top), Size(inner, inner))
 
     if (motif == ZoneMotif.WIESE) {

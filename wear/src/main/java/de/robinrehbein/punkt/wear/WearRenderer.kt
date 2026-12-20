@@ -542,7 +542,12 @@ private fun DrawScope.drawWearTrack(
 
     // Die Zone wie am Telefon: im Raster der Bahn, zur Mitte hin größer,
     // goldener Saum um den Kern, Kante und das Motiv der Welt (WearZone.kt).
-    drawWearZone(wearZoneSlots(game, cx, cy, radius, coreHalf, spacing, zoneOuter, zoneScale), track.motif, beckonZone)
+    if (fx != null) {
+        val zoneCount = fillWearZoneSlots(game, cx, cy, radius, coreHalf, spacing, zoneOuter, zoneScale, fx)
+        drawWearZone(fx, zoneCount, wearZoneUnit(spacing).toFloat(), track.motif, beckonZone)
+    } else {
+        drawWearZone(wearZoneSlots(game, cx, cy, radius, coreHalf, spacing, zoneOuter, zoneScale), track.motif, beckonZone)
+    }
 
     // Erst alle Ränder, dann alle Kugeln: Benachbarte Minen teilen sich
     // ihren Rand, die Kugeln berühren sich nie (wearMinePixel).

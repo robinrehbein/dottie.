@@ -118,6 +118,42 @@ class TrackGridTest {
         }
     }
 
+    @Test
+    fun `fillZoneSlots stimmt bitgenau mit zoneSlots ueberein`() {
+        val fx = FxState()
+        val scales = floatArrayOf(0.85f, 1f, 1.06f)
+        for (s in screens) {
+            for (twists in listOf(emptySet(), setOf(Twist.PULSE), setOf(Twist.FAKE, Twist.PULSE))) {
+                for (seed in 1L..5L) {
+                    val game = TimingGame(Random(seed)).apply { twistOverride = twists }
+                    game.start()
+                    var frame = 0
+                    while (game.phase == GamePhase.RUNNING && frame < 180) {
+                        if (frame % 15 == 0) {
+                            for (zoneScale in scales) {
+                                val expected = zoneSlots(game, s.cx, s.cy, s.radius, s.cell, zoneScale)
+                                val count = fillZoneSlots(game, s.cx, s.cy, s.radius, s.cell, zoneScale, fx)
+                                assertEquals(expected.size, count, "count (${s.name}, seed=$seed, z=$zoneScale)")
+                                for (i in 0 until count) {
+                                    val idx = fx.zoneOrder[i]
+                                    val slot = expected[i]
+                                    assertEquals(slot.block.left, fx.zoneLeft[idx], 0f)
+                                    assertEquals(slot.block.top, fx.zoneTop[idx], 0f)
+                                    assertEquals(slot.block.outer, fx.zoneOuter[idx], 0f)
+                                    assertEquals(slot.scale, fx.zoneScales[idx], 0f)
+                                    assertEquals(slot.core, fx.zoneCore[idx])
+                                    assertEquals(slot.mirrored, fx.zoneMirrored[idx])
+                                }
+                            }
+                        }
+                        game.update(1f / 60f)
+                        frame++
+                    }
+                }
+            }
+        }
+    }
+
     /** Der Winkel des Bahnplatzes, der der Richtung ([dx], [dy]) am nächsten liegt. */
     private fun nearestSlotAngle(dx: Float, dy: Float): Float {
         val a = kotlin.math.atan2(dy, dx)

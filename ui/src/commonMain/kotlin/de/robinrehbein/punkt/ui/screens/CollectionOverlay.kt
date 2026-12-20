@@ -722,7 +722,7 @@ private fun DrawScope.drawShowcase(
     val radius = minOf((bottom - top) / 2f, h * SHOWCASE_RING_MAX)
     val cx = w / 2f
     val cy = (top + bottom) / 2f
-    drawTrack(game, cx, cy, radius, cell, scene)
+    drawTrack(game, cx, cy, radius, cell, scene, fx = fx)
     val px = cx + cos(game.angle) * radius
     val py = cy + sin(game.angle) * radius
     scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
