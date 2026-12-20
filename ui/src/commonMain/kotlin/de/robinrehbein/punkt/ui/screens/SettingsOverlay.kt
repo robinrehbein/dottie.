@@ -97,7 +97,8 @@ internal fun SettingsOverlay(
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
-        val rowWidth = minOf(SETTINGS_ROW_WIDTH, (maxWidth - 32.dp).coerceAtLeast(200.dp))
+        val availableWidth = maxWidth
+        val rowWidth = minOf(SETTINGS_ROW_WIDTH, (availableWidth - 32.dp).coerceAtLeast(200.dp))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -105,9 +106,10 @@ internal fun SettingsOverlay(
                 .padding(top = 72.dp, bottom = 32.dp)
         ) {
             val fontScale = LocalDensity.current.fontScale
-            val titleSize = (32f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+            val title = stringResource(Res.string.settings)
+            val titleSize = overlayTitleSize(availableWidth, title, fontScale)
             Text(
-                text = stringResource(Res.string.settings),
+                text = title,
                 style = ScoreShadowStyle,
                 fontSize = titleSize,
                 color = Color.White,

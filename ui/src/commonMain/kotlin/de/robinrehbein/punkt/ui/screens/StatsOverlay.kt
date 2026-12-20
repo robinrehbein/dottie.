@@ -4,7 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -134,7 +134,7 @@ fun StatsOverlay(
     jokers: Int? = null
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
@@ -144,6 +144,8 @@ fun StatsOverlay(
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
+        val availableWidth = maxWidth
+        val buttonWidth = minOf(244.dp, (availableWidth - 32.dp).coerceAtLeast(180.dp))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -151,9 +153,10 @@ fun StatsOverlay(
                 .padding(top = 72.dp, bottom = 32.dp)
         ) {
             val fontScale = LocalDensity.current.fontScale
-            val titleSize = (32f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+            val title = stringResource(Res.string.stats)
+            val titleSize = overlayTitleSize(availableWidth, title, fontScale)
             Text(
-                text = stringResource(Res.string.stats),
+                text = title,
                 style = ScoreShadowStyle,
                 fontSize = titleSize,
                 color = Color.White,
@@ -209,7 +212,7 @@ fun StatsOverlay(
                     backgroundColor = PanelSand,
                     borderColor = TextDark,
                     textColor = TextDark,
-                    width = 244.dp,
+                    width = buttonWidth,
                     height = 48.dp,
                     borderWidth = 3.dp
                 )

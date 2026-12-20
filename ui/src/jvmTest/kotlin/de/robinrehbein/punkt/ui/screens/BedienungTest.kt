@@ -388,6 +388,7 @@ class BedienungTest {
             {}
         )
         val controls = mutableListOf<Triple<String, Role?, androidx.compose.ui.geometry.Rect>>()
+        var headingBounds: androidx.compose.ui.geometry.Rect? = null
         try {
             scene.setContent {
                 SettingsOverlay(
@@ -414,11 +415,15 @@ class BedienungTest {
                 if (data != null) File(shotDir, "settings-narrow.png").writeBytes(data.bytes)
             }
             fun walk(node: SemanticsNode) {
+                val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                if (text == "EINSTELLUNGEN" || text == "SETTINGS") {
+                    headingBounds = node.boundsInRoot
+                }
                 val role = node.config.getOrNull(SemanticsProperties.Role)
                 if (node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     (role == Role.Button || role == Role.Switch)
                 ) {
-                    val label = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                    val label = text
                         ?: node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
                         ?: node.children.firstNotNullOfOrNull {
                             it.config.getOrNull(SemanticsProperties.Text)?.joinToString()
@@ -432,6 +437,10 @@ class BedienungTest {
         } finally {
             scene.close()
         }
+
+        val titleRect = headingBounds ?: error("Settings heading node not found")
+        assertTrue(titleRect.left >= 0f && titleRect.right <= narrowW.toFloat(), "Heading clips horizontally: $titleRect")
+        assertTrue(titleRect.height < 52f * narrowDensity, "Heading wrapped unexpectedly: $titleRect")
 
         assertTrue(controls.size >= 7, "Expected at least 7 controls, got $controls")
         controls.forEach { (label, role, bounds) ->
@@ -458,6 +467,126 @@ class BedienungTest {
                 analyticsSupported = true,
                 analyticsOn = true,
                 onToggleAnalytics = {}
+            )
+        }.use { tapScene ->
+            tapScene.step(0.1)
+            tapScene.tap(narrowW - 32f * narrowDensity, 32f * narrowDensity)
+            tapScene.step(0.1)
+            assertEquals(1, closed)
+        }
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun statistikPasstAufSchmalenBildschirm() {
+        val narrowW = 540
+        val narrowH = 2400
+        val narrowDensity = 2f
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val stats = SkinStats(
+            bestScore = 45,
+            bestPerfectStreak = 8,
+            bestDailyStreak = 5,
+            runCount = 130,
+            totalScore = 1_800,
+            daysPlayed = 14,
+            monthsPlayed = 3,
+            missionsDone = 12
+        )
+        val goals = Progress.nextGoals(stats = stats, month = 6, seasonDays = 0)
+        val missionDay = DailyMissions.emptyDay(epochDay = 20_600L, tier = 1)
+
+        val owners = mutableListOf<SemanticsOwner>()
+        val listener = object : PlatformContext.SemanticsOwnerListener {
+            override fun onSemanticsOwnerAppended(semanticsOwner: SemanticsOwner) {
+                owners += semanticsOwner
+            }
+            override fun onSemanticsOwnerRemoved(semanticsOwner: SemanticsOwner) {
+                owners -= semanticsOwner
+            }
+            override fun onSemanticsChange(semanticsOwner: SemanticsOwner) {}
+            override fun onLayoutChange(semanticsOwner: SemanticsOwner, semanticsNodeId: Int) {}
+        }
+        val platform = object : PlatformContext by PlatformContext.Empty {
+            override val semanticsOwnerListener = listener
+        }
+        val context = object : ComposeSceneContext {
+            override val platformContext = platform
+        }
+        val scene = CanvasLayersComposeScene(
+            Density(narrowDensity, fontScale = 1.3f),
+            LayoutDirection.Ltr,
+            IntSize(narrowW, narrowH),
+            Dispatchers.Unconfined,
+            context,
+            {}
+        )
+        val controls = mutableListOf<Triple<String, Role?, androidx.compose.ui.geometry.Rect>>()
+        var headingBounds: androidx.compose.ui.geometry.Rect? = null
+        try {
+            scene.setContent {
+                StatsOverlay(
+                    stats = stats,
+                    goals = goals,
+                    missionDay = missionDay,
+                    jokers = 1,
+                    leaderboardAvailable = true,
+                    onLeaderboard = {},
+                    onClose = {}
+                )
+            }
+            val surface = Surface.makeRasterN32Premul(narrowW, narrowH)
+            repeat(5) { scene.render(surface.canvas.asComposeCanvas(), it * 16_000_000L) }
+            if (shotDir != null) {
+                val data = surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)
+                if (data != null) File(shotDir, "stats-narrow.png").writeBytes(data.bytes)
+            }
+            fun walk(node: SemanticsNode) {
+                val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                if (text == "STATISTIK" || text == "STATS") {
+                    headingBounds = node.boundsInRoot
+                }
+                val role = node.config.getOrNull(SemanticsProperties.Role)
+                if (node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    (role == Role.Button || role == Role.Switch)
+                ) {
+                    val label = text
+                        ?: node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+                        ?: node.children.firstNotNullOfOrNull {
+                            it.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                        }
+                        ?: "?"
+                    controls += Triple(label, role, node.boundsInRoot)
+                }
+                node.children.forEach { walk(it) }
+            }
+            owners.forEach { walk(it.unmergedRootSemanticsNode) }
+        } finally {
+            scene.close()
+        }
+
+        val titleRect = headingBounds ?: error("Stats heading node not found")
+        assertTrue(titleRect.left >= 0f && titleRect.right <= narrowW.toFloat(), "Heading clips horizontally: $titleRect")
+        assertTrue(titleRect.height < 52f * narrowDensity, "Heading wrapped unexpectedly: $titleRect")
+
+        assertTrue(controls.size >= 2, "Expected at least leaderboard and close controls, got $controls")
+        controls.forEach { (label, role, bounds) ->
+            assertTrue(bounds.width > 0f, "Control „$label“ ($role) has empty width: $bounds")
+            assertTrue(bounds.left >= 0f, "Control „$label“ ($role) clips left: $bounds")
+            assertTrue(bounds.right <= narrowW.toFloat(), "Control „$label“ ($role) clips right: $bounds")
+        }
+
+        now = 0L
+        var closed = 0
+        ImageComposeScene(narrowW, narrowH, Density(narrowDensity, fontScale = 1.3f)) {
+            StatsOverlay(
+                stats = stats,
+                goals = goals,
+                missionDay = missionDay,
+                jokers = 1,
+                leaderboardAvailable = true,
+                onLeaderboard = {},
+                onClose = { closed++ }
             )
         }.use { tapScene ->
             tapScene.step(0.1)

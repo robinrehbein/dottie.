@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.CardFrame
@@ -65,6 +67,28 @@ val ScoreShadowStyle: TextStyle
         fontFamily = Bytesized,
         shadow = Shadow(color = OutlineColor, offset = Offset(4f, 4f), blurRadius = 0f)
     )
+
+/**
+ * Titelgröße für Vollbild-Overlays (Einstellungen, Statistik, Hilfe):
+ * auf normalen Telefonen unverändert `baseSp` (gedeckelt bei 1,2× fontScale),
+ * auf sehr schmalen Fenstern (z. B. Cover-/Split-Screen) so skaliert,
+ * dass lange Einzelwörter („EINSTELLUNGEN“, „CONFIGURAÇÕES“,
+ * „ESTADÍSTICAS“) nie mitten im Wort umbrechen.
+ */
+internal fun overlayTitleSize(
+    maxWidth: Dp,
+    text: String,
+    fontScale: Float,
+    baseSp: Float = 32f,
+    horizontalMargin: Dp = 48.dp
+): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(1.2f)
+    val longestWord = text.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val availableDp = (maxWidth - horizontalMargin).value.coerceAtLeast(120f)
+    val fittedVisualSp = (availableDp / (longestWord * 0.58f)).coerceAtLeast(18f)
+    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+}
 
 // ===== Overlays =====
 

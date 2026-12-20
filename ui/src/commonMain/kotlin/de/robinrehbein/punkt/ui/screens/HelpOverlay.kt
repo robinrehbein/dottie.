@@ -3,7 +3,7 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.TrapPaint
@@ -85,7 +86,7 @@ import de.robinrehbein.punkt.ui.resources.ctl_close
 @Composable
 fun HelpOverlay(onClose: () -> Unit) {
     val currentOnClose by rememberUpdatedState(onClose)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
@@ -95,13 +96,14 @@ fun HelpOverlay(onClose: () -> Unit) {
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
+        val availableWidth = maxWidth
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(top = 72.dp, bottom = 32.dp)
         ) {
-            StopHelpContent()
+            StopHelpContent(availableWidth)
         }
 
         // Der sichtbare Ausgang statt „TIPPEN ZUM SCHLIESSEN“ (Plan 7.2).
@@ -117,8 +119,8 @@ fun HelpOverlay(onClose: () -> Unit) {
 }
 
 @Composable
-private fun StopHelpContent() {
-    HelpHeading(stringResource(Res.string.help_title))
+private fun StopHelpContent(maxWidth: Dp) {
+    HelpHeading(stringResource(Res.string.help_title), maxWidth)
     HelpLine(stringResource(Res.string.help_line1))
     HelpLine(stringResource(Res.string.help_line2))
     HelpLine(stringResource(Res.string.help_line3), DotBody)
@@ -185,9 +187,9 @@ private fun StopHelpContent() {
 }
 
 @Composable
-private fun HelpHeading(text: String) {
+private fun HelpHeading(text: String, maxWidth: Dp) {
     val fontScale = LocalDensity.current.fontScale
-    val titleSize = (32f * fontScale.coerceAtMost(1.2f) / fontScale).sp
+    val titleSize = overlayTitleSize(maxWidth, text, fontScale)
     Text(
         text = text,
         style = ScoreShadowStyle,
