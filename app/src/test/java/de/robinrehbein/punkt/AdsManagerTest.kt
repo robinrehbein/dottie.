@@ -1,0 +1,68 @@
+package de.robinrehbein.punkt
+
+import de.robinrehbein.punkt.ads.AdsManager
+import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.KeyValueEditor
+import de.robinrehbein.punkt.ui.data.KeyValueStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+class AdsManagerTest {
+
+    private class MemoryStore : KeyValueStore {
+        private val map = HashMap<String, Any>()
+
+        override fun int(key: String, fallback: Int): Int = map[key] as? Int ?: fallback
+        override fun long(key: String, fallback: Long): Long = map[key] as? Long ?: fallback
+        override fun boolean(key: String, fallback: Boolean): Boolean = map[key] as? Boolean ?: fallback
+        override fun string(key: String): String? = map[key] as? String
+
+        override fun edit(block: KeyValueEditor.() -> Unit) {
+            val editor = object : KeyValueEditor {
+                override fun putInt(key: String, value: Int) { map[key] = value }
+                override fun putLong(key: String, value: Long) { map[key] = value }
+                override fun putBoolean(key: String, value: Boolean) { map[key] = value }
+                override fun putString(key: String, value: String) { map[key] = value }
+                override fun remove(key: String) { map.remove(key) }
+            }
+            editor.block()
+        }
+    }
+
+    @Test
+    fun withoutActivityIsSafeNoOp() {
+        val store = GameStore(MemoryStore())
+        val manager = AdsManager(activity = null, store = store)
+
+        assertFalse(manager.configured)
+        assertFalse(manager.enabled)
+        assertFalse(manager.rewardedReady)
+        assertEquals("keine Activity", manager.status)
+
+        manager.start()
+        manager.ensureRewarded()
+        manager.disableAfterPurchase()
+        manager.enableAfterRevocation()
+
+        assertFalse(manager.enabled)
+        assertFalse(manager.rewardedReady)
+        assertFalse(manager.showRemoveAdsNudge)
+        assertEquals("aus — keine IDs", manager.status)
+    }
+
+    @Test
+    fun shouldServeAdsRespectsEnabledAndConsent() {
+        val store = GameStore(MemoryStore())
+        val manager = AdsManager(activity = null, store = store)
+
+        assertFalse(manager.shouldServeAds(consentAllowed = false))
+        assertFalse(manager.shouldServeAds(consentAllowed = true))
+
+        manager.disableAfterPurchase()
+        assertFalse(manager.enabled)
+        assertFalse(manager.rewardedReady)
+        assertFalse(manager.showRemoveAdsNudge)
+        assertFalse(manager.shouldServeAds(consentAllowed = true))
+    }
+}

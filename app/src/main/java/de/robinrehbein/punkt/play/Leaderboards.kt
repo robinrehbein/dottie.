@@ -29,9 +29,11 @@ class Leaderboards(private val activity: Activity?) {
     var available by mutableStateOf(false)
         private set
 
+    private fun Activity.isAlive(): Boolean = !isFinishing && !isDestroyed
+
     /** Einmal beim Start aufrufen; ohne echte IDs ein No-op. */
     fun connect() {
-        if (!enabled || activity == null) return
+        if (!enabled || activity == null || !activity.isAlive()) return
         try {
             PlayGamesSdk.initialize(activity)
             PlayGames.getGamesSignInClient(activity).isAuthenticated
@@ -63,10 +65,11 @@ class Leaderboards(private val activity: Activity?) {
 
     /** Oeffnet die Play-Games-Bestenlisten-UI. */
     fun show() {
-        if (!available || activity == null) return
+        if (!available || activity == null || !activity.isAlive()) return
         try {
             PlayGames.getLeaderboardsClient(activity).allLeaderboardsIntent
                 .addOnSuccessListener { intent ->
+                    if (!activity.isAlive()) return@addOnSuccessListener
                     try {
                         @Suppress("DEPRECATION")
                         activity.startActivityForResult(intent, RC_LEADERBOARD)

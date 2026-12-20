@@ -147,6 +147,13 @@ class AdsManager(
      * dürfen. Jeder Fehlerpfad endet gleich — wir fragen [canRequestAds]
      * und lassen es sonst bleiben.
      */
+    private fun Activity.isAlive(): Boolean = !isFinishing && !isDestroyed
+
+    internal fun shouldServeAds(consentAllowed: Boolean): Boolean = enabled && consentAllowed
+
+    private fun canServeAds(): Boolean =
+        shouldServeAds(consentInformation?.canRequestAds() == true)
+
     private fun requestConsentThenInitialize(activity: Activity) {
         val info = UserMessagingPlatform.getConsentInformation(activity)
         consentInformation = info
@@ -155,11 +162,18 @@ class AdsManager(
             activity,
             params,
             {
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
-                    if (formError != null) {
-                        Log.w(TAG, "Consent-Formular: ${formError.message}")
+                if (!activity.isAlive()) return@requestConsentInfoUpdate
+                try {
+                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+                        if (formError != null) {
+                            Log.w(TAG, "Consent-Formular: ${formError.message}")
+                            status = "Consent-Formular: ${formError.message}"
+                        }
+                        updatePrivacyOptionsRequired()
+                        initializeIfAllowed()
                     }
-                    if (formError != null) status = "Consent-Formular: ${formError.message}"
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Consent-Formular fehlgeschlagen", t)
                     updatePrivacyOptionsRequired()
                     initializeIfAllowed()
                 }
@@ -185,29 +199,34 @@ class AdsManager(
      * verlangt ihn ausdrücklich, sobald [privacyOptionsRequired] gilt.
      */
     fun showPrivacyOptions(activity: Activity) {
-        UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
-            if (formError != null) {
-                Log.w(TAG, "Datenschutz-Formular: ${formError.message}")
-                return@showPrivacyOptionsForm
+        if (!activity.isAlive()) return
+        try {
+            UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
+                if (formError != null) {
+                    Log.w(TAG, "Datenschutz-Formular: ${formError.message}")
+                    return@showPrivacyOptionsForm
+                }
+                // Ein Widerruf kann die Auslieferung beenden — dann laufen die
+                // bereits geladenen Spots ins Leere. Neu bewerten statt raten.
+                updatePrivacyOptionsRequired()
+                if (consentInformation?.canRequestAds() != true) {
+                    rewarded = null
+                    rewardedReady = false
+                    interstitial = null
+                } else {
+                    // Ueber initializeIfAllowed statt direkt: Wurde die
+                    // Einwilligung beim Start verweigert, ist das SDK nie
+                    // hochgefahren — dann muss das jetzt zuerst passieren.
+                    initializeIfAllowed()
+                }
             }
-            // Ein Widerruf kann die Auslieferung beenden — dann laufen die
-            // bereits geladenen Spots ins Leere. Neu bewerten statt raten.
-            updatePrivacyOptionsRequired()
-            if (consentInformation?.canRequestAds() != true) {
-                rewarded = null
-                rewardedReady = false
-                interstitial = null
-            } else {
-                // Ueber initializeIfAllowed statt direkt: Wurde die
-                // Einwilligung beim Start verweigert, ist das SDK nie
-                // hochgefahren — dann muss das jetzt zuerst passieren.
-                initializeIfAllowed()
-            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Datenschutz-Formular fehlgeschlagen", t)
         }
     }
 
     private fun initializeIfAllowed() {
-        if (!enabled || activity == null) return
+        if (!enabled || activity == null || !activity.isAlive()) return
         if (consentInformation?.canRequestAds() != true) {
             Log.i(TAG, "Kein Consent für Anzeigen — es bleibt werbefrei")
             // Der haeufigste Stolperstein: In AdMob fehlt eine
@@ -221,6 +240,7 @@ class AdsManager(
             status = "SDK startet"
             MobileAds.initialize(activity) {
                 sdkReady = true
+                if (!canLoad()) return@initialize
                 status = "SDK bereit"
                 loadRewarded()
                 loadInterstitial()
@@ -238,10 +258,9 @@ class AdsManager(
      * über das Datenschutz-Formular darf nicht durch die Hintertür
      * wieder Anfragen auslösen.
      */
-    private fun canLoad(): Boolean = enabled &&
-        activity != null &&
-        sdkReady &&
-        consentInformation?.canRequestAds() == true
+    private fun canLoad(): Boolean = canServeAds() &&
+        activity?.isAlive() == true &&
+        sdkReady
 
     // ===== Rewarded: Skin-Tagespass =====
 
@@ -262,30 +281,39 @@ class AdsManager(
         // Kein Dauerfeuer: laufende Anfrage nicht verdoppeln, nach einem
         // Fehlschlag erst nach einer Wartezeit wieder anklopfen.
         if (!rewardedRetry.shouldStart()) return
-        RewardedAd.load(
-            activity,
-            rewardedId,
-            AdRequest.Builder().build(),
-            object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(ad: RewardedAd) {
-                    rewardedRetry.onLoaded()
-                    rewarded = ad
-                    rewardedReady = true
-                    status = "Spot bereit"
-                }
+        try {
+            RewardedAd.load(
+                activity,
+                rewardedId,
+                AdRequest.Builder().build(),
+                object : RewardedAdLoadCallback() {
+                    override fun onAdLoaded(ad: RewardedAd) {
+                        rewardedRetry.onLoaded()
+                        if (!canServeAds() || !activity.isAlive()) return
+                        rewarded = ad
+                        rewardedReady = true
+                        status = "Spot bereit"
+                    }
 
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    rewardedRetry.onFailed()
-                    rewarded = null
-                    rewardedReady = false
-                    // "No fill" (Code 3) heisst: alles richtig eingebaut,
-                    // Google hat nur gerade keine Anzeige. Bei frischen
-                    // Anzeigenbloecken stundenlang der Normalfall.
-                    status = "Spot: ${error.message} (Code ${error.code})"
-                    Log.i(TAG, "Rewarded nicht geladen: ${error.message}")
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        rewardedRetry.onFailed()
+                        rewarded = null
+                        rewardedReady = false
+                        // "No fill" (Code 3) heisst: alles richtig eingebaut,
+                        // Google hat nur gerade keine Anzeige. Bei frischen
+                        // Anzeigenbloecken stundenlang der Normalfall.
+                        status = "Spot: ${error.message} (Code ${error.code})"
+                        Log.i(TAG, "Rewarded nicht geladen: ${error.message}")
+                    }
                 }
-            }
-        )
+            )
+        } catch (t: Throwable) {
+            rewardedRetry.onFailed()
+            rewarded = null
+            rewardedReady = false
+            status = "Spot-Ladefehler"
+            Log.w(TAG, "Rewarded-Ladevorgang fehlgeschlagen", t)
+        }
     }
 
     /**
@@ -294,8 +322,8 @@ class AdsManager(
      * der Skin bleibt dann einfach gesperrt.
      */
     fun showRewarded(activity: Activity, onReward: () -> Unit) {
-        val ad = rewarded
-        if (!enabled || ad == null) return
+        if (!canServeAds() || !activity.isAlive()) return
+        val ad = rewarded ?: return
         rewarded = null
         rewardedReady = false
         var earned = false
@@ -326,23 +354,30 @@ class AdsManager(
         val activity = this.activity ?: return
         if (!canLoad() || interstitial != null) return
         if (!interstitialRetry.shouldStart()) return
-        InterstitialAd.load(
-            activity,
-            interstitialId,
-            AdRequest.Builder().build(),
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(ad: InterstitialAd) {
-                    interstitialRetry.onLoaded()
-                    interstitial = ad
-                }
+        try {
+            InterstitialAd.load(
+                activity,
+                interstitialId,
+                AdRequest.Builder().build(),
+                object : InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: InterstitialAd) {
+                        interstitialRetry.onLoaded()
+                        if (!canServeAds() || !activity.isAlive()) return
+                        interstitial = ad
+                    }
 
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    interstitialRetry.onFailed()
-                    interstitial = null
-                    Log.i(TAG, "Interstitial nicht geladen: ${error.message}")
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        interstitialRetry.onFailed()
+                        interstitial = null
+                        Log.i(TAG, "Interstitial nicht geladen: ${error.message}")
+                    }
                 }
-            }
-        )
+            )
+        } catch (t: Throwable) {
+            interstitialRetry.onFailed()
+            interstitial = null
+            Log.w(TAG, "Interstitial-Ladevorgang fehlgeschlagen", t)
+        }
     }
 
     /**
@@ -350,7 +385,7 @@ class AdsManager(
      * endgültig — die Häufigkeit regelt deshalb allein [InterstitialGate].
      */
     fun onGameOver(activity: Activity) {
-        if (!enabled) return
+        if (!canServeAds() || !activity.isAlive()) return
         // Erst nachladen, dann fragen: Ein fehlgeschlagener Ladeversuch
         // (kein Netz beim Start, "no fill") hielt sonst die ganze Sitzung
         // an — geladen wurde bisher nur nach einem GEZEIGTEN Spot. Der
@@ -421,7 +456,14 @@ class AdsManager(
     fun enableAfterRevocation() {
         if (!configured) return
         enabled = true
-        start()
+        if (!started) {
+            start()
+        } else if (sdkReady) {
+            loadRewarded()
+            loadInterstitial()
+        } else {
+            initializeIfAllowed()
+        }
     }
 
     private companion object {
