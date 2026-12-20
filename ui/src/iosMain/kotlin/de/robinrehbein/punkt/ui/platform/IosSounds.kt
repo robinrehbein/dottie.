@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 
 package de.robinrehbein.punkt.ui.platform
 
@@ -6,6 +6,7 @@ import de.robinrehbein.punkt.game.ChipSynth
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundEvent
 import de.robinrehbein.punkt.game.SoundSetId
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned

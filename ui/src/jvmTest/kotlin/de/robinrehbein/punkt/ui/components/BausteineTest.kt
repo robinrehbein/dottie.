@@ -226,6 +226,35 @@ class BausteineTest {
         }
     }
 
+    @Test
+    fun schalterZeileKehrtKanteBeimDrueckenUm() {
+        val zaehler = Zaehler()
+        val clicks = IntArray(2)
+        var an by mutableStateOf(false)
+        val licht = Color(BevelPaint.light(PanelSand.toArgbLong())).toArgb()
+        val schatten = Color(BevelPaint.dark(PanelSand.toArgbLong())).toArgb()
+        // Schalterzeile bei y = 120 dp, Höhe 48 dp, Rand 3 dp, Kante 1,5 dp.
+        val probeX = dp(120f)
+        val obenY = dp(120f + 3f + 0.75f)
+        val untenY = dp(120f + 48f - 3f - 0.75f)
+        scene(zaehler, clicks, { an }, { an = it }).use { s ->
+            val ruhend = s.frame()
+            assertEquals(licht, ruhend.pixel(probeX, obenY), "Oberkante ungedrückt nicht hell")
+            assertEquals(schatten, ruhend.pixel(probeX, untenY), "Unterkante ungedrückt nicht dunkel")
+
+            s.press(dp(120f), dp(120f + 24f))
+            val gedrueckt = s.frame()
+            assertEquals(schatten, gedrueckt.pixel(probeX, obenY), "Oberkante gedrückt nicht dunkel")
+            assertEquals(licht, gedrueckt.pixel(probeX, untenY), "Unterkante gedrückt nicht hell")
+
+            s.release(dp(120f), dp(120f + 24f))
+            val losgelassen = s.frame()
+            assertEquals(true, an)
+            assertEquals(licht, losgelassen.pixel(probeX, obenY), "Oberkante nach Loslassen nicht hell")
+            assertEquals(schatten, losgelassen.pixel(probeX, untenY), "Unterkante nach Loslassen nicht dunkel")
+        }
+    }
+
     /** Werkzeug, kein Prüfstein: Bilder der Bausteine, nur mit SHOTS_DIR. */
     @Test
     fun bilder() {

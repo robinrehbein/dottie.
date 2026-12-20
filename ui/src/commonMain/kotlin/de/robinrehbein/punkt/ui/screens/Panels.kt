@@ -209,22 +209,28 @@ fun PixelPanel(frame: CardFrame = CardFrame.SCHLICHT, content: @Composable () ->
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val border = rand.toPx()
                 drawRect(color = OutlineColor)
-                drawRect(
-                    color = PanelSand,
-                    topLeft = Offset(border, border),
-                    size = Size(size.width - 2 * border, size.height - 2 * border)
-                )
-                // Die Sandfläche bekommt eine Bevel-Kante innen am Rand,
-                // eine Stufe breit wie bei den Knöpfen. Sie liegt vor dem
-                // verzierten Rahmen: Dessen Eckklötze ragen ins Innere und
-                // decken die Kante dort ab, statt unter ihr zu liegen. Der
-                // Text steht weit genug innen, er bleibt auf reinem Sand.
-                drawFaceBevel(
-                    base = PanelSand,
-                    topLeft = Offset(border, border),
-                    size = Size(size.width - 2 * border, size.height - 2 * border),
-                    edge = UI_BEVEL_EDGE.toPx()
-                )
+                val innerW = (size.width - 2f * border).coerceAtLeast(0f)
+                val innerH = (size.height - 2f * border).coerceAtLeast(0f)
+                if (innerW > 0f && innerH > 0f) {
+                    val innerTopLeft = Offset(border, border)
+                    val innerSize = Size(innerW, innerH)
+                    drawRect(
+                        color = PanelSand,
+                        topLeft = innerTopLeft,
+                        size = innerSize
+                    )
+                    // Die Sandfläche bekommt eine Bevel-Kante innen am Rand,
+                    // eine Stufe breit wie bei den Knöpfen. Sie liegt vor dem
+                    // verzierten Rahmen: Dessen Eckklötze ragen ins Innere und
+                    // decken die Kante dort ab, statt unter ihr zu liegen. Der
+                    // Text steht weit genug innen, er bleibt auf reinem Sand.
+                    drawFaceBevel(
+                        base = PanelSand,
+                        topLeft = innerTopLeft,
+                        size = innerSize,
+                        edge = UI_BEVEL_EDGE.toPx()
+                    )
+                }
                 if (frame == CardFrame.SCHLICHT) return@Canvas
                 // Wie viele Felder auf das Panel passen — und dann die
                 // Feldgröße noch einmal darauf gerechnet, damit die

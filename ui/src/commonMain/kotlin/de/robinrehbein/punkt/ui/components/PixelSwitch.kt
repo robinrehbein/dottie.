@@ -2,6 +2,7 @@ package de.robinrehbein.punkt.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ fun PixelSwitchRow(
 ) {
     val feedback = LocalPressFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Row(
         modifier = modifier
             .width(width)
@@ -82,7 +85,8 @@ fun PixelSwitchRow(
                     base = PanelSand,
                     topLeft = Offset(b, b),
                     size = Size(size.width - 2f * b, size.height - 2f * b),
-                    edge = UI_BEVEL_EDGE.toPx()
+                    edge = UI_BEVEL_EDGE.toPx(),
+                    pressed = pressed
                 )
             }
             .padding(horizontal = 12.dp, vertical = 9.dp),
