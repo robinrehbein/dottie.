@@ -31,7 +31,10 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
 
 /**
@@ -266,6 +269,47 @@ class BedienungTest {
         // TON, ERINNERUNG, HILFE, Werbung, Datenschutz, X
         assertButtonsOrSwitches(roles, expected = 6)
         assertEquals(2, roles.count { it.second == Role.Switch }, "$roles")
+    }
+
+    @Test
+    fun einstellungenZeigenStatistikIconAnUndAus() {
+        val strike = 0xFFE53935.toInt()
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+
+        fun renderAndCountStrike(analyticsOn: Boolean, fileName: String): Int {
+            now = 0L
+            return ImageComposeScene(width, height, Density(density)) {
+                SettingsOverlay(
+                    soundOn = true,
+                    onToggleSound = {},
+                    reminderOn = false,
+                    onToggleReminder = {},
+                    onHelp = {},
+                    onClose = {},
+                    reminderSupported = true,
+                    analyticsSupported = true,
+                    analyticsOn = analyticsOn,
+                    onToggleAnalytics = {}
+                )
+            }.use { scene ->
+                val img = scene.render(now + 16_000_000L)
+                if (shotDir != null) {
+                    val data = img.encodeToData(EncodedImageFormat.PNG)
+                    if (data != null) File(shotDir, fileName).writeBytes(data.bytes)
+                }
+                val bmp = Bitmap.makeFromImage(img)
+                var count = 0
+                for (y in 0 until height) for (x in 0 until width) {
+                    if (bmp.getColor(x, y) == strike) count++
+                }
+                count
+            }
+        }
+
+        val strikeOff = renderAndCountStrike(analyticsOn = false, fileName = "settings-analytics-off.png")
+        val strikeOn = renderAndCountStrike(analyticsOn = true, fileName = "settings-analytics-on.png")
+        assertTrue(strikeOn > 0, "Expected BELL_OFF strike pixels when reminderOn=false, got $strikeOn")
+        assertTrue(strikeOff > strikeOn, "Expected extra STATS_OFF strike pixels ($strikeOff vs $strikeOn)")
     }
 
     @Test
