@@ -243,4 +243,26 @@ class CollectionOverlayTest {
             assertNull(s.find("TON HEUTE PER SPOT TESTEN"))
         }
     }
+
+    @Test
+    fun schaufensterUndAlleReiterLaufenUeberZeitStabil() {
+        val calls = Calls()
+        scene(calls).use { s ->
+            s.step(1.0)
+            s.tap("WELT")
+            s.step(0.5)
+            s.tap("TON")
+            s.step(0.5)
+            s.tap("RAHMEN")
+            s.tap("ZINNEN")
+            s.step(0.5)
+            s.tap("KRONE")
+            s.step(0.5)
+            s.tap("VOGEL")
+            s.scroll(androidx.compose.ui.geometry.Offset(width / 2f, height * 0.8f), 10f, 5)
+            s.step(0.5)
+            assertTrue(s.find("VOGEL") != null)
+            assertEquals(0, calls.closed)
+        }
+    }
 }

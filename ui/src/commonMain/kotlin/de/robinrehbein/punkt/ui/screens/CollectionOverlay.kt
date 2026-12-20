@@ -67,6 +67,7 @@ import de.robinrehbein.punkt.game.CardStyle
 import de.robinrehbein.punkt.game.CollectionAxis
 import de.robinrehbein.punkt.game.CollectionItemProgress
 import de.robinrehbein.punkt.game.CollectionProgress
+import de.robinrehbein.punkt.game.FrameRect
 import de.robinrehbein.punkt.game.FrameTone
 import de.robinrehbein.punkt.game.GoalAxis
 import de.robinrehbein.punkt.game.PropShape
@@ -220,8 +221,8 @@ fun CollectionOverlay(
     // ändert sich kein Vogel, und stehende Skins zeichnen nicht umsonst.
     val showcaseGame = remember { TimingGame(Random(0)) }
     val showcaseFx = remember { FxState() }
-    var showcaseTick by remember { mutableLongStateOf(0L) }
-    var previewElapsed by remember { mutableFloatStateOf(0f) }
+    val showcaseTick = remember { mutableLongStateOf(0L) }
+    val previewElapsed = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         var last = -1L
         var start = -1L
@@ -231,13 +232,15 @@ fun CollectionOverlay(
                 val dt = if (last < 0) 0f else (now - last) / 1_000_000_000f
                 last = now
                 showcaseGame.update(dt)
-                showcaseTick++
+                showcaseTick.longValue++
                 val quantized = ((now - start) / 1_000_000_000f * 12f).toInt() / 12f
-                if (quantized != previewElapsed) previewElapsed = quantized
+                if (quantized != previewElapsed.floatValue) previewElapsed.floatValue = quantized
             }
         }
     }
-    val tileState = SkinState(elapsed = previewElapsed, hour = clock.first, month = clock.second)
+    val staticTileState = remember(clock) {
+        SkinState(elapsed = 0f, hour = clock.first, month = clock.second)
+    }
 
     var tab by remember { mutableStateOf(initialTab) }
     // Was gerade im Schaufenster steht, je Reiter. Zu Beginn die eigene
@@ -329,7 +332,7 @@ fun CollectionOverlay(
                     CollectionTab.RAHMEN -> CardStyle.isUnlocked(viewFrame, stats)
                 }
                 Showcase(
-                    tick = showcaseTick,
+                    tick = { showcaseTick.longValue },
                     game = showcaseGame,
                     fx = showcaseFx,
                     skin = showSkin,
@@ -389,7 +392,7 @@ fun CollectionOverlay(
                             // Sie sagen, wonach die nächsten Kacheln
                             // funktionieren — Muster, Zeit, Spielstand, Kauf.
                             SkinFamily.entries.forEach { family ->
-                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                item(key = "family-${family.name}", span = { GridItemSpan(maxLineSpan) }) {
                                     Box(contentAlignment = Alignment.Center) {
                                         SkinFamilyHeading(familyTitle(family))
                                     }
@@ -399,7 +402,7 @@ fun CollectionOverlay(
                                 if (family == SkinFamily.GOENNER &&
                                     (stats.patronOwned || patronPrice != null)
                                 ) {
-                                    item(span = { GridItemSpan(maxLineSpan) }) {
+                                    item(key = "patron-offer", span = { GridItemSpan(maxLineSpan) }) {
                                         PatronOffer(
                                             owned = stats.patronOwned,
                                             price = patronPrice.orEmpty(),
@@ -408,9 +411,10 @@ fun CollectionOverlay(
                                         )
                                     }
                                 }
-                                items(SkinPaint.ORDER.filter { SkinPaint.family(it) == family }) { skin ->
+                                items(SKINS_BY_FAMILY[family].orEmpty(), key = { "skin-${it.name}" }) { skin ->
                                     val progress = CollectionProgress.skin(skin, stats, month, seasonDays)
                                     val available = skinAvailable(skin)
+                                    val animated = SkinPaint.isAnimated(skin)
                                     CollectionTile(
                                         label = skinTitle(skin),
                                         open = available,
@@ -424,6 +428,15 @@ fun CollectionOverlay(
                                             if (available && skin != selected) onSelect(skin)
                                         }
                                     ) {
+                                        val tileState = if (animated) {
+                                            SkinState(
+                                                elapsed = previewElapsed.floatValue,
+                                                hour = clock.first,
+                                                month = clock.second
+                                            )
+                                        } else {
+                                            staticTileState
+                                        }
                                         val d = size.minDimension
                                         // Dieselbe Kugel wie im Spiel (BevelPaint.kugel):
                                         // Wer hier einen Skin wählt, soll ihn so sehen,
@@ -442,7 +455,7 @@ fun CollectionOverlay(
                                 }
                             }
                         }
-                        CollectionTab.WELT -> items(ScenePaint.ORDER) { scene ->
+                        CollectionTab.WELT -> items(ScenePaint.ORDER, key = { "scene-${it.name}" }) { scene ->
                             val progress = CollectionProgress.scene(scene, stats)
                             val available = sceneAvailable(scene)
                             CollectionTile(
@@ -461,7 +474,7 @@ fun CollectionOverlay(
                                 drawScenePreview(scene, alpha = if (available) 1f else LOCKED_ALPHA)
                             }
                         }
-                        CollectionTab.TON -> items(SoundBank.ORDER) { sound ->
+                        CollectionTab.TON -> items(SoundBank.ORDER, key = { "sound-${it.name}" }) { sound ->
                             val progress = CollectionProgress.sound(sound, stats)
                             val available = soundAvailable(sound)
                             CollectionTile(
@@ -483,7 +496,7 @@ fun CollectionOverlay(
                                 drawSoundPreview(sound, alpha = if (available) 1f else LOCKED_ALPHA)
                             }
                         }
-                        CollectionTab.RAHMEN -> items(CardFrame.entries) { frame ->
+                        CollectionTab.RAHMEN -> items(CardFrame.entries, key = { "frame-${it.name}" }) { frame ->
                             val progress = CollectionProgress.frame(frame, stats)
                             CollectionTile(
                                 label = frameTitle(frame),
@@ -534,6 +547,19 @@ private const val SHOWCASE_BIRD_SCALE = 2.4f
 private val TileBackground = Color(0xFF4A3642)
 private val TileEdge = Color(0xFF1A1016)
 
+private val SKINS_BY_FAMILY: Map<SkinFamily, List<SkinId>> =
+    SkinFamily.entries.associateWith { f -> SkinPaint.ORDER.filter { SkinPaint.family(it) == f } }
+
+private val SPACE_PREVIEW_STARS = floatArrayOf(
+    0.2f, 0.2f, 0.7f, 0.16f, 0.45f, 0.32f, 0.8f, 0.42f, 0.25f, 0.55f, 0.62f, 0.7f, 0.18f, 0.78f
+)
+
+private class ShowcaseFrameCache {
+    var cols = -1
+    var rows = -1
+    var rects: List<FrameRect> = emptyList()
+}
+
 /**
  * Das Schaufenster: ein Stück Spielbild in der angesehenen Welt mit dem
  * angesehenen Vogel — gezeichnet mit denselben Funktionen wie das Spiel
@@ -543,7 +569,7 @@ private val TileEdge = Color(0xFF1A1016)
  */
 @Composable
 private fun Showcase(
-    tick: Long,
+    tick: () -> Long,
     game: TimingGame,
     fx: FxState,
     skin: SkinId,
@@ -562,12 +588,13 @@ private fun Showcase(
     ) {
         // Wie weit der Rahmen nach innen reicht: Schriftzug und Ring
         // bleiben innerhalb der Rahmenkante.
-        val depth = showcaseFrameDepth(frame)
+        val depth = remember(frame) { showcaseFrameDepth(frame) }
+        val frameCache = remember(frame) { ShowcaseFrameCache() }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            tick // pro Frame neu zeichnen
+            tick() // pro Frame neu zeichnen
             drawShowcase(game, fx, skin, scene, hour, month, depth.toPx())
             if (locked) drawRect(color = TileEdge.copy(alpha = 0.35f))
-            drawShowcaseFrame(frame)
+            drawShowcaseFrame(frame, frameCache)
         }
         if (locked) {
             Text(
@@ -695,7 +722,7 @@ private fun DrawScope.drawShowcase(
  * Der Rahmen um das Schaufenster im Reiter RAHMEN — aus derselben
  * Tabelle wie Karte und Game-Over ([CardStyle.frameRects]).
  */
-private fun DrawScope.drawShowcaseFrame(frame: CardFrame?) {
+private fun DrawScope.drawShowcaseFrame(frame: CardFrame?, cache: ShowcaseFrameCache) {
     if (frame == null) return
     if (frame == CardFrame.SCHLICHT) {
         drawRect(
@@ -711,7 +738,14 @@ private fun DrawScope.drawShowcaseFrame(frame: CardFrame?) {
     val zeilen = (size.height / zelle).roundToInt().coerceAtLeast(1)
     val breite = size.width / spalten
     val hoehe = size.height / zeilen
-    CardStyle.frameRects(frame, spalten, zeilen).forEach { r ->
+    if (cache.cols != spalten || cache.rows != zeilen) {
+        cache.rects = CardStyle.frameRects(frame, spalten, zeilen)
+        cache.cols = spalten
+        cache.rows = zeilen
+    }
+    val rects = cache.rects
+    for (i in rects.indices) {
+        val r = rects[i]
         drawRect(
             color = Color(r.tone.argb),
             topLeft = Offset(r.col * breite, r.row * hoehe),
@@ -1251,8 +1285,9 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
         // WELTRAUM: Sterne und eine kleine Galaxie statt Requisiten.
         backdrop?.kind == BackdropKind.STERNENHIMMEL -> {
             val c = backdrop.colors
-            listOf(0.2f to 0.2f, 0.7f to 0.16f, 0.45f to 0.32f, 0.8f to 0.42f, 0.25f to 0.55f, 0.62f to 0.7f, 0.18f to 0.78f)
-                .forEachIndexed { i, (x, y) -> block(c[i % 3], x, y, 0.05f, 0.05f) }
+            for (i in SPACE_PREVIEW_STARS.indices step 2) {
+                block(c[(i / 2) % 3], SPACE_PREVIEW_STARS[i], SPACE_PREVIEW_STARS[i + 1], 0.05f, 0.05f)
+            }
             block(c[4], 0.44f, 0.5f, 0.3f, 0.08f, alpha * 0.8f)
             block(c[5], 0.36f, 0.56f, 0.18f, 0.06f, alpha * 0.7f)
             block(c[3], 0.52f, 0.49f, 0.1f, 0.1f)
@@ -1381,13 +1416,10 @@ private fun DrawScope.drawCardFramePreview(frame: CardFrame, alpha: Float) {
     }
     if (eckFarbe != null) {
         val eck = staerke * 0.8f
-        listOf(
-            Offset(0f, top),
-            Offset(d - eck, top),
-            Offset(0f, top + h - eck),
-            Offset(d - eck, top + h - eck)
-        ).forEach {
-            drawRect(color = eckFarbe, topLeft = it, size = Size(eck, eck), alpha = alpha)
-        }
+        val cornerSize = Size(eck, eck)
+        drawRect(color = eckFarbe, topLeft = Offset(0f, top), size = cornerSize, alpha = alpha)
+        drawRect(color = eckFarbe, topLeft = Offset(d - eck, top), size = cornerSize, alpha = alpha)
+        drawRect(color = eckFarbe, topLeft = Offset(0f, top + h - eck), size = cornerSize, alpha = alpha)
+        drawRect(color = eckFarbe, topLeft = Offset(d - eck, top + h - eck), size = cornerSize, alpha = alpha)
     }
 }
