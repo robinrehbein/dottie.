@@ -250,4 +250,41 @@ class GameStoreRetentionTest {
         assertEquals(2, store.bestDailyStreak)
         assertEquals(1, store.streakJokers)
     }
+
+    @Test
+    fun `rueckwaertsSpringendeUhrSchuetztTagesaufgaben`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+        val earlier = tag - 1
+        val today = tag
+
+        val done = store.submitMissionRun(today, alles)
+        assertTrue(done.allDoneNow)
+        assertTrue(done.jokerEarned)
+        assertEquals(3, store.missionsDone)
+        assertEquals(1, store.streakJokers)
+        val progressBefore = prefs.string("mission_progress")
+
+        // Rueckwaerts springende Uhr liefert den juengeren gespeicherten Stand unveraendert.
+        val skewedView = store.missionDayFor(earlier)
+        assertEquals(today, skewedView.epochDay)
+        assertTrue(skewedView.allDone)
+        assertEquals(today, prefs.long("mission_day", Long.MIN_VALUE))
+        assertEquals(progressBefore, prefs.string("mission_progress"))
+
+        // Ein Lauf mit aelterem Datum darf weder Aufgaben zuruecksetzen noch Joker/Zaehler farmen.
+        val skewedSubmit = store.submitMissionRun(earlier, alles)
+        assertTrue(skewedSubmit.completed.isEmpty())
+        assertFalse(skewedSubmit.allDoneNow)
+        assertFalse(skewedSubmit.jokerEarned)
+        assertEquals(3, store.missionsDone)
+        assertEquals(1, store.streakJokers)
+        assertEquals(today, prefs.long("mission_day", Long.MIN_VALUE))
+        assertEquals(progressBefore, prefs.string("mission_progress"))
+
+        // Der naechste echte Tag beginnt weiter sauber bei null.
+        val nextDay = store.missionDayFor(today + 1)
+        assertEquals(today + 1, nextDay.epochDay)
+        assertEquals(listOf(0, 0, 0), nextDay.progress)
+    }
 }

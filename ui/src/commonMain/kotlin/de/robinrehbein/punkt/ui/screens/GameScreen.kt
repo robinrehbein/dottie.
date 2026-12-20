@@ -563,15 +563,15 @@ private fun GameScreenContent(
     LaunchedEffect(Unit) {
         refreshDayPasses(deviceCalendar().epochDay)
         flushEarlyFunnel()
-        if (hooks.reminderSupported) {
-            hooks.onSyncReminder { aktiv -> reminderOn = aktiv }
+        if (currentHooks.reminderSupported) {
+            currentHooks.onSyncReminder { aktiv -> reminderOn = aktiv }
         }
     }
 
     // Über eine Erinnerung geöffnet? Das zählt für die Messung, ob die
     // Erinnerung überhaupt jemanden zurückholt.
     LaunchedEffect(Unit) {
-        hooks.openedFromReminder?.let { track(Telemetry.reminderOpened(it)) }
+        currentHooks.openedFromReminder?.let { track(Telemetry.reminderOpened(it)) }
     }
 
     // Beim Eintritt in den Startbildschirm: Aufgaben des Tages (Mitternacht
@@ -583,11 +583,11 @@ private fun GameScreenContent(
         refreshReadyDayState()
         if (prompt == null && !showDailyIntro) {
             prompt = nextPrompt(
-                reminderSupported = hooks.reminderSupported,
+                reminderSupported = currentHooks.reminderSupported,
                 reminderEnabled = store.reminderEnabled,
                 reminderAsked = store.reminderAsked,
                 dailyPlayedEver = store.dailyDay > 0L,
-                analyticsSupported = hooks.analyticsSupported,
+                analyticsSupported = currentHooks.analyticsSupported,
                 analyticsAnswered = store.analyticsConsent != null,
                 runCount = store.runCount,
                 dismissed = dismissedPrompts
@@ -724,6 +724,9 @@ private fun GameScreenContent(
         bannerAlpha = 1f
         bannerState.lastStage = 0
         bannerState.recordCelebrated = false
+        bombLesson = false
+        deathMissSeconds = 0f
+        deathMissNear = false
     }
     // == /AP-14 ==
 
@@ -793,6 +796,9 @@ private fun GameScreenContent(
                     skinUnlockedThisRun = false
                     newMedalThisRun = false
                     twistToExplain = null
+                    bombLesson = false
+                    deathMissSeconds = 0f
+                    deathMissNear = false
                     fx.deathTime = -1f
                     fx.skyPhase = -1f
                     fx.hitBursts.clear()
@@ -892,10 +898,11 @@ private fun GameScreenContent(
                     }
                     store.submitPerfectStreak(runState.maxPerfect)
                     if (dailyMode) {
-                        val firstDailyToday = store.dailyDay != runState.epochDay
+                        val dailyDayBefore = store.dailyDay
                         store.submitDailyRun(runState.epochDay, game.score)
+                        val firstDailyToday = store.dailyDay == runState.epochDay && dailyDayBefore != runState.epochDay
                         dailyBestToday = store.dailyBestFor(runState.epochDay)
-                        dailyStreak = store.dailyStreak
+                        dailyStreak = store.dailyStreakPreviewFor(runState.epochDay)
                         jokerUsedThisRun = store.lastDailyJokersUsed > 0
                         currentHooks.onSubmitDaily(game.score)
                         if (firstDailyToday) {
@@ -1630,6 +1637,17 @@ private fun GameScreenContent(
                     dailyBestToday = store.dailyBestFor(today)
                     dailyStreak = store.dailyStreakPreviewFor(today)
                     rescuable = currentHooks.adsEnabled && store.streakRescuableFor(today)
+                }
+                if (showStats) {
+                    val now = deviceCalendar()
+                    statsSnapshot = store.stats()
+                    statsGoals = Progress.nextGoals(
+                        stats = statsSnapshot,
+                        month = now.month,
+                        seasonDays = store.seasonDaysFor(now.month, now.year)
+                    )
+                    missionDay = store.missionDayFor(now.epochDay)
+                    jokers = store.streakJokers
                 }
             }
         )

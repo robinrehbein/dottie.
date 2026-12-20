@@ -707,9 +707,10 @@ class GameStore(private val prefs: KeyValueStore) {
      * Aufgaben bis Mitternacht (siehe DailyMissions).
      */
     private fun readOrCreateMissionDay(epochDay: Long): Pair<MissionDay, Boolean> {
-        if (prefs.long(KEY_MISSION_DAY, Long.MIN_VALUE) == epochDay) {
+        val storedDay = prefs.long(KEY_MISSION_DAY, Long.MIN_VALUE)
+        if (storedDay == epochDay || (storedDay != Long.MIN_VALUE && epochDay < storedDay)) {
             val progress = decodeProgress(prefs.string(KEY_MISSION_PROGRESS))
-            return MissionDay(epochDay, prefs.int(KEY_MISSION_TIER, 0), progress) to false
+            return MissionDay(storedDay, prefs.int(KEY_MISSION_TIER, 0), progress) to false
         }
         return DailyMissions.emptyDay(epochDay, DailyMissions.tierFor(bestScore)) to true
     }
@@ -740,6 +741,9 @@ class GameStore(private val prefs: KeyValueStore) {
      */
     fun submitMissionRun(epochDay: Long, facts: RunFacts): MissionUpdate {
         val (before, needsWrite) = readOrCreateMissionDay(epochDay)
+        if (before.epochDay > epochDay) {
+            return MissionUpdate(before, emptyList(), allDoneNow = false, jokerEarned = false)
+        }
         val after = DailyMissions.apply(before, facts)
         val completed = before.missions.indices.filter { !before.isDone(it) && after.isDone(it) }
         val allDoneNow = !before.allDone && after.allDone
