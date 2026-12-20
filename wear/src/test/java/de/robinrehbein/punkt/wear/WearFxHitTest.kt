@@ -45,4 +45,32 @@ class WearFxHitTest {
         repeat(8) { game.update(0.02f) }
         assertEquals(1f, wearDotHitScale(game), 0f)
     }
+
+    @Test
+    fun wearZoneSpawnScaleAndLifecycle() {
+        assertEquals(1f, WearFx.zoneSpawnScale(-1f), 0f)
+        assertEquals(1f, WearFx.zoneSpawnScale(Float.NaN), 0f)
+        assertEquals(1f, WearFx.zoneSpawnScale(WearFx.ZONE_SPAWN_SECONDS), 0f)
+        assertTrue(WearFx.zoneSpawnScale(0f) < 0.8f)
+        assertTrue(WearFx.zoneSpawnScale(WearFx.ZONE_SPAWN_SECONDS * 0.55f) > 1.05f)
+
+        val fx = WearFx()
+        assertEquals(-1f, fx.zoneSpawnAge, 0f)
+        fx.hit(0.5f, WearHitKind.NORMAL)
+        assertEquals(0f, fx.zoneSpawnAge, 0f)
+
+        fx.step(0.05f)
+        assertEquals(0.05f, fx.zoneSpawnAge, 1e-5f)
+        fx.step(WearFx.ZONE_SPAWN_SECONDS)
+        assertEquals(-1f, fx.zoneSpawnAge, 0f)
+
+        fx.hit(0.5f, WearHitKind.PERFECT)
+        assertEquals(0f, fx.zoneSpawnAge, 0f)
+        fx.died()
+        assertEquals(-1f, fx.zoneSpawnAge, 0f)
+
+        fx.hit(0.5f, WearHitKind.BLIND)
+        fx.reset()
+        assertEquals(-1f, fx.zoneSpawnAge, 0f)
+    }
 }

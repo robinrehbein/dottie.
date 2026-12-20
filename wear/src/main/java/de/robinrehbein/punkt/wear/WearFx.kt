@@ -48,6 +48,10 @@ internal class WearFx {
     /** Laufende Treffer-Impulse auf der Bahn, aeltestes zuerst. */
     val hitBursts = ArrayList<WearHitBurst>()
 
+    /** Alter des Zonen-Einploppens in Sekunden, negativ = inaktiv. */
+    var zoneSpawnAge = -1f
+        private set
+
     /** Weich animierte Himmelsphase (0..6); negativ = beim Zeichnen direkt auf Zielstufe. */
     var skyPhase = -1f
         private set
@@ -68,6 +72,10 @@ internal class WearFx {
                 burst.age += dt
                 if (burst.age >= burst.duration()) iterator.remove()
             }
+            if (zoneSpawnAge >= 0f) {
+                zoneSpawnAge += dt
+                if (zoneSpawnAge >= ZONE_SPAWN_SECONDS) zoneSpawnAge = -1f
+            }
         }
     }
 
@@ -75,6 +83,7 @@ internal class WearFx {
     fun hit(angle: Float, kind: WearHitKind, streak: Int = 0) {
         if (hitBursts.size >= MAX_HIT_BURSTS) hitBursts.removeAt(0)
         hitBursts.add(WearHitBurst(angle = angle, kind = kind, streak = streak.coerceIn(0, 5)))
+        zoneSpawnAge = 0f
     }
 
     /** Tod: Blitz, Wackeln, Feier aus, Todesuhr läuft. */
@@ -82,6 +91,7 @@ internal class WearFx {
         flashAlpha = 1f
         shakeTime = SHAKE_SECONDS
         celebrateTime = 0f
+        zoneSpawnAge = -1f
         deathTime = 0f
     }
 
@@ -121,6 +131,7 @@ internal class WearFx {
         celebrateTime = 0f
         deathTime = -1f
         hitBursts.clear()
+        zoneSpawnAge = -1f
         skyPhase = -1f
         skyStart = 0f
         skyTarget = 0f
@@ -161,5 +172,19 @@ internal class WearFx {
         const val BLIND_BURST_SECONDS = 0.34f
         const val MAX_HIT_BURSTS = 4
         const val DOT_HIT_PULSE_SECONDS = 0.14f
+        const val ZONE_SPAWN_SECONDS = 0.12f
+
+        /** Einplopp-Faktor einer neuen Zielzone (0,78 -> 1,06 -> 1,0) wie am Telefon. */
+        fun zoneSpawnScale(age: Float): Float {
+            if (!age.isFinite() || age < 0f || age >= ZONE_SPAWN_SECONDS) return 1f
+            val q = age / ZONE_SPAWN_SECONDS
+            return if (q <= 0.55f) {
+                val t = q / 0.55f
+                0.78f + (1.06f - 0.78f) * (1f - (1f - t) * (1f - t))
+            } else {
+                val t = (q - 0.55f) / 0.45f
+                1.06f + (1.0f - 1.06f) * t
+            }
+        }
     }
 }

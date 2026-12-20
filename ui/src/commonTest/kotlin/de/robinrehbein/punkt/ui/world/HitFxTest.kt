@@ -73,4 +73,46 @@ class HitFxTest {
         repeat(6) { game.update(0.02f) }
         assertEquals(1f, dotHitScale(game))
     }
+
+    @Test
+    fun zoneSpawnScalePopsAndSettlesToOne() {
+        assertEquals(1f, zoneSpawnScale(-1f))
+        assertEquals(1f, zoneSpawnScale(Float.NaN))
+        assertEquals(1f, zoneSpawnScale(ZONE_SPAWN_SECONDS))
+
+        val start = zoneSpawnScale(0f)
+        assertTrue(start < 0.8f && start >= 0.78f, "Expected ~0.78 at start, got $start")
+
+        val peak = zoneSpawnScale(ZONE_SPAWN_SECONDS * 0.55f)
+        assertTrue(peak > 1.05f && peak <= 1.061f, "Expected ~1.06 at peak, got $peak")
+
+        val settling = zoneSpawnScale(ZONE_SPAWN_SECONDS * 0.8f)
+        assertTrue(settling > 1f && settling < peak, "Expected settling between 1 and $peak, got $settling")
+    }
+
+    @Test
+    fun advanceHitBurstsUpdatesZoneSpawnAndThudPuff() {
+        val fx = FxState()
+        fx.zoneSpawnAge = 0f
+        fx.thudPuffAge = 0f
+        fx.thudPuffAngle = 1.2f
+
+        advanceHitBursts(fx, 0.05f)
+        assertEquals(0.05f, fx.zoneSpawnAge)
+        assertEquals(0.05f, fx.thudPuffAge)
+
+        advanceHitBursts(fx, ZONE_SPAWN_SECONDS)
+        assertEquals(-1f, fx.zoneSpawnAge)
+        assertTrue(fx.thudPuffAge > 0f && fx.thudPuffAge < THUD_PUFF_SECONDS)
+
+        advanceHitBursts(fx, THUD_PUFF_SECONDS)
+        assertEquals(-1f, fx.thudPuffAge)
+
+        fx.zoneSpawnAge = 0.02f
+        fx.thudPuffAge = 0.04f
+        fx.reset()
+        assertEquals(-1f, fx.zoneSpawnAge)
+        assertEquals(-1f, fx.thudPuffAge)
+        assertEquals(0f, fx.thudPuffAngle)
+    }
 }

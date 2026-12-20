@@ -92,7 +92,8 @@ internal fun wearZoneSlots(
     radius: Float,
     coreHalf: Float,
     spacing: Float,
-    zoneOuter: Float
+    zoneOuter: Float,
+    zoneScale: Float = 1f
 ): List<WearZoneSlot> {
     val segments = WEAR_TRACK_SEGMENTS
     val unit = wearZoneUnit(spacing)
@@ -108,7 +109,7 @@ internal fun wearZoneSlots(
         if (rel > zoneHalf) continue
         val scale = wearZoneBlockScale(rel / taper)
         slots += WearZoneSlot(
-            block = wearZoneBlock(cx + cos(a) * radius, cy + sin(a) * radius, unit, fullUnits, scale),
+            block = wearZoneBlock(cx + cos(a) * radius, cy + sin(a) * radius, unit, fullUnits, scale * zoneScale),
             scale = scale,
             core = rel <= coreHalf,
             mirrored = k % 2 == 1

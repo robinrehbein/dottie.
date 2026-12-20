@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import de.robinrehbein.punkt.game.GamePhase
+import de.robinrehbein.punkt.game.SceneId
+import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.TimingGame
 import kotlin.math.PI
 import kotlin.math.cos
@@ -45,6 +47,9 @@ internal const val DOT_HIT_PULSE_SECONDS = 0.14f
 internal const val DOT_HIT_PULSE = 0.10f
 internal const val DOT_PERFECT_PULSE = 0.18f
 
+internal const val ZONE_SPAWN_SECONDS = 0.12f
+internal const val THUD_PUFF_SECONDS = 0.36f
+
 private val BlindBurstLight = Color(0xFFE8F2FF)
 
 internal fun HitBurst.duration(): Float = when (kind) {
@@ -59,7 +64,7 @@ fun FxState.addHitBurst(angle: Float, kind: HitKind, streak: Int = 0) {
     hitBursts.add(HitBurst(angle = angle, kind = kind, streak = streak.coerceIn(0, 5)))
 }
 
-/** Schreibt alle laufenden Treffer-Impulse um [dt] Sekunden fort. */
+/** Schreibt alle laufenden Treffer-Impulse sowie Zonen-Pop und Aufprall-Staub um [dt] Sekunden fort. */
 fun advanceHitBursts(fx: FxState, dt: Float) {
     if (!dt.isFinite() || dt <= 0f) return
     val iterator = fx.hitBursts.iterator()
@@ -67,6 +72,31 @@ fun advanceHitBursts(fx: FxState, dt: Float) {
         val burst = iterator.next()
         burst.age += dt
         if (burst.age >= burst.duration()) iterator.remove()
+    }
+    if (fx.zoneSpawnAge >= 0f) {
+        fx.zoneSpawnAge += dt
+        if (fx.zoneSpawnAge >= ZONE_SPAWN_SECONDS) fx.zoneSpawnAge = -1f
+    }
+    if (fx.thudPuffAge >= 0f) {
+        fx.thudPuffAge += dt
+        if (fx.thudPuffAge >= THUD_PUFF_SECONDS) fx.thudPuffAge = -1f
+    }
+}
+
+/**
+ * Kurzer Einplopp-Impuls einer neuen Zielzone nach jedem Treffer:
+ * 0,78x -> 1,06x -> 1,0x über [ZONE_SPAWN_SECONDS]. Inaktiv (< 0, >= Dauer, NaN)
+ * liefert immer exakt 1,0.
+ */
+fun zoneSpawnScale(age: Float): Float {
+    if (!age.isFinite() || age < 0f || age >= ZONE_SPAWN_SECONDS) return 1f
+    val q = age / ZONE_SPAWN_SECONDS
+    return if (q <= 0.55f) {
+        val t = q / 0.55f
+        0.78f + (1.06f - 0.78f) * (1f - (1f - t) * (1f - t))
+    } else {
+        val t = (q - 0.55f) / 0.45f
+        1.06f + (1.0f - 1.06f) * t
     }
 }
 
@@ -252,6 +282,50 @@ internal fun DrawScope.drawHitBursts(
                     drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
                 }
             }
+        }
+    }
+}
+
+/**
+ * Sechs deterministische Staub-Pixel beim Boden-Aufprall nach dem Mario-Tod.
+ * Nicht im WELTRAUM (kein Boden).
+ */
+internal fun DrawScope.drawThudPuff(
+    fx: FxState,
+    cx: Float,
+    radius: Float,
+    groundY: Float,
+    cell: Float,
+    scene: SceneId
+) {
+    if (!fx.thudPuffAge.isFinite() || fx.thudPuffAge < 0f || fx.thudPuffAge >= THUD_PUFF_SECONDS) return
+    if (scene == SceneId.WELTRAUM) return
+    val q = (fx.thudPuffAge / THUD_PUFF_SECONDS).coerceIn(0f, 1f)
+    val ease = 1f - (1f - q) * (1f - q)
+    val alpha = (1f - q).coerceIn(0f, 1f)
+    val impactX = cx + cos(fx.thudPuffAngle) * radius
+    val dust = ScenePaint.of(scene).ground?.let { Color(it.sand) } ?: GroundSandShade
+    val arc = 4f * q * (1f - q)
+
+    for (dir in -1..1 step 2) {
+        for (k in 0 until 3) {
+            val spread = cell * ((1.5f + k * 1.4f) + ease * (4.0f + k * 2.2f))
+            val hop = cell * (3.2f - k * 0.6f) * arc
+            val s = max(1f, (cell * (2.6f - k * 0.35f - q * 1.0f)).roundToInt().toFloat())
+            val px = (impactX + dir * spread - s / 2f).roundToInt().toFloat()
+            val py = (groundY - hop - s).roundToInt().toFloat()
+            if (q < 0.7f) {
+                drawRect(
+                    color = OutlineColor.copy(alpha = alpha * 0.65f),
+                    topLeft = Offset(px - cell * 0.5f, py - cell * 0.5f),
+                    size = Size(s + cell, s + cell)
+                )
+            }
+            drawRect(
+                color = dust.copy(alpha = alpha),
+                topLeft = Offset(px, py),
+                size = Size(s, s)
+            )
         }
     }
 }

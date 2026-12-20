@@ -45,6 +45,13 @@ class FxState {
 
     /** Die laufenden Treffer-Impulse auf der Bahn, ältestes zuerst. */
     val hitBursts = ArrayList<HitBurst>()
+
+    /** Alter des aktuellen Zonen-Einploppens in Sekunden, negativ = inaktiv. */
+    var zoneSpawnAge = -1f
+
+    /** Alter der Staubwolke beim Boden-Aufprall nach Mario-Tod, negativ = inaktiv. */
+    var thudPuffAge = -1f
+    var thudPuffAngle = 0f
     // == /AP-22 ==
 
     /** Sekunden seit dem Tod (Mario-Huepfer), negativ = kein Tod aktiv. */
@@ -94,6 +101,9 @@ class FxState {
         handEchoTime = -1f
         tapEchoes.clear()
         hitBursts.clear()
+        zoneSpawnAge = -1f
+        thudPuffAge = -1f
+        thudPuffAngle = 0f
         // == /AP-22 ==
         deathTime = -1f
         skyPhase = -1f

@@ -5,7 +5,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -160,7 +159,7 @@ fun DrawScope.drawTimingWorld(
         // Die Kulisse wechselt nur das Material der normalen Blöcke und ein
         // Motiv von ein paar Pixeln auf der Zone (ScenePaint.track).
         val (cx, cy, radius) = ring
-        drawTrack(game, cx, cy, radius, cell, scene)
+        drawTrack(game, cx, cy, radius, cell, scene, zoneScale = zoneSpawnScale(fx.zoneSpawnAge))
         // == AP-22 start ==
         drawStartCoach(game, fx, cx, cy, radius, cell)
         // == /AP-22 ==
@@ -169,6 +168,7 @@ fun DrawScope.drawTimingWorld(
             drawTimingDot(game, fx, cx, cy, radius, skin, hour, month)
         }
         drawHitBursts(fx, cx, cy, radius, cell)
+        drawThudPuff(fx, cx, radius, ScenePaint.groundY(h), cell, scene)
         // == AP-23 nebel ==
         // Die Nebelbank liegt über dem Vogel: Er gleitet an ihrer Kontur
         // hinein und heraus. Grenzen allein aus der Engine.
@@ -907,7 +907,8 @@ internal fun DrawScope.drawTrack(
     cy: Float,
     radius: Float,
     cell: Float,
-    scene: SceneId
+    scene: SceneId,
+    zoneScale: Float = 1f
 ) {
     val style = ScenePaint.track(scene)
     // 60 statt 72 Segmente: Die einzelnen Kettenglieder bekommen sichtbaren
@@ -928,7 +929,7 @@ internal fun DrawScope.drawTrack(
     }
     // Die Zone wird zur Mitte hin größer (zoneBlockScale). Kleine Blöcke
     // zuerst gezeichnet, damit die größeren oben liegen.
-    val zoneBlocks = zoneSlots(game, cx, cy, radius, cell)
+    val zoneBlocks = zoneSlots(game, cx, cy, radius, cell, zoneScale)
     // Erst der goldene Saum des Perfekt-Kerns, dann alle Blöcke: Die
     // Nachbarn überdecken ihn, sichtbar bleibt er nur außen um den Kern.
     // Er ist eine Rasterstufe breit und folgt der gerundeten Außenkante.
@@ -1122,7 +1123,14 @@ internal class ZoneSlot(val block: TrackBlock, val scale: Float, val core: Boole
  * liegen. Kern und Breite kommen aus der Engine: Was hier leuchtet, ist
  * exakt das Fenster, das der Tap auch wertet.
  */
-internal fun zoneSlots(game: TimingGame, cx: Float, cy: Float, radius: Float, cell: Float): List<ZoneSlot> {
+internal fun zoneSlots(
+    game: TimingGame,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    cell: Float,
+    zoneScale: Float = 1f
+): List<ZoneSlot> {
     val segments = TRACK_SEGMENTS
     val zoneHalf = game.effectiveZoneHalf()
     // Gemessen bis einen halben Block über den Rand hinaus: Sonst schrumpft
@@ -1136,7 +1144,7 @@ internal fun zoneSlots(game: TimingGame, cx: Float, cy: Float, radius: Float, ce
         if (rel > zoneHalf) continue
         val scale = zoneBlockScale(rel / taper)
         slots += ZoneSlot(
-            block = zoneBlock(cx + cos(a) * radius, cy + sin(a) * radius, cell, scale),
+            block = zoneBlock(cx + cos(a) * radius, cy + sin(a) * radius, cell, scale * zoneScale),
             scale = scale,
             core = rel <= game.perfectHalf(),
             mirrored = k % 2 == 1

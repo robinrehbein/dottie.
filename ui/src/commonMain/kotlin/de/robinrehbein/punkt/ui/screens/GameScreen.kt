@@ -707,6 +707,8 @@ private fun GameScreenContent(
                     fx.deathTime = -1f
                     fx.skyPhase = -1f
                     fx.hitBursts.clear()
+                    fx.zoneSpawnAge = -1f
+                    fx.thudPuffAge = -1f
                     // == AP-22 start ==
                     // Beim READY-Treffer spielt der Treffer-Ton,
                     // nicht zusätzlich der Start (Plan 8.5 AP-22).
@@ -728,6 +730,7 @@ private fun GameScreenContent(
                 is GameEventHit -> {
                     feedback.score()
                     sounds.hit(game.score)
+                    fx.zoneSpawnAge = 0f
                     fx.addHitBurst(
                         angle = game.angle,
                         kind = if (game.lastHitBlind) HitKind.BLIND else HitKind.NORMAL
@@ -737,6 +740,7 @@ private fun GameScreenContent(
                 is GameEventPerfectHit -> {
                     feedback.perfect()
                     sounds.perfect(game.perfectStreak)
+                    fx.zoneSpawnAge = 0f
                     fx.addHitBurst(
                         angle = game.angle,
                         kind = HitKind.PERFECT,
@@ -772,6 +776,7 @@ private fun GameScreenContent(
                     fx.flashAlpha = 1f
                     fx.shakeTime = 0.4f
                     fx.celebrateTime = 0f
+                    fx.zoneSpawnAge = -1f
                     fx.deathTime = 0f
                     // == AP-11 todesursache ==
                     deathCause = game.lastDeathCause
@@ -892,6 +897,12 @@ private fun GameScreenContent(
                 }
                 is GameEventSettled -> {
                     feedback.thud()
+                    if (game.lastDeathCause != de.robinrehbein.punkt.game.DeathCause.TRAP &&
+                        scene != SceneId.WELTRAUM
+                    ) {
+                        fx.thudPuffAge = 0f
+                        fx.thudPuffAngle = game.angle
+                    }
                     // Der Rekord-Jingle lief meist schon live im Lauf;
                     // sonst (z. B. allererster Lauf) kommt er jetzt.
                     if (isNewRecord && !bannerState.recordCelebrated) {
