@@ -178,17 +178,36 @@ internal fun DrawScope.drawFogBank(
     val balls = fogBalls(seed, from, to, unitAngle)
     val grow = (game.zoneAge / FOG_ROLL_IN_SECONDS).coerceIn(0f, 1f)
 
-    // Kugeln im Bild (Mitte x, Mitte y, Radius in Bildpunkten). Beim
-    // Einrollen wachsen sie nacheinander vom Nebelanfang her.
-    val circles = ArrayList<FloatArray>(balls.size * 2)
+    // Kugeln im Bild (Mitte x, Mitte y, Quadrat des Radius in Bildpunkten).
+    // Beim Einrollen wachsen sie nacheinander vom Nebelanfang her.
+    val capacity = balls.size * 2
+    val circleX = FloatArray(capacity)
+    val circleY = FloatArray(capacity)
+    val circleR2 = FloatArray(capacity)
+    var circleCount = 0
+    var minX = Float.MAX_VALUE
+    var minY = Float.MAX_VALUE
+    var maxX = -Float.MAX_VALUE
+    var maxY = -Float.MAX_VALUE
+    fun addCircle(cx0: Float, cy0: Float, r: Float) {
+        circleX[circleCount] = cx0
+        circleY[circleCount] = cy0
+        circleR2[circleCount] = r * r
+        circleCount++
+        minX = min(minX, cx0 - r)
+        maxX = max(maxX, cx0 + r)
+        minY = min(minY, cy0 - r)
+        maxY = max(maxY, cy0 + r)
+    }
     val last = (balls.size - 1).coerceAtLeast(1)
-    balls.forEachIndexed { i, ball ->
+    for (i in balls.indices) {
+        val ball = balls[i]
         val scale = (grow * 2f - i.toFloat() / last).coerceIn(0f, 1f)
-        if (scale <= 0f) return@forEachIndexed
+        if (scale <= 0f) continue
         val a = game.zoneCenter + game.direction * ball.rel
         val bx = cx + cos(a) * radius
         val by = cy + sin(a) * radius
-        circles += floatArrayOf(bx, by, ball.radius * u * scale)
+        addCircle(bx, by, ball.radius * u * scale)
         // Kleine Bauschen obendrauf, abwechselnd außen und innen am Ring,
         // nicht an der letzten Kugel (dort liegt die Zone). Sie wabern
         // leicht; die tragenden Kugeln bleiben fest.
@@ -197,14 +216,14 @@ internal fun DrawScope.drawFogBank(
             val wob = sin(game.elapsed * 2f + i * 1.7f) * 0.6f
             val lift = (ball.radius * (if (outside) 0.8f else 0.7f) + wob) * if (outside) 1f else -1f
             val small = ball.radius * (if (outside) 0.5f else 0.42f) + fogNoise(seed, i + 40) * 1.5f
-            circles += floatArrayOf(
+            addCircle(
                 bx + cos(a) * lift * u,
                 by + sin(a) * lift * u,
                 small * u * scale
             )
         }
     }
-    if (circles.isEmpty()) return
+    if (circleCount == 0) return
 
     // Raster: zwei Szenenzellen je Rasterzelle, wie Galaxien und
     // Himmelswolken — die Wolke gehört zur Pixelwelt, nicht zum Vogel.
@@ -215,14 +234,6 @@ internal fun DrawScope.drawFogBank(
     val midAngle = game.zoneCenter + game.direction * (from + to) / 2f
     val ax = cx + cos(midAngle) * radius
     val ay = cy + sin(midAngle) * radius
-    var minX = Float.MAX_VALUE
-    var minY = Float.MAX_VALUE
-    var maxX = -Float.MAX_VALUE
-    var maxY = -Float.MAX_VALUE
-    for (c in circles) {
-        minX = min(minX, c[0] - c[2]); maxX = max(maxX, c[0] + c[2])
-        minY = min(minY, c[1] - c[2]); maxY = max(maxY, c[1] + c[2])
-    }
     val gx0 = floor((minX - ax) / g).toInt() - 1
     val gy0 = floor((minY - ay) / g).toInt() - 1
     val cols = floor((maxX - ax) / g).toInt() + 2 - gx0
@@ -230,15 +241,18 @@ internal fun DrawScope.drawFogBank(
     val on = BooleanArray(cols * rows)
     for (row in 0 until rows) {
         val py = ay + (gy0 + row + 0.5f) * g
+        val rowOffset = row * cols
         for (col in 0 until cols) {
             val px = ax + (gx0 + col + 0.5f) * g
-            for (c in circles) {
-                val dx = px - c[0]
-                val dy = py - c[1]
-                if (dx * dx + dy * dy <= c[2] * c[2]) {
-                    on[row * cols + col] = true
+            var k = 0
+            while (k < circleCount) {
+                val dx = px - circleX[k]
+                val dy = py - circleY[k]
+                if (dx * dx + dy * dy <= circleR2[k]) {
+                    on[rowOffset + col] = true
                     break
                 }
+                k++
             }
         }
     }
@@ -289,11 +303,21 @@ internal fun DrawScope.drawFogBank(
         val top = edgeY(row)
         val bot = edgeY(row + 1)
         var col = 0
+        var cachedCol = -1
+        var cachedColor = Color.Transparent
         while (col < cols) {
             if (!isOn(col, row)) { col++; continue }
-            val color = shade(col, row)
+            val color = if (col == cachedCol) cachedColor else shade(col, row)
             var end = col + 1
-            while (end < cols && isOn(end, row) && shade(end, row) == color) end++
+            while (end < cols && isOn(end, row)) {
+                val next = shade(end, row)
+                if (next != color) {
+                    cachedCol = end
+                    cachedColor = next
+                    break
+                }
+                end++
+            }
             val left = edgeX(col)
             drawRect(
                 color = color,
@@ -308,7 +332,9 @@ internal fun DrawScope.drawFogBank(
     // nie am Rand — dort stünden sie wie Löcher in der Kontur. Welche
     // Zelle eines trägt, sagt fogNoise: dieselbe Wolke, dieselben Körner.
     val speck = Color(fog.speck)
-    val placed = ArrayList<IntArray>()
+    var placedCols: IntArray? = null
+    var placedRows: IntArray? = null
+    var placedCount = 0
     for (row in 1 until rows - 1) {
         for (col in 1 until cols - 1) {
             if (!isOn(col, row) || !isOn(col - 1, row) || !isOn(col + 1, row) ||
@@ -321,8 +347,29 @@ internal fun DrawScope.drawFogBank(
                 FogSpeck.DOT -> drawFogSpeck(speck, mx - cell / 2f, my - cell / 2f, cell, cell)
                 FogSpeck.CROSS -> {
                     // Flocken brauchen Luft, sonst wachsen sie zu einem Gitter zusammen.
-                    if (placed.any { (c, r) -> max(abs(c - col), abs(r - row)) < 3 }) continue
-                    placed += intArrayOf(col, row)
+                    val pCols = placedCols ?: IntArray(32).also { placedCols = it }
+                    val pRows = placedRows ?: IntArray(32).also { placedRows = it }
+                    var tooClose = false
+                    for (j in 0 until placedCount) {
+                        if (max(abs(pCols[j] - col), abs(pRows[j] - row)) < 3) {
+                            tooClose = true
+                            break
+                        }
+                    }
+                    if (tooClose) continue
+                    val targetCols = if (placedCount == pCols.size) {
+                        pCols.copyOf(pCols.size * 2).also { placedCols = it }
+                    } else {
+                        pCols
+                    }
+                    val targetRows = if (placedCount == pRows.size) {
+                        pRows.copyOf(pRows.size * 2).also { placedRows = it }
+                    } else {
+                        pRows
+                    }
+                    targetCols[placedCount] = col
+                    targetRows[placedCount] = row
+                    placedCount++
                     drawFogSpeck(speck, mx - cell * 1.5f, my - cell / 2f, cell * 3f, cell)
                     drawFogSpeck(speck, mx - cell / 2f, my - cell * 1.5f, cell, cell * 3f)
                 }
