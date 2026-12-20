@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.ui.screens
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReminderReconcileTest {
@@ -79,5 +81,14 @@ class ReminderReconcileTest {
         )
         assertEquals(1, scheduled)
         assertEquals(3, cancelled)
+    }
+
+    @Test
+    fun shouldDismissReminderOnStartHandlesPastPresentAndBackwardClockSkew() {
+        val today = 20_500L
+        assertFalse(shouldDismissReminderOnStart(Long.MIN_VALUE, today))
+        assertFalse(shouldDismissReminderOnStart(today - 1L, today))
+        assertTrue(shouldDismissReminderOnStart(today, today))
+        assertTrue(shouldDismissReminderOnStart(today + 1L, today))
     }
 }

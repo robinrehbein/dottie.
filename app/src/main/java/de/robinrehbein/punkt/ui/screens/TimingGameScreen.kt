@@ -140,6 +140,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     DisposableEffect(Unit) {
         onDispose {
             pendingReminder.clear()
+            leaderboards.release()
             remoteAdConfig.release()
             ads.release()
             reviewManager.release()
@@ -166,7 +167,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                             store.reminderEnabled = false
                         }
                     )
-                    if (store.dailyDay == deviceCalendar().epochDay) {
+                    if (shouldDismissReminderOnStart(store.dailyDay, deviceCalendar().epochDay)) {
                         DailyReminder.dismissNotification(context)
                     }
                 }
@@ -296,6 +297,9 @@ private fun Context.findActivity(): Activity? {
 }
 
 private const val MAX_CONTEXT_UNWRAP_DEPTH = 32
+
+internal fun shouldDismissReminderOnStart(dailyDay: Long, today: Long): Boolean =
+    dailyDay >= today
 
 internal fun reconcileReminderPreference(
     enabled: Boolean,

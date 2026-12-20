@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
 import de.robinrehbein.punkt.R
+import java.lang.ref.WeakReference
 
 /**
  * Duenner Wrapper um Play Games Services v2 (Bestenlisten).
@@ -21,7 +22,12 @@ import de.robinrehbein.punkt.R
  * in PUBLISHING.md) meldet sich der automatische Games-Sign-in, und
  * Submit/Anzeige werden aktiv.
  */
-class Leaderboards(private val activity: Activity?) {
+class Leaderboards(activity: Activity?) {
+
+    private val activityRef = WeakReference(activity)
+
+    @Volatile
+    private var released = false
 
     private val enabled: Boolean =
         isGamesAppIdConfigured(activity?.getString(R.string.games_app_id))
@@ -30,22 +36,35 @@ class Leaderboards(private val activity: Activity?) {
     var available by mutableStateOf(false)
         private set
 
-    private fun Activity.isAlive(): Boolean = !isFinishing && !isDestroyed
+    private fun currentActivity(): Activity? =
+        if (released) null else activityRef.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+
+    internal fun onAuthenticationResult(authenticated: Boolean) {
+        if (released) return
+        available = authenticated
+    }
+
+    fun release() {
+        released = true
+        available = false
+        activityRef.clear()
+    }
 
     /** Einmal beim Start aufrufen; ohne echte IDs ein No-op. */
     fun connect() {
-        if (!enabled || activity == null || !activity.isAlive()) return
+        val current = currentActivity() ?: return
+        if (!enabled) return
         try {
-            PlayGamesSdk.initialize(activity.applicationContext)
-            val mainExecutor = ContextCompat.getMainExecutor(activity)
-            PlayGames.getGamesSignInClient(activity).isAuthenticated
+            PlayGamesSdk.initialize(current.applicationContext)
+            val mainExecutor = ContextCompat.getMainExecutor(current)
+            PlayGames.getGamesSignInClient(current).isAuthenticated
                 .addOnCompleteListener(mainExecutor) { task ->
-                    if (!activity.isAlive()) return@addOnCompleteListener
-                    available = task.isSuccessful && task.result?.isAuthenticated == true
+                    if (currentActivity() == null) return@addOnCompleteListener
+                    onAuthenticationResult(task.isSuccessful && task.result?.isAuthenticated == true)
                 }
         } catch (t: Throwable) {
             Log.w(TAG, "Play-Games-Start fehlgeschlagen", t)
-            available = false
+            onAuthenticationResult(false)
         }
     }
 
@@ -56,11 +75,12 @@ class Leaderboards(private val activity: Activity?) {
     fun submitDaily(score: Int) = submit(R.string.leaderboard_daily_id, score)
 
     private fun submit(idRes: Int, score: Int) {
-        if (!available || activity == null || !activity.isAlive() || score <= 0) return
-        val id = activity.getString(idRes)
+        val current = currentActivity() ?: return
+        if (!available || score <= 0) return
+        val id = current.getString(idRes)
         if (id.isBlank()) return
         try {
-            PlayGames.getLeaderboardsClient(activity).submitScore(id, score.toLong())
+            PlayGames.getLeaderboardsClient(current).submitScore(id, score.toLong())
         } catch (t: Throwable) {
             Log.w(TAG, "Leaderboard-Submit fehlgeschlagen", t)
         }
@@ -68,15 +88,16 @@ class Leaderboards(private val activity: Activity?) {
 
     /** Oeffnet die Play-Games-Bestenlisten-UI. */
     fun show() {
-        if (!available || activity == null || !activity.isAlive()) return
+        val current = currentActivity() ?: return
+        if (!available) return
         try {
-            val mainExecutor = ContextCompat.getMainExecutor(activity)
-            PlayGames.getLeaderboardsClient(activity).allLeaderboardsIntent
+            val mainExecutor = ContextCompat.getMainExecutor(current)
+            PlayGames.getLeaderboardsClient(current).allLeaderboardsIntent
                 .addOnSuccessListener(mainExecutor) { intent ->
-                    if (!activity.isAlive()) return@addOnSuccessListener
+                    val target = currentActivity() ?: return@addOnSuccessListener
                     try {
                         @Suppress("DEPRECATION")
-                        activity.startActivityForResult(intent, RC_LEADERBOARD)
+                        target.startActivityForResult(intent, RC_LEADERBOARD)
                     } catch (t: Throwable) {
                         Log.w(TAG, "Leaderboard-Ansicht fehlgeschlagen", t)
                     }

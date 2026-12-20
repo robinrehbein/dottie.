@@ -31,4 +31,23 @@ class LeaderboardsTest {
 
         assertFalse(leaderboards.available)
     }
+
+    @Test
+    fun releaseClearsAvailabilityAndSuppressesSubsequentAuthUpdates() {
+        val leaderboards = Leaderboards(activity = null)
+        leaderboards.onAuthenticationResult(true)
+        assertTrue(leaderboards.available)
+
+        leaderboards.release()
+        assertFalse(leaderboards.available)
+
+        leaderboards.onAuthenticationResult(true)
+        assertFalse(leaderboards.available)
+
+        leaderboards.connect()
+        leaderboards.submitBest(10)
+        leaderboards.submitDaily(5)
+        leaderboards.show()
+        assertFalse(leaderboards.available)
+    }
 }
