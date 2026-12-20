@@ -67,11 +67,13 @@ fun FxState.addHitBurst(angle: Float, kind: HitKind, streak: Int = 0) {
 /** Schreibt alle laufenden Treffer-Impulse sowie Zonen-Pop und Aufprall-Staub um [dt] Sekunden fort. */
 fun advanceHitBursts(fx: FxState, dt: Float) {
     if (!dt.isFinite() || dt <= 0f) return
-    val iterator = fx.hitBursts.iterator()
-    while (iterator.hasNext()) {
-        val burst = iterator.next()
-        burst.age += dt
-        if (burst.age >= burst.duration()) iterator.remove()
+    if (fx.hitBursts.isNotEmpty()) {
+        val iterator = fx.hitBursts.iterator()
+        while (iterator.hasNext()) {
+            val burst = iterator.next()
+            burst.age += dt
+            if (burst.age >= burst.duration()) iterator.remove()
+        }
     }
     if (fx.zoneSpawnAge >= 0f) {
         fx.zoneSpawnAge += dt

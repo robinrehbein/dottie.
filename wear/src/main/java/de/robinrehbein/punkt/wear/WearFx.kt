@@ -73,11 +73,13 @@ internal class WearFx {
         celebrateTime = (celebrateTime - dt).coerceAtLeast(0f)
         if (deathTime >= 0f) deathTime += dt
         if (dt.isFinite() && dt > 0f) {
-            val iterator = hitBursts.iterator()
-            while (iterator.hasNext()) {
-                val burst = iterator.next()
-                burst.age += dt
-                if (burst.age >= burst.duration()) iterator.remove()
+            if (hitBursts.isNotEmpty()) {
+                val iterator = hitBursts.iterator()
+                while (iterator.hasNext()) {
+                    val burst = iterator.next()
+                    burst.age += dt
+                    if (burst.age >= burst.duration()) iterator.remove()
+                }
             }
             if (zoneSpawnAge >= 0f) {
                 zoneSpawnAge += dt

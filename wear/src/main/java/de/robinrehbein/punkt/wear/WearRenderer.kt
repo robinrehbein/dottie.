@@ -417,9 +417,10 @@ private fun DrawScope.drawWearTrack(
     // und fakeZoneHalf(). Die Minen verteilen sich über fakeZoneHalf().
     val coreHalf = game.perfectHalf()
     val fakeHalf = game.fakeZoneHalf()
-    val mines = wearTrapMines(game, segments, zoneHalf)
-    val minePx = wearMinePixel(wearMineDistance(game, segments, radius), zoneOuter)
-    val mineHalf = wearMineHalfExtent(minePx)
+    val hasFake = game.hasFakeZone
+    val mines = if (hasFake) wearTrapMines(game, segments, zoneHalf) else emptyList()
+    val minePx = if (mines.isNotEmpty()) wearMinePixel(wearMineDistance(game, segments, radius), zoneOuter) else 0
+    val mineHalf = if (mines.isNotEmpty()) wearMineHalfExtent(minePx) else 0f
     val mineCenters = if (mines.isEmpty()) {
         emptyList()
     } else {
@@ -436,7 +437,7 @@ private fun DrawScope.drawWearTrack(
         val inZone = abs(TimingGame.wrapToPi(a - game.zoneCenter)) <= zoneHalf
         if (inZone) continue
 
-        val inFake = game.hasFakeZone &&
+        val inFake = hasFake &&
             abs(TimingGame.wrapToPi(a - game.fakeZoneCenter)) <= fakeHalf
         // Auf der Falle liegen die Minen statt der Blöcke. Liegt sie auf
         // der Zone, gewinnt die Zone: Grün bleibt Grün.
@@ -445,7 +446,7 @@ private fun DrawScope.drawWearTrack(
         val outer = neutralOuter
         // Die Minen liegen nicht auf dem Segment-Raster: Ein Sandblock,
         // den eine Mine berühren würde, bleibt ebenfalls frei.
-        if (wearBlockHitsMine(px, py, outer / 2f, mineCenters, mineHalf)) continue
+        if (mineCenters.isNotEmpty() && wearBlockHitsMine(px, py, outer / 2f, mineCenters, mineHalf)) continue
         val inner = neutralInner
 
         drawRect(
@@ -477,11 +478,17 @@ private fun DrawScope.drawWearTrack(
 
     // Erst alle Ränder, dann alle Kugeln: Benachbarte Minen teilen sich
     // ihren Rand, die Kugeln berühren sich nie (wearMinePixel).
-    for (c in mineCenters) drawWearMine(c.x, c.y, minePx, rimOnly = true)
-    // Das Lauflicht läuft nur, solange der Lauf läuft — im Todes-Freeze
-    // bleibt es stehen, weil die Zonenuhr steht.
-    mineCenters.forEachIndexed { i, c ->
-        drawWearMine(c.x, c.y, minePx, rimOnly = false, red = mines[i].red)
+    if (mines.isNotEmpty()) {
+        for (i in mineCenters.indices) {
+            val c = mineCenters[i]
+            drawWearMine(c.x, c.y, minePx, rimOnly = true)
+        }
+        // Das Lauflicht läuft nur, solange der Lauf läuft — im Todes-Freeze
+        // bleibt es stehen, weil die Zonenuhr steht.
+        for (i in mines.indices) {
+            val c = mineCenters[i]
+            drawWearMine(c.x, c.y, minePx, rimOnly = false, red = mines[i].red)
+        }
     }
 }
 
@@ -612,7 +619,11 @@ internal fun wearBlockHitsMine(
     mineHalf: Float
 ): Boolean {
     val reach = blockHalf + mineHalf + 1f
-    return mineCenters.any { abs(it.x - bx) < reach && abs(it.y - by) < reach }
+    for (i in mineCenters.indices) {
+        val c = mineCenters[i]
+        if (abs(c.x - bx) < reach && abs(c.y - by) < reach) return true
+    }
+    return false
 }
 
 /**
@@ -699,6 +710,7 @@ private fun DrawScope.drawFogBand(
     dotRadius: Float,
     fog: FogPaint
 ) {
+    if (game.phase != GamePhase.RUNNING || Twist.GHOST !in game.activeTwists) return
     // Ein Band-Pixel = ein Vogel-Pixel, wie die Wolke am Telefon.
     val u = (dotRadius * 2f) / WEAR_GRID
     val edge = round(u).coerceAtLeast(1f)
@@ -708,6 +720,13 @@ private fun DrawScope.drawFogBand(
     // Blöcke im Abstand eines halben Blocks: Das Band hat keine Lücken.
     val angles = wearFogAngles(game, step = (outer / 2f) / radius)
     if (angles.isEmpty()) return
+    val xs = FloatArray(angles.size)
+    val ys = FloatArray(angles.size)
+    for (i in angles.indices) {
+        val a = angles[i]
+        xs[i] = round(cx + cos(a) * radius)
+        ys[i] = round(cy + sin(a) * radius)
+    }
     // Der Rand trägt den Bevel wie die Nebelbank am Telefon: erst alle
     // Blöcke in der Schattenfarbe, dann oben und links die Lichtkante —
     // links endet sie über der Unterkante, wie in drawCloud. Die Töne
@@ -719,20 +738,18 @@ private fun DrawScope.drawFogBand(
     val lit = wearBevelFits(outer, outer, edge)
     fun drawLayer(extent: Float, color: Color, withLight: Boolean) {
         if (extent <= 0f) return
-        for (a in angles) {
-            val px = round(cx + cos(a) * radius)
-            val py = round(cy + sin(a) * radius)
+        val half = extent / 2f
+        val blockSize = Size(extent, extent)
+        for (i in xs.indices) {
             drawRect(
                 color = color,
-                topLeft = Offset(px - extent / 2f, py - extent / 2f),
-                size = Size(extent, extent)
+                topLeft = Offset(xs[i] - half, ys[i] - half),
+                size = blockSize
             )
         }
         if (withLight && lit) {
-            for (a in angles) {
-                val px = round(cx + cos(a) * radius)
-                val py = round(cy + sin(a) * radius)
-                wearCloudLight(light, Offset(px - extent / 2f, py - extent / 2f), Size(extent, extent), edge)
+            for (i in xs.indices) {
+                wearCloudLight(light, Offset(xs[i] - half, ys[i] - half), blockSize, edge)
             }
         }
     }
@@ -936,16 +953,28 @@ private fun DrawScope.drawWearBirdBurst(
     val mid = (WEAR_GRID - 1f) / 2f
     val rr = WEAR_GRID / 2f - 0.25f
     val twoPi = 2f * Math.PI.toFloat()
-    val offsets = Array(core + 1) { piece ->
-        val (a, speed) = when {
-            piece < outer -> (piece + 0.5f) / outer * twoPi to 0.35f * (0.8f + 0.2f * (piece % 3))
-            piece < core -> (piece - outer + 1f) / inner * twoPi to 0.35f * (0.45f + 0.15f * (piece % 2))
-            else -> 0f to 0f
+    val pieceX = FloatArray(core + 1)
+    val pieceY = FloatArray(core + 1)
+    val gravY = (-0.8f * time + 0.5f * WEAR_DEATH_GRAVITY * time * time) * height
+    for (piece in 0..core) {
+        val a: Float
+        val speed: Float
+        when {
+            piece < outer -> {
+                a = (piece + 0.5f) / outer * twoPi
+                speed = 0.35f * (0.8f + 0.2f * (piece % 3))
+            }
+            piece < core -> {
+                a = (piece - outer + 1f) / inner * twoPi
+                speed = 0.35f * (0.45f + 0.15f * (piece % 2))
+            }
+            else -> {
+                a = 0f
+                speed = 0f
+            }
         }
-        Offset(
-            cos(a) * speed * time * height,
-            (sin(a) * speed * time - 0.8f * time + 0.5f * WEAR_DEATH_GRAVITY * time * time) * height
-        )
+        pieceX[piece] = cos(a) * speed * time * height
+        pieceY[piece] = sin(a) * speed * time * height + gravY
     }
     for (row in 0 until n) {
         for (col in 0 until n) {
@@ -959,13 +988,12 @@ private fun DrawScope.drawWearBirdBurst(
                 dist < 3.8f -> outer + ((turn * inner + 0.5f).toInt() % inner)
                 else -> (turn * outer).toInt() % outer
             }
-            val offset = offsets[piece]
             val color = if (dist > rr - 1.1f) WearOutlineColor else cell(col, row)
             drawRect(
                 color = color,
                 topLeft = Offset(
-                    (centerX - radius + col * u + offset.x).roundToInt().toFloat(),
-                    (centerY - radius + row * u + offset.y).roundToInt().toFloat()
+                    (centerX - radius + col * u + pieceX[piece]).roundToInt().toFloat(),
+                    (centerY - radius + row * u + pieceY[piece]).roundToInt().toFloat()
                 ),
                 size = Size(u + 0.5f, u + 0.5f),
                 alpha = alpha
