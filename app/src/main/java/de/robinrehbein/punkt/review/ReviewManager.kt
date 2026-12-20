@@ -2,6 +2,7 @@ package de.robinrehbein.punkt.review
 
 import android.app.Activity
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.google.android.play.core.review.ReviewManagerFactory
 import de.robinrehbein.punkt.ui.data.KeyValueStore
 
@@ -44,9 +45,10 @@ class ReviewManager(
 
         attemptedThisSession = true
         try {
+            val mainExecutor = ContextCompat.getMainExecutor(act)
             val manager = ReviewManagerFactory.create(act)
             val request = manager.requestReviewFlow()
-            request.addOnCompleteListener { task ->
+            request.addOnCompleteListener(mainExecutor) { task ->
                 try {
                     if (!task.isSuccessful) {
                         Log.i(TAG, "Review-Anfrage fehlgeschlagen", task.exception)
@@ -55,9 +57,11 @@ class ReviewManager(
                     if (act.isFinishing || act.isDestroyed) return@addOnCompleteListener
                     val reviewInfo = task.result ?: return@addOnCompleteListener
                     val flow = manager.launchReviewFlow(act, reviewInfo)
-                    gate.markRequested()
-                    onReviewRequested(trigger)
-                    flow.addOnFailureListener { error ->
+                    flow.addOnSuccessListener(mainExecutor) {
+                        gate.markRequested()
+                        onReviewRequested(trigger)
+                    }
+                    flow.addOnFailureListener(mainExecutor) { error ->
                         Log.i(TAG, "Review-Flow fehlgeschlagen", error)
                     }
                 } catch (t: Throwable) {

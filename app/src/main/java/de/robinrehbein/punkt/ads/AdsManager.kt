@@ -104,6 +104,7 @@ class AdsManager(
      * Aufrufweg sichergestellt.
      */
     private var sdkReady = false
+    private var sdkInitializing = false
 
     /** Frequenz-Deckel für Interstitials (siehe [InterstitialGate]). */
     private val gate = InterstitialGate { System.currentTimeMillis() }
@@ -137,6 +138,8 @@ class AdsManager(
         try {
             requestConsentThenInitialize(activity)
         } catch (t: Throwable) {
+            started = false
+            status = "Ads-Start fehlgeschlagen"
             Log.w(TAG, "Ads-Start fehlgeschlagen — es bleibt werbefrei", t)
         }
     }
@@ -162,9 +165,10 @@ class AdsManager(
             activity,
             params,
             {
-                if (!activity.isAlive()) return@requestConsentInfoUpdate
+                if (!enabled || !activity.isAlive()) return@requestConsentInfoUpdate
                 try {
                     UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+                        if (!activity.isAlive()) return@loadAndShowConsentFormIfRequired
                         if (formError != null) {
                             Log.w(TAG, "Consent-Formular: ${formError.message}")
                             status = "Consent-Formular: ${formError.message}"
@@ -179,6 +183,7 @@ class AdsManager(
                 }
             },
             { requestError ->
+                if (!activity.isAlive()) return@requestConsentInfoUpdate
                 Log.w(TAG, "Consent-Abfrage: ${requestError.message}")
                 status = "Consent-Abfrage fehlgeschlagen: ${requestError.message}"
                 updatePrivacyOptionsRequired()
@@ -237,10 +242,21 @@ class AdsManager(
             status = "keine Einwilligung — SDK nicht gestartet"
             return
         }
+        if (sdkReady) {
+            if (canLoad()) {
+                status = "SDK bereit"
+                loadRewarded()
+                loadInterstitial()
+            }
+            return
+        }
+        if (sdkInitializing) return
         try {
+            sdkInitializing = true
             status = "SDK startet"
             MobileAds.initialize(activity) {
                 activity.runOnUiThread {
+                    sdkInitializing = false
                     if (!activity.isAlive()) return@runOnUiThread
                     sdkReady = true
                     if (!canLoad()) return@runOnUiThread
@@ -250,6 +266,7 @@ class AdsManager(
                 }
             }
         } catch (t: Throwable) {
+            sdkInitializing = false
             Log.w(TAG, "MobileAds-Init fehlgeschlagen", t)
             status = "SDK-Start fehlgeschlagen"
         }
@@ -403,6 +420,10 @@ class AdsManager(
         val ad = interstitial ?: return
         interstitial = null
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() {
+                recordInterstitialShown()
+            }
+
             override fun onAdDismissedFullScreenContent() {
                 loadInterstitial()
             }
@@ -414,13 +435,16 @@ class AdsManager(
         }
         try {
             ad.show(activity)
-            gate.markShown()
-            showRemoveAdsNudge = nudgeGate.onInterstitialShown()
-            onInterstitialShown(gate.deathCount)
         } catch (t: Throwable) {
             Log.w(TAG, "Interstitial-Anzeige fehlgeschlagen", t)
             loadInterstitial()
         }
+    }
+
+    internal fun recordInterstitialShown() {
+        gate.markShown()
+        showRemoveAdsNudge = nudgeGate.onInterstitialShown()
+        onInterstitialShown(gate.deathCount)
     }
 
     /** Blendet den aktuellen "Werbung entfernen"-Hinweis sauber aus. */
@@ -450,6 +474,7 @@ class AdsManager(
         interstitial = null
         nudgeGate.dismiss()
         showRemoveAdsNudge = false
+        if (configured) status = "aus — gekauft"
     }
 
     /**

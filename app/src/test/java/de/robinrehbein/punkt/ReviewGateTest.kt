@@ -1,9 +1,11 @@
 package de.robinrehbein.punkt
 
 import de.robinrehbein.punkt.review.ReviewGate
+import de.robinrehbein.punkt.review.ReviewManager
 import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -149,5 +151,23 @@ class ReviewGateTest {
             gate.evaluate(score = 99, newRecord = true, dailyStreak = 10, runCount = 100)
         )
         assertEquals(3, gate.requestCount)
+    }
+
+    @Test
+    fun `reviewManager without activity is safe no-op`() {
+        val store = MemoryStore()
+        val gate = ReviewGate(store) { 1_000_000L }
+        var called = false
+        val manager = ReviewManager(
+            activity = null,
+            prefs = store,
+            onReviewRequested = { called = true },
+            gate = gate
+        )
+
+        manager.onRunMilestone(score = 40, newRecord = true, dailyStreak = 5, runCount = 10)
+
+        assertFalse(called)
+        assertEquals(0, gate.requestCount)
     }
 }

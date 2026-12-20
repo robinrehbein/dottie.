@@ -3,6 +3,8 @@ package de.robinrehbein.punkt
 import de.robinrehbein.punkt.share.ScoreCard
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,7 +28,7 @@ class ScoreCardWriteTest {
             assertTrue(result.exists())
             assertEquals(File(dir, "punkt-score.png"), result)
             assertArrayEquals(payload, result.readBytes())
-            assertFalse(File(dir, "punkt-score.png.tmp").exists())
+            assertTrue(dir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
         } finally {
             root.deleteRecursively()
         }
@@ -52,8 +54,44 @@ class ScoreCardWriteTest {
             }
 
             assertTrue(caught)
-            assertFalse(File(dir, "punkt-score.png.tmp").exists())
+            assertTrue(dir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
             assertArrayEquals(original, existing.readBytes())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun writeAtomicallyHandlesConcurrentWritesWithoutTempLeaks() {
+        val root = Files.createTempDirectory("scorecard-concurrent-test").toFile()
+        try {
+            val dir = File(root, "share")
+            val payloadA = ByteArray(128) { 0x11 }
+            val payloadB = ByteArray(128) { 0x22 }
+            val start = CountDownLatch(1)
+            val errors = CopyOnWriteArrayList<Throwable>()
+            val threads = listOf(payloadA, payloadB).map { payload ->
+                Thread {
+                    try {
+                        start.await()
+                        repeat(25) {
+                            ScoreCard.writeAtomically(dir, "punkt-score.png") { tmp ->
+                                tmp.writeBytes(payload)
+                            }
+                        }
+                    } catch (t: Throwable) {
+                        errors += t
+                    }
+                }
+            }
+            threads.forEach { it.start() }
+            start.countDown()
+            threads.forEach { it.join() }
+
+            assertTrue("Unerwartete Fehler: $errors", errors.isEmpty())
+            assertTrue(dir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
+            val finalBytes = File(dir, "punkt-score.png").readBytes()
+            assertTrue(finalBytes.contentEquals(payloadA) || finalBytes.contentEquals(payloadB))
         } finally {
             root.deleteRecursively()
         }

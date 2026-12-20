@@ -6,6 +6,7 @@ import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdsManagerTest {
@@ -64,5 +65,27 @@ class AdsManagerTest {
         assertFalse(manager.rewardedReady)
         assertFalse(manager.showRemoveAdsNudge)
         assertFalse(manager.shouldServeAds(consentAllowed = true))
+    }
+
+    @Test
+    fun recordInterstitialShownUpdatesNudgeCallbackAndClearsOnPurchase() {
+        val store = GameStore(MemoryStore())
+        val shownDeaths = mutableListOf<Int>()
+        val manager = AdsManager(
+            activity = null,
+            store = store,
+            onInterstitialShown = { shownDeaths += it }
+        )
+
+        manager.recordInterstitialShown()
+        assertEquals(1, shownDeaths.size)
+        assertFalse(manager.showRemoveAdsNudge)
+
+        manager.recordInterstitialShown()
+        assertEquals(2, shownDeaths.size)
+        assertTrue(manager.showRemoveAdsNudge)
+
+        manager.disableAfterPurchase()
+        assertFalse(manager.showRemoveAdsNudge)
     }
 }
