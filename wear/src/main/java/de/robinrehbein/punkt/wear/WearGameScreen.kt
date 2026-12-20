@@ -335,7 +335,8 @@ internal fun WearGameScreen(controller: WearGameController) {
                                     )
                                 }
                                 .semantics(mergeDescendants = true) {
-                                    role = Role.Button
+                                    role = Role.Switch
+                                    toggleableState = ToggleableState(controller.soundOn)
                                     onClick {
                                         currentToggleSound()
                                         true

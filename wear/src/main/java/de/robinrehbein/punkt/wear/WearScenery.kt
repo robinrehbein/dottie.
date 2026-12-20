@@ -157,11 +157,14 @@ private fun DrawScope.drawWearGround(ground: Ground, top: Float, cell: Float) {
     val turfLight = Color(ground.turfLight)
     drawRect(color = wearTurfLightEdge(ground.turfDark), topLeft = Offset(0f, top), size = Size(w, cell))
     val toothEdge = wearTurfLightEdge(ground.turfLight)
+    val toothSize = Size(tooth, cell * 2f)
+    val toothEdgeSize = Size(tooth, cell)
+    val toothStep = tooth * 2f
     var x = 0f
     while (x < w) {
-        drawRect(color = turfLight, topLeft = Offset(x, top), size = Size(tooth, cell * 2))
-        drawRect(color = toothEdge, topLeft = Offset(x, top), size = Size(tooth, cell))
-        x += tooth * 2
+        drawRect(color = turfLight, topLeft = Offset(x, top), size = toothSize)
+        drawRect(color = toothEdge, topLeft = Offset(x, top), size = toothEdgeSize)
+        x += toothStep
     }
     drawRect(color = WearOutlineColor, topLeft = Offset(0f, top - cell), size = Size(w, cell))
 }
@@ -287,12 +290,14 @@ private fun DrawScope.drawWearMountain(
     for (r in 0 until rows) {
         val half = wearSnap(halfBase * (rows - r) / rows, cell)
         val top = base - (r + 1) * step
-        drawRect(body, Offset(cx - half, top), Size(half, step))
-        drawRect(shade, Offset(cx, top), Size(half, step))
+        val rowSize = Size(half, step)
+        drawRect(body, Offset(cx - half, top), rowSize)
+        drawRect(shade, Offset(cx, top), rowSize)
         if (r >= rows - snowRows) {
             val snowHalf = if (r == rows - snowRows) wearSnap(half * 0.55f, cell) else half
-            drawRect(snow, Offset(cx - snowHalf, top), Size(snowHalf, step))
-            drawRect(snowShade, Offset(cx, top), Size(snowHalf, step))
+            val snowSize = Size(snowHalf, step)
+            drawRect(snow, Offset(cx - snowHalf, top), snowSize)
+            drawRect(snowShade, Offset(cx, top), snowSize)
         }
     }
 }
