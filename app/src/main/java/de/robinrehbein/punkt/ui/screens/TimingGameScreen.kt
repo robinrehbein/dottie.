@@ -29,6 +29,7 @@ import de.robinrehbein.punkt.share.ScoreCard
 import de.robinrehbein.punkt.sync.StatsSync
 import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.Telemetry
 import de.robinrehbein.punkt.ui.resources.Res
@@ -146,7 +147,12 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> statsSync.start()
+                Lifecycle.Event.ON_START -> {
+                    statsSync.start()
+                    if (store.dailyDay == deviceCalendar().epochDay) {
+                        DailyReminder.dismissNotification(context)
+                    }
+                }
                 Lifecycle.Event.ON_STOP -> statsSync.stop()
                 else -> Unit
             }
@@ -194,7 +200,10 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             leaderboardAvailable = leaderboards.available,
             onShowLeaderboard = { leaderboards.show() },
             onSubmitBest = { leaderboards.submitBest(it) },
-            onSubmitDaily = { leaderboards.submitDaily(it) },
+            onSubmitDaily = {
+                DailyReminder.dismissNotification(context)
+                leaderboards.submitDaily(it)
+            },
             onPublishSync = { statsSync.publish() },
             reminderSupported = true,
             setReminder = { wanted, onResult ->

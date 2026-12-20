@@ -402,7 +402,11 @@ private fun DrawScope.drawWearTrack(
     val mines = wearTrapMines(game, segments, zoneHalf)
     val minePx = wearMinePixel(wearMineDistance(game, segments, radius), zoneOuter)
     val mineHalf = wearMineHalfExtent(minePx)
-    val mineCenters = mines.map { Offset(cx + cos(it.angle) * radius, cy + sin(it.angle) * radius) }
+    val mineCenters = if (mines.isEmpty()) {
+        emptyList()
+    } else {
+        mines.map { Offset(cx + cos(it.angle) * radius, cy + sin(it.angle) * radius) }
+    }
 
     for (k in 0 until segments) {
         val a = k.toFloat() / segments * (2f * Math.PI.toFloat())

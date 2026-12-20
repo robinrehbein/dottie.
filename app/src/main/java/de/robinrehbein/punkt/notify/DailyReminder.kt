@@ -101,7 +101,16 @@ object DailyReminder {
         val work = WorkManager.getInstance(context)
         work.cancelUniqueWork(WORK_NAME)
         work.cancelUniqueWork(RISK_WORK_NAME)
-        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        dismissNotification(context)
+    }
+
+    /** Entfernt eine bereits angezeigte Erinnerung, ohne den Zeitplan zu ändern. */
+    fun dismissNotification(context: Context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        } catch (_: Throwable) {
+            // Best-effort — darf den Spielstart oder Daily-Abschluss nie stören.
+        }
     }
 
     internal fun show(context: Context, streak: Int, kind: String) {
