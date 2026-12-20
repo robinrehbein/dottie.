@@ -57,6 +57,9 @@ class StatsSync(
      * würde jede empfangene Nachricht eine Antwort auslösen, die die
      * Gegenseite wieder antworten ließe.
      */
+    @Volatile
+    private var active = false
+
     private var lastPublished: SyncState? = null
 
     private val listener = DataClient.OnDataChangedListener { events ->
@@ -66,8 +69,13 @@ class StatsSync(
     /** Ab jetzt auf Änderungen der Gegenseite hören. */
     fun start() {
         val client = dataClient ?: return
+        if (active) {
+            pullAndPublish()
+            return
+        }
         try {
             client.addListener(listener)
+            active = true
         } catch (t: Throwable) {
             Log.i(TAG, "Listener konnte nicht registriert werden: ${t.message}")
             return
@@ -78,6 +86,8 @@ class StatsSync(
     /** Beim Pausieren der App aufräumen — sonst bleibt der Listener hängen. */
     fun stop() {
         val client = dataClient ?: return
+        if (!active) return
+        active = false
         try {
             client.removeListener(listener)
         } catch (t: Throwable) {
@@ -95,10 +105,17 @@ class StatsSync(
         try {
             client.dataItems.addOnSuccessListener { buffer ->
                 try {
+                    if (!active) return@addOnSuccessListener
                     var merged = read()
                     for (item in buffer) {
                         if (item.uri.path != PATH) continue
-                        merged = merged.mergedWith(DataMapItem.fromDataItem(item).dataMap.toState())
+                        val incoming = try {
+                            DataMapItem.fromDataItem(item).dataMap.toState()
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Überspringe fehlerhaftes DataItem", t)
+                            continue
+                        }
+                        merged = merged.mergedWith(incoming)
                     }
                     write(merged)
                 } catch (t: Throwable) {
@@ -106,7 +123,7 @@ class StatsSync(
                 } finally {
                     buffer.release()
                 }
-                publish()
+                if (active) publish()
             }.addOnFailureListener { t ->
                 // Kein Play-Dienst, keine gekoppelte Uhr, keine Berechtigung:
                 // Der Abgleich ist eine Zugabe, das Spiel läuft ohne ihn
@@ -143,21 +160,26 @@ class StatsSync(
 
     private fun onDataChanged(events: DataEventBuffer) {
         try {
+            if (!active) return
             var merged = read()
             var sawSomething = false
             for (event in events) {
                 if (event.type != DataEvent.TYPE_CHANGED) continue
                 if (event.dataItem.uri.path != PATH) continue
-                merged = merged.mergedWith(
+                val incoming = try {
                     DataMapItem.fromDataItem(event.dataItem).dataMap.toState()
-                )
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Überspringe fehlerhaftes DataEvent", t)
+                    continue
+                }
+                merged = merged.mergedWith(incoming)
                 sawSomething = true
             }
             if (!sawSomething) return
             // Nur antworten, wenn der eigene Stand dabei tatsächlich
             // gewachsen ist. Sonst schaukeln sich zwei Geräte gegenseitig
             // hoch, ohne dass sich je etwas ändert.
-            if (write(merged)) publish()
+            if (write(merged) && active) publish()
         } catch (t: Throwable) {
             Log.w(TAG, "Empfang fehlgeschlagen", t)
         } finally {
