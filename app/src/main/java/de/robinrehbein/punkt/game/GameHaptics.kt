@@ -31,43 +31,46 @@ class GameHaptics(private val context: Context) : GameFeedback {
         }
     }
 
+    private val scoreEffect: VibrationEffect = VibrationEffect.createOneShot(28, 140)
+    private val perfectEffect: VibrationEffect = VibrationEffect.createWaveform(
+        longArrayOf(0, 20, 40, 35),
+        intArrayOf(0, 120, 0, 220),
+        -1
+    )
+    private val deathEffect: VibrationEffect = VibrationEffect.createWaveform(
+        longArrayOf(0, 70, 40, 130),
+        intArrayOf(0, 255, 0, 180),
+        -1
+    )
+    private val thudEffect: VibrationEffect = VibrationEffect.createOneShot(50, 90)
+    private val unlockEffect: VibrationEffect = VibrationEffect.createWaveform(
+        longArrayOf(0, 25, 45, 25, 45, 25, 45, 90),
+        intArrayOf(0, 90, 0, 140, 0, 200, 0, 255),
+        -1
+    )
+    private val newRecordEffect: VibrationEffect = VibrationEffect.createWaveform(
+        longArrayOf(0, 40, 60, 40, 60, 80),
+        intArrayOf(0, 160, 0, 200, 0, 255),
+        -1
+    )
+
     /** Kurzer, satter Blip bei einem Treffer in der Zone. */
-    override fun score() {
-        vibrate(VibrationEffect.createOneShot(28, 140))
-    }
+    override fun score() = vibrate(scoreEffect)
 
     /** Doppel-Tick für einen perfekten Treffer. */
-    override fun perfect() {
-        val timings = longArrayOf(0, 20, 40, 35)
-        val amplitudes = intArrayOf(0, 120, 0, 220)
-        vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
-    }
+    override fun perfect() = vibrate(perfectEffect)
 
     /** Harter Schlag beim Aufprall — der Rage-Moment. */
-    override fun death() {
-        val timings = longArrayOf(0, 70, 40, 130)
-        val amplitudes = intArrayOf(0, 255, 0, 180)
-        vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
-    }
+    override fun death() = vibrate(deathEffect)
 
     /** Dumpfer Thud, wenn der Punkt nach dem Aus am Boden aufschlägt. */
-    override fun thud() {
-        vibrate(VibrationEffect.createOneShot(50, 90))
-    }
+    override fun thud() = vibrate(thudEffect)
 
     /** Aufsteigende Fanfare, wenn ein Twist oder eine neue Stufe freigeschaltet wird. */
-    override fun unlock() {
-        val timings = longArrayOf(0, 25, 45, 25, 45, 25, 45, 90)
-        val amplitudes = intArrayOf(0, 90, 0, 140, 0, 200, 0, 255)
-        vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
-    }
+    override fun unlock() = vibrate(unlockEffect)
 
     /** Feier-Muster für einen neuen Rekord. */
-    override fun newRecord() {
-        val timings = longArrayOf(0, 40, 60, 40, 60, 80)
-        val amplitudes = intArrayOf(0, 160, 0, 200, 0, 255)
-        vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
-    }
+    override fun newRecord() = vibrate(newRecordEffect)
 
     /**
      * Kurzer Tick beim Drücken eines Knopfs.
@@ -77,7 +80,10 @@ class GameHaptics(private val context: Context) : GameFeedback {
      * für Berührungs-Feedback. Wer sie abschaltet, spürt keinen Tick.
      */
     override fun tap() {
-        touchView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        try {
+            touchView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        } catch (_: Throwable) {
+        }
     }
 
     // Der Tick braucht eine View. GameHaptics bekommt nur den Context
@@ -90,8 +96,11 @@ class GameHaptics(private val context: Context) : GameFeedback {
 
     private fun vibrate(effect: VibrationEffect) {
         val v = vibrator ?: return
-        if (v.hasVibrator()) {
-            v.vibrate(effect)
+        try {
+            if (v.hasVibrator()) {
+                v.vibrate(effect)
+            }
+        } catch (_: Throwable) {
         }
     }
 }

@@ -24,40 +24,48 @@ class WearHaptics(context: Context) {
             context.getSystemService(Vibrator::class.java)
         }
 
+    private val hitEffect: VibrationEffect = VibrationEffect.createOneShot(20, 120)
+    private val perfectHitEffect: VibrationEffect = VibrationEffect.createWaveform(
+        longArrayOf(0, 18, 35, 30),
+        intArrayOf(0, 140, 0, 220),
+        -1
+    )
+    private val unlockEffect: VibrationEffect = VibrationEffect.createWaveform(
+        longArrayOf(0, 25, 60, 25),
+        intArrayOf(0, 180, 0, 180),
+        -1
+    )
+    private val newRecordEffect: VibrationEffect = VibrationEffect.createWaveform(
+        longArrayOf(0, 20, 50, 25, 50, 40),
+        intArrayOf(0, 120, 0, 180, 0, 255),
+        -1
+    )
+    private val thudEffect: VibrationEffect = VibrationEffect.createOneShot(35, 90)
+    private val diedEffect: VibrationEffect = VibrationEffect.createOneShot(120, 255)
+
     /** Kurzer Klick bei einem normalen Treffer. */
-    fun hit() {
-        vibrate(VibrationEffect.createOneShot(20, 120))
-    }
+    fun hit() = vibrate(hitEffect)
 
     /** Stärkerer Doppelklick bei einem perfekten Treffer. */
-    fun perfectHit() {
-        val timings = longArrayOf(0, 18, 35, 30)
-        val amplitudes = intArrayOf(0, 140, 0, 220)
-        vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
-    }
+    fun perfectHit() = vibrate(perfectHitEffect)
 
     /** Freischaltung (Twist, neue Stufe): zwei kurze, gleich starke Stöße. */
-    fun unlock() {
-        vibrate(VibrationEffect.createWaveform(longArrayOf(0, 25, 60, 25), intArrayOf(0, 180, 0, 180), -1))
-    }
+    fun unlock() = vibrate(unlockEffect)
 
     /** Rekord geknackt: drei aufsteigende Stöße. */
-    fun newRecord() {
-        vibrate(VibrationEffect.createWaveform(longArrayOf(0, 20, 50, 25, 50, 40), intArrayOf(0, 120, 0, 180, 0, 255), -1))
-    }
+    fun newRecord() = vibrate(newRecordEffect)
 
     /** Aufschlag nach dem Sturz: ein kurzer, dumpfer Stoß. */
-    fun thud() {
-        vibrate(VibrationEffect.createOneShot(35, 90))
-    }
+    fun thud() = vibrate(thudEffect)
 
     /** Langes Rumpeln beim Tod. */
-    fun died() {
-        vibrate(VibrationEffect.createOneShot(120, 255))
-    }
+    fun died() = vibrate(diedEffect)
 
     private fun vibrate(effect: VibrationEffect) {
         val v = vibrator ?: return
-        if (v.hasVibrator()) v.vibrate(effect)
+        try {
+            if (v.hasVibrator()) v.vibrate(effect)
+        } catch (_: Throwable) {
+        }
     }
 }
