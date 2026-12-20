@@ -63,6 +63,7 @@ class BillingManager(
     private var client: BillingClient? = null
     private var productDetails: ProductDetails? = null
     private var patronDetails: ProductDetails? = null
+    private val connection = BillingConnectionTracker()
 
     @Volatile
     private var released = false
@@ -104,10 +105,20 @@ class BillingManager(
         }
     }
 
-    /** Einmal beim Start aufrufen; ohne Activity ein No-op. */
+    /** Einmal beim Start und bei Rückkehr (ON_START) aufrufen; ohne Activity ein No-op. */
     fun connect() {
         released = false
-        if (activity == null || client != null) return
+        if (activity == null) return
+        when (connection.requestConnect()) {
+            ConnectAction.QUERY_EXISTING -> {
+                if (productDetails == null || patronDetails == null) queryProduct()
+                queryPurchases()
+                return
+            }
+            ConnectAction.NOOP -> return
+            ConnectAction.START_NEW -> Unit
+        }
+        closeClient()
         try {
             val billing = BillingClient.newBuilder(activity)
                 .setListener(purchasesUpdated)
@@ -119,13 +130,17 @@ class BillingManager(
             billing.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) {
                     dispatchMain {
+                        if (client !== billing) return@dispatchMain
                         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                            connection.onSetupFinished(false)
+                            closeClient()
                             Log.i(TAG, "Billing-Verbindung: ${result.responseCode}")
                             // Code 3 (BILLING_UNAVAILABLE) heisst fast immer:
                             // App nicht ueber Play installiert.
                             status = "keine Play-Verbindung (Code ${result.responseCode})"
                             return@dispatchMain
                         }
+                        connection.onSetupFinished(true)
                         queryProduct()
                         queryPurchases()
                     }
@@ -133,15 +148,19 @@ class BillingManager(
 
                 override fun onBillingServiceDisconnected() {
                     dispatchMain {
-                        // Kein Reconnect-Karussell: Der nächste App-Start
-                        // versucht es ohnehin neu, und ohne Verbindung ist
-                        // der Kauf-Button eben wirkungslos.
+                        if (client !== billing) return@dispatchMain
+                        // Kein Reconnect-Karussell: Der nächste ON_START
+                        // baut eine frische Verbindung auf.
+                        connection.onDisconnected()
+                        closeClient()
                         Log.i(TAG, "Billing-Verbindung getrennt")
                         status = "Verbindung getrennt"
                     }
                 }
             })
         } catch (t: Throwable) {
+            connection.onSetupFinished(false)
+            closeClient()
             Log.w(TAG, "Billing-Start fehlgeschlagen", t)
         }
     }
@@ -262,8 +281,13 @@ class BillingManager(
     fun purchasePatron(activity: Activity) = launchFlow(activity, patronDetails)
 
     private fun launchFlow(activity: Activity, details: ProductDetails?) {
-        val billing = client ?: return
+        if (activity.isFinishing || activity.isDestroyed) return
         if (details == null) return
+        val billing = client
+        if (billing == null || !connection.isConnected || !billing.isReady) {
+            connect()
+            return
+        }
         val offer = details.oneTimePurchaseOfferDetailsList?.firstOrNull() ?: return
         try {
             val flowParams = BillingFlowParams.newBuilder()
@@ -337,15 +361,23 @@ class BillingManager(
         }
     }
 
+    private fun closeClient() {
+        val current = client
+        client = null
+        if (current != null) {
+            try {
+                current.endConnection()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Billing-Ende fehlgeschlagen", t)
+            }
+        }
+    }
+
     /** Verbindung schließen, wenn der Screen verschwindet. */
     fun release() {
         released = true
-        try {
-            client?.endConnection()
-        } catch (t: Throwable) {
-            Log.w(TAG, "Billing-Ende fehlgeschlagen", t)
-        }
-        client = null
+        connection.onRelease()
+        closeClient()
         productDetails = null
         patronDetails = null
     }
@@ -355,6 +387,37 @@ class BillingManager(
         const val PRODUCT_ID = "remove_ads"
         const val PATRON_ID = "patron_pack"
         private const val TAG = "BillingManager"
+    }
+}
+
+internal enum class ConnectAction { START_NEW, QUERY_EXISTING, NOOP }
+
+internal class BillingConnectionTracker {
+    private enum class State { DISCONNECTED, CONNECTING, CONNECTED }
+
+    private var state: State = State.DISCONNECTED
+
+    val isConnected: Boolean get() = state == State.CONNECTED
+
+    fun requestConnect(): ConnectAction = when (state) {
+        State.DISCONNECTED -> {
+            state = State.CONNECTING
+            ConnectAction.START_NEW
+        }
+        State.CONNECTING -> ConnectAction.NOOP
+        State.CONNECTED -> ConnectAction.QUERY_EXISTING
+    }
+
+    fun onSetupFinished(ok: Boolean) {
+        state = if (ok) State.CONNECTED else State.DISCONNECTED
+    }
+
+    fun onDisconnected() {
+        state = State.DISCONNECTED
+    }
+
+    fun onRelease() {
+        state = State.DISCONNECTED
     }
 }
 

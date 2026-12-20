@@ -129,7 +129,6 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     LaunchedEffect(Unit) {
         remoteAdConfig.fetch()
         ads.start()
-        billing.connect()
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -147,6 +146,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             when (event) {
                 Lifecycle.Event.ON_START -> {
                     statsSync.start()
+                    billing.connect()
                     reconcileReminderPreference(
                         enabled = store.reminderEnabled,
                         canNotify = DailyReminder.canNotify(context),

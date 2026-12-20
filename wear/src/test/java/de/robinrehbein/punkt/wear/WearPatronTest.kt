@@ -47,4 +47,34 @@ class WearPatronTest {
         gate.dispatch { ranAfterActivate = true }
         assertTrue(ranAfterActivate)
     }
+
+    @Test
+    fun connectionStateHandlesSetupFailureDisconnectAndRelease() {
+        val state = BillingConnectionState()
+        assertFalse(state.isConnected)
+        assertFalse(state.isConnecting)
+
+        assertEquals(BillingConnectAction.START_NEW, state.requestConnect())
+        assertTrue(state.isConnecting)
+        assertEquals(BillingConnectAction.NOOP, state.requestConnect())
+
+        state.onSetupFinished(false)
+        assertFalse(state.isConnected)
+        assertFalse(state.isConnecting)
+
+        assertEquals(BillingConnectAction.START_NEW, state.requestConnect())
+        state.onSetupFinished(true)
+        assertTrue(state.isConnected)
+        assertFalse(state.isConnecting)
+        assertEquals(BillingConnectAction.QUERY_EXISTING, state.requestConnect())
+
+        state.onDisconnected()
+        assertFalse(state.isConnected)
+        assertEquals(BillingConnectAction.START_NEW, state.requestConnect())
+
+        state.onRelease()
+        assertFalse(state.isConnected)
+        assertFalse(state.isConnecting)
+        assertEquals(BillingConnectAction.START_NEW, state.requestConnect())
+    }
 }

@@ -49,10 +49,12 @@ class GameAnalytics(context: Context, private val store: GameStore) {
         }
     }
 
-    /** Beim Start: den gespeicherten Stand der Einwilligung anwenden. */
+    /** Beim Start: nur bei vorhandener Einwilligung Firebase anwerfen. */
     fun applyStoredConsent() {
         if (!available) return
-        setConsent(store.analyticsConsent == true)
+        if (shouldActivateStoredConsent(store.analyticsConsent)) {
+            setConsent(true)
+        }
     }
 
     /**
@@ -64,9 +66,10 @@ class GameAnalytics(context: Context, private val store: GameStore) {
         val fa = firebase ?: return
         try {
             if (granted) {
-                grantConsent(fa)
+                applyConsentSignals(fa, granted = true)
                 fa.setAnalyticsCollectionEnabled(true)
             } else {
+                applyConsentSignals(fa, granted = false)
                 fa.setAnalyticsCollectionEnabled(false)
                 fa.resetAnalyticsData()
             }
@@ -75,10 +78,15 @@ class GameAnalytics(context: Context, private val store: GameStore) {
         }
     }
 
-    private fun grantConsent(fa: FirebaseAnalytics) {
+    private fun applyConsentSignals(fa: FirebaseAnalytics, granted: Boolean) {
+        val analyticsStatus = if (analyticsStorageGranted(granted)) {
+            FirebaseAnalytics.ConsentStatus.GRANTED
+        } else {
+            FirebaseAnalytics.ConsentStatus.DENIED
+        }
         fa.setConsent(
             mapOf(
-                FirebaseAnalytics.ConsentType.ANALYTICS_STORAGE to FirebaseAnalytics.ConsentStatus.GRANTED,
+                FirebaseAnalytics.ConsentType.ANALYTICS_STORAGE to analyticsStatus,
                 FirebaseAnalytics.ConsentType.AD_STORAGE to FirebaseAnalytics.ConsentStatus.DENIED,
                 FirebaseAnalytics.ConsentType.AD_USER_DATA to FirebaseAnalytics.ConsentStatus.DENIED,
                 FirebaseAnalytics.ConsentType.AD_PERSONALIZATION to FirebaseAnalytics.ConsentStatus.DENIED
@@ -114,3 +122,7 @@ class GameAnalytics(context: Context, private val store: GameStore) {
         const val MAX_TEXT = 100
     }
 }
+
+internal fun shouldActivateStoredConsent(consent: Boolean?): Boolean = consent == true
+
+internal fun analyticsStorageGranted(granted: Boolean): Boolean = granted

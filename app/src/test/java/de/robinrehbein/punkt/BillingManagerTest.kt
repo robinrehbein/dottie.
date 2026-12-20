@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt
 
+import de.robinrehbein.punkt.billing.BillingConnectionTracker
 import de.robinrehbein.punkt.billing.BillingManager
+import de.robinrehbein.punkt.billing.ConnectAction
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
@@ -100,5 +102,31 @@ class BillingManagerTest {
         var ranAfterConnect = false
         manager.dispatchMain { ranAfterConnect = true }
         assertTrue(ranAfterConnect)
+    }
+
+    @Test
+    fun connectionTrackerHandlesRetryDisconnectAndRelease() {
+        val tracker = BillingConnectionTracker()
+        assertFalse(tracker.isConnected)
+
+        assertEquals(ConnectAction.START_NEW, tracker.requestConnect())
+        assertFalse(tracker.isConnected)
+        assertEquals(ConnectAction.NOOP, tracker.requestConnect())
+
+        tracker.onSetupFinished(false)
+        assertFalse(tracker.isConnected)
+        assertEquals(ConnectAction.START_NEW, tracker.requestConnect())
+
+        tracker.onSetupFinished(true)
+        assertTrue(tracker.isConnected)
+        assertEquals(ConnectAction.QUERY_EXISTING, tracker.requestConnect())
+
+        tracker.onDisconnected()
+        assertFalse(tracker.isConnected)
+        assertEquals(ConnectAction.START_NEW, tracker.requestConnect())
+
+        tracker.onRelease()
+        assertFalse(tracker.isConnected)
+        assertEquals(ConnectAction.START_NEW, tracker.requestConnect())
     }
 }
