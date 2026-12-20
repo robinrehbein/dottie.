@@ -840,7 +840,6 @@ internal class WearGameController(context: Context) {
                     audio.death()
                     fx.died()
                     deathCause = game.lastDeathCause
-                    lesson = takeLesson(game.lastDeathCause == DeathCause.TRAP)
                     val previousBest = bestScore
                     val newBest = game.score > previousBest
                     isNewRecord = newBest
@@ -849,6 +848,9 @@ internal class WearGameController(context: Context) {
                     taunt = pickTaunt(game.score, previousBest)
                     val editor = prefs.edit()
                     var prefsChanged = false
+                    lesson = appendLesson(editor, game.lastDeathCause == DeathCause.TRAP)?.also {
+                        prefsChanged = true
+                    }
                     if (newBest) {
                         bestScore = game.score
                         editor.putInt(KEY_BEST, bestScore)
@@ -940,10 +942,13 @@ internal class WearGameController(context: Context) {
      * Welcher Twist in diesem Game-Over erklärt wird (einer je Tod,
      * siehe [WearLessons]) — und merkt ihn sich gleich als erklärt.
      */
-    private fun takeLesson(diedInTrap: Boolean): Twist? {
+    private fun appendLesson(
+        editor: android.content.SharedPreferences.Editor,
+        diedInTrap: Boolean
+    ): Twist? {
         val known = WearLessons.decode(prefs.getString(KEY_TWISTS_EXPLAINED, null))
         val next = WearLessons.next(unlockedThisRun, known, diedInTrap) ?: return null
-        prefs.edit().putString(KEY_TWISTS_EXPLAINED, WearLessons.encode(known + next.name)).apply()
+        editor.putString(KEY_TWISTS_EXPLAINED, WearLessons.encode(known + next.name))
         return next
     }
 

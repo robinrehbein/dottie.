@@ -59,7 +59,10 @@ class MainActivity : ComponentActivity() {
         // bei Treffer und Tod. Kommt für Touch, Taste und Drehring
         // gleichermaßen, weil alle drei über controller.tap() laufen.
         controller.onNotYetTick = {
-            window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            try {
+                window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            } catch (_: Throwable) {
+            }
         }
         // Gönner-Kauf: Die Uhr fragt Play selbst, statt sich ein Flag vom
         // Telefon schicken zu lassen — der Kauf hängt am Google-Konto.
