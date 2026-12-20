@@ -312,25 +312,39 @@ fun GameOverOverlay(
 
                 if (newMedal) {
                     Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+                    val newMedalText = stringResource(Res.string.new_medal)
                     Text(
-                        text = stringResource(Res.string.new_medal),
+                        text = newMedalText,
                         style = ScoreShadowStyle,
-                        fontSize = (18f * textScale).sp,
+                        fontSize = singleLineFitSize(
+                            availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                            text = newMedalText,
+                            fontScale = rawFontScale,
+                            baseSp = 18f,
+                            minSp = 12f
+                        ),
                         color = Color(0xFFFFE95E),
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
                 if (skinUnlocked) {
                     Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+                    val newSkinText = stringResource(Res.string.new_skin_unlocked)
                     Text(
-                        text = stringResource(Res.string.new_skin_unlocked),
+                        text = newSkinText,
                         style = ScoreShadowStyle,
-                        fontSize = (18f * textScale).sp,
+                        fontSize = singleLineFitSize(
+                            availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                            text = newSkinText,
+                            fontScale = rawFontScale,
+                            baseSp = 18f,
+                            minSp = 11f
+                        ),
                         color = Color(0xFFFFE95E),
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
@@ -379,10 +393,17 @@ fun GameOverOverlay(
                 // Kein NOCHMAL-Button: Tap irgendwo startet sofort neu (nach
                 // kurzer Wut-Tap-Sperre) — der blinkende Hinweis ist die
                 // einzige Restart-Affordanz und darf deshalb auffallen.
+                val tapRetryText = stringResource(Res.string.tap_retry)
                 Text(
-                    text = stringResource(Res.string.tap_retry),
+                    text = tapRetryText,
                     style = ScoreShadowStyle,
-                    fontSize = ((if (compact) 22f else 26f) * textScale).sp,
+                    fontSize = singleLineFitSize(
+                        availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                        text = tapRetryText,
+                        fontScale = rawFontScale,
+                        baseSp = if (compact) 22f else 26f,
+                        minSp = 14f
+                    ),
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier

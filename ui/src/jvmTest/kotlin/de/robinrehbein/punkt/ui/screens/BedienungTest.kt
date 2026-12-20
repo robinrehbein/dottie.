@@ -2201,6 +2201,15 @@ class BedienungTest {
                         menu.boundsInRoot.left >= -1f && menu.boundsInRoot.right <= narrowW + 1f,
                     "Game-Over-Leiste außerhalb: share=${share.boundsInRoot}, menu=${menu.boundsInRoot}"
                 )
+                val retry = s.findText("TOQUE = TENTAR DE NOVO") ?: error("Retry fehlt in ${s.labels()}")
+                assertTrue(
+                    retry.boundsInRoot.left >= 0f && retry.boundsInRoot.right <= narrowW + 1f,
+                    "Retry außerhalb: ${retry.boundsInRoot}"
+                )
+                assertTrue(
+                    retry.boundsInRoot.height < 36f * narrowDensity,
+                    "Retry umgebrochen: ${retry.boundsInRoot}"
+                )
             }
         } finally {
             Locale.setDefault(prevLocale)
@@ -2823,6 +2832,21 @@ class BedienungTest {
                     nudgeNode.boundsInRoot.height < 28f * narrowDensity,
                     "Nudge-Text umgebrochen: ${nudgeNode.boundsInRoot}"
                 )
+                for (reward in listOf("MISSÃO CONCLUÍDA: FAÇA 30 PONTOS", "TODAS AS 3 FEITAS! +1 SALVA-SEQUÊNCIA")) {
+                    val rewardNode = s.findText(reward) ?: error("'$reward' fehlt in ${s.labels()}")
+                    assertTrue(
+                        rewardNode.boundsInRoot.left >= 0f && rewardNode.boundsInRoot.right <= narrowW + 1f,
+                        "'$reward' außerhalb: ${rewardNode.boundsInRoot}"
+                    )
+                    assertTrue(
+                        rewardNode.boundsInRoot.height < 28f * narrowDensity,
+                        "'$reward' umgebrochen: ${rewardNode.boundsInRoot}"
+                    )
+                    assertTrue(
+                        rewardNode.boundsInRoot.bottom <= nudgeNode.boundsInRoot.top,
+                        "'$reward' abgeschnitten: reward=${rewardNode.boundsInRoot}, nudge=${nudgeNode.boundsInRoot}"
+                    )
+                }
             }
 
             Locale.setDefault(Locale.FRANCE)

@@ -492,4 +492,71 @@ class OverlayTitleSizeTest {
             "Expected narrow nudge label to shrink cleanly, got $nudgeNarrow"
         )
     }
+
+    @Test
+    fun gameOverRetryCelebrationAndRewardLinesFitStandardAndNarrowViewports() {
+        val retryStd = singleLineFitSize(
+            availableWidth = 328.dp,
+            text = "TOQUE = TENTAR DE NOVO",
+            fontScale = 1.0f,
+            baseSp = 22f,
+            minSp = 14f
+        )
+        assertEquals(22.sp, retryStd)
+
+        val maxRetryLarge = 22f * 1.2f / 1.5f
+        val retryNarrow = singleLineFitSize(
+            availableWidth = 238.dp,
+            text = "TOQUE = TENTAR DE NOVO",
+            fontScale = 1.5f,
+            baseSp = 22f,
+            minSp = 14f
+        )
+        assertTrue(
+            retryNarrow.value < maxRetryLarge && retryNarrow.value >= 14f / 1.5f,
+            "Expected narrow PT retry hint to shrink below $maxRetryLarge, got $retryNarrow"
+        )
+
+        val skinStd = singleLineFitSize(
+            availableWidth = 328.dp,
+            text = "NEUER SKIN FREIGESCHALTET!",
+            fontScale = 1.0f,
+            baseSp = 18f,
+            minSp = 11f
+        )
+        assertEquals(18.sp, skinStd)
+
+        val skinNarrow = singleLineFitSize(
+            availableWidth = 238.dp,
+            text = "NEUER SKIN FREIGESCHALTET!",
+            fontScale = 1.2f,
+            baseSp = 18f,
+            minSp = 11f
+        )
+        assertTrue(
+            skinNarrow.value < 18f && skinNarrow.value >= 11f / 1.2f,
+            "Expected narrow DE new skin label to shrink cleanly, got $skinNarrow"
+        )
+
+        val rewardDeStd = singleLineFitSize(
+            availableWidth = 328.dp,
+            text = "ALLE 3 GESCHAFFT! +1 JOKER",
+            fontScale = 1.0f,
+            baseSp = 16f,
+            minSp = 11f
+        )
+        assertEquals(16.sp, rewardDeStd)
+
+        val rewardPtNarrow = singleLineFitSize(
+            availableWidth = 238.dp,
+            text = "TODAS AS 3 FEITAS! +1 SALVA-SEQUÊNCIA",
+            fontScale = 1.2f,
+            baseSp = 16f,
+            minSp = 11f
+        )
+        assertTrue(
+            rewardPtNarrow.value < 16f && rewardPtNarrow.value >= 11f / 1.2f,
+            "Expected narrow PT reward line to shrink cleanly, got $rewardPtNarrow"
+        )
+    }
 }
