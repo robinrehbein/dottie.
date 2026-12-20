@@ -21,7 +21,7 @@ const val GRID = 13f
  * kommt pro Feld aus [cell] — so zeichnet dieselbe Routine einfarbige,
  * gemusterte und animierte Skins (siehe SkinPaint in :core).
  */
-fun DrawScope.drawPixelCircle(
+inline fun DrawScope.drawPixelCircle(
     outline: Color,
     centerX: Float,
     centerY: Float,

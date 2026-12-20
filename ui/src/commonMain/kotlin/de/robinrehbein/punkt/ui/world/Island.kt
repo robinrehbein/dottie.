@@ -1,5 +1,7 @@
 package de.robinrehbein.punkt.ui.world
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlin.math.floor
@@ -38,22 +40,38 @@ internal fun DrawScope.drawPixelIsland(
     // fast ganz verdecken.
     val water = groundY - cell * 2f
 
-    // Sandhügel: drei Stufen, rechts im Schatten.
-    val blocks = ArrayList<Pair<Rect, Color>>(6)
     var top = water
     for (i in MOUND_W.indices) {
-        val hh = snapUp(s * MOUND_H[i], cell)
-        top -= hh
-        val half = snapUp(s * MOUND_W[i] / 2f, cell)
-        blocks += Rect(ox - half, top, half, hh) to sand
-        blocks += Rect(ox, top, half, hh) to sandShade
+        top -= snapUp(s * MOUND_H[i], cell)
     }
 
     // Palmen hinter dem obersten Sand, ihre Füße stecken im Hügel.
     val crest = top + snapUp(s * 0.08f, cell)
     drawPalm(ox, -s * 0.3f, crest, s * 1.7f, -1f, sway, u, cell, frondDark, frond, trunk, trunkShade)
     drawPalm(ox, s * 0.35f, crest + s * 0.1f, s * 1.25f, 1f, sway * 0.8f, u, cell, frondDark, frond, trunk, trunkShade)
-    drawOutlinedBlocks(cell, blocks)
+
+    // Sandhügel: drei Stufen, rechts im Schatten — erst alle Konturen, dann alle Füllungen.
+    drawMoundPass(ox, water, s, cell, sand, sandShade, outlineOnly = true)
+    drawMoundPass(ox, water, s, cell, sand, sandShade, outlineOnly = false)
+}
+
+private fun DrawScope.drawMoundPass(
+    ox: Float,
+    water: Float,
+    s: Float,
+    cell: Float,
+    sand: Color,
+    sandShade: Color,
+    outlineOnly: Boolean
+) {
+    var top = water
+    for (i in MOUND_W.indices) {
+        val hh = snapUp(s * MOUND_H[i], cell)
+        top -= hh
+        val half = snapUp(s * MOUND_W[i] / 2f, cell)
+        drawIslandBlock(ox - half, top, half, hh, cell, sand, outlineOnly)
+        drawIslandBlock(ox, top, half, hh, cell, sandShade, outlineOnly)
+    }
 }
 
 /**
@@ -75,11 +93,28 @@ private fun DrawScope.drawPalm(
     trunk: Color,
     trunkShade: Color
 ) {
+    drawPalmPass(ox, footX, footY, height, lean, sway, u, cell, frondDark, frond, trunk, trunkShade, outlineOnly = true)
+    drawPalmPass(ox, footX, footY, height, lean, sway, u, cell, frondDark, frond, trunk, trunkShade, outlineOnly = false)
+}
+
+private fun DrawScope.drawPalmPass(
+    ox: Float,
+    footX: Float,
+    footY: Float,
+    height: Float,
+    lean: Float,
+    sway: Float,
+    u: Float,
+    cell: Float,
+    frondDark: Color,
+    frond: Color,
+    trunk: Color,
+    trunkShade: Color,
+    outlineOnly: Boolean
+) {
     val segments = 5
     val segH = snapUp(height / segments, cell)
     val trunkW = snapUp(u * 0.9f, cell)
-    val blocks = mutableListOf<Pair<Rect, Color>>()
-    fun snapX(v: Float): Float = ox + snap(v, cell)
     var x = footX
     var y = footY
     for (i in 0 until segments) {
@@ -87,15 +122,16 @@ private fun DrawScope.drawPalm(
         // nimmt die Spitze mit.
         x += lean * cell * (0.2f + i * 0.3f) + sway * 0.1f * i
         y -= segH
-        val sx = snapX(x)
-        blocks += Rect(sx - trunkW / 2f, y, trunkW / 2f, segH) to trunk
-        blocks += Rect(sx, y, trunkW / 2f, segH) to trunkShade
+        val sx = ox + snap(x, cell)
+        drawIslandBlock(sx - trunkW / 2f, y, trunkW / 2f, segH, cell, trunk, outlineOnly)
+        drawIslandBlock(sx, y, trunkW / 2f, segH, cell, trunkShade, outlineOnly)
     }
-    val topX = snapX(x + sway * 0.6f)
+    val topX = ox + snap(x + sway * 0.6f, cell)
     val topY = y
 
     // Wedel: je ein Pfad aus Blöcken (dx, dy in Einheiten u), außen
     // dunkler. Links und rechts hängen sie, oben stehen zwei ab.
+    val frondH = snapUp(u * 0.5f, cell)
     for (f in PALM_FRONDS.indices) {
         val path = PALM_FRONDS[f]
         var idx = 0
@@ -103,20 +139,42 @@ private fun DrawScope.drawPalm(
             val dx = path[idx]
             val dy = path[idx + 1]
             val color = if (idx >= path.size - 4) frondDark else frond
-            blocks += Rect(
+            drawIslandBlock(
                 topX + snap(dx * u - u / 2f, cell),
                 snap(topY + dy * u - u * 0.35f, cell),
                 u,
-                snapUp(u * 0.5f, cell)
-            ) to color
+                frondH,
+                cell,
+                color,
+                outlineOnly
+            )
             idx += 2
         }
     }
     // Krone in der Mitte, zwei Kokosnüsse darunter.
-    blocks += Rect(topX - u * 0.75f, topY - u * 0.5f, u * 1.5f, snapUp(u * 0.7f, cell)) to frond
-    blocks += Rect(topX - u * 0.6f, topY + u * 0.5f, u * 0.6f, u * 0.6f) to trunkShade
-    blocks += Rect(topX + u * 0.1f, topY + u * 0.5f, u * 0.6f, u * 0.6f) to trunkShade
-    drawOutlinedBlocks(cell, blocks)
+    drawIslandBlock(topX - u * 0.75f, topY - u * 0.5f, u * 1.5f, snapUp(u * 0.7f, cell), cell, frond, outlineOnly)
+    drawIslandBlock(topX - u * 0.6f, topY + u * 0.5f, u * 0.6f, u * 0.6f, cell, trunkShade, outlineOnly)
+    drawIslandBlock(topX + u * 0.1f, topY + u * 0.5f, u * 0.6f, u * 0.6f, cell, trunkShade, outlineOnly)
+}
+
+private fun DrawScope.drawIslandBlock(
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float,
+    cell: Float,
+    color: Color,
+    outlineOnly: Boolean
+) {
+    if (outlineOnly) {
+        drawRect(
+            color = OutlineColor,
+            topLeft = Offset(x - cell, y - cell),
+            size = Size(w + cell * 2f, h + cell * 2f)
+        )
+    } else {
+        bevelRect(color, Offset(x, y), Size(w, h), cell)
+    }
 }
 
 private val MOUND_W = floatArrayOf(2.8f, 2.0f, 1.2f)

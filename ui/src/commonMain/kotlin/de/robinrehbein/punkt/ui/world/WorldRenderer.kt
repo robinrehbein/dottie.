@@ -320,31 +320,6 @@ internal fun DrawScope.drawProp(
     }
 }
 
-/**
- * Formen mit sich überlappenden Teilen (Kaktus, Hochhaus) brauchen zwei
- * Durchgänge: erst alle Konturen, dann alle Füllungen. Sonst legt die
- * Kontur des einen Blocks einen Balken über die Füllung des anderen.
- */
-internal fun DrawScope.drawOutlinedBlocks(cell: Float, blocks: List<Pair<Rect, Color>>) {
-    for (i in blocks.indices) {
-        val r = blocks[i].first
-        drawRect(
-            color = OutlineColor,
-            topLeft = Offset(r.x - cell, r.y - cell),
-            size = Size(r.w + cell * 2f, r.h + cell * 2f)
-        )
-    }
-    // Jede Fläche mit Bevel (Kante eine Zelle): So erben Kaktus, Insel
-    // und Palmen die Kante, ohne selbst davon zu wissen.
-    for (i in blocks.indices) {
-        val (r, color) = blocks[i]
-        bevelRect(color, Offset(r.x, r.y), Size(r.w, r.h), cell)
-    }
-}
-
-/** Rechteck in Weltkoordinaten — nur als Bündel für [drawOutlinedBlocks]. */
-internal data class Rect(val x: Float, val y: Float, val w: Float, val h: Float)
-
 /** Pixel-Baum: Stamm mit Schattenseite, dreistufige Krone im Wind. */
 internal fun DrawScope.drawPixelTree(
     cx: Float,
