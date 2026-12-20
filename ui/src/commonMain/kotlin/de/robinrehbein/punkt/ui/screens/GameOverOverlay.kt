@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -157,6 +158,7 @@ fun GameOverOverlay(
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         ) {
             val compact = maxHeight < GAME_OVER_COMPACT_HEIGHT
+            val availableWidth = maxWidth
             // Oben verankert statt zentriert: Jede Zusatzzeile (Medaille, Skin,
             // Twist, Ziel) wächst nach unten und schiebt nichts mehr, was man
             // sich merken muss. Alles hier oben heißt „nochmal“.
@@ -344,7 +346,10 @@ fun GameOverOverlay(
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                     Spacer(modifier = Modifier.height(5.dp))
-                    GoalBar(fraction = goal.fraction, modifier = Modifier.width(220.dp))
+                    GoalBar(
+                        fraction = goal.fraction,
+                        modifier = Modifier.width(minOf(220.dp, (availableWidth - 32.dp).coerceAtLeast(160.dp)))
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(if (compact) 14.dp else 24.dp))
@@ -363,6 +368,7 @@ fun GameOverOverlay(
                         .graphicsLayer {
                             alpha = if (restartLocked) 0f else blinkAlpha.value
                         }
+                        .then(if (restartLocked) Modifier.clearAndSetSemantics {} else Modifier)
                 )
             }
         }

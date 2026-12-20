@@ -39,8 +39,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -148,6 +148,7 @@ fun ReadyOverlay(
             // Titel wird kleiner, damit Rekord und Welten-Banner über
             // „NOCH NICHT“ und der Hand enden (Plan 8.5 AP-22).
             val compact = maxHeight < COMPACT_HEIGHT
+            val availableWidth = maxWidth
             val fontScale = LocalDensity.current.fontScale
             val textScale = fontScale.coerceAtMost(1.2f) / fontScale
             val currentOnToggleDiagnostics by rememberUpdatedState(onToggleDiagnostics)
@@ -223,7 +224,10 @@ fun ReadyOverlay(
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                     Spacer(modifier = Modifier.height(5.dp))
-                    GoalBar(fraction = goal.fraction, modifier = Modifier.width(244.dp))
+                    GoalBar(
+                        fraction = goal.fraction,
+                        modifier = Modifier.width(minOf(244.dp, (availableWidth - 32.dp).coerceAtLeast(160.dp)))
+                    )
                 }
             }
         }
@@ -502,7 +506,7 @@ private fun CountBadge(count: Int, description: String, modifier: Modifier = Mod
                     )
                 }
             }
-            .semantics { contentDescription = description },
+            .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
         Text(

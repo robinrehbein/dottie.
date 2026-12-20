@@ -596,6 +596,174 @@ class BedienungTest {
         }
     }
 
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun abzeichenUndGesperrterNeustartHinweisBleibenSemantischSauber() {
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val goal = Goal(
+            skin = SkinId.LAVA,
+            scene = null,
+            axis = GoalAxis.BEST_SCORE,
+            current = 24,
+            target = 30
+        )
+
+        fun withSemanticsRoots(
+            saveName: String?,
+            content: @Composable () -> Unit,
+            inspect: (List<SemanticsNode>) -> Unit
+        ) {
+            val owners = mutableListOf<SemanticsOwner>()
+            val listener = object : PlatformContext.SemanticsOwnerListener {
+                override fun onSemanticsOwnerAppended(semanticsOwner: SemanticsOwner) {
+                    owners += semanticsOwner
+                }
+                override fun onSemanticsOwnerRemoved(semanticsOwner: SemanticsOwner) {
+                    owners -= semanticsOwner
+                }
+                override fun onSemanticsChange(semanticsOwner: SemanticsOwner) {}
+                override fun onLayoutChange(semanticsOwner: SemanticsOwner, semanticsNodeId: Int) {}
+            }
+            val platform = object : PlatformContext by PlatformContext.Empty {
+                override val semanticsOwnerListener = listener
+            }
+            val context = object : ComposeSceneContext {
+                override val platformContext = platform
+            }
+            val scene = CanvasLayersComposeScene(
+                Density(narrowDensity, fontScale = 1.2f),
+                LayoutDirection.Ltr,
+                IntSize(narrowW, narrowH),
+                Dispatchers.Unconfined,
+                context,
+                {}
+            )
+            try {
+                scene.setContent(content)
+                val surface = Surface.makeRasterN32Premul(narrowW, narrowH)
+                repeat(5) { scene.render(surface.canvas.asComposeCanvas(), it * 16_000_000L) }
+                if (shotDir != null && saveName != null) {
+                    val data = surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)
+                    if (data != null) File(shotDir, saveName).writeBytes(data.bytes)
+                }
+                inspect(owners.map { it.unmergedRootSemanticsNode })
+            } finally {
+                scene.close()
+            }
+        }
+
+        val clearedDescriptions = mutableListOf<String>()
+        withSemanticsRoots(
+            saveName = "ready-narrow.png",
+            content = {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    ReadyOverlay(
+                        bestScore = 24,
+                        hint = "TIPPE IM GRÜNEN",
+                        dailyStreak = 123,
+                        goal = goal,
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {},
+                        missionsOpen = 3
+                    )
+                }
+            }
+        ) { roots ->
+            fun collectCleared(node: SemanticsNode) {
+                if (node.config.isClearingSemantics) {
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach {
+                        clearedDescriptions += it
+                    }
+                    return
+                }
+                node.children.forEach { collectCleared(it) }
+            }
+            roots.forEach { collectCleared(it) }
+        }
+        assertTrue(
+            clearedDescriptions.any { it.contains("123") },
+            "Expected cleared ContentDescription for streak badge 123, got $clearedDescriptions"
+        )
+        assertTrue(
+            clearedDescriptions.any { it.contains("3") },
+            "Expected cleared ContentDescription for missions badge 3, got $clearedDescriptions"
+        )
+
+        val retryLabels = setOf("TIPPEN = NOCHMAL", "TAP = RETRY")
+        fun hasVisibleRetry(roots: List<SemanticsNode>): Boolean {
+            var found = false
+            fun walk(node: SemanticsNode) {
+                if (node.config.isClearingSemantics) return
+                val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                if (text != null && text in retryLabels) found = true
+                node.children.forEach { walk(it) }
+            }
+            roots.forEach { walk(it) }
+            return found
+        }
+
+        var lockedHasRetry = true
+        withSemanticsRoots(
+            saveName = null,
+            content = {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    GameOverOverlay(
+                        score = 18,
+                        bestScore = 24,
+                        isNewRecord = false,
+                        taunt = "FAST!",
+                        daily = false,
+                        dailyBest = 0,
+                        dailyStreak = 0,
+                        skinUnlocked = false,
+                        newMedal = false,
+                        newTwist = null,
+                        goal = goal,
+                        onShare = {},
+                        onMenu = {},
+                        restartLocked = true
+                    )
+                }
+            }
+        ) { roots ->
+            lockedHasRetry = hasVisibleRetry(roots)
+        }
+        assertTrue(!lockedHasRetry, "Locked restart hint should be hidden from semantics")
+
+        var unlockedHasRetry = false
+        withSemanticsRoots(
+            saveName = "gameover-narrow.png",
+            content = {
+                Box(modifier = Modifier.background(Color(0xFF4EC0CA))) {
+                    GameOverOverlay(
+                        score = 18,
+                        bestScore = 24,
+                        isNewRecord = false,
+                        taunt = "FAST!",
+                        daily = false,
+                        dailyBest = 0,
+                        dailyStreak = 0,
+                        skinUnlocked = false,
+                        newMedal = false,
+                        newTwist = null,
+                        goal = goal,
+                        onShare = {},
+                        onMenu = {},
+                        restartLocked = false
+                    )
+                }
+            }
+        ) { roots ->
+            unlockedHasRetry = hasVisibleRetry(roots)
+        }
+        assertTrue(unlockedHasRetry, "Unlocked restart hint should be visible in semantics")
+    }
+
     @Test
     fun leisteHatNurKnoepfe() {
         val roles = clickableRoles {
