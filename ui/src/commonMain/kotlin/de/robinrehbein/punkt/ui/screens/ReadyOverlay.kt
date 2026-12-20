@@ -196,7 +196,7 @@ fun ReadyOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 84.dp)
+                        .padding(bottom = if (compact) 72.dp else 84.dp)
                 ) {
                     // Dunkler Pixel-Untergrund wie bei den Schildern im
                     // Game-Over: Die Zeile liegt ueber Grasnarbe, Huegeln
@@ -225,7 +225,7 @@ fun ReadyOverlay(
         // hier nicht blind tun. Die Fläche rechnet sich aus derselben
         // Bildgröße wie die Kreisbahn (readyHintArea), deshalb liegt er
         // außerhalb des Inset-Paddings, wie der Ring selbst.
-        ReadyHint(hint)
+        ReadyHint(hint, goalVisible = goal != null && !goalHidden)
 
         // Drei Taster statt dreier schwebender Knöpfe: Die Statistik
         // gehört auf den Startscreen, nicht in ein Untermenü — sie ist
@@ -431,8 +431,9 @@ private val COMPACT_HEIGHT = 700.dp
  * [readyHintArea]: unter dem Ring, ohne Ring, Zone und Vogel zu berühren.
  */
 @Composable
-private fun ReadyHint(hint: String) {
+private fun ReadyHint(hint: String, goalVisible: Boolean = false) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val compact = maxHeight < COMPACT_HEIGHT
         val density = LocalDensity.current
         val area = with(density) { readyHintArea(Size(maxWidth.toPx(), maxHeight.toPx())) }
         with(density) {
@@ -444,10 +445,11 @@ private fun ReadyHint(hint: String) {
                     .heightIn(min = area.height.toDp())
             ) {
                 val fontScale = density.fontScale
+                val baseSize = if (compact && goalVisible) 16f else 18f
                 Text(
                     text = hint,
                     style = ScoreShadowStyle,
-                    fontSize = (18f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+                    fontSize = (baseSize * fontScale.coerceAtMost(1.2f) / fontScale).sp,
                     color = Color.White,
                     textAlign = TextAlign.Center
                 )

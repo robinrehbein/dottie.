@@ -822,6 +822,12 @@ class BedienungTest {
                         "Element außerhalb des Bildschirms ($label): ${node.boundsInRoot}"
                     )
                 }
+                val hintNode = s.findText("TIPPE, WENN") ?: error("ReadyHint fehlt")
+                val goalNode = s.findText("NÄCHSTER SKIN") ?: error("GoalHeadline fehlt")
+                assertTrue(
+                    hintNode.boundsInRoot.bottom <= goalNode.boundsInRoot.top - 4f,
+                    "ReadyHint zu dicht am Ziel-Banner: hint=${hintNode.boundsInRoot}, goal=${goalNode.boundsInRoot}"
+                )
             }
 
             Locale.setDefault(Locale.forLanguageTag("es-ES"))
