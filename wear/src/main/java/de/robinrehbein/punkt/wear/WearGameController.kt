@@ -348,6 +348,7 @@ internal class WearGameController(context: Context) {
      * Event doppelt verarbeitet wird.
      */
     fun tap() {
+        if (pickerOpen) return
         // Ein Tap, der gleich einen Lauf startet, braucht vorher Tag und
         // Seed für den aktuellen Modus (wie prepareRun am Phone). In READY
         // startet nur ein Tap im Grün; daneben kommt GameEventNotYet und
@@ -466,6 +467,7 @@ internal class WearGameController(context: Context) {
     }
 
     fun openPicker(kind: WearPickerKind) {
+        if (!WearPickerCursor.canOpenPicker(game.phase)) return
         populatePicker(kind)
         openedWith = Triple(skin, scene, soundSet)
         picker = kind

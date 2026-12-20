@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.Twist
 
 /**
@@ -29,6 +30,18 @@ internal object WearPickerCursor {
         val size = list.size
         return list[((at + steps) % size + size) % size]
     }
+
+    /**
+     * Listen-Index des gewählten Eintrags in der ScalingLazyColumn:
+     * +1 für die Kopfzeile, plus eventuelle Vorzeilen ([extraTop]).
+     */
+    fun <T> listIndex(entries: List<T>, selected: T, extraTop: Int): Int {
+        val cursor = entries.indexOf(selected).coerceAtLeast(0)
+        return cursor + 1 + extraTop.coerceAtLeast(0)
+    }
+
+    /** Wähler dürfen nur im Startbildschirm (READY) aufgehen. */
+    fun canOpenPicker(phase: GamePhase): Boolean = phase == GamePhase.READY
 }
 
 /**

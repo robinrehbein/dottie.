@@ -221,55 +221,57 @@ internal fun WearGameScreen(controller: WearGameController) {
             val chainBannerLeft = remember(controller) {
                 { if (controller.phase == GamePhase.RUNNING) controller.chainBannerTimeLeft else 0f }
             }
-            when (controller.phase) {
-                GamePhase.READY -> WearReadyOverlay(
-                    notYet = notYetVisible,
-                    bestScore = controller.bestScore,
-                    soundOn = controller.soundOn,
-                    dailyMode = controller.dailyMode,
-                    dailyBestToday = controller.dailyBestToday,
-                    dailyStreak = controller.dailyStreak,
-                    onToggleMode = { controller.toggleDailyMode() },
-                    skin = controller.skin,
-                    scene = controller.scene,
-                    hour = controller.clockHour,
-                    month = controller.clockMonth,
-                    onOpen = { controller.openPicker(it) }
-                )
-                GamePhase.RUNNING, GamePhase.DYING ->
-                    WearRunningOverlay(
-                        score = controller.score,
-                        daily = controller.dailyMode,
-                        // Banner nur im Lauf — während der Todes-Animation
-                        // gehört die Bühne dem fallenden Vogel. Als Lambdas
-                        // übergeben: Die Restzeiten laufen jeden Frame ab und
-                        // werden erst dort gelesen, wo sie gebraucht werden
-                        // (siehe WearRunningOverlay).
-                        recordBannerTimeLeft = recordBannerLeft,
-                        chainBannerTimeLeft = chainBannerLeft,
-                        perfectPoints = controller.perfectPoints,
-                        deathCause = if (controller.phase == GamePhase.DYING)
-                            controller.deathCause else DeathCause.NONE
+            if (!controller.pickerOpen) {
+                when (controller.phase) {
+                    GamePhase.READY -> WearReadyOverlay(
+                        notYet = notYetVisible,
+                        bestScore = controller.bestScore,
+                        soundOn = controller.soundOn,
+                        dailyMode = controller.dailyMode,
+                        dailyBestToday = controller.dailyBestToday,
+                        dailyStreak = controller.dailyStreak,
+                        onToggleMode = { controller.toggleDailyMode() },
+                        skin = controller.skin,
+                        scene = controller.scene,
+                        hour = controller.clockHour,
+                        month = controller.clockMonth,
+                        onOpen = { controller.openPicker(it) }
                     )
-                GamePhase.OVER -> WearOverOverlay(
-                    score = controller.score,
-                    bestScore = controller.bestScore,
-                    isNewRecord = controller.isNewRecord,
-                    taunt = controller.taunt,
-                    deathCause = controller.deathCause,
-                    lesson = controller.lesson,
-                    tapHintVisible = tapHintVisible,
-                    dailyMode = controller.dailyMode,
-                    dailyBestToday = controller.dailyBestToday,
-                    dailyStreak = controller.dailyStreak,
-                    onToggleMode = { controller.toggleDailyMode() }
-                )
-            }
+                    GamePhase.RUNNING, GamePhase.DYING ->
+                        WearRunningOverlay(
+                            score = controller.score,
+                            daily = controller.dailyMode,
+                            // Banner nur im Lauf — während der Todes-Animation
+                            // gehört die Bühne dem fallenden Vogel. Als Lambdas
+                            // übergeben: Die Restzeiten laufen jeden Frame ab und
+                            // werden erst dort gelesen, wo sie gebraucht werden
+                            // (siehe WearRunningOverlay).
+                            recordBannerTimeLeft = recordBannerLeft,
+                            chainBannerTimeLeft = chainBannerLeft,
+                            perfectPoints = controller.perfectPoints,
+                            deathCause = if (controller.phase == GamePhase.DYING)
+                                controller.deathCause else DeathCause.NONE
+                        )
+                    GamePhase.OVER -> WearOverOverlay(
+                        score = controller.score,
+                        bestScore = controller.bestScore,
+                        isNewRecord = controller.isNewRecord,
+                        taunt = controller.taunt,
+                        deathCause = controller.deathCause,
+                        lesson = controller.lesson,
+                        tapHintVisible = tapHintVisible,
+                        dailyMode = controller.dailyMode,
+                        dailyBestToday = controller.dailyBestToday,
+                        dailyStreak = controller.dailyStreak,
+                        onToggleMode = { controller.toggleDailyMode() }
+                    )
+                }
 
-            // BLIND! +n am Ring, an der Stelle des Treffers ein Stück zur
-            // Mitte hin — wie BlindPop am Telefon.
-            if (controller.blindPoints > 0 && controller.phase == GamePhase.RUNNING) {
-                WearBlindPop(points = controller.blindPoints, angle = controller.blindAngle)
+                // BLIND! +n am Ring, an der Stelle des Treffers ein Stück zur
+                // Mitte hin — wie BlindPop am Telefon.
+                if (controller.blindPoints > 0 && controller.phase == GamePhase.RUNNING) {
+                    WearBlindPop(points = controller.blindPoints, angle = controller.blindAngle)
+                }
             }
 
             // Der Wähler liegt über allem: Sein eigener Tap-Handler
@@ -320,6 +322,7 @@ internal fun WearGameScreen(controller: WearGameController) {
                         var pressed by remember { mutableStateOf(false) }
                         val sink = if (pressed) TASTER_SHADOW else 0.dp
                         Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .pointerInput(Unit) {
                                     detectTapGestures(
@@ -342,6 +345,7 @@ internal fun WearGameScreen(controller: WearGameController) {
                                         true
                                     }
                                 }
+                                .heightIn(min = 38.dp)
                                 .padding(vertical = 4.dp)
                                 .drawBehind { drawWearTaster(m, pressed = pressed) }
                                 .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
@@ -399,12 +403,19 @@ private fun <T> WearPickerList(
     top: (@Composable () -> Unit)? = null,
     row: @Composable (entry: T, selected: Boolean) -> Unit
 ) {
-    val listState = rememberScalingLazyListState()
+    val targetIndex = WearPickerCursor.listIndex(entries, selected, extraTop)
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = targetIndex)
     val currentOnClose by rememberUpdatedState(onClose)
-    val cursor = entries.indexOf(selected).coerceAtLeast(0)
-    // Die Liste zieht dem Cursor nach, damit die Auswahl bei Krone und
-    // beim Öffnen nie außerhalb des Bildes steht (+1 für die Kopfzeile).
-    LaunchedEffect(cursor) { listState.animateScrollToItem(cursor + 1 + extraTop) }
+    // Die Liste startet sofort beim gewählten Eintrag und zieht danach dem
+    // Cursor bei Krone oder Live-Updates sanft nach.
+    var initialCentered by remember { mutableStateOf(false) }
+    LaunchedEffect(targetIndex) {
+        if (initialCentered) {
+            listState.animateScrollToItem(targetIndex)
+        } else {
+            initialCentered = true
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -471,6 +482,7 @@ private fun WearPickerRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 38.dp)
             // Tap-Fläche über die ganze Zeilenbreite inkl. Polster — auf
             // dem kleinen Display zählt jedes zusätzliche Pixel Ziel.
             .pointerInput(label) {

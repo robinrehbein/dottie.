@@ -1,10 +1,13 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.Twist
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Cursor der Wähler (Krone) und die Twist-Erklärung im Game-Over. */
@@ -51,5 +54,22 @@ class WearPickerTest {
         assertEquals(setOf("FAKE", "CHAIN"), WearLessons.decode(stored))
         assertEquals(emptySet<String>(), WearLessons.decode(null))
         assertEquals(emptySet<String>(), WearLessons.decode(""))
+    }
+
+    @Test
+    fun `listIndex beruecksichtigt Kopfzeile und Vorzeilen und klemmt sicher`() {
+        assertEquals(1, WearPickerCursor.listIndex(worlds, SceneId.WIESE, extraTop = 0))
+        assertEquals(3, WearPickerCursor.listIndex(worlds, SceneId.BERG, extraTop = 0))
+        assertEquals(4, WearPickerCursor.listIndex(worlds, SceneId.BERG, extraTop = 1))
+        assertEquals(2, WearPickerCursor.listIndex(worlds, SceneId.STADT, extraTop = 1))
+        assertEquals(2, WearPickerCursor.listIndex(worlds, SceneId.WUESTE, extraTop = -2))
+    }
+
+    @Test
+    fun `Waehler duerfen nur in READY geoeffnet werden`() {
+        assertTrue(WearPickerCursor.canOpenPicker(GamePhase.READY))
+        assertFalse(WearPickerCursor.canOpenPicker(GamePhase.RUNNING))
+        assertFalse(WearPickerCursor.canOpenPicker(GamePhase.DYING))
+        assertFalse(WearPickerCursor.canOpenPicker(GamePhase.OVER))
     }
 }
