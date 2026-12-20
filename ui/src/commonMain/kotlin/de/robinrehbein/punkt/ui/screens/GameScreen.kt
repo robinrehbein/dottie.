@@ -506,11 +506,13 @@ private fun GameScreenContent(
         runState.readClock()
         val today = runState.epochDay
         refreshDayPasses(today)
+        val wheels = startCoachActive(store.runCount)
+        trainingWheels = wheels
         dailyBestToday = store.dailyBestFor(today)
         dailyStreak = store.dailyStreakPreviewFor(today)
         missionDay = store.missionDayFor(today)
         jokers = store.streakJokers
-        nextGoal = if (trainingWheels) {
+        nextGoal = if (wheels) {
             null
         } else {
             Progress.nextGoal(
@@ -569,6 +571,15 @@ private fun GameScreenContent(
         adsRemoved = store.adsRemoved
         refreshDayPasses(deviceCalendar().epochDay)
         refreshCollection()
+        if (showStats) {
+            val now = deviceCalendar()
+            statsSnapshot = store.stats()
+            statsGoals = Progress.nextGoals(
+                stats = statsSnapshot,
+                month = now.month,
+                seasonDays = store.seasonDaysFor(now.month, now.year)
+            )
+        }
     }
 
     // Ein Abgleich mit der Uhr schreibt am Bildschirm vorbei in den
@@ -593,11 +604,27 @@ private fun GameScreenContent(
         // abgelaufener Tagespass zum Beispiel) — refreshDayPasses holt sie
         // zurück auf KLASSIK/WIESE.
         refreshDayPasses(now.epochDay)
-        nextGoal = Progress.nextGoal(
-            stats = store.stats(),
-            month = now.month,
-            seasonDays = store.seasonDaysFor(now.month, now.year)
-        )
+        val wheels = startCoachActive(store.runCount)
+        trainingWheels = wheels
+        nextGoal = if (wheels) {
+            null
+        } else {
+            Progress.nextGoal(
+                stats = store.stats(),
+                month = now.month,
+                seasonDays = store.seasonDaysFor(now.month, now.year)
+            )
+        }
+        if (showStats) {
+            statsSnapshot = store.stats()
+            statsGoals = Progress.nextGoals(
+                stats = statsSnapshot,
+                month = now.month,
+                seasonDays = store.seasonDaysFor(now.month, now.year)
+            )
+            missionDay = store.missionDayFor(now.epochDay)
+            jokers = store.streakJokers
+        }
         // Der Rekord kann gerade gewachsen sein. Lief die Live-Feier schon
         // gegen den alten, kleineren Wert, war sie verfrüht — dann darf
         // sie noch einmal kommen, sobald der Punkt den echten Rekord
@@ -643,6 +670,7 @@ private fun GameScreenContent(
         // Sturz-Animation weiter und der Vogel fehlt im
         // Startbild, obwohl er dort wieder kreisen soll.
         fx.reset()
+        blindHits = -1
         bannerState.timeLeft = 0f
         bannerText = ""
         bannerAlpha = 1f
@@ -722,6 +750,7 @@ private fun GameScreenContent(
                     fx.hitBursts.clear()
                     fx.zoneSpawnAge = -1f
                     fx.thudPuffAge = -1f
+                    blindHits = -1
                     // == AP-22 start ==
                     // Beim READY-Treffer spielt der Treffer-Ton,
                     // nicht zusätzlich der Start (Plan 8.5 AP-22).
@@ -1491,6 +1520,7 @@ private fun GameScreenContent(
                     bannerState.recordCelebrated = false
                     showPerfect = false
                     showBlind = false
+                    blindHits = -1
                 }
             },
             onResume = {

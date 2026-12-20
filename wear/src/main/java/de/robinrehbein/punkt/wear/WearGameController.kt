@@ -267,6 +267,8 @@ internal class WearGameController(context: Context) {
     /** Effekte der Spielwelt (Blitz, Wackeln, Goldring, Funken). */
     val fx = WearFx()
 
+    private val blindTracker = WearBlindTracker()
+
     /** In diesem Lauf freigeschaltete Twists, für die Erklärung im Game-Over. */
     private val unlockedThisRun = mutableListOf<Twist>()
 
@@ -756,6 +758,7 @@ internal class WearGameController(context: Context) {
                     lesson = null
                     deathCause = DeathCause.NONE
                     fx.reset()
+                    blindTracker.reset()
                     // Wie am Telefon: Startet ein Treffer im Grün den Lauf,
                     // spielt der Treffer-Ton, nicht zusätzlich der Start.
                     // Der Sofort-Neustart aus dem Game-Over hat keinen
@@ -884,7 +887,7 @@ internal class WearGameController(context: Context) {
         val fresh = game.phase == GamePhase.RUNNING && game.timeSinceHit < POP_SECONDS
         perfectPoints = if (fresh && game.lastHitPerfect) game.lastHitPoints else 0
         val blind = if (fresh && game.lastHitBlind) (game.lastHitPoints - 1).coerceAtLeast(0) else 0
-        if (blind > 0 && blindPoints == 0) blindAngle = game.angle
+        blindAngle = blindTracker.update(blindPoints = blind, hits = game.hits, currentAngle = game.angle)
         blindPoints = blind
         frameTick++
     }
@@ -919,6 +922,7 @@ internal class WearGameController(context: Context) {
             chainBannerTimeLeft = 0f
             perfectPoints = 0
             blindPoints = 0
+            blindTracker.reset()
             fx.reset()
         }
         notYetTimeLeft = 0f
@@ -1123,5 +1127,23 @@ internal object WearDailyDisplay {
         val bestToday = if (storedDay == today) storedBest else 0
         val streak = if (storedDay == today || storedDay == today - 1) storedStreak else 0
         return State(bestToday = bestToday, streak = streak)
+    }
+}
+
+internal class WearBlindTracker {
+    private var lastBlindHits = -1
+    var angle: Float = 0f
+        private set
+
+    fun reset() {
+        lastBlindHits = -1
+    }
+
+    fun update(blindPoints: Int, hits: Int, currentAngle: Float): Float {
+        if (blindPoints > 0 && hits != lastBlindHits) {
+            lastBlindHits = hits
+            angle = currentAngle
+        }
+        return angle
     }
 }
