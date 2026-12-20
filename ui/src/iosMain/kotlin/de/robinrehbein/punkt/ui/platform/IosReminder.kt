@@ -102,7 +102,7 @@ class IosReminder(private val store: GameStore) {
      * zurueckgeholter Wunsch auf einem Geraet, das nie gefragt wurde.
      */
     fun refresh(onUpdated: (Boolean) -> Unit = {}) {
-        if (store.dailyDay == deviceCalendar().epochDay) {
+        if (store.hasPlayedDailyOnOrAfter(deviceCalendar().epochDay)) {
             dismissDelivered()
         }
         if (pendingSetCount > 0) return

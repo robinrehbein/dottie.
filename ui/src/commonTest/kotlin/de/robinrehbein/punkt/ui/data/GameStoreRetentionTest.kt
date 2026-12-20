@@ -287,4 +287,21 @@ class GameStoreRetentionTest {
         assertEquals(today + 1, nextDay.epochDay)
         assertEquals(listOf(0, 0, 0), nextDay.progress)
     }
+
+    @Test
+    fun `hasPlayedDailyOnOrAfterSchuetztBeiRueckwaertsSpringenderUhr`() {
+        val store = GameStore(FakeKeyValueStore())
+        val today = tag
+
+        assertFalse(store.hasPlayedDailyOnOrAfter(today))
+
+        store.submitDailyRun(today - 1, 5)
+        assertFalse(store.hasPlayedDailyOnOrAfter(today))
+        assertTrue(store.hasPlayedDailyOnOrAfter(today - 1))
+
+        store.submitDailyRun(today, 5)
+        assertTrue(store.hasPlayedDailyOnOrAfter(today))
+        assertTrue(store.hasPlayedDailyOnOrAfter(today - 1))
+        assertFalse(store.hasPlayedDailyOnOrAfter(today + 1))
+    }
 }

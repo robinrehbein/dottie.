@@ -42,7 +42,7 @@ class IosSounds(
             if (value) {
                 pause()
             } else if (!released) {
-                AVAudioSession.sharedInstance().setActive(true, null)
+                activateAudioSession()
                 playersFor(soundSet)
             }
         }
@@ -63,8 +63,11 @@ class IosSounds(
 
     init {
         // Ambient: Das Spiel unterbricht keine laufende Musik.
-        AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null)
-        if (!muted) AVAudioSession.sharedInstance().setActive(true, null)
+        if (!muted) {
+            activateAudioSession()
+        } else {
+            AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null)
+        }
     }
 
     override fun start() = play("start")
@@ -93,8 +96,14 @@ class IosSounds(
 
     override fun resume() {
         if (released || muted) return
-        AVAudioSession.sharedInstance().setActive(true, null)
+        activateAudioSession()
         players[soundSet]?.values?.forEach { it.prepareToPlay() }
+    }
+
+    private fun activateAudioSession() {
+        val session = AVAudioSession.sharedInstance()
+        session.setCategory(AVAudioSessionCategoryAmbient, null)
+        session.setActive(true, null)
     }
 
     override fun release() {
@@ -148,9 +157,9 @@ class IosSounds(
             }
         }
 
-    private fun play(name: String, set: SoundSetId? = null) {
+    private fun play(name: String) {
         if (muted || released) return
-        val spieler = playersFor(set ?: soundSet)[name] ?: return
+        val spieler = playersFor(soundSet)[name] ?: return
         // Zuruecksetzen statt neu bauen: Ein zweiter Treffer waehrend des
         // ersten soll den Klang neu ansetzen, nicht verschlucken.
         spieler.currentTime = 0.0

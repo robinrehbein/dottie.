@@ -494,6 +494,13 @@ class GameStore(private val prefs: KeyValueStore) {
     fun dailyBestFor(epochDay: Long): Int =
         if (dailyDay == epochDay) dailyBest else 0
 
+    /**
+     * Hat der Spieler die heutige (oder bei rückwärts gestellter Uhr eine
+     * spätere) Daily schon gespielt? Einheitlicher Schutz für Erinnerungen
+     * gegen Uhrsprünge.
+     */
+    fun hasPlayedDailyOnOrAfter(epochDay: Long): Boolean = dailyDay >= epochDay
+
     // == AP-22 start ==
     /**
      * Hat dieses Gerät die DAILY-Karte schon gezeigt (Plan 7.2, 8.6 #4)?
