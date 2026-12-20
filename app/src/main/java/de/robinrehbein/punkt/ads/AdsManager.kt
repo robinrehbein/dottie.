@@ -202,6 +202,7 @@ class AdsManager(
         if (!activity.isAlive()) return
         try {
             UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
+                if (!activity.isAlive()) return@showPrivacyOptionsForm
                 if (formError != null) {
                     Log.w(TAG, "Datenschutz-Formular: ${formError.message}")
                     return@showPrivacyOptionsForm
@@ -239,11 +240,14 @@ class AdsManager(
         try {
             status = "SDK startet"
             MobileAds.initialize(activity) {
-                sdkReady = true
-                if (!canLoad()) return@initialize
-                status = "SDK bereit"
-                loadRewarded()
-                loadInterstitial()
+                activity.runOnUiThread {
+                    if (!activity.isAlive()) return@runOnUiThread
+                    sdkReady = true
+                    if (!canLoad()) return@runOnUiThread
+                    status = "SDK bereit"
+                    loadRewarded()
+                    loadInterstitial()
+                }
             }
         } catch (t: Throwable) {
             Log.w(TAG, "MobileAds-Init fehlgeschlagen", t)

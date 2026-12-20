@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
 import de.robinrehbein.punkt.R
@@ -36,8 +37,10 @@ class Leaderboards(private val activity: Activity?) {
         if (!enabled || activity == null || !activity.isAlive()) return
         try {
             PlayGamesSdk.initialize(activity)
+            val mainExecutor = ContextCompat.getMainExecutor(activity)
             PlayGames.getGamesSignInClient(activity).isAuthenticated
-                .addOnCompleteListener { task ->
+                .addOnCompleteListener(mainExecutor) { task ->
+                    if (!activity.isAlive()) return@addOnCompleteListener
                     available = task.isSuccessful && task.result?.isAuthenticated == true
                 }
         } catch (t: Throwable) {
@@ -67,8 +70,9 @@ class Leaderboards(private val activity: Activity?) {
     fun show() {
         if (!available || activity == null || !activity.isAlive()) return
         try {
+            val mainExecutor = ContextCompat.getMainExecutor(activity)
             PlayGames.getLeaderboardsClient(activity).allLeaderboardsIntent
-                .addOnSuccessListener { intent ->
+                .addOnSuccessListener(mainExecutor) { intent ->
                     if (!activity.isAlive()) return@addOnSuccessListener
                     try {
                         @Suppress("DEPRECATION")
@@ -76,6 +80,9 @@ class Leaderboards(private val activity: Activity?) {
                     } catch (t: Throwable) {
                         Log.w(TAG, "Leaderboard-Ansicht fehlgeschlagen", t)
                     }
+                }
+                .addOnFailureListener(mainExecutor) { t ->
+                    Log.w(TAG, "Leaderboard-Intent fehlgeschlagen", t)
                 }
         } catch (t: Throwable) {
             Log.w(TAG, "Leaderboard-Abfrage fehlgeschlagen", t)
