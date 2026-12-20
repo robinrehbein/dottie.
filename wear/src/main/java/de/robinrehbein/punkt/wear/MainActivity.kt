@@ -87,6 +87,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onResume() {
+        super.onResume()
+        controller.onAppResumed()
+    }
+
     override fun onPause() {
         super.onPause()
         controller.onAppPaused()

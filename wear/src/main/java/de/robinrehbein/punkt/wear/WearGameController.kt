@@ -924,6 +924,12 @@ internal class WearGameController(context: Context) {
         notYetTimeLeft = 0f
     }
 
+    fun onAppResumed() {
+        audio.resume()
+        refreshDailyDisplay()
+        refreshClock(force = true)
+    }
+
     /**
      * Ausdauer-Buchhaltung eines beendeten Laufs. Gerechnet wird mit dem
      * Tag, dem der Lauf zugerechnet ist (fixiert beim Start), nicht mit
@@ -1018,14 +1024,14 @@ internal class WearGameController(context: Context) {
      * gerissen (angezeigt wird dann 0).
      */
     private fun refreshDailyDisplay() {
-        val today = LocalDate.now().toEpochDay()
-        val storedDay = prefs.getLong(KEY_DAILY_DAY, 0L)
-        dailyBestToday = if (storedDay == today) prefs.getInt(KEY_DAILY_BEST, 0) else 0
-        dailyStreak = if (storedDay == today || storedDay == today - 1) {
-            prefs.getInt(KEY_DAILY_STREAK, 0)
-        } else {
-            0
-        }
+        val state = WearDailyDisplay.resolve(
+            storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
+            storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
+            storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            today = LocalDate.now().toEpochDay()
+        )
+        dailyBestToday = state.bestToday
+        dailyStreak = state.streak
     }
 
     /**
@@ -1108,4 +1114,14 @@ internal object WearNotYet {
     fun beckonZone(phase: GamePhase, remaining: Float): Boolean =
         phase == GamePhase.READY && remaining.isFinite() && remaining > 0f &&
             ((remaining * 10f).toInt() % 2 == 0)
+}
+
+internal object WearDailyDisplay {
+    data class State(val bestToday: Int, val streak: Int)
+
+    fun resolve(storedDay: Long, storedBest: Int, storedStreak: Int, today: Long): State {
+        val bestToday = if (storedDay == today) storedBest else 0
+        val streak = if (storedDay == today || storedDay == today - 1) storedStreak else 0
+        return State(bestToday = bestToday, streak = streak)
+    }
 }

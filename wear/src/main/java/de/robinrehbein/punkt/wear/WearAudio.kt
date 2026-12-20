@@ -132,6 +132,16 @@ class WearAudio(context: Context) {
         }
     }
 
+    fun resume() {
+        synchronized(poolLock) {
+            if (released) return
+            try {
+                soundPool.autoResume()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     fun release() {
         synchronized(poolLock) {
             if (released) return

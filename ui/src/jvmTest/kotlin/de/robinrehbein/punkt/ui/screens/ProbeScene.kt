@@ -112,6 +112,16 @@ internal class ProbeScene(
 
     fun labels(): List<String> = clickables().map { it.first }
 
+    fun descriptions(): List<String> {
+        val out = mutableListOf<String>()
+        fun walk(node: SemanticsNode) {
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.let { out += it }
+            node.children.forEach { walk(it) }
+        }
+        owners.forEach { walk(it.unmergedRootSemanticsNode) }
+        return out
+    }
+
     fun tap(label: String) {
         val node = find(label) ?: error("nichts zum Tippen: „$label“ in ${labels()}")
         tapAt(node.boundsInRoot.center)

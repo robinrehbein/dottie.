@@ -496,14 +496,28 @@ private fun GameScreenContent(
     // gerechnet und nicht pro Frame: Sie ändert sich nur durch einen Lauf,
     // und genau danach steht sie hier wieder an. Der Kalender wird dabei
     // frisch abgelesen — daran hängt, ob ein Saison-Ziel überhaupt gilt.
-    LaunchedEffect(phase) {
-        if (phase == GamePhase.READY) {
-            val now = deviceCalendar()
-            nextGoal = Progress.nextGoal(
+    fun refreshReadyDayState() {
+        runState.readClock()
+        val today = runState.epochDay
+        refreshDayPasses(today)
+        dailyBestToday = store.dailyBestFor(today)
+        dailyStreak = store.dailyStreakPreviewFor(today)
+        missionDay = store.missionDayFor(today)
+        jokers = store.streakJokers
+        nextGoal = if (trainingWheels) {
+            null
+        } else {
+            Progress.nextGoal(
                 stats = store.stats(),
-                month = now.month,
-                seasonDays = store.seasonDaysFor(now.month, now.year)
+                month = runState.month,
+                seasonDays = store.seasonDaysFor(runState.month, runState.year)
             )
+        }
+        val wasRescuable = rescuable
+        rescuable = hooks.adsEnabled && store.streakRescuableFor(today)
+        if (rescuable) {
+            hooks.onRewardedNeeded()
+            if (!wasRescuable) track(Telemetry.streakRescue("shown", store.dailyStreak))
         }
     }
 
@@ -524,16 +538,7 @@ private fun GameScreenContent(
     // haben.
     LaunchedEffect(phase, store.syncRevision) {
         if (phase != GamePhase.READY) return@LaunchedEffect
-        val today = deviceCalendar().epochDay
-        missionDay = store.missionDayFor(today)
-        jokers = store.streakJokers
-        dailyStreak = store.dailyStreakPreviewFor(today)
-        val wasRescuable = rescuable
-        rescuable = hooks.adsEnabled && store.streakRescuableFor(today)
-        if (rescuable) {
-            hooks.onRewardedNeeded()
-            if (!wasRescuable) track(Telemetry.streakRescue("shown", store.dailyStreak))
-        }
+        refreshReadyDayState()
         if (prompt == null && !showDailyIntro) {
             prompt = nextPrompt(
                 reminderSupported = hooks.reminderSupported,
@@ -1481,7 +1486,10 @@ private fun GameScreenContent(
                     showBlind = false
                 }
             },
-            onResume = { sounds.resume() }
+            onResume = {
+                sounds.resume()
+                if (phase == GamePhase.READY) refreshReadyDayState()
+            }
         )
 
         PlatformBackHandler(enabled = zurueck != BackAction.NOT_HANDLED) {
