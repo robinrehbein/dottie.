@@ -30,8 +30,8 @@ class AdLoadRetry(private val nowMillis: () -> Long) {
     /** Läuft gerade eine Anfrage? */
     private var loading = false
 
-    /** Frühester Zeitpunkt für den nächsten Versuch; 0 = jederzeit. */
-    private var blockedUntil = 0L
+    /** Zeitpunkt des letzten Fehlschlags; null = jederzeit laden. */
+    private var failedAt: Long? = null
 
     /**
      * Darf jetzt geladen werden? Ein "ja" gilt zugleich als Start des
@@ -40,7 +40,11 @@ class AdLoadRetry(private val nowMillis: () -> Long) {
      */
     fun shouldStart(): Boolean {
         if (loading) return false
-        if (nowMillis() < blockedUntil) return false
+        val failed = failedAt
+        if (failed != null) {
+            val elapsed = nowMillis() - failed
+            if (elapsed in 0L until RETRY_MILLIS) return false
+        }
         loading = true
         return true
     }
@@ -48,13 +52,13 @@ class AdLoadRetry(private val nowMillis: () -> Long) {
     /** Anzeige ist da: Der Weg ist wieder frei für den nächsten Bedarf. */
     fun onLoaded() {
         loading = false
-        blockedUntil = 0L
+        failedAt = null
     }
 
     /** Fehlgeschlagen: Der nächste Versuch wartet [RETRY_MILLIS]. */
     fun onFailed() {
         loading = false
-        blockedUntil = nowMillis() + RETRY_MILLIS
+        failedAt = nowMillis()
     }
 
     companion object {

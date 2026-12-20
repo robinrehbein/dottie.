@@ -170,4 +170,27 @@ class ReviewGateTest {
         assertFalse(called)
         assertEquals(0, gate.requestCount)
     }
+
+    @Test
+    fun `small backward clock adjustment keeps cooldown while far-future timestamp recovers`() {
+        val clock = Clock(now = 100L * 24L * 60L * 60L * 1000L)
+        val gate = ReviewGate(MemoryStore()) { clock.now }
+
+        assertEquals(
+            ReviewGate.TRIGGER_RECORD,
+            gate.evaluate(score = 20, newRecord = true, dailyStreak = 0, runCount = 5)
+        )
+        gate.markRequested()
+
+        // 2 Stunden zurück (DST/NTP): Cooldown greift weiterhin.
+        clock.now -= 2L * 60L * 60L * 1000L
+        assertNull(gate.evaluate(score = 30, newRecord = true, dailyStreak = 3, runCount = 10))
+
+        // Mehr als 30 Tage vor dem gespeicherten Zeitstempel: kein dauerhaftes Aussperren.
+        clock.now -= 30L * 24L * 60L * 60L * 1000L
+        assertEquals(
+            ReviewGate.TRIGGER_RECORD,
+            gate.evaluate(score = 30, newRecord = true, dailyStreak = 3, runCount = 10)
+        )
+    }
 }

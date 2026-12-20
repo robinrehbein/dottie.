@@ -107,7 +107,7 @@ class AdsManager(
     private var sdkInitializing = false
 
     /** Frequenz-Deckel für Interstitials (siehe [InterstitialGate]). */
-    private val gate = InterstitialGate { System.currentTimeMillis() }
+    private val gate = InterstitialGate { monotonicMillis() }
 
     /** Entscheidet, wann der dezente "Werbung entfernen"-Hinweis erscheint. */
     private val nudgeGate = RemoveAdsNudgeGate()
@@ -121,8 +121,8 @@ class AdsManager(
         private set
 
     /** Bremsen fürs Nachladen, eine je Anzeigenart (siehe [AdLoadRetry]). */
-    private val rewardedRetry = AdLoadRetry { System.currentTimeMillis() }
-    private val interstitialRetry = AdLoadRetry { System.currentTimeMillis() }
+    private val rewardedRetry = AdLoadRetry { monotonicMillis() }
+    private val interstitialRetry = AdLoadRetry { monotonicMillis() }
 
     /**
      * Einmal beim Start aufrufen. Ohne konfigurierte IDs ein No-op —
@@ -532,5 +532,6 @@ class AdsManager(
 
     private companion object {
         const val TAG = "AdsManager"
+        private fun monotonicMillis(): Long = System.nanoTime() / 1_000_000L
     }
 }

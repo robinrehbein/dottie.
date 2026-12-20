@@ -36,7 +36,15 @@ class ReviewGate(
     ): String? {
         if (requestCount >= MAX_REQUESTS) return null
         val last = lastRequestedAt
-        if (last != null && nowMillis() - last < COOLDOWN_MILLIS) return null
+        if (last != null) {
+            val now = nowMillis()
+            val withinCooldown = if (now >= last) {
+                now - last < COOLDOWN_MILLIS
+            } else {
+                last - now < COOLDOWN_MILLIS
+            }
+            if (withinCooldown) return null
+        }
         if (runCount < MIN_RUNS) return null
         return when {
             newRecord && score >= MIN_RECORD_SCORE -> TRIGGER_RECORD
@@ -51,8 +59,8 @@ class ReviewGate(
      */
     fun markRequested() {
         prefs.edit {
-            putInt(KEY_REQUEST_COUNT, requestCount + 1)
-            putLong(KEY_LAST_REQUESTED_AT, nowMillis())
+            putInt(KEY_REQUEST_COUNT, requestCount.coerceAtLeast(0) + 1)
+            putLong(KEY_LAST_REQUESTED_AT, nowMillis().coerceAtLeast(0L))
         }
     }
 

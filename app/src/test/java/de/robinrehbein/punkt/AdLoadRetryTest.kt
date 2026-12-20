@@ -96,4 +96,33 @@ class AdLoadRetryTest {
         assertTrue("Zu viele Anfragen: $versuche", versuche <= 11)
         assertTrue("Gar nicht mehr versucht", versuche >= 10)
     }
+
+    @Test
+    fun `negative monotonic clock crossing zero keeps retry cooldown accurate`() {
+        val clock = Clock(now = -120_000L)
+        val retry = retryWith(clock)
+
+        assertTrue(retry.shouldStart())
+        retry.onFailed()
+        assertFalse(retry.shouldStart())
+
+        clock.advanceSeconds(59)
+        assertFalse(retry.shouldStart())
+
+        clock.advanceSeconds(1)
+        assertTrue(retry.shouldStart())
+    }
+
+    @Test
+    fun `backward clock jump does not permanently block retries`() {
+        val clock = Clock(now = 100_000L)
+        val retry = retryWith(clock)
+
+        assertTrue(retry.shouldStart())
+        retry.onFailed()
+        assertFalse(retry.shouldStart())
+
+        clock.now = 50_000L
+        assertTrue(retry.shouldStart())
+    }
 }

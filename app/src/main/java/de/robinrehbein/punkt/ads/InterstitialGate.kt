@@ -58,7 +58,8 @@ class InterstitialGate(private val nowMillis: () -> Long) {
         deathCount++
         if (deathCount < minDeaths) return false
         val last = lastShownAt ?: return true
-        return nowMillis() - last >= minIntervalMillis
+        val elapsed = nowMillis() - last
+        return elapsed < 0L || elapsed >= minIntervalMillis
     }
 
     /**
