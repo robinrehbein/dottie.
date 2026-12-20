@@ -57,7 +57,8 @@ fun MainViewController(): UIViewController {
                     setReminder = reminder::set,
                     onShare = { anfrage ->
                         wurzel?.let { IosShare.present(it, anfrage.image, anfrage.text) }
-                    }
+                    },
+                    onSyncReminder = { onResult -> reminder.refresh(onResult) }
                 )
             )
         }

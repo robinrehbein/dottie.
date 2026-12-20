@@ -161,7 +161,10 @@ class PlatformHooks(
     val onDismissRemoveAdsNudge: () -> Unit = {},
 
     /** Nach einem Laufende im Game-Over (fuer In-App-Review-Gates etc.). */
-    val onRunMilestone: (score: Int, newRecord: Boolean, dailyStreak: Int, runCount: Int) -> Unit = { _, _, _, _ -> }
+    val onRunMilestone: (score: Int, newRecord: Boolean, dailyStreak: Int, runCount: Int) -> Unit = { _, _, _, _ -> },
+
+    /** Optionale asynchrone Auffrischung des Erinnerungs-Status (z. B. iOS nach Rückkehr aus den Einstellungen). */
+    val onSyncReminder: (onResult: (Boolean) -> Unit) -> Unit = {}
 )
 
 /**

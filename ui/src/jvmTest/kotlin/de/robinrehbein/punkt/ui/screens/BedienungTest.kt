@@ -484,6 +484,51 @@ class BedienungTest {
     }
 
     @Test
+    fun erinnerungsSchalterFolgtAsynchronemWiderruf() {
+        val store = GameStore(FakeKeyValueStore()).apply {
+            reminderEnabled = true
+        }
+        val game = TimingGame(Random(SEED))
+        var pendingSync: ((Boolean) -> Unit)? = null
+        ProbeScene(width, height, density) {
+            GameScreen(
+                store = store,
+                sounds = NoSounds(),
+                feedback = CountingFeedback(),
+                game = game,
+                runSeed = SEED,
+                hooks = PlatformHooks(
+                    reminderSupported = true,
+                    onSyncReminder = { cb -> pendingSync = cb }
+                )
+            )
+        }.use { s ->
+            s.step(0.2)
+            val settingsButton = s.find("EINSTELLUNGEN") ?: s.find("SETTINGS")
+                ?: error("Kein Einstellungs-Knopf in ${s.labels()}")
+            s.tapAt(settingsButton.boundsInRoot.center)
+            s.step(0.2)
+            var switches = s.clickables().filter { it.second == Role.Switch }
+            assertEquals(2, switches.size, "Erwartet TON- und ERINNERUNG-Schalter: ${s.labels()}")
+            assertEquals(
+                ToggleableState.On,
+                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                "Erinnerungsschalter sollte anfangs an sein"
+            )
+            val sync = pendingSync ?: error("onSyncReminder wurde nicht aufgerufen")
+            store.reminderEnabled = false
+            sync(false)
+            s.step(0.2)
+            switches = s.clickables().filter { it.second == Role.Switch }
+            assertEquals(
+                ToggleableState.Off,
+                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                "Erinnerungsschalter blieb nach asynchronem Widerruf an"
+            )
+        }
+    }
+
+    @Test
     fun dreistelligesSerienAbzeichenBleibtSauber() {
         val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
         ProbeScene(width, height, density) {

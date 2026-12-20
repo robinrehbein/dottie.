@@ -89,15 +89,17 @@ class IosReminder(private val store: GameStore) {
      * dem hier doch einer erscheint, ist ein aus der Sicherung
      * zurueckgeholter Wunsch auf einem Geraet, das nie gefragt wurde.
      */
-    fun refresh() {
+    fun refresh(onUpdated: (Boolean) -> Unit = {}) {
         if (!store.reminderEnabled) {
             // Aufraeumen: Was ohne Wunsch noch wartet, hat hier nichts
             // mehr zu suchen (z. B. nach einem Abbruch beim Ausschalten).
             cancel()
+            onUpdated(false)
             return
         }
         arm { granted ->
             if (!granted) store.reminderEnabled = false
+            onUpdated(granted)
         }
     }
 

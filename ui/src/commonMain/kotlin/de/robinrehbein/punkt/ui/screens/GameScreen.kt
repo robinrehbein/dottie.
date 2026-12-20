@@ -325,7 +325,7 @@ private fun GameScreenContent(
     var blindPoints by remember { mutableIntStateOf(1) }
     // Wo getroffen wurde (Winkel) und bei welchem Treffer: Der Pop bleibt
     // an der Trefferstelle stehen, während der Vogel weiterfliegt.
-    var blindAngle by remember { mutableStateOf(0f) }
+    var blindAngle by remember { mutableFloatStateOf(0f) }
     var blindHits by remember { mutableIntStateOf(-1) }
     // == /AP-23 ==
     var perfectPoints by remember { mutableIntStateOf(2) }
@@ -460,7 +460,7 @@ private fun GameScreenContent(
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     var dismissedPrompts by remember { mutableStateOf(emptySet<Prompt>()) }
     // „Knapp daneben": wie weit der tödliche Tap danebenlag.
-    var deathMissSeconds by remember { mutableStateOf(0f) }
+    var deathMissSeconds by remember { mutableFloatStateOf(0f) }
     var deathMissNear by remember { mutableStateOf(false) }
 
     /**
@@ -532,6 +532,9 @@ private fun GameScreenContent(
     LaunchedEffect(Unit) {
         refreshDayPasses(deviceCalendar().epochDay)
         flushEarlyFunnel()
+        if (hooks.reminderSupported) {
+            hooks.onSyncReminder { aktiv -> reminderOn = aktiv }
+        }
     }
 
     // Über eine Erinnerung geöffnet? Das zählt für die Messung, ob die
@@ -911,11 +914,16 @@ private fun GameScreenContent(
                     if (skinUnlockedThisRun) track(Telemetry.skinUnlocked(store.runCount))
                     // Erst zählen, dann zielen: Der Balken im
                     // Game-Over zeigt den Stand NACH diesem Lauf.
-                    nextGoal = Progress.nextGoal(
-                        stats = store.stats(),
-                        month = runState.month,
-                        seasonDays = store.seasonDaysFor(runState.month, runState.year)
-                    )
+                    trainingWheels = startCoachActive(store.runCount)
+                    nextGoal = if (trainingWheels) {
+                        null
+                    } else {
+                        Progress.nextGoal(
+                            stats = store.stats(),
+                            month = runState.month,
+                            seasonDays = store.seasonDaysFor(runState.month, runState.year)
+                        )
+                    }
                     taunt = taunter(game.score, previousBest, isNewRecord)
                     bestScore = store.bestScore
                     // Einer je Tod, einmal je Twist: der erste in
@@ -1159,6 +1167,9 @@ private fun GameScreenContent(
                 onSettings = {
                     track(Telemetry.openScreen("settings"))
                     reminderOn = store.reminderEnabled
+                    if (hooks.reminderSupported) {
+                        hooks.onSyncReminder { aktiv -> reminderOn = aktiv }
+                    }
                     showSettings = true
                 },
                 diagnostics = if (showDiagnostics) hooks.diagnostics else null,
@@ -1527,6 +1538,9 @@ private fun GameScreenContent(
             onResume = {
                 sounds.resume()
                 reminderOn = store.reminderEnabled
+                if (hooks.reminderSupported) {
+                    hooks.onSyncReminder { aktiv -> reminderOn = aktiv }
+                }
                 if (phase == GamePhase.READY) refreshReadyDayState()
             }
         )
