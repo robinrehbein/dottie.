@@ -278,7 +278,7 @@ private fun TasterBar(
                     days = dailyStreak,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 5.dp, end = 4.dp)
+                        .padding(top = 8.dp, end = 6.dp)
                 )
             }
         }
@@ -319,7 +319,7 @@ private fun TasterBar(
                     description = stringResource(Res.string.missions_badge_cd, missionsOpen),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 5.dp, end = 4.dp)
+                        .padding(top = 8.dp, end = 6.dp)
                 )
             }
         }
@@ -403,7 +403,13 @@ internal fun Taster(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        badge()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = if (pressed) PIXEL_SHADOW else 0.dp)
+        ) {
+            badge()
+        }
     }
 }
 
