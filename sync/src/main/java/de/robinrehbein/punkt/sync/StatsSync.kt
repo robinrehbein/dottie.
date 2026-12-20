@@ -67,7 +67,8 @@ class StatsSync(
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private fun runOnMain(block: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        val looper = Looper.getMainLooper()
+        if (looper == null || Looper.myLooper() == looper) {
             block()
         } else {
             mainHandler.post(block)
@@ -167,6 +168,9 @@ class StatsSync(
                 .addOnFailureListener { t ->
                     runOnMain { if (lastPublished == state) lastPublished = null }
                     Log.w(TAG, "Senden fehlgeschlagen", t)
+                }
+                .addOnCanceledListener {
+                    runOnMain { if (lastPublished == state) lastPublished = null }
                 }
         } catch (t: Throwable) {
             if (lastPublished == state) lastPublished = null
@@ -336,11 +340,17 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
         bestScore = state.bestScore.coerceAtLeast(0),
         runCount = state.runCount.coerceAtLeast(0),
         bestPerfectStreak = state.bestPerfectStreak.coerceAtLeast(0),
+        dailyDay = state.dailyDay.coerceAtLeast(0L),
         dailyBest = state.dailyBest.coerceAtLeast(0),
         dailyStreak = safeDailyStreak,
         bestDailyStreak = safeBestDailyStreak,
         totalScore = state.totalScore.coerceAtLeast(0),
         daysPlayed = state.daysPlayed.coerceAtLeast(0),
+        lastPlayedDay = state.lastPlayedDay.coerceAtLeast(0L),
+        monthsPlayed = state.monthsPlayed and 0xFFF,
+        skinChangedAt = state.skinChangedAt.coerceAtLeast(0L),
+        sceneChangedAt = state.sceneChangedAt.coerceAtLeast(0L),
+        soundChangedAt = state.soundChangedAt.coerceAtLeast(0L),
         ownedScenes = safeOwnedScenes,
         missionsDone = state.missionsDone.coerceAtLeast(0)
     )

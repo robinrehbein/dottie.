@@ -131,4 +131,25 @@ class StatsSyncMergeTest {
         assertEquals(setOf("WIESE", "MEER"), cleaned.ownedScenes)
         assertEquals(0, cleaned.missionsDone)
     }
+
+    @Test
+    fun sanitizeSyncStateClampsNegativeTimestampsDaysAndInvalidMonthBits() {
+        val corrupted = SyncState(
+            dailyDay = -42L,
+            lastPlayedDay = -99L,
+            monthsPlayed = 0x1F0005,
+            skinChangedAt = -1L,
+            sceneChangedAt = -10L,
+            soundChangedAt = Long.MIN_VALUE
+        )
+
+        val cleaned = sanitizeSyncState(corrupted)
+
+        assertEquals(0L, cleaned.dailyDay)
+        assertEquals(0L, cleaned.lastPlayedDay)
+        assertEquals(0x005, cleaned.monthsPlayed)
+        assertEquals(0L, cleaned.skinChangedAt)
+        assertEquals(0L, cleaned.sceneChangedAt)
+        assertEquals(0L, cleaned.soundChangedAt)
+    }
 }
