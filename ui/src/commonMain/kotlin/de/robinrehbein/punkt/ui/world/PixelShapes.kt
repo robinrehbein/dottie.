@@ -16,6 +16,29 @@ import de.robinrehbein.punkt.game.BevelPaint
 
 const val GRID = 13f
 
+@PublishedApi internal const val PIXEL_CIRCLE_OUTSIDE: Byte = 0
+@PublishedApi internal const val PIXEL_CIRCLE_FILL: Byte = 1
+@PublishedApi internal const val PIXEL_CIRCLE_OUTLINE: Byte = 2
+
+@PublishedApi
+internal val PIXEL_CIRCLE_MASK: ByteArray = ByteArray(169).also { mask ->
+    val n = GRID.toInt()
+    val mid = (GRID - 1f) / 2f
+    val rr = GRID / 2f - 0.25f
+    for (row in 0 until n) {
+        for (col in 0 until n) {
+            val dx = col - mid
+            val dy = row - mid
+            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+            mask[row * n + col] = when {
+                dist > rr -> PIXEL_CIRCLE_OUTSIDE
+                dist > rr - 1.1f -> PIXEL_CIRCLE_OUTLINE
+                else -> PIXEL_CIRCLE_FILL
+            }
+        }
+    }
+}
+
 /**
  * Zeichnet einen blockigen "Pixel"-Kreis aus Rasterzellen. Die Füllfarbe
  * kommt pro Feld aus [cell] — so zeichnet dieselbe Routine einfarbige,
@@ -31,23 +54,24 @@ inline fun DrawScope.drawPixelCircle(
 ) {
     val n = GRID.toInt()
     val u = (radius * 2f) / GRID
-    val mid = (GRID - 1f) / 2f
-    val rr = GRID / 2f - 0.25f
+    val left0 = centerX - radius
+    val top0 = centerY - radius
+    val cellSize = Size(u + 0.5f, u + 0.5f)
+    val mask = PIXEL_CIRCLE_MASK
 
     for (row in 0 until n) {
+        val rowOffset = row * n
+        val y = top0 + row * u
         for (col in 0 until n) {
-            val dx = col - mid
-            val dy = row - mid
-            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
-            if (dist <= rr) {
-                val cellColor = if (dist > rr - 1.1f) outline else cell(col, row)
-                drawRect(
-                    color = cellColor,
-                    topLeft = Offset(centerX - radius + col * u, centerY - radius + row * u),
-                    size = Size(u + 0.5f, u + 0.5f),
-                    alpha = alpha
-                )
-            }
+            val kind = mask[rowOffset + col]
+            if (kind == PIXEL_CIRCLE_OUTSIDE) continue
+            val cellColor = if (kind == PIXEL_CIRCLE_OUTLINE) outline else cell(col, row)
+            drawRect(
+                color = cellColor,
+                topLeft = Offset(left0 + col * u, y),
+                size = cellSize,
+                alpha = alpha
+            )
         }
     }
 }
@@ -87,7 +111,8 @@ fun DrawScope.drawCloud(
     color: Color = CloudColor,
     shape: Int = 0,
     u: Float = cell * 2f,
-    light: Color = Color.White
+    light: Color = Color.White,
+    shade: Color = Color(BevelPaint.cloudShade(color.toArgbLong()))
 ) {
     val parts = CLOUD_PARTS[shape]
     for (p in parts.indices step 4) {
@@ -95,7 +120,6 @@ fun DrawScope.drawCloud(
     }
     // Erst der Schatten unten und rechts am Sockel (dem ersten Teil),
     // dann das Licht auf den Oberkanten und links am Sockel.
-    val shade = Color(BevelPaint.cloudShade(color.toArgbLong()))
     val bx = x + parts[0] * u
     val by = y + parts[1] * u
     val bw = parts[2] * u

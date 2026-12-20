@@ -254,6 +254,7 @@ internal fun DrawScope.drawClouds(
     val w = size.width
     val h = size.height
     val band = bottom - top
+    val shade = Color(BevelPaint.cloudShade(color.toArgbLong()))
     for (i in CLOUD_START.indices) {
         val u = if (CLOUD_SMALL[i]) cell else cell * 2f
         val cw = u * 16f
@@ -262,7 +263,7 @@ internal fun DrawScope.drawClouds(
         val x = ((CLOUD_START[i] * w - drift) % lap + lap) % lap - cw
         // Die Form reicht 1,5 Einheiten über y und 5 darunter.
         val y = snap(top + u * 1.5f + (band - u * 6.5f).coerceAtLeast(0f) * CLOUD_Y[i], cell)
-        drawCloud(x.roundToInt().toFloat(), y, cell, color, CLOUD_SHAPE[i], u, light)
+        drawCloud(x.roundToInt().toFloat(), y, cell, color, CLOUD_SHAPE[i], u, light, shade = shade)
     }
 }
 

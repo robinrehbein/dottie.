@@ -1563,6 +1563,68 @@ private fun DrawScope.drawTimingBirdRect(
  * Dieselbe Zeichnung wie [drawPixelCircle], nur mit Versatz pro Stück;
  * alles hängt allein an [time], also ohne eigenen Zustand.
  */
+private const val BURST_OUTLINE_BIT = 0x40
+private const val BURST_PIECE_MASK = 0x3F
+private const val BURST_CORE = BURST_OUTER + BURST_INNER
+
+private val BIRD_BURST_CELLS: ByteArray = ByteArray(169).also { table ->
+    val n = GRID.toInt()
+    val mid = (GRID - 1f) / 2f
+    val rr = GRID / 2f - 0.25f
+    val twoPi = 2f * PI.toFloat()
+    for (row in 0 until n) {
+        for (col in 0 until n) {
+            val dx = col - mid
+            val dy = row - mid
+            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+            if (dist > rr) {
+                table[row * n + col] = -1
+            } else {
+                val turn = (kotlin.math.atan2(dy, dx) + twoPi) / twoPi
+                val piece = when {
+                    dist < 1.5f -> BURST_CORE
+                    dist < BURST_INNER_RADIUS -> BURST_OUTER + ((turn * BURST_INNER + 0.5f).toInt() % BURST_INNER)
+                    else -> (turn * BURST_OUTER).toInt() % BURST_OUTER
+                }
+                val outlineBit = if (dist > rr - 1.1f) BURST_OUTLINE_BIT else 0
+                table[row * n + col] = (piece or outlineBit).toByte()
+            }
+        }
+    }
+}
+
+private val BURST_PIECE_VX = FloatArray(BURST_CORE + 1).also { vx ->
+    val twoPi = 2f * PI.toFloat()
+    for (piece in 0 until BURST_CORE) {
+        val a: Float
+        val speed: Float
+        if (piece < BURST_OUTER) {
+            a = (piece + 0.5f) / BURST_OUTER * twoPi
+            speed = BURST_SPEED * (0.8f + 0.2f * (piece % 3))
+        } else {
+            a = (piece - BURST_OUTER + 1f) / BURST_INNER * twoPi
+            speed = BURST_SPEED * (0.45f + 0.15f * (piece % 2))
+        }
+        vx[piece] = cos(a) * speed
+    }
+}
+
+private val BURST_PIECE_VY = FloatArray(BURST_CORE + 1).also { vy ->
+    val twoPi = 2f * PI.toFloat()
+    for (piece in 0 until BURST_CORE) {
+        val a: Float
+        val speed: Float
+        if (piece < BURST_OUTER) {
+            a = (piece + 0.5f) / BURST_OUTER * twoPi
+            speed = BURST_SPEED * (0.8f + 0.2f * (piece % 3))
+        } else {
+            a = (piece - BURST_OUTER + 1f) / BURST_INNER * twoPi
+            speed = BURST_SPEED * (0.45f + 0.15f * (piece % 2))
+        }
+        vy[piece] = sin(a) * speed
+    }
+}
+
 internal fun DrawScope.drawBirdBurst(
     centerX: Float,
     centerY: Float,
@@ -1575,55 +1637,29 @@ internal fun DrawScope.drawBirdBurst(
     if (alpha <= 0f) return
     val n = GRID.toInt()
     val u = (radius * 2f) / GRID
-    val mid = (GRID - 1f) / 2f
-    val rr = GRID / 2f - 0.25f
-    val twoPi = 2f * PI.toFloat()
-    val core = BURST_OUTER + BURST_INNER
-    val pieceX = FloatArray(core + 1)
-    val pieceY = FloatArray(core + 1)
+    val left0 = centerX - radius
+    val top0 = centerY - radius
+    val cellSize = Size(u + 0.5f, u + 0.5f)
+    val scale = time * height
     val hopY = (-BURST_HOP * time + 0.5f * DEATH_GRAVITY * time * time) * height
-    for (piece in 0..core) {
-        // Außen BURST_OUTER schnelle Stücke, innen BURST_INNER langsamere
-        // (um ein halbes Stück gedreht), zuletzt der Kern: Er hüpft nur.
-        val a: Float
-        val speed: Float
-        when {
-            piece < BURST_OUTER -> {
-                a = (piece + 0.5f) / BURST_OUTER * twoPi
-                speed = BURST_SPEED * (0.8f + 0.2f * (piece % 3))
-            }
-            piece < core -> {
-                a = (piece - BURST_OUTER + 1f) / BURST_INNER * twoPi
-                speed = BURST_SPEED * (0.45f + 0.15f * (piece % 2))
-            }
-            else -> {
-                a = 0f
-                speed = 0f
-            }
-        }
-        pieceX[piece] = cos(a) * speed * time * height
-        pieceY[piece] = sin(a) * speed * time * height + hopY
-    }
+    val cells = BIRD_BURST_CELLS
+    val pieceVx = BURST_PIECE_VX
+    val pieceVy = BURST_PIECE_VY
     for (row in 0 until n) {
+        val rowOffset = row * n
+        val baseY = top0 + row * u + hopY
         for (col in 0 until n) {
-            val dx = col - mid
-            val dy = row - mid
-            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
-            if (dist > rr) continue
-            val turn = (kotlin.math.atan2(dy, dx) + twoPi) / twoPi
-            val piece = when {
-                dist < 1.5f -> core
-                dist < BURST_INNER_RADIUS -> BURST_OUTER + ((turn * BURST_INNER + 0.5f).toInt() % BURST_INNER)
-                else -> (turn * BURST_OUTER).toInt() % BURST_OUTER
-            }
-            val color = if (dist > rr - 1.1f) OutlineColor else cell(col, row)
+            val entry = cells[rowOffset + col].toInt()
+            if (entry < 0) continue
+            val piece = entry and BURST_PIECE_MASK
+            val color = if ((entry and BURST_OUTLINE_BIT) != 0) OutlineColor else cell(col, row)
             drawRect(
                 color = color,
                 topLeft = Offset(
-                    (centerX - radius + col * u + pieceX[piece]).roundToInt().toFloat(),
-                    (centerY - radius + row * u + pieceY[piece]).roundToInt().toFloat()
+                    (left0 + col * u + pieceVx[piece] * scale).roundToInt().toFloat(),
+                    (baseY + pieceVy[piece] * scale).roundToInt().toFloat()
                 ),
-                size = Size(u + 0.5f, u + 0.5f),
+                size = cellSize,
                 alpha = alpha
             )
         }

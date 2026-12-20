@@ -1,0 +1,58 @@
+package de.robinrehbein.punkt.ui.world
+
+import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.game.SceneId
+import de.robinrehbein.punkt.game.ScenePaint
+import kotlin.math.sqrt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class PixelCircleMaskTest {
+
+    @Test
+    fun `vorberechnete Kreismaske entspricht exakt der Radiusformel`() {
+        val n = GRID.toInt()
+        val mid = (GRID - 1f) / 2f
+        val rr = GRID / 2f - 0.25f
+        for (row in 0 until n) {
+            for (col in 0 until n) {
+                val dx = col - mid
+                val dy = row - mid
+                val dist = sqrt(dx * dx + dy * dy)
+                val expected = when {
+                    dist > rr -> PIXEL_CIRCLE_OUTSIDE
+                    dist > rr - 1.1f -> PIXEL_CIRCLE_OUTLINE
+                    else -> PIXEL_CIRCLE_FILL
+                }
+                assertEquals(
+                    expected,
+                    PIXEL_CIRCLE_MASK[row * n + col],
+                    "Abweichung bei ($col, $row)"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `Galaxie-Stufen stimmen fuer alle Armpunkte mit BevelPaint ueberein`() {
+        val colors = ScenePaint.of(SceneId.WELTRAUM).backdrop!!.colors
+        for (arm in listOf(colors[4], colors[5])) {
+            val toneInner = BevelPaint.galaxyTone(arm, 0f)
+            val toneMid = BevelPaint.galaxyTone(arm, 0.5f)
+            val toneOuter = BevelPaint.galaxyTone(arm, 1f)
+            for (k in 0 until 40) {
+                val t = k / 39f
+                val hoisted = when {
+                    t < 0.35f -> toneInner
+                    t < 0.7f -> toneMid
+                    else -> toneOuter
+                }
+                assertEquals(
+                    BevelPaint.galaxyTone(arm, t),
+                    hoisted,
+                    "Abweichung bei arm=$arm, k=$k, t=$t"
+                )
+            }
+        }
+    }
+}

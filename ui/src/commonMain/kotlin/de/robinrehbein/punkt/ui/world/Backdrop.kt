@@ -570,6 +570,11 @@ private fun DrawScope.drawGalaxy(
     val block = cell * 2f
     val steps = 40
     val dust = Color(BevelPaint.galaxyDust(arm))
+    val toneInner = Color(BevelPaint.galaxyTone(arm, 0f))
+    val toneMid = Color(BevelPaint.galaxyTone(arm, 0.5f))
+    val toneOuter = Color(BevelPaint.galaxyTone(arm, 1f))
+    val blockSize = Size(block, block)
+    val cellSize = Size(cell, cell)
     for (a in 0 until 2) {
         for (k in 0 until steps) {
             val t = k / (steps - 1f)
@@ -577,11 +582,16 @@ private fun DrawScope.drawGalaxy(
             val r = radius * (0.1f + t * 0.9f)
             val x = snap(cx + cos(theta) * r, block)
             val y = snap(cy + sin(theta) * r * tilt, block)
-            drawRect(Color(BevelPaint.galaxyTone(arm, t)), Offset(x, y), Size(block, block))
+            val tone = when {
+                t < 0.35f -> toneInner
+                t < 0.7f -> toneMid
+                else -> toneOuter
+            }
+            drawRect(tone, Offset(x, y), blockSize)
             // Staub und Sterne am Arm: versetzte Einzelzellen, nur auf der
             // inneren Hälfte und deckend. Außen wirkten sie wie Bildrauschen.
             if (k % 3 == 0 && t < 0.5f) {
-                drawRect(dust, Offset(x + block, y - cell), Size(cell, cell))
+                drawRect(dust, Offset(x + block, y - cell), cellSize)
             }
         }
     }
