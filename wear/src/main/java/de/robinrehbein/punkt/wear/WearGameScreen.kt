@@ -193,7 +193,7 @@ internal fun WearGameScreen(controller: WearGameController) {
                     // weiterhin kein Lauf mit.
                     awaitEachGesture {
                         val down = awaitFirstDown()
-                        controller.tap()
+                        if (!controller.pickerOpen) controller.tap()
                         down.consume()
                     }
                 }
@@ -212,6 +212,12 @@ internal fun WearGameScreen(controller: WearGameController) {
                 )
             }
 
+            val recordBannerLeft = remember(controller) {
+                { if (controller.phase == GamePhase.RUNNING) controller.recordBannerTimeLeft else 0f }
+            }
+            val chainBannerLeft = remember(controller) {
+                { if (controller.phase == GamePhase.RUNNING) controller.chainBannerTimeLeft else 0f }
+            }
             when (controller.phase) {
                 GamePhase.READY -> WearReadyOverlay(
                     notYet = notYetVisible,
@@ -236,12 +242,8 @@ internal fun WearGameScreen(controller: WearGameController) {
                         // übergeben: Die Restzeiten laufen jeden Frame ab und
                         // werden erst dort gelesen, wo sie gebraucht werden
                         // (siehe WearRunningOverlay).
-                        recordBannerTimeLeft = {
-                            if (controller.phase == GamePhase.RUNNING) controller.recordBannerTimeLeft else 0f
-                        },
-                        chainBannerTimeLeft = {
-                            if (controller.phase == GamePhase.RUNNING) controller.chainBannerTimeLeft else 0f
-                        },
+                        recordBannerTimeLeft = recordBannerLeft,
+                        chainBannerTimeLeft = chainBannerLeft,
                         perfectPoints = controller.perfectPoints,
                         deathCause = if (controller.phase == GamePhase.DYING)
                             controller.deathCause else DeathCause.NONE
@@ -311,6 +313,7 @@ internal fun WearGameScreen(controller: WearGameController) {
                         // Rahmen, Schatten — die Zeilen darunter sind Wahl,
                         // dieser eine ist ein Schalter.
                         val m = rememberTasterMetrics()
+                        val currentToggleSound by rememberUpdatedState { controller.toggleSound() }
                         var pressed by remember { mutableStateOf(false) }
                         val sink = if (pressed) TASTER_SHADOW else 0.dp
                         Box(
@@ -325,13 +328,13 @@ internal fun WearGameScreen(controller: WearGameController) {
                                                 pressed = false
                                             }
                                         },
-                                        onTap = { controller.toggleSound() }
+                                        onTap = { currentToggleSound() }
                                     )
                                 }
                                 .semantics(mergeDescendants = true) {
                                     role = Role.Button
                                     onClick {
-                                        controller.toggleSound()
+                                        currentToggleSound()
                                         true
                                     }
                                 }
@@ -1018,25 +1021,28 @@ private fun WearOverOverlay(
             // Bei neuem Rekord gewinnt die Feier, danach die Erklärung
             // eines neuen Twists (einmal je Twist, siehe WearLessons), sonst
             // der Spott — eine Zeile, mehr trägt das runde Display nicht.
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = when {
-                    isNewRecord -> stringResource(R.string.new_record)
-                    lesson != null -> stringResource(lessonRes(lesson))
-                    else -> taunt
-                },
-                color = when {
-                    isNewRecord -> WearCelebrateGold
-                    lesson != null -> WearDotBody
-                    else -> Color.White.copy(alpha = 0.8f)
-                },
-                fontSize = wearSp(12f),
-                fontFamily = WearBytesized,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 20.dp)
-            )
+            val subtitle = when {
+                isNewRecord -> stringResource(R.string.new_record)
+                lesson != null -> stringResource(lessonRes(lesson))
+                else -> taunt
+            }
+            if (subtitle.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = subtitle,
+                    color = when {
+                        isNewRecord -> WearCelebrateGold
+                        lesson != null -> WearDotBody
+                        else -> Color.White.copy(alpha = 0.8f)
+                    },
+                    fontSize = wearSp(12f),
+                    fontFamily = WearBytesized,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+            }
             // Nach einem Daily-Lauf: Tagesbest und Serie kompakt in einer
             // Zeile (wie die Daily-Zeile im GameOverOverlay am Phone).
             if (dailyMode && (dailyBestToday > 0 || dailyStreak > 0)) {
