@@ -20,14 +20,17 @@ import de.robinrehbein.punkt.R
  * geloggt, damit Werbung oder Spielstart nie daran hängen bleiben.
  */
 class RemoteAdConfig(
-    context: Context,
+    context: Context?,
     private val onConfig: (minDeaths: Int, minIntervalMillis: Long) -> Unit
 ) {
 
-    private val appContext = context.applicationContext
+    private val appContext = context?.applicationContext
+
+    @Volatile
+    private var released = false
 
     /** Wie `GameAnalytics`: nur aktiv, wenn alle drei Ressourcen gefüllt sind. */
-    val available: Boolean = listOf(
+    val available: Boolean = appContext != null && listOf(
         R.string.google_app_id,
         R.string.google_api_key,
         R.string.project_id
@@ -37,27 +40,35 @@ class RemoteAdConfig(
     var status by mutableStateOf(if (available) "lädt..." else STATUS_INACTIVE)
         private set
 
+    fun release() {
+        released = true
+    }
+
     /**
      * Lädt Remote Config asynchron nach und aktualisiert [InterstitialGate]
      * über [onConfig]. Ohne Firebase-Konfiguration ein No-op.
      */
     fun fetch() {
-        if (!available) {
+        if (released) return
+        val ctx = appContext
+        if (!available || ctx == null) {
             status = STATUS_INACTIVE
             return
         }
         try {
             val rc = FirebaseRemoteConfig.getInstance()
-            val mainExecutor = ContextCompat.getMainExecutor(appContext)
+            val mainExecutor = ContextCompat.getMainExecutor(ctx)
             val defaults = mapOf<String, Any>(
                 KEY_MIN_DEATHS to DEFAULT_MIN_DEATHS.toLong(),
                 KEY_MIN_INTERVAL_SEC to DEFAULT_MIN_INTERVAL_SEC
             )
             rc.setDefaultsAsync(defaults)
                 .addOnCompleteListener(mainExecutor) {
+                    if (released) return@addOnCompleteListener
                     try {
                         applyFrom(rc)
                         rc.fetchAndActivate().addOnCompleteListener(mainExecutor) { task ->
+                            if (released) return@addOnCompleteListener
                             try {
                                 applyFrom(rc)
                                 status = if (task.isSuccessful) {
@@ -81,10 +92,14 @@ class RemoteAdConfig(
         }
     }
 
-    private fun applyFrom(rc: FirebaseRemoteConfig) {
-        val deaths = rc.getLong(KEY_MIN_DEATHS).coerceIn(0L, 1000L).toInt()
-        val intervalMillis = rc.getLong(KEY_MIN_INTERVAL_SEC).coerceIn(0L, 3600L) * 1000L
+    internal fun applyRawValues(rawMinDeaths: Long, rawMinIntervalSec: Long) {
+        if (released) return
+        val (deaths, intervalMillis) = clampRemoteAdConfig(rawMinDeaths, rawMinIntervalSec)
         onConfig(deaths, intervalMillis)
+    }
+
+    private fun applyFrom(rc: FirebaseRemoteConfig) {
+        applyRawValues(rc.getLong(KEY_MIN_DEATHS), rc.getLong(KEY_MIN_INTERVAL_SEC))
     }
 
     companion object {
@@ -95,4 +110,10 @@ class RemoteAdConfig(
         const val STATUS_INACTIVE = "aus (Defaults)"
         private const val TAG = "RemoteAdConfig"
     }
+}
+
+internal fun clampRemoteAdConfig(rawMinDeaths: Long, rawMinIntervalSec: Long): Pair<Int, Long> {
+    val deaths = rawMinDeaths.coerceIn(0L, 1000L).toInt()
+    val intervalMillis = rawMinIntervalSec.coerceIn(0L, 3600L) * 1000L
+    return deaths to intervalMillis
 }

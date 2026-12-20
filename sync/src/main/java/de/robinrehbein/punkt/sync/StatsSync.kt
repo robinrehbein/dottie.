@@ -295,35 +295,55 @@ class StatsSync(
             putInt(KEY_MISSIONS_DONE, s.missionsDone)
         }
 
-        fun DataMap.toState() = SyncState(
-            bestScore = getInt(KEY_BEST, 0),
-            runCount = getInt(KEY_RUNS, 0),
-            bestPerfectStreak = getInt(KEY_BEST_PERFECT, 0),
-            dailyDay = getLong(KEY_DAILY_DAY, 0L),
-            dailyBest = getInt(KEY_DAILY_BEST, 0),
-            dailyStreak = getInt(KEY_DAILY_STREAK, 0),
-            // Die laufende Serie ist die Untergrenze des Bestwerts: Eine
-            // ältere App schickt den Bestwert nicht mit, hat aber
-            // offensichtlich mindestens ihre laufende Serie erreicht.
-            bestDailyStreak = maxOf(
-                getInt(KEY_BEST_DAILY_STREAK, 0),
-                getInt(KEY_DAILY_STREAK, 0)
-            ),
-            totalScore = getInt(KEY_TOTAL_SCORE, 0),
-            daysPlayed = getInt(KEY_DAYS_PLAYED, 0),
-            lastPlayedDay = getLong(KEY_LAST_PLAYED_DAY, 0L),
-            monthsPlayed = getInt(KEY_MONTHS_PLAYED, 0),
-            seasonEarned = getInt(KEY_SEASON_EARNED, 0),
-            skin = getString(KEY_SKIN, ""),
-            skinChangedAt = getLong(KEY_SKIN_CHANGED, 0L),
-            scene = getString(KEY_SCENE, ""),
-            sceneChangedAt = getLong(KEY_SCENE_CHANGED, 0L),
-            sound = getString(KEY_SOUND, ""),
-            soundChangedAt = getLong(KEY_SOUND_CHANGED, 0L),
-            ownedScenes = getStringArrayList(KEY_OWNED_SCENES)?.toSet() ?: emptySet(),
-            missionsDone = getInt(KEY_MISSIONS_DONE, 0)
+        fun DataMap.toState() = sanitizeSyncState(
+            SyncState(
+                bestScore = getInt(KEY_BEST, 0),
+                runCount = getInt(KEY_RUNS, 0),
+                bestPerfectStreak = getInt(KEY_BEST_PERFECT, 0),
+                dailyDay = getLong(KEY_DAILY_DAY, 0L),
+                dailyBest = getInt(KEY_DAILY_BEST, 0),
+                dailyStreak = getInt(KEY_DAILY_STREAK, 0),
+                // Die laufende Serie ist die Untergrenze des Bestwerts: Eine
+                // ältere App schickt den Bestwert nicht mit, hat aber
+                // offensichtlich mindestens ihre laufende Serie erreicht.
+                bestDailyStreak = maxOf(
+                    getInt(KEY_BEST_DAILY_STREAK, 0),
+                    getInt(KEY_DAILY_STREAK, 0)
+                ),
+                totalScore = getInt(KEY_TOTAL_SCORE, 0),
+                daysPlayed = getInt(KEY_DAYS_PLAYED, 0),
+                lastPlayedDay = getLong(KEY_LAST_PLAYED_DAY, 0L),
+                monthsPlayed = getInt(KEY_MONTHS_PLAYED, 0),
+                seasonEarned = getInt(KEY_SEASON_EARNED, 0),
+                skin = getString(KEY_SKIN, ""),
+                skinChangedAt = getLong(KEY_SKIN_CHANGED, 0L),
+                scene = getString(KEY_SCENE, ""),
+                sceneChangedAt = getLong(KEY_SCENE_CHANGED, 0L),
+                sound = getString(KEY_SOUND, ""),
+                soundChangedAt = getLong(KEY_SOUND_CHANGED, 0L),
+                ownedScenes = getStringArrayList(KEY_OWNED_SCENES)?.toSet() ?: emptySet(),
+                missionsDone = getInt(KEY_MISSIONS_DONE, 0)
+            )
         )
     }
+}
+
+internal fun sanitizeSyncState(state: SyncState): SyncState {
+    val safeDailyStreak = state.dailyStreak.coerceAtLeast(0)
+    val safeBestDailyStreak = maxOf(state.bestDailyStreak.coerceAtLeast(0), safeDailyStreak)
+    val safeOwnedScenes = state.ownedScenes.filterTo(LinkedHashSet()) { it.isNotBlank() }
+    return state.copy(
+        bestScore = state.bestScore.coerceAtLeast(0),
+        runCount = state.runCount.coerceAtLeast(0),
+        bestPerfectStreak = state.bestPerfectStreak.coerceAtLeast(0),
+        dailyBest = state.dailyBest.coerceAtLeast(0),
+        dailyStreak = safeDailyStreak,
+        bestDailyStreak = safeBestDailyStreak,
+        totalScore = state.totalScore.coerceAtLeast(0),
+        daysPlayed = state.daysPlayed.coerceAtLeast(0),
+        ownedScenes = safeOwnedScenes,
+        missionsDone = state.missionsDone.coerceAtLeast(0)
+    )
 }
 
 internal fun mergeIncomingStates(local: SyncState, incoming: List<SyncState>): SyncState {

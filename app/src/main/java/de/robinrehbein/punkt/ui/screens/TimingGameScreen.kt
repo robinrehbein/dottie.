@@ -2,6 +2,8 @@ package de.robinrehbein.punkt.ui.screens
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,7 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? = null) {
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
     val keyValueStore = remember { AndroidKeyValueStore(context) }
     val store = remember { GameStore(keyValueStore) }
     // Der Titel des Share-Dialogs steht seit v2.26 bei den anderen
@@ -133,6 +135,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     DisposableEffect(Unit) {
         onDispose {
             pendingReminder.clear()
+            remoteAdConfig.release()
             billing.release()
         }
     }
@@ -271,6 +274,12 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                 "STATISTIK: ${if (!analytics.available) "aus (kein Projekt)" else if (store.analyticsConsent == true) "an" else "ohne Einwilligung"}"
         )
     )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext?.findActivity()
+    else -> null
 }
 
 internal fun reconcileReminderPreference(

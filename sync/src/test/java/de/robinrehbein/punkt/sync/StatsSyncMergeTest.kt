@@ -82,4 +82,53 @@ class StatsSyncMergeTest {
         assertEquals("GLOCKE", mergedAB.sound)
         assertEquals(30L, mergedAB.soundChangedAt)
     }
+
+    @Test
+    fun sanitizeSyncStateClampsNegativeCountersAndDropsBlankScenes() {
+        val corrupted = SyncState(
+            bestScore = -10,
+            runCount = -3,
+            bestPerfectStreak = -2,
+            dailyDay = 20_600L,
+            dailyBest = -5,
+            dailyStreak = 4,
+            bestDailyStreak = 2,
+            totalScore = -100,
+            daysPlayed = -1,
+            lastPlayedDay = 20_599L,
+            monthsPlayed = 0b0101,
+            seasonEarned = 0b0010,
+            skin = "GOLD",
+            skinChangedAt = 123L,
+            scene = "MEER",
+            sceneChangedAt = 456L,
+            sound = "GLOCKE",
+            soundChangedAt = 789L,
+            ownedScenes = setOf("WIESE", "", "   ", "MEER"),
+            missionsDone = -7
+        )
+
+        val cleaned = sanitizeSyncState(corrupted)
+
+        assertEquals(0, cleaned.bestScore)
+        assertEquals(0, cleaned.runCount)
+        assertEquals(0, cleaned.bestPerfectStreak)
+        assertEquals(20_600L, cleaned.dailyDay)
+        assertEquals(0, cleaned.dailyBest)
+        assertEquals(4, cleaned.dailyStreak)
+        assertEquals(4, cleaned.bestDailyStreak)
+        assertEquals(0, cleaned.totalScore)
+        assertEquals(0, cleaned.daysPlayed)
+        assertEquals(20_599L, cleaned.lastPlayedDay)
+        assertEquals(0b0101, cleaned.monthsPlayed)
+        assertEquals(0b0010, cleaned.seasonEarned)
+        assertEquals("GOLD", cleaned.skin)
+        assertEquals(123L, cleaned.skinChangedAt)
+        assertEquals("MEER", cleaned.scene)
+        assertEquals(456L, cleaned.sceneChangedAt)
+        assertEquals("GLOCKE", cleaned.sound)
+        assertEquals(789L, cleaned.soundChangedAt)
+        assertEquals(setOf("WIESE", "MEER"), cleaned.ownedScenes)
+        assertEquals(0, cleaned.missionsDone)
+    }
 }
