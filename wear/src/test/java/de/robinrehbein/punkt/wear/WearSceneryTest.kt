@@ -282,4 +282,27 @@ class WearSceneryTest {
             )
         }
     }
+
+    @Test
+    fun `Wear Treffer-Funken-Tabellen stimmen exakt`() {
+        val twoPi = 2f * PI.toFloat()
+        for (k in WEAR_HIT_NORMAL_COS.indices) {
+            val a = k.toFloat() / 6f * twoPi
+            assertEquals(cos(a), WEAR_HIT_NORMAL_COS[k], 1e-6f)
+            assertEquals(sin(a), WEAR_HIT_NORMAL_SIN[k], 1e-6f)
+        }
+        for (k in WEAR_HIT_BLIND_COS.indices) {
+            val a = k.toFloat() / 8f * twoPi
+            assertEquals(cos(a), WEAR_HIT_BLIND_COS[k], 1e-6f)
+            assertEquals(sin(a), WEAR_HIT_BLIND_SIN[k], 1e-6f)
+        }
+        for (extra in 0..4) {
+            val count = 8 + extra
+            for (k in 0 until count) {
+                val a = k.toFloat() / count * twoPi
+                assertEquals(cos(a), WEAR_HIT_PERFECT_COS[extra][k], 1e-6f)
+                assertEquals(sin(a), WEAR_HIT_PERFECT_SIN[extra][k], 1e-6f)
+            }
+        }
+    }
 }

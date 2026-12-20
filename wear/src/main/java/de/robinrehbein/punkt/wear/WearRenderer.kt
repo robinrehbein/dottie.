@@ -348,6 +348,31 @@ private fun DrawScope.drawWearStreakShimmer(
     }
 }
 
+private const val WEAR_HIT_NORMAL_SPARKS = 6
+private const val WEAR_HIT_BLIND_SPARKS = 8
+private const val WEAR_HIT_TWO_PI = 2f * PI.toFloat()
+
+internal val WEAR_HIT_NORMAL_COS = FloatArray(WEAR_HIT_NORMAL_SPARKS) { k ->
+    cos(k.toFloat() / WEAR_HIT_NORMAL_SPARKS * WEAR_HIT_TWO_PI)
+}
+internal val WEAR_HIT_NORMAL_SIN = FloatArray(WEAR_HIT_NORMAL_SPARKS) { k ->
+    sin(k.toFloat() / WEAR_HIT_NORMAL_SPARKS * WEAR_HIT_TWO_PI)
+}
+internal val WEAR_HIT_BLIND_COS = FloatArray(WEAR_HIT_BLIND_SPARKS) { k ->
+    cos(k.toFloat() / WEAR_HIT_BLIND_SPARKS * WEAR_HIT_TWO_PI)
+}
+internal val WEAR_HIT_BLIND_SIN = FloatArray(WEAR_HIT_BLIND_SPARKS) { k ->
+    sin(k.toFloat() / WEAR_HIT_BLIND_SPARKS * WEAR_HIT_TWO_PI)
+}
+internal val WEAR_HIT_PERFECT_COS: Array<FloatArray> = Array(5) { extra ->
+    val count = 8 + extra
+    FloatArray(count) { k -> cos(k.toFloat() / count * WEAR_HIT_TWO_PI) }
+}
+internal val WEAR_HIT_PERFECT_SIN: Array<FloatArray> = Array(5) { extra ->
+    val count = 8 + extra
+    FloatArray(count) { k -> sin(k.toFloat() / count * WEAR_HIT_TWO_PI) }
+}
+
 /** Kurze Pixel-Funken an der Trefferstelle auf der Uhr (wie drawHitBursts am Telefon). */
 private fun DrawScope.drawWearHitBursts(
     fx: WearFx,
@@ -357,21 +382,35 @@ private fun DrawScope.drawWearHitBursts(
     cell: Float
 ) {
     if (fx.hitBursts.isEmpty()) return
-    val twoPi = 2f * PI.toFloat()
     val stroke = fx.strokeFor(max(1f, cell))
     for (i in fx.hitBursts.indices) {
         val burst = fx.hitBursts[i]
         val q = (burst.age / burst.duration()).coerceIn(0f, 1f)
         if (q >= 1f) continue
         val ease = 1f - (1f - q) * (1f - q)
-        val hx = cx + cos(burst.angle) * radius
-        val hy = cy + sin(burst.angle) * radius
+        val cosB = cos(burst.angle)
+        val sinB = sin(burst.angle)
+        val hx = cx + cosB * radius
+        val hy = cy + sinB * radius
         val alpha = (1f - q).coerceIn(0f, 1f)
-        val count = when (burst.kind) {
-            WearHitKind.NORMAL -> 6
-            WearHitKind.PERFECT -> 8 + burst.streak.coerceIn(0, 4)
-            WearHitKind.BLIND -> 8
+        val sparkCos: FloatArray
+        val sparkSin: FloatArray
+        when (burst.kind) {
+            WearHitKind.NORMAL -> {
+                sparkCos = WEAR_HIT_NORMAL_COS
+                sparkSin = WEAR_HIT_NORMAL_SIN
+            }
+            WearHitKind.PERFECT -> {
+                val extra = burst.streak.coerceIn(0, 4)
+                sparkCos = WEAR_HIT_PERFECT_COS[extra]
+                sparkSin = WEAR_HIT_PERFECT_SIN[extra]
+            }
+            WearHitKind.BLIND -> {
+                sparkCos = WEAR_HIT_BLIND_COS
+                sparkSin = WEAR_HIT_BLIND_SIN
+            }
         }
+        val count = sparkCos.size
         val ringShare = (q / 0.7f).coerceIn(0f, 1f)
         if (ringShare < 1f) {
             val side = (cell * (4f + ringShare * (if (burst.kind == WearHitKind.PERFECT) 7.5f else 5f))).roundToInt().toFloat()
@@ -388,12 +427,13 @@ private fun DrawScope.drawWearHitBursts(
             )
         }
         val reach = if (burst.kind == WearHitKind.PERFECT) 10f else 7.5f
+        val dist = cell * (2f + ease * reach)
         val s = max(1f, (cell * (1.8f - q * 0.9f)).roundToInt().toFloat())
         for (k in 0 until count) {
-            val a = burst.angle + k.toFloat() / count * twoPi
-            val dist = cell * (2f + ease * reach)
-            val px = (hx + cos(a) * dist - s / 2f).roundToInt().toFloat()
-            val py = (hy + sin(a) * dist - s / 2f).roundToInt().toFloat()
+            val ck = sparkCos[k]
+            val sk = sparkSin[k]
+            val px = (hx + (cosB * ck - sinB * sk) * dist - s / 2f).roundToInt().toFloat()
+            val py = (hy + (sinB * ck + cosB * sk) * dist - s / 2f).roundToInt().toFloat()
             val color = when (burst.kind) {
                 WearHitKind.NORMAL -> if (k % 2 == 0) WearHitGreen else WearGrassLight
                 WearHitKind.PERFECT -> when (k % 3) {

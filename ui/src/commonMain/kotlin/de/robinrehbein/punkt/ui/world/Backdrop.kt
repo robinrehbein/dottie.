@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import de.robinrehbein.punkt.game.Backdrop
 import de.robinrehbein.punkt.game.BackdropKind
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import kotlin.math.PI
 import kotlin.math.abs
@@ -513,19 +514,16 @@ private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float
 
     val drift = time * h * 0.002f
     for (i in 0 until STAR_COUNT) {
-        val hx = hash(i * 2 + 1)
-        val hy = hash(i * 2 + 2)
-        val x = ((hx * w - drift) % w + w) % w
-        val y = hy * h
-        val kind = hash(i + 7919)
-        val color = when ((kind * 3f).toInt().coerceIn(0, 2)) {
+        val x = ((STAR_HX[i] * w - drift) % w + w) % w
+        val y = STAR_HY[i] * h
+        val kind = STAR_KIND[i]
+        val color = when (STAR_COLOR_IDX[i]) {
             0 -> c0
             1 -> c1
             else -> c2
         }
         // Funkeln: eigener Takt und eigene Phase je Stern.
-        val speed = 1.1f + hash(i + 104729) * 2.2f
-        val twinkle = 0.7f + 0.3f * sin(time * speed + hash(i + 1299709) * 6.28f)
+        val twinkle = 0.7f + 0.3f * sin(time * STAR_SPEED[i] + STAR_PHASE[i])
         // Waagrecht auf ganze Pixel, nicht auf ganze Zellen: Die Sterne
         // driften langsam und sprangen sonst alle zwei Sekunden eine Zelle.
         val px = x.roundToInt().toFloat()
@@ -545,7 +543,54 @@ private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float
     drawShootingStar(time, cell, c0)
 }
 
-private const val STAR_COUNT = 110
+internal const val STAR_COUNT = 110
+internal const val GALAXY_STEPS = 40
+
+internal val STAR_HX = FloatArray(STAR_COUNT) { hash(it * 2 + 1) }
+internal val STAR_HY = FloatArray(STAR_COUNT) { hash(it * 2 + 2) }
+internal val STAR_KIND = FloatArray(STAR_COUNT) { hash(it + 7919) }
+internal val STAR_COLOR_IDX = IntArray(STAR_COUNT) { (STAR_KIND[it] * 3f).toInt().coerceIn(0, 2) }
+internal val STAR_SPEED = FloatArray(STAR_COUNT) { 1.1f + hash(it + 104729) * 2.2f }
+internal val STAR_PHASE = FloatArray(STAR_COUNT) { hash(it + 1299709) * 6.28f }
+
+internal val GALAXY_BASE_COS = FloatArray(GALAXY_STEPS) { k -> cos((k / (GALAXY_STEPS - 1f)) * 4.6f) }
+internal val GALAXY_BASE_SIN = FloatArray(GALAXY_STEPS) { k -> sin((k / (GALAXY_STEPS - 1f)) * 4.6f) }
+internal val GALAXY_R_SCALE = FloatArray(GALAXY_STEPS) { k -> 0.1f + (k / (GALAXY_STEPS - 1f)) * 0.9f }
+internal val GALAXY_TONE_IDX = IntArray(GALAXY_STEPS) { k ->
+    val t = k / (GALAXY_STEPS - 1f)
+    when {
+        t < 0.35f -> 0
+        t < 0.7f -> 1
+        else -> 2
+    }
+}
+
+internal class GalaxyPalette(
+    val dust: Color,
+    val inner: Color,
+    val mid: Color,
+    val outer: Color,
+    val glow: Color
+)
+
+private fun buildGalaxyPalette(arm: Long): GalaxyPalette = GalaxyPalette(
+    dust = Color(BevelPaint.galaxyDust(arm)),
+    inner = Color(BevelPaint.galaxyTone(arm, 0f)),
+    mid = Color(BevelPaint.galaxyTone(arm, 0.5f)),
+    outer = Color(BevelPaint.galaxyTone(arm, 1f)),
+    glow = Color(BevelPaint.galaxyGlow(arm))
+)
+
+private val WELTRAUM_ARM_0: Long = ScenePaint.of(SceneId.WELTRAUM).backdrop!!.colors[4]
+private val WELTRAUM_ARM_1: Long = ScenePaint.of(SceneId.WELTRAUM).backdrop!!.colors[5]
+private val WELTRAUM_PALETTE_0: GalaxyPalette = buildGalaxyPalette(WELTRAUM_ARM_0)
+private val WELTRAUM_PALETTE_1: GalaxyPalette = buildGalaxyPalette(WELTRAUM_ARM_1)
+
+internal fun galaxyPalette(arm: Long): GalaxyPalette = when (arm) {
+    WELTRAUM_ARM_0 -> WELTRAUM_PALETTE_0
+    WELTRAUM_ARM_1 -> WELTRAUM_PALETTE_1
+    else -> buildGalaxyPalette(arm)
+}
 
 private fun Boolean.toInt(): Int = if (this) 1 else 0
 
@@ -568,30 +613,31 @@ private fun DrawScope.drawGalaxy(
     tilt: Float
 ) {
     val block = cell * 2f
-    val steps = 40
-    val dust = Color(BevelPaint.galaxyDust(arm))
-    val toneInner = Color(BevelPaint.galaxyTone(arm, 0f))
-    val toneMid = Color(BevelPaint.galaxyTone(arm, 0.5f))
-    val toneOuter = Color(BevelPaint.galaxyTone(arm, 1f))
+    val palette = galaxyPalette(arm)
+    val cosTurn = cos(turn)
+    val sinTurn = sin(turn)
     val blockSize = Size(block, block)
     val cellSize = Size(cell, cell)
     for (a in 0 until 2) {
-        for (k in 0 until steps) {
-            val t = k / (steps - 1f)
-            val theta = turn + a * PI.toFloat() + t * 4.6f
-            val r = radius * (0.1f + t * 0.9f)
-            val x = snap(cx + cos(theta) * r, block)
-            val y = snap(cy + sin(theta) * r * tilt, block)
-            val tone = when {
-                t < 0.35f -> toneInner
-                t < 0.7f -> toneMid
-                else -> toneOuter
+        val sign = if (a == 0) 1f else -1f
+        for (k in 0 until GALAXY_STEPS) {
+            val bc = GALAXY_BASE_COS[k]
+            val bs = GALAXY_BASE_SIN[k]
+            val r = radius * GALAXY_R_SCALE[k]
+            val dirX = (cosTurn * bc - sinTurn * bs) * sign
+            val dirY = (sinTurn * bc + cosTurn * bs) * sign
+            val x = snap(cx + dirX * r, block)
+            val y = snap(cy + dirY * r * tilt, block)
+            val tone = when (GALAXY_TONE_IDX[k]) {
+                0 -> palette.inner
+                1 -> palette.mid
+                else -> palette.outer
             }
             drawRect(tone, Offset(x, y), blockSize)
             // Staub und Sterne am Arm: versetzte Einzelzellen, nur auf der
             // inneren Hälfte und deckend. Außen wirkten sie wie Bildrauschen.
-            if (k % 3 == 0 && t < 0.5f) {
-                drawRect(dust, Offset(x + block, y - cell), cellSize)
+            if (k % 3 == 0 && k < 20) {
+                drawRect(palette.dust, Offset(x + block, y - cell), cellSize)
             }
         }
     }
@@ -600,7 +646,7 @@ private fun DrawScope.drawGalaxy(
     val ky = snap(cy, cell)
     // Schimmer als Kreuz, nicht als Kasten: Ein Rechteck mit Deckkraft
     // läse sich als Fenster im Himmel. Deckend in der mittleren Armstufe.
-    val glow = Color(BevelPaint.galaxyGlow(arm))
+    val glow = palette.glow
     drawRect(glow, Offset(kx - block * 2f, ky - cell), Size(block * 5f, block * 2f))
     drawRect(glow, Offset(kx - cell, ky - block * 1.5f), Size(block * 2f, block * 4f))
     drawRect(core, Offset(kx - block, ky - cell), Size(block * 3f, block * 2f))

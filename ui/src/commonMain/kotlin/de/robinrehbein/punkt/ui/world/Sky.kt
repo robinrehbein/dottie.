@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.DayCycle
+import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.TimingGame
@@ -24,7 +25,49 @@ import kotlin.math.sqrt
 // liegen wie im WELTRAUM hinter allem.
 
 /** Anzahl der Nachtsterne außerhalb des WELTRAUMs — weniger als dort (110). */
-private const val NIGHT_STARS = 46
+internal const val NIGHT_STARS = 46
+
+internal val NIGHT_STAR_HX = FloatArray(NIGHT_STARS) { worldHash(it * 2 + 501) }
+internal val NIGHT_STAR_HY = FloatArray(NIGHT_STARS) { worldHash(it * 2 + 502) * 0.66f }
+internal val NIGHT_STAR_KIND = FloatArray(NIGHT_STARS) { worldHash(it + 8111) }
+internal val NIGHT_STAR_THRESHOLD = FloatArray(NIGHT_STARS) { 0.16f + (1f - NIGHT_STAR_KIND[it]) * 0.48f }
+internal val NIGHT_STAR_SPEED = FloatArray(NIGHT_STARS) { 1f + NIGHT_STAR_KIND[it] * 2f }
+internal val NIGHT_STAR_PHASE = FloatArray(NIGHT_STARS) { it * 2.3f }
+
+private object CloudShadePalette {
+    val keys: LongArray
+    val shades: Array<Color>
+
+    init {
+        val unique = HashSet<Long>()
+        unique.add(CloudColor.toArgbLong())
+        for (scene in SceneId.entries) {
+            for (stage in 0..6) {
+                DayCycle.cloud(scene, stage.toFloat())?.let { unique.add(it) }
+            }
+        }
+        val sorted = unique.toLongArray()
+        sorted.sort()
+        keys = sorted
+        shades = Array(sorted.size) { Color(BevelPaint.cloudShade(sorted[it])) }
+    }
+}
+
+internal fun cloudShadeColor(argb: Long): Color {
+    val keys = CloudShadePalette.keys
+    var lo = 0
+    var hi = keys.size - 1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val value = keys[mid]
+        when {
+            value < argb -> lo = mid + 1
+            value > argb -> hi = mid - 1
+            else -> return CloudShadePalette.shades[mid]
+        }
+    }
+    return Color(BevelPaint.cloudShade(argb))
+}
 
 private val RAY_SIGNS = intArrayOf(-1, 1)
 
@@ -86,13 +129,12 @@ internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
     val h = size.height
     val star = Color(DayCycle.NIGHT_STAR)
     for (i in 0 until NIGHT_STARS) {
-        val x = snap(worldHash(i * 2 + 501) * w, cell)
-        val y = snap(worldHash(i * 2 + 502) * h * 0.66f, cell)
-        val kind = worldHash(i + 8111)
-        val twinkle = 0.55f + 0.45f * sin(time * (1f + kind * 2f) + i * 2.3f)
+        val x = snap(NIGHT_STAR_HX[i] * w, cell)
+        val y = snap(NIGHT_STAR_HY[i] * h, cell)
+        val kind = NIGHT_STAR_KIND[i]
+        val twinkle = 0.55f + 0.45f * sin(time * NIGHT_STAR_SPEED[i] + NIGHT_STAR_PHASE[i])
         // Gestaffeltes Einblenden: helle Sterne zuerst, schwächere später.
-        val threshold = 0.16f + (1f - kind) * 0.48f
-        val a = (((night - threshold) / 0.28f).coerceIn(0f, 1f) * twinkle).coerceIn(0f, 1f)
+        val a = (((night - NIGHT_STAR_THRESHOLD[i]) / 0.28f).coerceIn(0f, 1f) * twinkle).coerceIn(0f, 1f)
         if (a <= 0.01f) continue
         if (kind > 0.88f) {
             drawRect(star, Offset(x - cell, y), Size(cell * 3f, cell), alpha = a)
@@ -291,7 +333,7 @@ internal fun DrawScope.drawClouds(
     val w = size.width
     val h = size.height
     val band = bottom - top
-    val shade = Color(BevelPaint.cloudShade(color.toArgbLong()))
+    val shade = cloudShadeColor(color.toArgbLong())
     for (i in CLOUD_START.indices) {
         val u = if (CLOUD_SMALL[i]) cell else cell * 2f
         val cw = u * 16f

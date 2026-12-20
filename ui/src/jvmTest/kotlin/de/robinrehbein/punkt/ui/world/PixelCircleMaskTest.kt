@@ -217,4 +217,92 @@ class PixelCircleMaskTest {
             assertEquals(Color(BevelPaint.dark(argb)), bevelDark(argb), "dark mismatch for $argb")
         }
     }
+
+    @Test
+    fun `Sternenhimmel Galaxie Nachtsterne Wolken und Treffer-Funken-Tabellen stimmen exakt`() {
+        for (i in 0 until STAR_COUNT) {
+            assertEquals(worldHash(i * 2 + 1), STAR_HX[i], 0f)
+            assertEquals(worldHash(i * 2 + 2), STAR_HY[i], 0f)
+            val kind = worldHash(i + 7919)
+            assertEquals(kind, STAR_KIND[i], 0f)
+            assertEquals((kind * 3f).toInt().coerceIn(0, 2), STAR_COLOR_IDX[i])
+            assertEquals(1.1f + worldHash(i + 104729) * 2.2f, STAR_SPEED[i], 0f)
+            assertEquals(worldHash(i + 1299709) * 6.28f, STAR_PHASE[i], 0f)
+        }
+        for (i in 0 until NIGHT_STARS) {
+            assertEquals(worldHash(i * 2 + 501), NIGHT_STAR_HX[i], 0f)
+            assertEquals(worldHash(i * 2 + 502) * 0.66f, NIGHT_STAR_HY[i], 0f)
+            val kind = worldHash(i + 8111)
+            assertEquals(kind, NIGHT_STAR_KIND[i], 0f)
+            assertEquals(0.16f + (1f - kind) * 0.48f, NIGHT_STAR_THRESHOLD[i], 0f)
+            assertEquals(1f + kind * 2f, NIGHT_STAR_SPEED[i], 0f)
+            assertEquals(i * 2.3f, NIGHT_STAR_PHASE[i], 0f)
+        }
+
+        for (turn in floatArrayOf(0f, 0.37f, -1.25f, 2.8f)) {
+            val cosTurn = cos(turn)
+            val sinTurn = sin(turn)
+            for (a in 0 until 2) {
+                val sign = if (a == 0) 1f else -1f
+                for (k in 0 until GALAXY_STEPS) {
+                    val t = k / (GALAXY_STEPS - 1f)
+                    val theta = turn + a * PI.toFloat() + t * 4.6f
+                    val dirX = (cosTurn * GALAXY_BASE_COS[k] - sinTurn * GALAXY_BASE_SIN[k]) * sign
+                    val dirY = (sinTurn * GALAXY_BASE_COS[k] + cosTurn * GALAXY_BASE_SIN[k]) * sign
+                    assertEquals(cos(theta), dirX, 1e-5f)
+                    assertEquals(sin(theta), dirY, 1e-5f)
+                    assertEquals(0.1f + t * 0.9f, GALAXY_R_SCALE[k], 1e-6f)
+                    val expectedTone = when {
+                        t < 0.35f -> 0
+                        t < 0.7f -> 1
+                        else -> 2
+                    }
+                    assertEquals(expectedTone, GALAXY_TONE_IDX[k])
+                }
+            }
+        }
+        val spaceColors = ScenePaint.of(SceneId.WELTRAUM).backdrop!!.colors
+        for (arm in longArrayOf(spaceColors[4], spaceColors[5], 0xFF336699L)) {
+            val p = galaxyPalette(arm)
+            assertEquals(Color(BevelPaint.galaxyDust(arm)), p.dust)
+            assertEquals(Color(BevelPaint.galaxyTone(arm, 0f)), p.inner)
+            assertEquals(Color(BevelPaint.galaxyTone(arm, 0.5f)), p.mid)
+            assertEquals(Color(BevelPaint.galaxyTone(arm, 1f)), p.outer)
+            assertEquals(Color(BevelPaint.galaxyGlow(arm)), p.glow)
+        }
+
+        for (scene in SceneId.entries) {
+            for (stage in 0..6) {
+                DayCycle.cloud(scene, stage.toFloat())?.let { argb ->
+                    assertEquals(Color(BevelPaint.cloudShade(argb)), cloudShadeColor(argb))
+                }
+            }
+        }
+        assertEquals(Color(BevelPaint.cloudShade(CloudColor.toArgbLong())), cloudShadeColor(CloudColor.toArgbLong()))
+        assertEquals(Color(BevelPaint.cloudShade(0xFF13579BL)), cloudShadeColor(0xFF13579BL))
+
+        val twoPi = 2f * PI.toFloat()
+        for (burstAngle in floatArrayOf(0f, 0.9f, 2.4f, -0.7f)) {
+            val cosB = cos(burstAngle)
+            val sinB = sin(burstAngle)
+            for (k in HIT_NORMAL_COS.indices) {
+                val a = burstAngle + k.toFloat() / 6f * twoPi
+                assertEquals(cos(a), cosB * HIT_NORMAL_COS[k] - sinB * HIT_NORMAL_SIN[k], 1e-5f)
+                assertEquals(sin(a), sinB * HIT_NORMAL_COS[k] + cosB * HIT_NORMAL_SIN[k], 1e-5f)
+            }
+            for (k in HIT_BLIND_COS.indices) {
+                val a = burstAngle + k.toFloat() / 8f * twoPi
+                assertEquals(cos(a), cosB * HIT_BLIND_COS[k] - sinB * HIT_BLIND_SIN[k], 1e-5f)
+                assertEquals(sin(a), sinB * HIT_BLIND_COS[k] + cosB * HIT_BLIND_SIN[k], 1e-5f)
+            }
+            for (extra in 0..4) {
+                val count = 8 + extra
+                for (k in 0 until count) {
+                    val a = burstAngle + k.toFloat() / count * twoPi + if (k % 2 == 1) 0.14f else 0f
+                    assertEquals(cos(a), cosB * HIT_PERFECT_COS[extra][k] - sinB * HIT_PERFECT_SIN[extra][k], 1e-5f)
+                    assertEquals(sin(a), sinB * HIT_PERFECT_COS[extra][k] + cosB * HIT_PERFECT_SIN[extra][k], 1e-5f)
+                }
+            }
+        }
+    }
 }

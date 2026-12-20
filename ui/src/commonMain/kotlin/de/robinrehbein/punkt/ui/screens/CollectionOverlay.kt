@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.BackdropKind
-import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.CardStyle
 import de.robinrehbein.punkt.game.CollectionAxis
@@ -144,6 +143,7 @@ import de.robinrehbein.punkt.ui.world.drawPixelCircle
 import de.robinrehbein.punkt.ui.world.drawScenery
 import de.robinrehbein.punkt.ui.world.drawTimingDot
 import de.robinrehbein.punkt.ui.world.drawTrack
+import de.robinrehbein.punkt.ui.world.fillKugelBirdCells
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -422,6 +422,21 @@ fun CollectionOverlay(
                                     val progress = CollectionProgress.skin(skin, stats, month, seasonDays)
                                     val available = skinAvailable(skin)
                                     val animated = SkinPaint.isAnimated(skin)
+                                    val staticCells = if (animated) {
+                                        null
+                                    } else {
+                                        remember(skin, staticTileState) {
+                                            LongArray(169).also {
+                                                fillKugelBirdCells(
+                                                    it,
+                                                    skin,
+                                                    staticTileState,
+                                                    SkinPaint.shine(skin, staticTileState)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    val tileCache = if (animated) remember(skin) { TileBirdCache() } else null
                                     CollectionTile(
                                         label = skinTitle(skin),
                                         open = available,
@@ -435,20 +450,20 @@ fun CollectionOverlay(
                                             if (available && skin != selected) onSelect(skin)
                                         }
                                     ) {
-                                        val tileState = if (animated) {
-                                            SkinState(
+                                        val cells = if (staticCells != null) {
+                                            staticCells
+                                        } else {
+                                            val tileState = SkinState(
                                                 elapsed = previewElapsed.floatValue,
                                                 hour = clock.first,
                                                 month = clock.second
                                             )
-                                        } else {
-                                            staticTileState
+                                            tileCache!!.cellsFor(skin, tileState)
                                         }
                                         val d = size.minDimension
                                         // Dieselbe Kugel wie im Spiel (BevelPaint.kugel):
                                         // Wer hier einen Skin wählt, soll ihn so sehen,
                                         // wie er dann über die Bahn fliegt.
-                                        val tileShine = SkinPaint.shine(skin, tileState)
                                         drawPixelCircle(
                                             outline = OutlineColor,
                                             centerX = size.width / 2f,
@@ -456,7 +471,7 @@ fun CollectionOverlay(
                                             radius = d / 2f,
                                             alpha = if (available) 1f else LOCKED_ALPHA
                                         ) { col, row ->
-                                            Color(BevelPaint.kugel(col, row, SkinPaint.cell(skin, col, row, tileState), tileShine))
+                                            Color(cells[row * 13 + col])
                                         }
                                     }
                                 }
@@ -560,6 +575,23 @@ private val SKINS_BY_FAMILY: Map<SkinFamily, List<SkinId>> =
 private val SPACE_PREVIEW_STARS = floatArrayOf(
     0.2f, 0.2f, 0.7f, 0.16f, 0.45f, 0.32f, 0.8f, 0.42f, 0.25f, 0.55f, 0.62f, 0.7f, 0.18f, 0.78f
 )
+
+private class TileBirdCache {
+    private var frameKey: Int = Int.MIN_VALUE
+    private var shineArgb: Long = 0L
+    private val cells = LongArray(169)
+
+    fun cellsFor(skin: SkinId, state: SkinState): LongArray {
+        val nextKey = SkinPaint.frameKey(skin, state)
+        val nextShine = SkinPaint.shine(skin, state)
+        if (frameKey != nextKey || shineArgb != nextShine) {
+            fillKugelBirdCells(cells, skin, state, nextShine)
+            frameKey = nextKey
+            shineArgb = nextShine
+        }
+        return cells
+    }
+}
 
 private class ShowcaseFrameCache {
     var cols = -1

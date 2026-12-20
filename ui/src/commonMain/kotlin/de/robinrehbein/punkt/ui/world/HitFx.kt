@@ -51,6 +51,35 @@ internal const val THUD_PUFF_SECONDS = 0.36f
 
 private val BlindBurstLight = Color(0xFFE8F2FF)
 
+private const val HIT_NORMAL_SPARKS = 6
+private const val HIT_BLIND_SPARKS = 8
+private const val HIT_TWO_PI = 2f * PI.toFloat()
+
+internal val HIT_NORMAL_COS = FloatArray(HIT_NORMAL_SPARKS) { k ->
+    cos(k.toFloat() / HIT_NORMAL_SPARKS * HIT_TWO_PI)
+}
+internal val HIT_NORMAL_SIN = FloatArray(HIT_NORMAL_SPARKS) { k ->
+    sin(k.toFloat() / HIT_NORMAL_SPARKS * HIT_TWO_PI)
+}
+internal val HIT_BLIND_COS = FloatArray(HIT_BLIND_SPARKS) { k ->
+    cos(k.toFloat() / HIT_BLIND_SPARKS * HIT_TWO_PI)
+}
+internal val HIT_BLIND_SIN = FloatArray(HIT_BLIND_SPARKS) { k ->
+    sin(k.toFloat() / HIT_BLIND_SPARKS * HIT_TWO_PI)
+}
+internal val HIT_PERFECT_COS: Array<FloatArray> = Array(5) { extra ->
+    val count = 8 + extra
+    FloatArray(count) { k ->
+        cos(k.toFloat() / count * HIT_TWO_PI + if (k % 2 == 1) 0.14f else 0f)
+    }
+}
+internal val HIT_PERFECT_SIN: Array<FloatArray> = Array(5) { extra ->
+    val count = 8 + extra
+    FloatArray(count) { k ->
+        sin(k.toFloat() / count * HIT_TWO_PI + if (k % 2 == 1) 0.14f else 0f)
+    }
+}
+
 internal fun HitBurst.duration(): Float = when (kind) {
     HitKind.NORMAL -> HIT_BURST_SECONDS
     HitKind.PERFECT -> PERFECT_BURST_SECONDS
@@ -163,15 +192,16 @@ internal fun DrawScope.drawHitBursts(
     cell: Float
 ) {
     if (fx.hitBursts.isEmpty()) return
-    val twoPi = 2f * PI.toFloat()
     val ringStroke = fx.strokeFor(max(1f, cell))
     for (i in fx.hitBursts.indices) {
         val burst = fx.hitBursts[i]
         val q = (burst.age / burst.duration()).coerceIn(0f, 1f)
         if (q >= 1f) continue
         val ease = 1f - (1f - q) * (1f - q)
-        val hx = cx + cos(burst.angle) * radius
-        val hy = cy + sin(burst.angle) * radius
+        val cosB = cos(burst.angle)
+        val sinB = sin(burst.angle)
+        val hx = cx + cosB * radius
+        val hy = cy + sinB * radius
 
         when (burst.kind) {
             HitKind.NORMAL -> {
@@ -185,14 +215,14 @@ internal fun DrawScope.drawHitBursts(
                         style = ringStroke
                     )
                 }
-                val count = 6
                 val alpha = (1f - q).coerceIn(0f, 1f)
                 val s = max(1f, (cell * (1.8f - q * 0.9f)).roundToInt().toFloat())
-                for (k in 0 until count) {
-                    val a = burst.angle + k.toFloat() / count * twoPi
-                    val dist = cell * (2.5f + ease * 8.5f)
-                    val px = (hx + cos(a) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + sin(a) * dist - s / 2f).roundToInt().toFloat()
+                val dist = cell * (2.5f + ease * 8.5f)
+                for (k in 0 until HIT_NORMAL_SPARKS) {
+                    val ck = HIT_NORMAL_COS[k]
+                    val sk = HIT_NORMAL_SIN[k]
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - s / 2f).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - s / 2f).roundToInt().toFloat()
                     if (q < 0.55f) {
                         drawRect(
                             color = OutlineColor.copy(alpha = alpha * 0.8f),
@@ -227,16 +257,19 @@ internal fun DrawScope.drawHitBursts(
                         style = ringStroke
                     )
                 }
-                val count = 8 + extra
+                val sparkCos = HIT_PERFECT_COS[extra]
+                val sparkSin = HIT_PERFECT_SIN[extra]
+                val count = sparkCos.size
                 val alpha = (1f - q).coerceIn(0f, 1f)
                 for (k in 0 until count) {
                     val odd = k % 2 == 1
-                    val a = burst.angle + k.toFloat() / count * twoPi + if (odd) 0.14f else 0f
                     val reach = if (odd) 8.5f + extra * 0.7f else 12.5f + extra
                     val dist = cell * (2.5f + ease * reach)
                     val s = max(1f, (cell * ((if (odd) 1.8f else 2.3f) - q * 1.1f)).roundToInt().toFloat())
-                    val px = (hx + cos(a) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + sin(a) * dist - s / 2f).roundToInt().toFloat()
+                    val ck = sparkCos[k]
+                    val sk = sparkSin[k]
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - s / 2f).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - s / 2f).roundToInt().toFloat()
                     if (q < 0.6f) {
                         drawRect(
                             color = OutlineColor.copy(alpha = alpha * 0.85f),
@@ -264,14 +297,14 @@ internal fun DrawScope.drawHitBursts(
                         style = ringStroke
                     )
                 }
-                val count = 8
                 val alpha = (1f - q).coerceIn(0f, 1f)
                 val s = max(1f, (cell * (2.0f - q * 1.0f)).roundToInt().toFloat())
-                for (k in 0 until count) {
-                    val a = burst.angle + k.toFloat() / count * twoPi
-                    val dist = cell * (2.5f + ease * 10.0f)
-                    val px = (hx + cos(a) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + sin(a) * dist - s / 2f).roundToInt().toFloat()
+                val dist = cell * (2.5f + ease * 10.0f)
+                for (k in 0 until HIT_BLIND_SPARKS) {
+                    val ck = HIT_BLIND_COS[k]
+                    val sk = HIT_BLIND_SIN[k]
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - s / 2f).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - s / 2f).roundToInt().toFloat()
                     if (q < 0.55f) {
                         drawRect(
                             color = OutlineColor.copy(alpha = alpha * 0.8f),
