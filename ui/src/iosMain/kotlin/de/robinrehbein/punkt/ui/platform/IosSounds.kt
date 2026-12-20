@@ -83,6 +83,14 @@ class IosSounds : GameSounds {
 
     override fun preview(set: SoundSetId) = play("unlock", set)
 
+    override fun pause() {
+        players.values.forEach { entries -> entries.values.forEach { it.stop() } }
+    }
+
+    override fun resume() {
+        AVAudioSession.sharedInstance().setActive(true, null)
+    }
+
     override fun release() {
         players.values.forEach { entries -> entries.values.forEach { it.stop() } }
     }
