@@ -349,16 +349,17 @@ private fun GameScreenContent(
     LaunchedEffect(phase, store.syncRevision) {
         trainingWheels = startCoachActive(store.runCount)
     }
+    val density = LocalDensity.current
     val notYetText = stringResource(Res.string.start_not_yet)
     val notYetMeasurer = rememberTextMeasurer()
     val baseNotYetStyle = ScoreShadowStyle
-    val notYetStyle = remember(baseNotYetStyle) {
+    val notYetFontSize = clampedNotYetFontSizeSp(density.fontScale).sp
+    val notYetStyle = remember(baseNotYetStyle, notYetFontSize) {
         baseNotYetStyle.copy(
-            fontSize = 22.sp,
+            fontSize = notYetFontSize,
             color = Color.White
         )
     }
-    val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val notYetLayout = remember(notYetText, notYetStyle, density, layoutDirection) {
         if (notYetText.isEmpty()) null else notYetMeasurer.measure(notYetText, notYetStyle)
@@ -581,7 +582,15 @@ private fun GameScreenContent(
         if (store.entitlementRevision == 0) return@LaunchedEffect
         patronOwned = store.patronOwned
         adsRemoved = store.adsRemoved
-        refreshDayPasses(deviceCalendar().epochDay)
+        if (!hooks.adsEnabled && prompt == Prompt.RESCUE) {
+            prompt = null
+        }
+        if (phase == GamePhase.READY) {
+            refreshReadyDayState()
+        } else {
+            refreshDayPasses(deviceCalendar().epochDay)
+            rescuable = hooks.adsEnabled && store.streakRescuableFor(deviceCalendar().epochDay)
+        }
         refreshCollection()
         if (showStats) {
             val now = deviceCalendar()
@@ -1206,8 +1215,10 @@ private fun GameScreenContent(
                         NewWorldsBanner(
                             de.robinrehbein.punkt.ui.data.CollectionSeen.newScenes(collectionNew)
                         ) {
+                            track(Telemetry.openScreen("collection"))
                             refreshDayPasses(deviceCalendar().epochDay)
                             hooks.onSkinsOpened()
+                            refreshCollection()
                             collectionTab = CollectionTab.WELT
                             showSkins = true
                         }
@@ -1703,6 +1714,9 @@ private fun GameScreenContent(
         }
     }
 }
+
+internal fun clampedNotYetFontSizeSp(fontScale: Float): Float =
+    22f * fontScale.coerceAtMost(1.2f) / fontScale
 
 @Composable
 internal fun RemoveAdsNudgeBanner(

@@ -43,6 +43,7 @@ import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.ready_hint
+import de.robinrehbein.punkt.ui.resources.start_not_yet
 import de.robinrehbein.punkt.ui.world.FxState
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
 import de.robinrehbein.punkt.ui.world.ringGeometry
@@ -1289,6 +1290,65 @@ class BedienungTest {
                         bannerNode.boundsInRoot.bottom <= ringTop - 16f,
                     "NewWorldsBanner kollidiert mit Ring (ringTop=$ringTop, width=$width): ${bannerNode.boundsInRoot}"
                 )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun nochNichtBleibtBeiGrosserSchriftImRing() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            val readyGame = TimingGame(Random(SEED))
+            // Sicherstellen, dass der Tap außerhalb der grünen Zone liegt.
+            var safety = 0
+            while (readyGame.isInZone && safety++ < 200) {
+                readyGame.update(1f / 60f)
+            }
+            assertTrue(!readyGame.isInZone, "Startpunkt sollte außerhalb der Zone liegen")
+            assertEquals(22f, clampedNotYetFontSizeSp(1.0f), 1e-4f)
+            assertEquals(22f * 1.2f / 1.5f, clampedNotYetFontSizeSp(1.5f), 1e-4f)
+            assertEquals(22f * 1.2f / 2.0f, clampedNotYetFontSizeSp(2.0f), 1e-4f)
+
+            val store = GameStore(FakeKeyValueStore())
+            val ring = ringGeometry(Size(width.toFloat(), height.toFloat()))
+            var measuredWidthPx = -1f
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val text = stringResource(Res.string.start_not_yet)
+                val style = ScoreShadowStyle.copy(
+                    fontSize = androidx.compose.ui.unit.TextUnit(
+                        clampedNotYetFontSizeSp(1.5f),
+                        androidx.compose.ui.unit.TextUnitType.Sp
+                    )
+                )
+                measuredWidthPx = measurer.measure(text, style).size.width.toFloat()
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(),
+                    game = readyGame,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                var safetyTap = 0
+                while (readyGame.isInZone && safetyTap++ < 200) {
+                    s.step(0.05)
+                }
+                s.tapAt(Offset(ring.cx, ring.cy))
+                s.step(0.05)
+                assertTrue(readyGame.phase == GamePhase.READY, "Fehltap in READY darf Lauf nicht starten")
+                assertTrue(
+                    measuredWidthPx in 1f..(ring.radius * 2f),
+                    "NOCH NICHT überragt den Ring: width=$measuredWidthPx, diameter=${ring.radius * 2f}"
+                )
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-notyet-pt-largefont.png"))
+                }
             }
         } finally {
             Locale.setDefault(prevLocale)
