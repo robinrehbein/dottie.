@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.CardStyle
+import de.robinrehbein.punkt.game.FrameRect
 import de.robinrehbein.punkt.game.MedalId
 import de.robinrehbein.punkt.game.MedalPaint
 import de.robinrehbein.punkt.ui.components.UI_BEVEL_EDGE
@@ -134,7 +135,9 @@ fun ScoreHud(
                     text = recordHint,
                     style = ScoreShadowStyle,
                     fontSize = 16.sp,
-                    color = Color.White.copy(alpha = 0.9f)
+                    color = Color.White.copy(alpha = 0.9f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp)
                 )
             }
             // Twist-Banner direkt unter der Punktzahl statt an einer festen
@@ -202,6 +205,7 @@ fun PixelPanel(frame: CardFrame = CardFrame.SCHLICHT, content: @Composable () ->
     // wie ihr Muster tief ist.
     val rand = if (frame == CardFrame.SCHLICHT) 4.dp
     else PANEL_FRAME_CELL * CardStyle.thickness(frame)
+    val frameCache = remember(frame) { PanelFrameCache() }
     Box(contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier.matchParentSize()
@@ -241,7 +245,14 @@ fun PixelPanel(frame: CardFrame = CardFrame.SCHLICHT, content: @Composable () ->
                 val zeilen = (size.height / zelle).roundToInt().coerceAtLeast(1)
                 val breite = size.width / spalten
                 val hoehe = size.height / zeilen
-                CardStyle.frameRects(frame, spalten, zeilen).forEach { r ->
+                if (frameCache.cols != spalten || frameCache.rows != zeilen) {
+                    frameCache.rects = CardStyle.frameRects(frame, spalten, zeilen)
+                    frameCache.cols = spalten
+                    frameCache.rows = zeilen
+                }
+                val rects = frameCache.rects
+                for (i in rects.indices) {
+                    val r = rects[i]
                     drawRect(
                         color = Color(r.tone.argb),
                         topLeft = Offset(r.col * breite, r.row * hoehe),
@@ -259,6 +270,12 @@ fun PixelPanel(frame: CardFrame = CardFrame.SCHLICHT, content: @Composable () ->
             content()
         }
     }
+}
+
+private class PanelFrameCache {
+    var cols = -1
+    var rows = -1
+    var rects: List<FrameRect> = emptyList()
 }
 
 /**
@@ -291,11 +308,18 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier) {
         }
 
         // Band im V: erst Outline-Pass, dann Farbe (links hell, rechts dunkel)
-        val leftBand = listOf(3.5f to 0f, 4.5f to 1.5f, 5.5f to 3f)
-        val rightBand = listOf(9.5f to 0f, 8.5f to 1.5f, 7.5f to 3f)
-        for ((c, r) in leftBand + rightBand) block(c - 0.5f, r - 0.5f, 3f, 2.5f, OutlineColor)
-        for ((c, r) in leftBand) block(c, r, 2f, 1.5f, ribbon)
-        for ((c, r) in rightBand) block(c, r, 2f, 1.5f, ribbonDark)
+        for (i in MEDAL_LEFT_BAND_C.indices) {
+            block(MEDAL_LEFT_BAND_C[i] - 0.5f, MEDAL_LEFT_BAND_R[i] - 0.5f, 3f, 2.5f, OutlineColor)
+        }
+        for (i in MEDAL_RIGHT_BAND_C.indices) {
+            block(MEDAL_RIGHT_BAND_C[i] - 0.5f, MEDAL_RIGHT_BAND_R[i] - 0.5f, 3f, 2.5f, OutlineColor)
+        }
+        for (i in MEDAL_LEFT_BAND_C.indices) {
+            block(MEDAL_LEFT_BAND_C[i], MEDAL_LEFT_BAND_R[i], 2f, 1.5f, ribbon)
+        }
+        for (i in MEDAL_RIGHT_BAND_C.indices) {
+            block(MEDAL_RIGHT_BAND_C[i], MEDAL_RIGHT_BAND_R[i], 2f, 1.5f, ribbonDark)
+        }
 
         // Münze
         val coinR = size.minDimension * 0.33f
@@ -327,16 +351,23 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier) {
         )
 
         if (tier == MedalId.PLATINUM) {
-            for ((sc, sr) in listOf(0.2f to 4f, 12.6f to 7f, 10.5f to 0.2f)) {
+            for (i in PLATINUM_SPARK_C.indices) {
                 drawRect(
                     DotShine,
-                    Offset(coinCx - coinR + sc * cu, coinCy - coinR + sr * cu),
+                    Offset(coinCx - coinR + PLATINUM_SPARK_C[i] * cu, coinCy - coinR + PLATINUM_SPARK_R[i] * cu),
                     Size(cu, cu)
                 )
             }
         }
     }
 }
+
+private val MEDAL_LEFT_BAND_C = floatArrayOf(3.5f, 4.5f, 5.5f)
+private val MEDAL_LEFT_BAND_R = floatArrayOf(0f, 1.5f, 3f)
+private val MEDAL_RIGHT_BAND_C = floatArrayOf(9.5f, 8.5f, 7.5f)
+private val MEDAL_RIGHT_BAND_R = floatArrayOf(0f, 1.5f, 3f)
+private val PLATINUM_SPARK_C = floatArrayOf(0.2f, 12.6f, 10.5f)
+private val PLATINUM_SPARK_R = floatArrayOf(4f, 7f, 0.2f)
 
 /**
  * Überschrift einer Skin-Familie — schmal, damit die Liste ruhig bleibt.
