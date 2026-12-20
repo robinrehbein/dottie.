@@ -31,6 +31,8 @@ import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.DailyMissions
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.GamePhase
+import de.robinrehbein.punkt.game.Goal
+import de.robinrehbein.punkt.game.GoalAxis
 import de.robinrehbein.punkt.game.MissionDay
 import de.robinrehbein.punkt.game.Progress
 import de.robinrehbein.punkt.game.SceneId
@@ -39,6 +41,8 @@ import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.ui.resources.Res
+import de.robinrehbein.punkt.ui.resources.ready_hint
 import de.robinrehbein.punkt.ui.world.FxState
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
 import de.robinrehbein.punkt.ui.world.ringGeometry
@@ -46,6 +50,7 @@ import de.robinrehbein.punkt.ui.data.FakeKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.platform.GameFeedback
 import de.robinrehbein.punkt.ui.platform.GameSounds
+import org.jetbrains.compose.resources.stringResource
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1224,6 +1229,65 @@ class BedienungTest {
                 assertTrue(
                     title.boundsInRoot.height <= 48f * density,
                     "Statistik-Titel bricht unerwartet um: ${title.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun startbildschirmMitBannerUndRekordBleibtBeiGrosserSchriftUeberRing() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            val readyGame = TimingGame(Random(SEED))
+            val ring = ringGeometry(Size(width.toFloat(), height.toFloat()))
+            val ringTop = ring.cy - ring.radius
+            ProbeScene(width, height, density, fontScale = 1.5f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(readyGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    ReadyOverlay(
+                        bestScore = 24,
+                        hint = stringResource(Res.string.ready_hint),
+                        dailyStreak = 4,
+                        goal = Goal(
+                            skin = SkinId.LAVA,
+                            scene = null,
+                            axis = GoalAxis.BEST_SCORE,
+                            current = 24,
+                            target = 30
+                        ),
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {},
+                        collectionHasNew = true,
+                        missionsOpen = 2,
+                        banner = {
+                            NewWorldsBanner(listOf(SceneId.WUESTE, SceneId.MEER, SceneId.BERG)) {}
+                        }
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-banner-pt-largefont.png"))
+                }
+                val recordNode = s.findText("RECORDE") ?: error("Rekord-Zeile fehlt in ${s.labels()}")
+                val bannerNode = s.findText("NOVOS MUNDOS") ?: error("Banner fehlt in ${s.labels()}")
+                assertTrue(
+                    recordNode.boundsInRoot.left >= -1f && recordNode.boundsInRoot.right <= width + 1f &&
+                        recordNode.boundsInRoot.bottom <= ringTop,
+                    "Rekord kollidiert mit Ring (ringTop=$ringTop, width=$width): ${recordNode.boundsInRoot}"
+                )
+                assertTrue(
+                    bannerNode.boundsInRoot.left >= -1f && bannerNode.boundsInRoot.right <= width + 1f &&
+                        bannerNode.boundsInRoot.bottom <= ringTop - 16f,
+                    "NewWorldsBanner kollidiert mit Ring (ringTop=$ringTop, width=$width): ${bannerNode.boundsInRoot}"
                 )
             }
         } finally {

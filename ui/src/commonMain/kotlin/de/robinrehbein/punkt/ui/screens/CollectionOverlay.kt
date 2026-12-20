@@ -308,10 +308,11 @@ fun CollectionOverlay(
                         .padding(start = 72.dp, end = 72.dp, top = CORNER_BUTTON_PADDING)
                         .height(48.dp)
                 ) {
+                    val headerFontScale = LocalDensity.current.fontScale
                     Text(
                         text = stringResource(Res.string.collection),
                         style = ScoreShadowStyle,
-                        fontSize = 28.sp,
+                        fontSize = (28f * headerFontScale.coerceAtMost(1.15f) / headerFontScale).sp,
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -600,7 +601,7 @@ private fun Showcase(
             tick() // pro Frame neu zeichnen
             drawShowcase(game, fx, skin, scene, hour, month, depth.toPx())
             if (locked) drawRect(color = TileEdge.copy(alpha = 0.35f))
-            drawShowcaseFrame(frame, frameCache)
+            drawShowcaseFrame(frame, fx, frameCache)
         }
         if (locked) {
             val fontScale = LocalDensity.current.fontScale
@@ -733,15 +734,19 @@ private fun DrawScope.drawShowcase(
  * Der Rahmen um das Schaufenster im Reiter RAHMEN — aus derselben
  * Tabelle wie Karte und Game-Over ([CardStyle.frameRects]).
  */
-private fun DrawScope.drawShowcaseFrame(frame: CardFrame?, cache: ShowcaseFrameCache) {
+private fun DrawScope.drawShowcaseFrame(frame: CardFrame?, fx: FxState, cache: ShowcaseFrameCache) {
     if (frame == null) return
     if (frame == CardFrame.SCHLICHT) {
-        drawRect(
-            color = OutlineColor,
-            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-            size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
-            style = Stroke(width = 4.dp.toPx())
-        )
+        val strokeWidth = 4.dp.toPx()
+        if (size.width > strokeWidth && size.height > strokeWidth) {
+            val half = strokeWidth / 2f
+            drawRect(
+                color = OutlineColor,
+                topLeft = Offset(half, half),
+                size = Size(size.width - strokeWidth, size.height - strokeWidth),
+                style = fx.strokeFor(strokeWidth)
+            )
+        }
         return
     }
     val zelle = FRAME_CELL.toPx()
@@ -836,10 +841,12 @@ private fun ShowcaseInfo(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 10.dp)
     ) {
+        val fontScale = LocalDensity.current.fontScale
+        val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Text(
             text = name,
             style = ScoreShadowStyle,
-            fontSize = 20.sp,
+            fontSize = (20f * textScale).sp,
             color = Color.White,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -856,8 +863,7 @@ private fun ShowcaseInfo(
             open -> stringResource(Res.string.collection_unlocked)
             else -> stringResource(Res.string.collection_locked) + (hint?.let { " · $it" } ?: "")
         }
-        val statusFontScale = LocalDensity.current.fontScale
-        val statusSize = (14f * statusFontScale.coerceAtMost(1.2f) / statusFontScale).sp
+        val statusSize = (14f * textScale).sp
         Text(
             text = status,
             fontFamily = Bytesized,
@@ -874,9 +880,7 @@ private fun ShowcaseInfo(
         )
         val axis = axisText(progress.axis)
         if (!progress.unlocked && axis != null) {
-            val fontScale = LocalDensity.current.fontScale
-            val clampedScale = fontScale.coerceAtMost(1.2f)
-            val progressTextSize = (13f * clampedScale / fontScale).sp
+            val progressTextSize = (13f * textScale).sp
             val barWidth = if (fontScale > 1.2f) 84.dp else 112.dp
             Spacer(modifier = Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1189,11 +1193,14 @@ internal fun NewBadge(modifier: Modifier = Modifier) {
             .background(RecordRed)
             .padding(horizontal = 3.dp)
     ) {
+        val fontScale = LocalDensity.current.fontScale
         Text(
             text = stringResource(Res.string.collection_new),
             fontFamily = Bytesized,
-            fontSize = 10.sp,
-            color = Color.White
+            fontSize = (10f * fontScale.coerceAtMost(1.15f) / fontScale).sp,
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -1228,6 +1235,7 @@ private fun PatronOffer(
     onPatron: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val fontScale = LocalDensity.current.fontScale
         Text(
             text = when {
                 owned -> stringResource(Res.string.patron_owned)
@@ -1235,7 +1243,7 @@ private fun PatronOffer(
                 else -> stringResource(Res.string.patron_pack, price)
             },
             fontFamily = Bytesized,
-            fontSize = 15.sp,
+            fontSize = (15f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
             color = DotBody,
             textAlign = TextAlign.Center,
             modifier = Modifier
@@ -1266,7 +1274,7 @@ fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
     val pressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = Modifier
-            .padding(top = 6.dp, start = 24.dp, end = 24.dp)
+            .padding(top = 4.dp, start = 16.dp, end = 16.dp)
             .pixelPressable(interactionSource = interactionSource, onClick = onClick)
             .offset(
                 x = if (pressed) PIXEL_SHADOW else 0.dp,
@@ -1294,14 +1302,18 @@ fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
                     )
                 }
             }
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
+        val fontScale = LocalDensity.current.fontScale
         Text(
             text = text,
             fontFamily = Bytesized,
-            fontSize = 14.sp,
+            fontSize = (13f * fontScale.coerceAtMost(1.15f) / fontScale).sp,
             color = Color.White,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

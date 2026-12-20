@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.DeathCause
@@ -183,7 +184,7 @@ fun AttentionBanner(text: String, onClick: () -> Unit) {
     val pressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = Modifier
-            .padding(top = 6.dp, start = 24.dp, end = 24.dp)
+            .padding(top = 4.dp, start = 16.dp, end = 16.dp)
             .pixelPressable(interactionSource = interactionSource, onClick = onClick)
             .offset(
                 x = if (pressed) PIXEL_SHADOW else 0.dp,
@@ -209,15 +210,18 @@ fun AttentionBanner(text: String, onClick: () -> Unit) {
                     )
                 }
             }
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         val fontScale = LocalDensity.current.fontScale
         Text(
             text = text,
             fontFamily = Bytesized,
-            fontSize = (14f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+            fontSize = (13f * fontScale.coerceAtMost(1.15f) / fontScale).sp,
             color = Color.White,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -147,18 +147,19 @@ fun ReadyOverlay(
             // „NOCH NICHT“ und der Hand enden (Plan 8.5 AP-22).
             val compact = maxHeight < COMPACT_HEIGHT
             val fontScale = LocalDensity.current.fontScale
+            val textScale = fontScale.coerceAtMost(1.2f) / fontScale
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = if (compact) 12.dp else 80.dp)
+                    .padding(top = if (compact) 8.dp else 80.dp)
             ) {
                 Text(
                     // "DOTTIE." ist mit 7 Zeichen schmal genug für die vollen
                     // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
                     text = "DOTTIE.",
                     style = ScoreShadowStyle,
-                    fontSize = ((if (compact) 48f else 64f) * fontScale.coerceAtMost(1.15f) / fontScale).sp,
+                    fontSize = ((if (compact) 44f else 64f) * fontScale.coerceAtMost(1.15f) / fontScale).sp,
                     color = Color.White,
                     modifier = Modifier.pointerInput(Unit) {
                         detectTapGestures(onLongPress = { onToggleDiagnostics() })
@@ -168,15 +169,19 @@ fun ReadyOverlay(
                     Text(
                         text = stringResource(Res.string.best_score, bestScore),
                         style = ScoreShadowStyle,
-                        fontSize = 22.sp,
-                        color = Color.White
+                        fontSize = ((if (compact) 18f else 22f) * textScale).sp,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
                 if (diagnostics != null) {
                     Text(
                         text = diagnostics,
                         fontFamily = Bytesized,
-                        fontSize = 11.sp,
+                        fontSize = (11f * textScale).sp,
                         color = Color.White.copy(alpha = 0.85f),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp)
@@ -204,7 +209,7 @@ fun ReadyOverlay(
                     Text(
                         text = goalHeadline(goal),
                         style = ScoreShadowStyle,
-                        fontSize = (15f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+                        fontSize = (15f * textScale).sp,
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 2,

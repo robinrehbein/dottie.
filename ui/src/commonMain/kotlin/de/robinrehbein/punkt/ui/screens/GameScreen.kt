@@ -1197,21 +1197,22 @@ private fun GameScreenContent(
                             track(Telemetry.streakRescue("opened", store.dailyStreak))
                             prompt = Prompt.RESCUE
                         }
+                    } else {
+                        // == AP-15 sammlung ==
+                        // Neue Welten bekommen ein Banner unter dem Rekord:
+                        // Eine Welt ändert das ganze Bild, sie soll nicht nur
+                        // als roter Punkt am Taster warten. Tippen öffnet die
+                        // Sammlung im Reiter WELT.
+                        NewWorldsBanner(
+                            de.robinrehbein.punkt.ui.data.CollectionSeen.newScenes(collectionNew)
+                        ) {
+                            refreshDayPasses(deviceCalendar().epochDay)
+                            hooks.onSkinsOpened()
+                            collectionTab = CollectionTab.WELT
+                            showSkins = true
+                        }
+                        // == /AP-15 ==
                     }
-                    // == AP-15 sammlung ==
-                    // Neue Welten bekommen ein Banner unter dem Rekord:
-                    // Eine Welt ändert das ganze Bild, sie soll nicht nur
-                    // als roter Punkt am Taster warten. Tippen öffnet die
-                    // Sammlung im Reiter WELT.
-                    NewWorldsBanner(
-                        de.robinrehbein.punkt.ui.data.CollectionSeen.newScenes(collectionNew)
-                    ) {
-                        refreshDayPasses(deviceCalendar().epochDay)
-                        hooks.onSkinsOpened()
-                        collectionTab = CollectionTab.WELT
-                        showSkins = true
-                    }
-                    // == /AP-15 ==
                 }
             )
             GamePhase.RUNNING, GamePhase.DYING ->
@@ -1536,6 +1537,7 @@ private fun GameScreenContent(
                     fx.reset()
                     phase = GamePhase.READY
                     score = 0
+                    deathCause = de.robinrehbein.punkt.game.DeathCause.NONE
                     bannerState.timeLeft = 0f
                     bannerText = ""
                     bannerAlpha = 1f
