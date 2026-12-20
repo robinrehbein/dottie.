@@ -37,6 +37,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -289,13 +291,25 @@ internal fun WearGameScreen(controller: WearGameController) {
                         // Rahmen, Schatten — die Zeilen darunter sind Wahl,
                         // dieser eine ist ein Schalter.
                         val m = rememberTasterMetrics()
+                        var pressed by remember { mutableStateOf(false) }
+                        val sink = if (pressed) TASTER_SHADOW else 0.dp
                         Box(
                             modifier = Modifier
                                 .pointerInput(Unit) {
-                                    detectTapGestures(onTap = { controller.toggleSound() })
+                                    detectTapGestures(
+                                        onPress = {
+                                            pressed = true
+                                            try {
+                                                tryAwaitRelease()
+                                            } finally {
+                                                pressed = false
+                                            }
+                                        },
+                                        onTap = { controller.toggleSound() }
+                                    )
                                 }
                                 .padding(vertical = 4.dp)
-                                .drawBehind { drawWearTaster(m, pressed = false) }
+                                .drawBehind { drawWearTaster(m, pressed = pressed) }
                                 .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                         ) {
@@ -303,7 +317,8 @@ internal fun WearGameScreen(controller: WearGameController) {
                                 text = stringResource(if (controller.soundOn) R.string.sound_on else R.string.sound_off),
                                 color = WearTextDark,
                                 fontSize = 14.sp,
-                                fontFamily = WearBytesized
+                                fontFamily = WearBytesized,
+                                modifier = Modifier.offset(x = sink, y = sink)
                             )
                         }
                     },
@@ -429,7 +444,9 @@ private fun WearPickerRow(
             text = label,
             color = if (selected) WearTextDark else Color.White,
             fontSize = 14.sp,
-            fontFamily = WearBytesized
+            fontFamily = WearBytesized,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -562,21 +579,25 @@ private fun WearReadyOverlay(
                 if (dailyBestToday > 0 || dailyStreak > 0) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = listOfNotNull(
-                            if (dailyBestToday > 0) {
+                        text = formatWearDailyLine(
+                            todayText = if (dailyBestToday > 0) {
                                 stringResource(R.string.today_score, dailyBestToday)
                             } else {
                                 null
                             },
-                            if (dailyStreak > 0) {
+                            streakText = if (dailyStreak > 0) {
                                 stringResource(R.string.streak, dailyStreak)
                             } else {
                                 null
                             }
-                        ).joinToString("  ·  "),
+                        ),
                         color = WearDotBody,
                         fontSize = 14.sp,
-                        fontFamily = WearBytesized
+                        fontFamily = WearBytesized,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
             } else if (bestScore > 0) {
@@ -683,24 +704,28 @@ private fun WearModeSwitch(dailyMode: Boolean, onToggle: () -> Unit) {
             .drawBehind { drawWearModeSwitch(m, activeRight = dailyMode) }
             .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
     ) {
-        listOf(
-            stringResource(R.string.classic) to !dailyMode,
-            stringResource(R.string.daily) to dailyMode
-        ).forEach { (label, active) ->
-            Box(
-                modifier = Modifier
-                    .width(MODE_HALF)
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    color = WearTextDark.copy(alpha = if (active) 1f else 0.5f),
-                    fontSize = 12.sp,
-                    fontFamily = WearBytesized
-                )
-            }
-        }
+        WearModeHalf(label = stringResource(R.string.classic), active = !dailyMode)
+        WearModeHalf(label = stringResource(R.string.daily), active = dailyMode)
+    }
+}
+
+@Composable
+private fun WearModeHalf(label: String, active: Boolean) {
+    Box(
+        modifier = Modifier
+            .width(MODE_HALF)
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = WearTextDark.copy(alpha = if (active) 1f else 0.5f),
+            fontSize = 12.sp,
+            fontFamily = WearBytesized,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -795,9 +820,12 @@ private fun WearRunningOverlay(
                 color = WearBannerOrange,
                 fontSize = 14.sp,
                 fontFamily = WearBytesized,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 28.dp)
+                    .padding(top = 28.dp, start = 20.dp, end = 20.dp)
                     .graphicsLayer {
                         val left = if (res == R.string.banner_record) recordBannerTimeLeft() else chainBannerTimeLeft()
                         alpha = (left / BANNER_FADE_SECONDS).coerceIn(0f, 1f)
@@ -888,28 +916,36 @@ private fun WearOverOverlay(
                     else -> Color.White.copy(alpha = 0.8f)
                 },
                 fontSize = 12.sp,
-                fontFamily = WearBytesized
+                fontFamily = WearBytesized,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp)
             )
             // Nach einem Daily-Lauf: Tagesbest und Serie kompakt in einer
             // Zeile (wie die Daily-Zeile im GameOverOverlay am Phone).
             if (dailyMode && (dailyBestToday > 0 || dailyStreak > 0)) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = listOfNotNull(
-                        if (dailyBestToday > 0) {
+                    text = formatWearDailyLine(
+                        todayText = if (dailyBestToday > 0) {
                             stringResource(R.string.today_score, dailyBestToday)
                         } else {
                             null
                         },
-                        if (dailyStreak > 0) {
+                        streakText = if (dailyStreak > 0) {
                             stringResource(R.string.streak, dailyStreak)
                         } else {
                             null
                         }
-                    ).joinToString("  ·  "),
+                    ),
                     color = WearDotBody,
                     fontSize = 12.sp,
-                    fontFamily = WearBytesized
+                    fontFamily = WearBytesized,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
             // Erst nach RESTART_LOCK zeigen, sonst wirkt ein Wut-Tap direkt
@@ -931,6 +967,13 @@ private fun WearOverOverlay(
             WearModeSwitch(dailyMode = dailyMode, onToggle = onToggleMode)
         }
     }
+}
+
+internal fun formatWearDailyLine(todayText: String?, streakText: String?): String = when {
+    todayText != null && streakText != null -> "$todayText  ·  $streakText"
+    todayText != null -> todayText
+    streakText != null -> streakText
+    else -> ""
 }
 
 /** Medaillen-Münze als kleines Canvas — Zeichnung liegt im WearRenderer. */
