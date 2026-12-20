@@ -116,6 +116,8 @@ private fun DrawScope.drawScoreCard(
     // den Inhalt nach innen, SCHLICHT nicht. Siehe CardStyle.layout.
     val layout = CardStyle.layout(content.frame)
     val hoehe = CardPlan.HEIGHT.toFloat()
+    val frameInset = CardStyle.thickness(content.frame) * CardPlan.CELL + CardPlan.CELL * 4f
+    val maxTextWidth = (CardPlan.WIDTH - 2f * frameInset).coerceAtLeast(CardPlan.WIDTH * 0.5f)
 
     // Himmel, Wolken und Boden aus der gewählten Kulisse — sonst sähe
     // niemand außer der Besitzerin, welche sie trägt. Der Boden ist der
@@ -124,14 +126,14 @@ private fun DrawScope.drawScoreCard(
     fuellen(CardPlan.background(content.scene, content.score))
     CardPlan.ground(content.scene)?.let { drawGroundStyle(CardPlan.CELL, CardPlan.groundY(), it) }
 
-    zeile(measurer, font, "DOTTIE.", hoehe * layout.title, layout.titleSize, Color.White)
+    zeile(measurer, font, "DOTTIE.", hoehe * layout.title, layout.titleSize, Color.White, maxTextWidth)
 
     // Unter dem Titel wird gestapelt, nicht gesetzt: Daily-Hinweis und
     // Beiname können einzeln oder zusammen auftreten, und zwei feste
     // Zeilen ständen im Leerfall schief.
     var subline = hoehe * layout.subline
     content.dailyLine?.let {
-        zeile(measurer, font, it, subline, layout.sublineSize, GOLD)
+        zeile(measurer, font, it, subline, layout.sublineSize, GOLD, maxTextWidth)
         subline += hoehe * CardPlan.DAILY_GAP
     }
     content.epithet?.let { titel ->
@@ -139,7 +141,14 @@ private fun DrawScope.drawScoreCard(
         // Schatten: In dieser Höhe stehen die Wolken, und heller Text auf
         // heller Wolke ist genau die Stelle, an der eine geteilte Karte
         // unleserlich wird.
-        val mass = messen(measurer, font, titel, CardPlan.EPITHET_SIZE)
+        val initialMass = messen(measurer, font, titel, CardPlan.EPITHET_SIZE)
+        val plaqueMaxText = (maxTextWidth - CardPlan.CELL * 10f).coerceAtLeast(maxTextWidth * 0.5f)
+        val fitSize = fittedCardFontSize(CardPlan.EPITHET_SIZE, initialMass.size.width.toFloat(), plaqueMaxText)
+        val mass = if (fitSize < CardPlan.EPITHET_SIZE) {
+            messen(measurer, font, titel, fitSize)
+        } else {
+            initialMass
+        }
         val schild = CardPlan.plaque(subline, mass.size.width / 2f)
         fuellen(schild.rects)
         setzen(mass, schild.baseline, GOLD)
@@ -159,22 +168,22 @@ private fun DrawScope.drawScoreCard(
 
     zeile(
         measurer, font, content.score.toString(),
-        hoehe * CardPlan.SCORE, CardPlan.SCORE_SIZE, Color.White
+        hoehe * CardPlan.SCORE, CardPlan.SCORE_SIZE, Color.White, maxTextWidth
     )
     zeile(
         measurer, font, content.pointsLine,
-        hoehe * CardPlan.POINTS, CardPlan.POINTS_SIZE, Color.White
+        hoehe * CardPlan.POINTS, CardPlan.POINTS_SIZE, Color.White, maxTextWidth
     )
     // Die Kulisse steht klein neben PUNKTE: Sie ist Teil der Sammlung,
     // aber sie ist nicht die Nachricht der Karte.
     zeile(
         measurer, font, content.sceneLine,
-        hoehe * CardPlan.SCENE, CardPlan.SCENE_SIZE, Color.White
+        hoehe * CardPlan.SCENE, CardPlan.SCENE_SIZE, Color.White, maxTextWidth
     )
     zeile(
         measurer, font, content.recordLine,
         hoehe * CardPlan.RECORD, CardPlan.RECORD_SIZE,
-        if (content.recordHighlighted) GOLD else Color.White
+        if (content.recordHighlighted) GOLD else Color.White, maxTextWidth
     )
 
     CardPlan.medal(content.score)?.let { medaille ->
@@ -194,7 +203,7 @@ private fun DrawScope.drawScoreCard(
     // 94,5 % läge sie unter der Prachtstufe.
     zeile(
         measurer, font, content.challengeLine,
-        hoehe * layout.challenge, CardPlan.CHALLENGE_SIZE, ACCENT
+        hoehe * layout.challenge, CardPlan.CHALLENGE_SIZE, ACCENT, maxTextWidth
     )
 
     // Der Rahmen kommt zuletzt: Er liegt über Kulisse UND Schrift, damit
@@ -239,6 +248,17 @@ private fun DrawScope.setzen(mass: TextLayoutResult, baseline: Float, color: Col
     )
 }
 
+internal fun fittedCardFontSize(
+    requestedSize: Float,
+    measuredWidth: Float,
+    maxWidth: Float
+): Float {
+    if (measuredWidth <= maxWidth || measuredWidth <= 0f || maxWidth <= 0f) {
+        return requestedSize
+    }
+    return (requestedSize * (maxWidth / measuredWidth)).coerceAtLeast(requestedSize * 0.5f)
+}
+
 /** Eine Zeile mit dem dunklen Schatten dahinter, den die Karte immer hatte. */
 private fun DrawScope.zeile(
     measurer: TextMeasurer,
@@ -246,9 +266,12 @@ private fun DrawScope.zeile(
     text: String,
     baseline: Float,
     size: Float,
-    color: Color
+    color: Color,
+    maxWidth: Float
 ) {
-    val mass = messen(measurer, font, text, size)
-    setzen(mass, baseline, OutlineColor, versatz = size * CardPlan.SHADOW)
+    val initialMass = messen(measurer, font, text, size)
+    val fitSize = fittedCardFontSize(size, initialMass.size.width.toFloat(), maxWidth)
+    val mass = if (fitSize < size) messen(measurer, font, text, fitSize) else initialMass
+    setzen(mass, baseline, OutlineColor, versatz = fitSize * CardPlan.SHADOW)
     setzen(mass, baseline, color)
 }
