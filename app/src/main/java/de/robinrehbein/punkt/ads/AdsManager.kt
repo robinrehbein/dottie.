@@ -229,6 +229,22 @@ class AdsManager(
         }
     }
 
+    internal fun handleRewardedLoadFailed(
+        message: String,
+        code: Int,
+        canServe: Boolean,
+        activityAlive: Boolean
+    ) {
+        rewardedRetry.onFailed()
+        rewarded = null
+        rewardedReady = false
+        if (!canServe || !activityAlive) return
+        // "No fill" (Code 3) heisst: alles richtig eingebaut,
+        // Google hat nur gerade keine Anzeige. Bei frischen
+        // Anzeigenbloecken stundenlang der Normalfall.
+        status = "Spot: $message (Code $code)"
+    }
+
     internal fun clearOnConsentRevoked() {
         rewarded = null
         rewardedReady = false
@@ -324,13 +340,12 @@ class AdsManager(
                     }
 
                     override fun onAdFailedToLoad(error: LoadAdError) {
-                        rewardedRetry.onFailed()
-                        rewarded = null
-                        rewardedReady = false
-                        // "No fill" (Code 3) heisst: alles richtig eingebaut,
-                        // Google hat nur gerade keine Anzeige. Bei frischen
-                        // Anzeigenbloecken stundenlang der Normalfall.
-                        status = "Spot: ${error.message} (Code ${error.code})"
+                        handleRewardedLoadFailed(
+                            message = error.message,
+                            code = error.code,
+                            canServe = canServeAds(),
+                            activityAlive = activity.isAlive()
+                        )
                         Log.i(TAG, "Rewarded nicht geladen: ${error.message}")
                     }
                 }

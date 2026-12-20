@@ -3,6 +3,7 @@ package de.robinrehbein.punkt
 import de.robinrehbein.punkt.billing.BillingConnectionTracker
 import de.robinrehbein.punkt.billing.BillingManager
 import de.robinrehbein.punkt.billing.ConnectAction
+import de.robinrehbein.punkt.billing.formatProductStatus
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
@@ -128,5 +129,72 @@ class BillingManagerTest {
         tracker.onRelease()
         assertFalse(tracker.isConnected)
         assertEquals(ConnectAction.START_NEW, tracker.requestConnect())
+    }
+
+    @Test
+    fun formatProductStatusCoversAllProductCombinations() {
+        assertEquals(
+            "Produkt remove_ads nicht in der Antwort",
+            formatProductStatus(
+                hasRemoveAds = false,
+                removeAdsPrice = null,
+                hasPatron = false,
+                patronPrice = null
+            )
+        )
+        assertEquals(
+            "ohne remove_ads, Gönner 2,99 €",
+            formatProductStatus(
+                hasRemoveAds = false,
+                removeAdsPrice = null,
+                hasPatron = true,
+                patronPrice = "2,99 €"
+            )
+        )
+        assertEquals(
+            "ohne remove_ads, Gönner ohne Preis",
+            formatProductStatus(
+                hasRemoveAds = false,
+                removeAdsPrice = null,
+                hasPatron = true,
+                patronPrice = null
+            )
+        )
+        assertEquals(
+            "Produkt da, aber ohne Preis",
+            formatProductStatus(
+                hasRemoveAds = true,
+                removeAdsPrice = null,
+                hasPatron = false,
+                patronPrice = null
+            )
+        )
+        assertEquals(
+            "Produkt da, aber ohne Preis, Gönner 2,99 €",
+            formatProductStatus(
+                hasRemoveAds = true,
+                removeAdsPrice = null,
+                hasPatron = true,
+                patronPrice = "2,99 €"
+            )
+        )
+        assertEquals(
+            "kaufbar für 0,99 €, ohne Gönner-Paket",
+            formatProductStatus(
+                hasRemoveAds = true,
+                removeAdsPrice = "0,99 €",
+                hasPatron = false,
+                patronPrice = null
+            )
+        )
+        assertEquals(
+            "kaufbar für 0,99 €, Gönner 2,99 €",
+            formatProductStatus(
+                hasRemoveAds = true,
+                removeAdsPrice = "0,99 €",
+                hasPatron = true,
+                patronPrice = "2,99 €"
+            )
+        )
     }
 }

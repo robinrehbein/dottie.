@@ -123,6 +123,7 @@ internal class WearPatron(
         try {
             billing.queryPurchasesAsync(params) { result, purchases ->
                 mainGate.dispatch {
+                    if (client !== billing) return@dispatch
                     if (result.responseCode != BillingClient.BillingResponseCode.OK) {
                         Log.i(TAG, "Kaufabfrage: ${result.responseCode}")
                         return@dispatch

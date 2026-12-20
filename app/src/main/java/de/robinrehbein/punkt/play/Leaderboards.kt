@@ -56,7 +56,7 @@ class Leaderboards(private val activity: Activity?) {
     fun submitDaily(score: Int) = submit(R.string.leaderboard_daily_id, score)
 
     private fun submit(idRes: Int, score: Int) {
-        if (!available || activity == null || score <= 0) return
+        if (!available || activity == null || !activity.isAlive() || score <= 0) return
         val id = activity.getString(idRes)
         if (id.isBlank()) return
         try {

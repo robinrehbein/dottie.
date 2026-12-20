@@ -108,7 +108,7 @@ class BillingManager(
     /** Einmal beim Start und bei Rückkehr (ON_START) aufrufen; ohne Activity ein No-op. */
     fun connect() {
         released = false
-        if (activity == null) return
+        if (activity == null || activity.isFinishing || activity.isDestroyed) return
         when (connection.requestConnect()) {
             ConnectAction.QUERY_EXISTING -> {
                 if (productDetails == null || patronDetails == null) queryProduct()
@@ -120,7 +120,7 @@ class BillingManager(
         }
         closeClient()
         try {
-            val billing = BillingClient.newBuilder(activity)
+            val billing = BillingClient.newBuilder(activity.applicationContext)
                 .setListener(purchasesUpdated)
                 .enablePendingPurchases(
                     PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
@@ -185,6 +185,7 @@ class BillingManager(
         try {
             billing.queryProductDetailsAsync(params) { result, queryResult ->
                 dispatchMain {
+                    if (client !== billing) return@dispatchMain
                     if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                         val details = queryResult.productDetailsList
                         val found = details.firstOrNull { it.productId == PRODUCT_ID }
@@ -195,12 +196,12 @@ class BillingManager(
                         val patronOffer = patron?.oneTimePurchaseOfferDetailsList?.firstOrNull()
                         patronDetails = if (patronOffer != null) patron else null
                         patronPriceLabel = patronOffer?.formattedPrice
-                        status = when {
-                            found == null -> "Produkt $PRODUCT_ID nicht in der Antwort"
-                            priceLabel == null -> "Produkt da, aber ohne Preis"
-                            else -> "kaufbar für $priceLabel" +
-                                (patronPriceLabel?.let { ", Gönner $it" } ?: ", ohne Gönner-Paket")
-                        }
+                        status = formatProductStatus(
+                            hasRemoveAds = found != null,
+                            removeAdsPrice = priceLabel,
+                            hasPatron = patron != null,
+                            patronPrice = patronPriceLabel
+                        )
                     } else {
                         // Produkt in der Play Console nicht angelegt, App nicht
                         // über Play installiert, kein Play-Dienst: In allen drei
@@ -239,6 +240,7 @@ class BillingManager(
         try {
             billing.queryPurchasesAsync(params) { result, purchases ->
                 dispatchMain {
+                    if (client !== billing) return@dispatchMain
                     if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                         purchases.forEach { handlePurchase(it, fromPurchaseUpdate = false) }
                         revokeMissing(purchases)
@@ -388,6 +390,20 @@ class BillingManager(
         const val PATRON_ID = "patron_pack"
         private const val TAG = "BillingManager"
     }
+}
+
+internal fun formatProductStatus(
+    hasRemoveAds: Boolean,
+    removeAdsPrice: String?,
+    hasPatron: Boolean,
+    patronPrice: String?
+): String = when {
+    !hasRemoveAds && !hasPatron -> "Produkt ${BillingManager.PRODUCT_ID} nicht in der Antwort"
+    !hasRemoveAds -> "ohne ${BillingManager.PRODUCT_ID}, Gönner ${patronPrice ?: "ohne Preis"}"
+    removeAdsPrice == null -> "Produkt da, aber ohne Preis" +
+        (patronPrice?.let { ", Gönner $it" } ?: "")
+    else -> "kaufbar für $removeAdsPrice" +
+        (patronPrice?.let { ", Gönner $it" } ?: ", ohne Gönner-Paket")
 }
 
 internal enum class ConnectAction { START_NEW, QUERY_EXISTING, NOOP }

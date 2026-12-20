@@ -102,4 +102,48 @@ class AdsManagerTest {
         assertFalse(manager.showRemoveAdsNudge)
         assertFalse(manager.rewardedReady)
     }
+
+    @Test
+    fun rewardedLoadFailureDoesNotOverwriteStatusWhenDisabledOrInactive() {
+        val store = GameStore(MemoryStore())
+        val manager = AdsManager(activity = null, store = store)
+
+        manager.disableAfterPurchase()
+        val purchasedStatus = manager.status
+        manager.handleRewardedLoadFailed(
+            message = "no fill",
+            code = 3,
+            canServe = false,
+            activityAlive = true
+        )
+        assertEquals(purchasedStatus, manager.status)
+        assertFalse(manager.rewardedReady)
+
+        manager.handleRewardedLoadFailed(
+            message = "no fill",
+            code = 3,
+            canServe = true,
+            activityAlive = false
+        )
+        assertEquals(purchasedStatus, manager.status)
+
+        manager.clearOnConsentRevoked()
+        val revokedStatus = manager.status
+        manager.handleRewardedLoadFailed(
+            message = "no fill",
+            code = 3,
+            canServe = false,
+            activityAlive = true
+        )
+        assertEquals(revokedStatus, manager.status)
+
+        manager.handleRewardedLoadFailed(
+            message = "no fill",
+            code = 3,
+            canServe = true,
+            activityAlive = true
+        )
+        assertEquals("Spot: no fill (Code 3)", manager.status)
+        assertFalse(manager.rewardedReady)
+    }
 }
