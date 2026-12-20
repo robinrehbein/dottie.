@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.BackdropKind
@@ -1085,13 +1086,13 @@ private fun CollectionTabs(
             val active = t == current
             val hasNew = newKeys.any { it.startsWith(prefix) }
             val ink = if (active) TextDark else PanelSand
-            val fontScale = LocalDensity.current.fontScale
-            val clampedScale = fontScale.coerceAtMost(1.15f)
-            val labelSize = ((if (label.length >= 7 && hasNew) 12f else 13f) * clampedScale / fontScale).sp
-            val countSize = (11f * clampedScale / fontScale).sp
+            val rawFontScale = LocalDensity.current.fontScale
+            val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+            val clampedScale = safeFontScale.coerceAtMost(1.15f)
+            val countSize = (11f * clampedScale / safeFontScale).sp
             val interactionSource = remember { MutableInteractionSource() }
             val pressed by interactionSource.collectIsPressedAsState()
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -1112,6 +1113,9 @@ private fun CollectionTabs(
                     .semantics { selected = active },
                 contentAlignment = Alignment.Center
             ) {
+                val tabWidth = maxWidth
+                val compactDot = tabWidth < 66.dp
+                val labelSize = collectionTabLabelSize(tabWidth, label, hasNew, rawFontScale)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     // Der rote Punkt steht direkt hinter dem Wort, nicht
                     // lose in der Ecke.
@@ -1130,8 +1134,8 @@ private fun CollectionTabs(
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         if (hasNew) {
-                            Spacer(modifier = Modifier.width(5.dp))
-                            NewDot(dotSize = 9.dp, contentDescription = newText)
+                            Spacer(modifier = Modifier.width(if (compactDot) 3.dp else 5.dp))
+                            NewDot(dotSize = if (compactDot) 8.dp else 9.dp, contentDescription = newText)
                         }
                     }
                     Spacer(modifier = Modifier.height(2.dp))
@@ -1147,6 +1151,25 @@ private fun CollectionTabs(
             }
         }
     }
+}
+
+internal fun collectionTabLabelSize(
+    tabWidth: Dp,
+    label: String,
+    hasNew: Boolean,
+    fontScale: Float
+): TextUnit {
+    val baseSp = if (label.length >= 7 && hasNew) 12f else 13f
+    val dotReserve = if (hasNew) (if (tabWidth < 66.dp) 11.dp else 14.dp) else 0.dp
+    val available = (tabWidth - 6.dp - dotReserve).coerceAtLeast(24.dp)
+    return singleLineFitSize(
+        availableWidth = available,
+        text = label,
+        fontScale = fontScale,
+        baseSp = baseSp,
+        minSp = 8f,
+        maxFontScale = 1.15f
+    )
 }
 
 private val TAB_HEIGHT = 52.dp

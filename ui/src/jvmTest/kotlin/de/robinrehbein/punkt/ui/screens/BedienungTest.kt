@@ -2344,6 +2344,80 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun sammlungReiterPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.2f
+        val prevLocale = Locale.getDefault()
+        try {
+            val labels = listOf("PÁSSARO", "MOLDURA", "OISEAU", "SONIDO", "RAHMEN")
+            val measured = LinkedHashMap<String, Float>()
+            val availablePx = 40f * narrowDensity
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val baseStyle = androidx.compose.material3.LocalTextStyle.current
+                labels.forEach { label ->
+                    val style = baseStyle.copy(
+                        fontFamily = de.robinrehbein.punkt.ui.theme.Bytesized,
+                        fontSize = collectionTabLabelSize(
+                            tabWidth = androidx.compose.ui.unit.Dp(57f),
+                            label = label,
+                            hasNew = true,
+                            fontScale = narrowFontScale
+                        )
+                    )
+                    measured[label] = measurer.measure(label, style, maxLines = 1, softWrap = false).size.width.toFloat()
+                }
+            }.use { s ->
+                s.step(0.1)
+            }
+            for ((label, widthPx) in measured) {
+                assertTrue(
+                    widthPx <= availablePx + 0.5f,
+                    "Reiter '$label' überragt 40dp: width=$widthPx px > $availablePx px"
+                )
+            }
+
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                CollectionOverlay(
+                    stats = SkinStats(bestScore = 10, bestPerfectStreak = 0, bestDailyStreak = 0, runCount = 2),
+                    selected = SkinId.KLASSIK,
+                    onSelect = {},
+                    selectedScene = SceneId.WIESE,
+                    onSelectScene = {},
+                    selectedSound = SoundSetId.KLASSIK,
+                    onSelectSound = {},
+                    onPreviewSound = {},
+                    selectedCardFrame = null,
+                    onSelectCardFrame = {},
+                    onClose = {},
+                    newKeys = setOf("SKIN:MINZE", "FRAME:KASKADE")
+                )
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-narrow-pt.png"))
+                }
+                val passaro = s.findText("PÁSSARO") ?: error("PÁSSARO fehlt in ${s.labels()}")
+                val moldura = s.findText("MOLDURA") ?: error("MOLDURA fehlt in ${s.labels()}")
+                assertTrue(
+                    passaro.boundsInRoot.left >= 0f && passaro.boundsInRoot.right <= narrowW + 1f,
+                    "PÁSSARO außerhalb: ${passaro.boundsInRoot}"
+                )
+                assertTrue(
+                    moldura.boundsInRoot.left >= 0f && moldura.boundsInRoot.right <= narrowW + 1f,
+                    "MOLDURA außerhalb: ${moldura.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
