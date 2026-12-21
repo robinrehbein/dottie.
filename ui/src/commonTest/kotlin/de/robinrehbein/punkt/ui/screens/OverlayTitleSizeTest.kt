@@ -3,7 +3,9 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.punkt.ui.components.PIXEL_BUTTON_LINE_HEIGHT_FACTOR
 import de.robinrehbein.punkt.ui.components.pixelButtonFontSize
+import de.robinrehbein.punkt.ui.components.pixelButtonLineHeight
 import de.robinrehbein.punkt.ui.components.pixelSwitchLabelSize
 import de.robinrehbein.punkt.ui.world.notYetChordWidth
 import kotlin.math.abs
@@ -299,6 +301,18 @@ class OverlayTitleSizeTest {
 
         assertEquals(16.sp, pixelButtonFontSize(290.dp, 40.dp, "HILFE", fontScale = 0f))
         assertEquals(16.sp, pixelSwitchLabelSize(276.dp, hasIcon = false, label = "TON", fontScale = Float.NaN))
+
+        assertEquals(16.sp * PIXEL_BUTTON_LINE_HEIGHT_FACTOR, pixelButtonLineHeight(16.sp))
+        val expectedTwoLineCapVisual = (48f - 12f) / (2f * PIXEL_BUTTON_LINE_HEIGHT_FACTOR)
+        val wrappedTall = pixelButtonFontSize(140.dp, 48.dp, "NÃO, OBRIGADO", fontScale = 1.5f)
+        assertTrue(
+            wrappedTall.value * 1.5f <= expectedTwoLineCapVisual + 1e-3f && wrappedTall.value * 1.5f >= 11f,
+            "Expected wrapped 48dp button at fontScale 1.5 to respect vertical 2-line cap ($expectedTwoLineCapVisual), got $wrappedTall"
+        )
+        assertEquals(
+            pixelButtonFontSize(160.dp, 52.dp, "BONJOUR\u00A0!", fontScale = 1.5f),
+            pixelButtonFontSize(160.dp, 52.dp, "BONJOUR !", fontScale = 1.5f)
+        )
     }
 
     @Test

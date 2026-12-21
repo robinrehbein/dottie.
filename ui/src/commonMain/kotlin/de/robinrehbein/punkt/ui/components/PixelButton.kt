@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.punkt.ui.screens.bindSpacedPunctuation
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import kotlin.math.roundToInt
 
@@ -46,6 +47,11 @@ import kotlin.math.roundToInt
  * @param contentDescription Vorlesetext, falls [text] allein nicht reicht.
  * @param enabled Falsch: kein Tap, kein Einsinken, kein Tick.
  */
+internal const val PIXEL_BUTTON_LINE_HEIGHT_FACTOR = 1.15f
+
+internal fun pixelButtonLineHeight(fontSize: TextUnit): TextUnit =
+    (fontSize.value * PIXEL_BUTTON_LINE_HEIGHT_FACTOR).sp
+
 internal fun pixelButtonFontSize(
     width: Dp,
     height: Dp,
@@ -53,22 +59,32 @@ internal fun pixelButtonFontSize(
     fontScale: Float
 ): TextUnit {
     val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val displayText = bindSpacedPunctuation(text)
     val cappedVisualSp = 16f * safeFontScale.coerceAtMost(1.2f)
     val availableDp = (width.value - 32f).coerceAtLeast(24f)
     val letterSpacingDp = 0.5f * safeFontScale
-    val chars = text.length.coerceAtLeast(1)
+    val chars = displayText.length.coerceAtLeast(1)
     if (height <= 44.dp) {
         val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
         val fittedVisualSp = (usableDp / (chars * 0.52f)).coerceAtLeast(10f)
         return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
     }
-    val longestWord = text.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val longestWord = displayText.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
     val wordUsableDp = (availableDp - longestWord * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
     val wordFitVisualSp = wordUsableDp / (longestWord * 0.52f)
     val twoLineUsableDp = (availableDp * 1.8f - chars * letterSpacingDp).coerceAtLeast(availableDp)
     val twoLineFitVisualSp = twoLineUsableDp / (chars * 0.52f)
     val fittedVisualSp = minOf(wordFitVisualSp, twoLineFitVisualSp).coerceAtLeast(11f)
-    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+    val tentativeVisualSp = minOf(cappedVisualSp, fittedVisualSp)
+    val singleLineNeededDp = chars * (tentativeVisualSp * 0.52f + letterSpacingDp)
+    val finalVisualSp = if (singleLineNeededDp > availableDp) {
+        val innerHeightDp = (height.value - 12f).coerceAtLeast(22f)
+        val verticalCapVisualSp = (innerHeightDp / (2f * PIXEL_BUTTON_LINE_HEIGHT_FACTOR)).coerceAtLeast(11f)
+        minOf(tentativeVisualSp, verticalCapVisualSp)
+    } else {
+        tentativeVisualSp
+    }
+    return (finalVisualSp / safeFontScale).sp
 }
 
 @Composable
@@ -90,7 +106,9 @@ fun PixelButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val cd = contentDescription
-    val labelSize = pixelButtonFontSize(width, height, text, LocalDensity.current.fontScale)
+    val displayText = bindSpacedPunctuation(text)
+    val singleLine = height <= 44.dp
+    val labelSize = pixelButtonFontSize(width, height, displayText, LocalDensity.current.fontScale)
     Box(
         modifier = modifier
             .size(width + shadow, height + shadow)
@@ -138,13 +156,15 @@ fun PixelButton(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = text,
+                text = displayText,
                 fontFamily = Bytesized,
                 fontWeight = FontWeight.Normal,
                 fontSize = labelSize,
+                lineHeight = pixelButtonLineHeight(labelSize),
                 color = textColor,
                 textAlign = TextAlign.Center,
-                maxLines = if (height <= 44.dp) 1 else 2,
+                maxLines = if (singleLine) 1 else 2,
+                softWrap = !singleLine,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )

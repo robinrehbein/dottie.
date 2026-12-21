@@ -17,10 +17,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.ui.screens.ProbeScene
+import de.robinrehbein.punkt.ui.theme.PunktTheme
 import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.TextDark
 import de.robinrehbein.punkt.ui.world.toArgbLong
@@ -28,6 +32,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -368,6 +373,71 @@ class BausteineTest {
             }
         }.use { s ->
             s.frame()
+        }
+    }
+
+    @Test
+    fun schmaleKnoepfeBeiGrosserSchriftBleibenImRahmen() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val d = 2f
+        val shadowPx = PIXEL_SHADOW.value * d
+        val cases = listOf(
+            Triple("TESTAR MUNDO HOJE (ANÚNCIO)", 218.dp, 40.dp),
+            Triple("PROBAR SONIDO HOY (ANUNCIO)", 218.dp, 36.dp),
+            Triple("NÃO, OBRIGADO", 140.dp, 48.dp),
+            Triple("OK, D'ACCORD !", 160.dp, 52.dp)
+        )
+        ProbeScene(width = 520, height = 560, density = d, fontScale = 1.5f) {
+            PunktTheme {
+                Column(
+                    modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA)).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    cases.forEach { (label, w, h) ->
+                        PixelButton(
+                            text = label,
+                            onClick = {},
+                            backgroundColor = PanelSand,
+                            borderColor = TextDark,
+                            textColor = TextDark,
+                            width = w,
+                            height = h,
+                            borderWidth = 3.dp
+                        )
+                    }
+                }
+            }
+        }.use { s ->
+            s.step(0.05)
+            if (shotDir != null) {
+                s.save(File(shotDir, "pixel-buttons-narrow-largefont.png"))
+            }
+            cases.forEach { (label, _, h) ->
+                val expectedPrefix = label.take(10)
+                val button = s.find(expectedPrefix) ?: error("Button fehlt: $label in ${s.labels()}")
+                val textNode = s.findText(expectedPrefix) ?: error("Text fehlt: $label")
+                val btnFaceRight = button.boundsInRoot.right - shadowPx
+                val btnFaceBottom = button.boundsInRoot.bottom - shadowPx
+                val tb = textNode.boundsInRoot
+                assertTrue(
+                    tb.left >= button.boundsInRoot.left && tb.right <= btnFaceRight + 1f,
+                    "'$label' horizontal außerhalb: text=$tb, button=${button.boundsInRoot}, faceRight=$btnFaceRight"
+                )
+                assertTrue(
+                    tb.top >= button.boundsInRoot.top && tb.bottom <= btnFaceBottom + 1f,
+                    "'$label' vertikal außerhalb: text=$tb, button=${button.boundsInRoot}, faceBottom=$btnFaceBottom"
+                )
+                if (h <= 44.dp) {
+                    assertTrue(
+                        tb.height < 24f * d,
+                        "Kompakter Knopf '$label' unerwartet mehrzeilig: $tb"
+                    )
+                }
+                if (label == "OK, D'ACCORD !") {
+                    val actual = textNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                    assertTrue(actual.contains("\u00A0!"), "NBSP vor '!' fehlt: '$actual'")
+                }
+            }
         }
     }
 }
