@@ -3566,6 +3566,63 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun rekordZeileBleibtImKompaktenStartbildFreiVomEinstellungsKnopf() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val prevLocale = Locale.getDefault()
+        try {
+            val cases = listOf(
+                Triple(Locale.forLanguageTag("pt-BR"), "RECORDE: 124", "CONFIGURAÇÕES") to "ready-best-compact-narrow-pt.png",
+                Triple(Locale.FRANCE, "RECORD\u00A0: 124", "RÉGLAGES") to "ready-best-compact-narrow-fr.png"
+            )
+            for ((spec, shotName) in cases) {
+                val (locale, bestPrefix, settingsLabel) = spec
+                Locale.setDefault(locale)
+                ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                        ReadyOverlay(
+                            bestScore = 124,
+                            hint = stringResource(Res.string.ready_hint),
+                            dailyStreak = 0,
+                            goal = null,
+                            onDaily = {},
+                            onSkins = {},
+                            onStats = {},
+                            onSettings = {}
+                        )
+                    }
+                }.use { s ->
+                    s.step(0.1)
+                    if (shotDir != null) {
+                        s.save(File(shotDir, shotName))
+                    }
+                    val bestNode = s.findText(bestPrefix)
+                        ?: error("$bestPrefix fehlt in ${s.labels()}")
+                    val settingsNode = s.find(settingsLabel)
+                        ?: error("$settingsLabel fehlt in ${s.labels()}")
+                    val bestText = bestNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                    if (locale == Locale.FRANCE) {
+                        assertTrue(bestText.contains("\u00A0:"), "NBSP vor ':' fehlt: '$bestText'")
+                    }
+                    assertTrue(
+                        bestNode.boundsInRoot.height < 28f * narrowDensity,
+                        "Rekord-Zeile umgebrochen ($locale): ${bestNode.boundsInRoot}"
+                    )
+                    assertTrue(
+                        bestNode.boundsInRoot.left >= 0f &&
+                            bestNode.boundsInRoot.right <= settingsNode.boundsInRoot.left,
+                        "Rekord-Zeile kollidiert mit Einstellungs-Knopf ($locale): best=${bestNode.boundsInRoot}, settings=${settingsNode.boundsInRoot}"
+                    )
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

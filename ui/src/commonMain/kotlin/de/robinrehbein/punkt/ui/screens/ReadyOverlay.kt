@@ -88,6 +88,25 @@ internal fun readyTitleFontSize(maxWidth: Dp, compact: Boolean, fontScale: Float
     return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
 }
 
+internal fun readyBestScoreFontSize(
+    maxWidth: Dp,
+    compact: Boolean,
+    text: String,
+    fontScale: Float
+): TextUnit {
+    // Im kompakten Modus liegt die Rekord-Zeile noch auf Höhe des rechten
+    // Eckknopfs (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft = 76 dp je Seite).
+    val horizontalMargin = if (compact) 152.dp else 48.dp
+    return singleLineFitSize(
+        availableWidth = (maxWidth - horizontalMargin).coerceAtLeast(80.dp),
+        text = text,
+        fontScale = fontScale,
+        baseSp = if (compact) 18f else 22f,
+        minSp = if (compact) 11f else 14f,
+        maxFontScale = 1.2f
+    )
+}
+
 internal fun tasterLabelFontSize(maxWidth: Dp, text: String, fontScale: Float): TextUnit {
     val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
     val cappedVisualSp = 16f * safeFontScale.coerceAtMost(1.15f)
@@ -245,23 +264,17 @@ fun ReadyOverlay(
                     }
                 )
                 if (bestScore > 0) {
-                    val bestText = stringResource(Res.string.best_score, bestScore)
+                    val bestText = bindSpacedPunctuation(stringResource(Res.string.best_score, bestScore))
                     Text(
                         text = bestText,
                         style = ScoreShadowStyle,
-                        fontSize = singleLineFitSize(
-                            availableWidth = availableWidth - 48.dp,
-                            text = bestText,
-                            fontScale = rawFontScale,
-                            baseSp = if (compact) 18f else 22f,
-                            minSp = 14f,
-                            maxFontScale = 1.2f
-                        ),
+                        fontSize = readyBestScoreFontSize(availableWidth, compact, bestText, rawFontScale),
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 24.dp)
+                        modifier = Modifier.padding(horizontal = if (compact) 76.dp else 24.dp)
                     )
                 }
                 if (diagnostics != null) {

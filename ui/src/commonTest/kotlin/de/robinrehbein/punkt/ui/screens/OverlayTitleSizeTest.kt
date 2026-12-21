@@ -1064,4 +1064,21 @@ class OverlayTitleSizeTest {
         )
         assertEquals("DÉFI  ·  AUJOURD'HUI\u00A0: 36\nSÉRIE\u00A0: 14 JOURS", frDaily.text)
     }
+
+    @Test
+    fun readyBestScoreClearsSettingsButtonOnCompactNarrowScreens() {
+        val tallStd = readyBestScoreFontSize(maxWidth = 360.dp, compact = false, text = "RECORDE: 124", fontScale = 1.0f)
+        assertEquals(22.sp, tallStd)
+
+        val compactStd = readyBestScoreFontSize(maxWidth = 360.dp, compact = true, text = "RECORDE: 124", fontScale = 1.0f)
+        assertEquals(18.sp, compactStd)
+
+        val ptNarrow = readyBestScoreFontSize(maxWidth = 270.dp, compact = true, text = "RECORDE: 124", fontScale = 1.2f)
+        val frNarrow = readyBestScoreFontSize(maxWidth = 270.dp, compact = true, text = "RECORD\u00A0: 124", fontScale = 1.2f)
+        assertTrue(ptNarrow.value < 18f && ptNarrow.value * 1.2f >= 11f, "Unexpected PT narrow best size: $ptNarrow")
+        assertTrue(frNarrow.value < 18f && frNarrow.value * 1.2f >= 11f, "Unexpected FR narrow best size: $frNarrow")
+
+        assertEquals(22.sp, readyBestScoreFontSize(360.dp, compact = false, text = "BEST: 124", fontScale = 0f))
+        assertEquals(18.sp, readyBestScoreFontSize(360.dp, compact = true, text = "BEST: 124", fontScale = Float.NaN))
+    }
 }
