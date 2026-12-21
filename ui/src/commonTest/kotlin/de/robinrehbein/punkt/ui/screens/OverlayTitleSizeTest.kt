@@ -1518,4 +1518,68 @@ class OverlayTitleSizeTest {
         )
         assertEquals(zeroScale, nanScale)
     }
+
+    @Test
+    fun collectionDayPassStatusLayoutShowsSelectedAndPassLabelCleanly() {
+        val wideSelected = collectionDayPassStatusLayout(
+            availableWidth = 312.dp,
+            selectedLabel = "AUSGEWÄHLT",
+            passLabel = "HEUTE FREI",
+            isSelected = true,
+            fontScale = 1.0f
+        )
+        assertEquals("AUSGEWÄHLT · HEUTE FREI", wideSelected.text)
+        assertTrue('\n' !in wideSelected.text)
+        assertEquals(14.sp, wideSelected.fontSize)
+
+        val pt320Selected = collectionDayPassStatusLayout(
+            availableWidth = 272.dp,
+            selectedLabel = "SELECIONADO",
+            passLabel = "PASSE DE MUNDO ATIVO HOJE",
+            isSelected = true,
+            fontScale = 1.35f
+        )
+        assertEquals("SELECIONADO · PASSE DE MUNDO ATIVO HOJE", pt320Selected.text)
+        assertTrue(
+            pt320Selected.fontSize.value * 1.35f >= 10.99f,
+            "Expected >= 11sp visual floor on single line, got ${pt320Selected.fontSize}"
+        )
+
+        val narrowPtSelected = collectionDayPassStatusLayout(
+            availableWidth = 222.dp,
+            selectedLabel = "SELECIONADO",
+            passLabel = "PASSE DE MUNDO ATIVO HOJE",
+            isSelected = true,
+            fontScale = 1.35f
+        )
+        assertEquals("SELECIONADO\nPASSE DE MUNDO ATIVO HOJE", narrowPtSelected.text)
+        assertTrue(
+            narrowPtSelected.fontSize.value * 1.35f >= 9.49f,
+            "Expected >= 9.5sp visual floor, got ${narrowPtSelected.fontSize}"
+        )
+
+        val narrowFrSelected = collectionDayPassStatusLayout(
+            availableWidth = 222.dp,
+            selectedLabel = "CHOISI",
+            passLabel = "PASS MONDE ACTIF AUJOURD'HUI",
+            isSelected = true,
+            fontScale = 1.35f
+        )
+        assertEquals("CHOISI\nPASS MONDE ACTIF AUJOURD'HUI", narrowFrSelected.text)
+        assertTrue(
+            narrowFrSelected.fontSize.value * 1.35f >= 9.49f,
+            "Expected >= 9.5sp visual floor, got ${narrowFrSelected.fontSize}"
+        )
+
+        val unselected = collectionDayPassStatusLayout(
+            availableWidth = 312.dp,
+            selectedLabel = "AUSGEWÄHLT",
+            passLabel = "HEUTE FREI",
+            isSelected = false,
+            fontScale = 1.0f
+        )
+        assertEquals("HEUTE FREI", unselected.text)
+        assertTrue("·" !in unselected.text)
+        assertEquals(14.sp, unselected.fontSize)
+    }
 }

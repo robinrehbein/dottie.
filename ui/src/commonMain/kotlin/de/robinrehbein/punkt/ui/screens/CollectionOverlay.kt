@@ -846,52 +846,88 @@ internal data class CollectionLockedStatusLayout(
     val fontSize: TextUnit
 )
 
-internal fun collectionLockedStatusLayout(
+private fun joinedStatusLayout(
     availableWidth: Dp,
-    locked: String,
-    hint: String?,
-    fontScale: Float
+    primary: String,
+    secondary: String?,
+    fontScale: Float,
+    minSingleSp: Float = 11f,
+    minSplitSp: Float = 9.5f
 ): CollectionLockedStatusLayout {
     val safeScale = safeFontScale(fontScale)
     val cappedVisualSp = 14f * safeScale.coerceAtMost(1.2f)
-    val boundLocked = bindSpacedPunctuation(locked)
-    val boundHint = hint?.let(::bindSpacedPunctuation)
-    if (boundHint.isNullOrBlank()) {
+    val boundPrimary = bindSpacedPunctuation(primary)
+    val boundSecondary = secondary?.let(::bindSpacedPunctuation)
+    if (boundSecondary.isNullOrBlank()) {
         return CollectionLockedStatusLayout(
-            text = boundLocked,
+            text = boundPrimary,
             fontSize = singleLineFitSize(
                 availableWidth = availableWidth,
-                text = boundLocked,
+                text = boundPrimary,
                 fontScale = fontScale,
                 baseSp = 14f,
-                minSp = 11f,
+                minSp = minSingleSp,
                 maxFontScale = 1.2f
             )
         )
     }
-    val single = "$boundLocked · $boundHint"
+    val single = "$boundPrimary · $boundSecondary"
     val availableDp = availableWidth.value.coerceAtLeast(24f)
     val letterSpacingDp = 0.5f * safeScale
     val singleChars = single.length.coerceAtLeast(1)
     val singleUsableDp = (availableDp - singleChars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
     val singleVisualSp = singleUsableDp / (singleChars * 0.52f)
-    if (singleVisualSp >= 11f) {
+    if (singleVisualSp >= minSingleSp) {
         return CollectionLockedStatusLayout(
             text = single,
             fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
         )
     }
-    val longestLine = if (boundLocked.length >= boundHint.length) boundLocked else boundHint
+    val longestLine = if (boundPrimary.length >= boundSecondary.length) boundPrimary else boundSecondary
     return CollectionLockedStatusLayout(
-        text = "$boundLocked\n$boundHint",
+        text = "$boundPrimary\n$boundSecondary",
         fontSize = singleLineFitSize(
             availableWidth = availableWidth,
             text = longestLine,
             fontScale = fontScale,
             baseSp = 14f,
-            minSp = 9.5f,
+            minSp = minSplitSp,
             maxFontScale = 1.2f
         )
+    )
+}
+
+internal fun collectionLockedStatusLayout(
+    availableWidth: Dp,
+    locked: String,
+    hint: String?,
+    fontScale: Float
+): CollectionLockedStatusLayout = joinedStatusLayout(
+    availableWidth = availableWidth,
+    primary = locked,
+    secondary = hint,
+    fontScale = fontScale
+)
+
+internal fun collectionDayPassStatusLayout(
+    availableWidth: Dp,
+    selectedLabel: String,
+    passLabel: String,
+    isSelected: Boolean,
+    fontScale: Float
+): CollectionLockedStatusLayout = if (isSelected) {
+    joinedStatusLayout(
+        availableWidth = availableWidth,
+        primary = selectedLabel,
+        secondary = passLabel,
+        fontScale = fontScale
+    )
+} else {
+    joinedStatusLayout(
+        availableWidth = availableWidth,
+        primary = passLabel,
+        secondary = null,
+        fontScale = fontScale
     )
 }
 
@@ -1048,13 +1084,15 @@ private fun ShowcaseInfo(
         val rawFontScale = LocalDensity.current.fontScale
         val isLockedStatus = !isSelected && !onPass && !open
         val lockedLabel = stringResource(Res.string.collection_locked)
+        val selectedLabel = stringResource(Res.string.skin_selected)
+        val passLabel = when (tab) {
+            CollectionTab.WELT -> stringResource(Res.string.scene_pass_today)
+            CollectionTab.TON -> stringResource(Res.string.sound_pass_today)
+            else -> stringResource(Res.string.skin_pass_today)
+        }
         val status = when {
-            isSelected -> stringResource(Res.string.skin_selected)
-            onPass -> when (tab) {
-                CollectionTab.WELT -> stringResource(Res.string.scene_pass_today)
-                CollectionTab.TON -> stringResource(Res.string.sound_pass_today)
-                else -> stringResource(Res.string.skin_pass_today)
-            }
+            isSelected -> selectedLabel
+            onPass -> passLabel
             open && tab == CollectionTab.RAHMEN -> stringResource(Res.string.frame_on_card)
             open -> stringResource(Res.string.collection_unlocked)
             else -> lockedLabel + (hint?.let { " · $it" } ?: "")
@@ -1086,24 +1124,38 @@ private fun ShowcaseInfo(
                 )
                 val statusText: String
                 val statusSize: TextUnit
-                if (isLockedStatus) {
-                    val layout = collectionLockedStatusLayout(
-                        availableWidth = infoWidth,
-                        locked = lockedLabel,
-                        hint = hint,
-                        fontScale = rawFontScale
-                    )
-                    statusText = layout.text
-                    statusSize = layout.fontSize
-                } else {
-                    statusText = bindSpacedPunctuation(status)
-                    statusSize = singleLineFitSize(
-                        availableWidth = infoWidth,
-                        text = statusText,
-                        fontScale = rawFontScale,
-                        baseSp = 14f,
-                        minSp = 10f
-                    )
+                when {
+                    isLockedStatus -> {
+                        val layout = collectionLockedStatusLayout(
+                            availableWidth = infoWidth,
+                            locked = lockedLabel,
+                            hint = hint,
+                            fontScale = rawFontScale
+                        )
+                        statusText = layout.text
+                        statusSize = layout.fontSize
+                    }
+                    onPass -> {
+                        val layout = collectionDayPassStatusLayout(
+                            availableWidth = infoWidth,
+                            selectedLabel = selectedLabel,
+                            passLabel = passLabel,
+                            isSelected = isSelected,
+                            fontScale = rawFontScale
+                        )
+                        statusText = layout.text
+                        statusSize = layout.fontSize
+                    }
+                    else -> {
+                        statusText = bindSpacedPunctuation(status)
+                        statusSize = singleLineFitSize(
+                            availableWidth = infoWidth,
+                            text = statusText,
+                            fontScale = rawFontScale,
+                            baseSp = 14f,
+                            minSp = 10f
+                        )
+                    }
                 }
                 Text(
                     text = statusText,
@@ -1111,8 +1163,8 @@ private fun ShowcaseInfo(
                     fontSize = statusSize,
                     lineHeight = proportionalLineHeight(statusSize),
                     color = when {
-                        isSelected -> DotBody
                         onPass -> GrassLight
+                        isSelected -> DotBody
                         open -> Color.White.copy(alpha = 0.75f)
                         else -> Color.White.copy(alpha = 0.6f)
                     },

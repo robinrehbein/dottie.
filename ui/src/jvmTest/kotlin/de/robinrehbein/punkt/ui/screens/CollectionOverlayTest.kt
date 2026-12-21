@@ -624,4 +624,101 @@ class CollectionOverlayTest {
             Locale.setDefault(prevLocale)
         }
     }
+
+    @Test
+    fun gewaehlterTagespassZeigtAusgewaehltUndTagespassHinweis() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val lockedStats = SkinStats(bestScore = 0, bestPerfectStreak = 0, bestDailyStreak = 0)
+            ProbeScene(1080, 1920, 3f, fontScale = 1.0f) {
+                PunktTheme {
+                    CollectionOverlay(
+                        stats = lockedStats,
+                        selected = SkinId.GALAXIE,
+                        onSelect = {},
+                        selectedScene = SceneId.WIESE,
+                        onSelectScene = {},
+                        selectedSound = SoundSetId.KLASSIK,
+                        onSelectSound = {},
+                        onPreviewSound = {},
+                        selectedCardFrame = null,
+                        onSelectCardFrame = {},
+                        onClose = {},
+                        skinPass = SkinId.GALAXIE
+                    )
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-daypass-de.png"))
+                }
+                val statusNode = s.findText("AUSGEWÄHLT")
+                    ?: error("Day-Pass-Status für GALAXIE fehlt in ${s.labels()}")
+                val fullText = statusNode.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                    ?.joinToString().orEmpty()
+                assertTrue(
+                    "AUSGEWÄHLT" in fullText && "HEUTE FREI" in fullText,
+                    "Erwartet AUSGEWÄHLT + HEUTE FREI, bekommen: '$fullText'"
+                )
+            }
+
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(640, 1280, 2f, fontScale = 1.35f) {
+                PunktTheme {
+                    CollectionOverlay(
+                        stats = lockedStats,
+                        selected = SkinId.KLASSIK,
+                        onSelect = {},
+                        selectedScene = SceneId.STADT,
+                        onSelectScene = {},
+                        selectedSound = SoundSetId.GLOCKE,
+                        onSelectSound = {},
+                        onPreviewSound = {},
+                        selectedCardFrame = null,
+                        onSelectCardFrame = {},
+                        onClose = {},
+                        initialTab = CollectionTab.WELT,
+                        scenePass = SceneId.STADT,
+                        soundPass = SoundSetId.GLOCKE
+                    )
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-daypass-pt-320.png"))
+                }
+                val sceneStatus = s.findText("SELECIONADO")
+                    ?: error("Day-Pass-Status für STADT fehlt in ${s.labels()}")
+                val sceneText = sceneStatus.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                    ?.joinToString().orEmpty()
+                assertTrue(
+                    "SELECIONADO" in sceneText && "PASSE DE MUNDO ATIVO HOJE" in sceneText,
+                    "Erwartet SELECIONADO + PASSE DE MUNDO ATIVO HOJE, bekommen: '$sceneText'"
+                )
+                assertTrue(
+                    sceneStatus.boundsInRoot.left >= 0f && sceneStatus.boundsInRoot.right <= 640f,
+                    "Welt-Tagespass-Status ragt über Bildrand: ${sceneStatus.boundsInRoot}"
+                )
+
+                s.tap("SOM")
+                s.step(0.2)
+                val soundStatus = s.findText("SELECIONADO")
+                    ?: error("Day-Pass-Status für GLOCKE fehlt in ${s.labels()}")
+                val soundText = soundStatus.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                    ?.joinToString().orEmpty()
+                assertTrue(
+                    "SELECIONADO" in soundText && "PASSE DE SOM ATIVO HOJE" in soundText,
+                    "Erwartet SELECIONADO + PASSE DE SOM ATIVO HOJE, bekommen: '$soundText'"
+                )
+                assertTrue(
+                    soundStatus.boundsInRoot.left >= 0f && soundStatus.boundsInRoot.right <= 640f,
+                    "Ton-Tagespass-Status ragt über Bildrand: ${soundStatus.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
 }
