@@ -88,7 +88,8 @@ internal fun readyHintFontSize(
     text: String,
     compact: Boolean,
     goalVisible: Boolean,
-    fontScale: Float
+    fontScale: Float,
+    singleLine: Boolean = false
 ): TextUnit {
     val safeScale = safeFontScale(fontScale)
     val baseSp = if (compact && goalVisible) 16f else 18f
@@ -100,11 +101,18 @@ internal fun readyHintFontSize(
     val longestWord = bound.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
     val wordUsable = (availW - longestWord * letterSpacingDp).coerceAtLeast(availW * 0.5f)
     val wordVisualSp = wordUsable / (longestWord * 0.54f)
-    val twoLineUsable = (availW * 1.75f - chars * letterSpacingDp).coerceAtLeast(availW)
-    val twoLineVisualSp = twoLineUsable / (chars * 0.54f)
     val availH = availableHeight.value.coerceAtLeast(22f)
-    val heightVisualSp = availH / (2f * PROPORTIONAL_LINE_HEIGHT_FACTOR)
-    val fittedVisualSp = minOf(cappedVisualSp, wordVisualSp, twoLineVisualSp, heightVisualSp).coerceAtLeast(9.5f)
+    val fittedVisualSp = if (singleLine) {
+        val singleLineUsable = (availW - chars * letterSpacingDp).coerceAtLeast(availW * 0.5f)
+        val singleLineVisualSp = singleLineUsable / (chars * 0.54f)
+        val heightVisualSp = availH / PROPORTIONAL_LINE_HEIGHT_FACTOR
+        minOf(cappedVisualSp, wordVisualSp, singleLineVisualSp, heightVisualSp).coerceAtLeast(9.5f)
+    } else {
+        val twoLineUsable = (availW * 1.75f - chars * letterSpacingDp).coerceAtLeast(availW)
+        val twoLineVisualSp = twoLineUsable / (chars * 0.54f)
+        val heightVisualSp = availH / (2f * PROPORTIONAL_LINE_HEIGHT_FACTOR)
+        minOf(cappedVisualSp, wordVisualSp, twoLineVisualSp, heightVisualSp).coerceAtLeast(9.5f)
+    }
     return (fittedVisualSp / safeScale).sp
 }
 
@@ -158,7 +166,8 @@ internal data class ReadyGoalHeadlineLayout(
 internal fun readyGoalHeadlineLayout(
     availableWidth: Dp,
     text: String,
-    fontScale: Float
+    fontScale: Float,
+    preferSingleLine: Boolean = false
 ): ReadyGoalHeadlineLayout {
     val bound = bindSpacedPunctuation(text)
     val safeScale = safeFontScale(fontScale)
@@ -171,7 +180,8 @@ internal fun readyGoalHeadlineLayout(
             baseSp = 15f,
             minSp = 1f
         )
-        if (singleLineSize.value * safeScale >= 12.5f) {
+        val singleLineThresholdSp = if (preferSingleLine) 10.5f else 12.5f
+        if (singleLineSize.value * safeScale >= singleLineThresholdSp) {
             return ReadyGoalHeadlineLayout(text = bound, fontSize = singleLineSize)
         }
         val head = bound.substring(0, sep)
@@ -198,6 +208,147 @@ internal fun readyGoalHeadlineLayout(
             minSp = 10.5f
         )
     )
+}
+
+internal data class ReadyBottomBandLayout(
+    val compact: Boolean,
+    val goalBottomPadding: Dp,
+    val goalLayout: ReadyGoalHeadlineLayout?,
+    val showHint: Boolean,
+    val hintFontSize: TextUnit,
+    val hintMaxLines: Int
+)
+
+internal fun resolveReadyBottomBandLayout(
+    viewportWidth: Dp,
+    viewportHeight: Dp,
+    topInset: Dp,
+    bottomInset: Dp,
+    hint: String,
+    goalHeadlineText: String?,
+    fontScale: Float
+): ReadyBottomBandLayout {
+    val safeScale = safeFontScale(fontScale)
+    val safeTopInset = topInset.coerceAtLeast(0.dp)
+    val safeBottomInset = bottomInset.coerceAtLeast(0.dp)
+    val innerHeight = (viewportHeight - safeTopInset - safeBottomInset).coerceAtLeast(0.dp)
+    val compact = innerHeight < COMPACT_HEIGHT
+    val area = readyHintArea(Size(viewportWidth.value.coerceAtLeast(1f), viewportHeight.value.coerceAtLeast(1f)))
+    val areaTopDp = area.top.dp
+    val areaWidthDp = area.width.dp
+    val boundHint = bindSpacedPunctuation(hint)
+    val stdPadding = if (compact) 72.dp else 84.dp
+
+    if (goalHeadlineText == null) {
+        val availH = (viewportHeight - areaTopDp - (safeBottomInset + TASTER_BAR_HEIGHT_DP.dp + 8.dp))
+            .coerceAtLeast(24.dp)
+        val hintSize = readyHintFontSize(
+            availableWidth = areaWidthDp,
+            availableHeight = availH,
+            text = boundHint,
+            compact = compact,
+            goalVisible = false,
+            fontScale = fontScale
+        )
+        return ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = stdPadding,
+            goalLayout = null,
+            showHint = true,
+            hintFontSize = hintSize,
+            hintMaxLines = 2
+        )
+    }
+
+    fun estimateGoalHeightDp(layout: ReadyGoalHeadlineLayout): Dp {
+        val lines = if ('\n' in layout.text) 2 else 1
+        val visualSp = layout.fontSize.value * safeScale
+        return (lines * visualSp * PROPORTIONAL_LINE_HEIGHT_FACTOR + 6f + 5f + 12f).dp
+    }
+
+    fun canFitSingleLineHint(maxHeightDp: Dp): TextUnit? {
+        if (maxHeightDp.value < 9.5f * PROPORTIONAL_LINE_HEIGHT_FACTOR) return null
+        val oneLine = singleLineFitSize(
+            availableWidth = areaWidthDp,
+            text = boundHint,
+            fontScale = fontScale,
+            baseSp = if (compact) 16f else 18f,
+            minSp = 1f,
+            maxFontScale = 1.2f
+        )
+        val widthVisual = oneLine.value * safeScale
+        val heightVisual = maxHeightDp.value / PROPORTIONAL_LINE_HEIGHT_FACTOR
+        val resolvedVisual = minOf(widthVisual, heightVisual)
+        return if (resolvedVisual >= 9.5f) (resolvedVisual / safeScale).sp else null
+    }
+
+    val goalAvailWidth = (viewportWidth - 60.dp).coerceAtLeast(120.dp)
+    val stdGoal = readyGoalHeadlineLayout(goalAvailWidth, goalHeadlineText, fontScale, preferSingleLine = false)
+    val stdGoalTop = viewportHeight - safeBottomInset - stdPadding - estimateGoalHeightDp(stdGoal)
+    val stdGap = stdGoalTop - areaTopDp - 4.dp
+    if (stdGap >= 28.dp) {
+        val hintSize = readyHintFontSize(
+            availableWidth = areaWidthDp,
+            availableHeight = stdGap,
+            text = boundHint,
+            compact = compact,
+            goalVisible = true,
+            fontScale = fontScale
+        )
+        return ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = stdPadding,
+            goalLayout = stdGoal,
+            showHint = true,
+            hintFontSize = hintSize,
+            hintMaxLines = 2
+        )
+    }
+
+    val tightPadding = 68.dp
+    val tightGoal = readyGoalHeadlineLayout(goalAvailWidth, goalHeadlineText, fontScale, preferSingleLine = true)
+    val tightGoalTop = viewportHeight - safeBottomInset - tightPadding - estimateGoalHeightDp(tightGoal)
+    val tightGap = tightGoalTop - areaTopDp - 4.dp
+    val minTwoLineDp = (2f * 9.5f * PROPORTIONAL_LINE_HEIGHT_FACTOR).dp
+    if (tightGap >= minTwoLineDp) {
+        val hintSize = readyHintFontSize(
+            availableWidth = areaWidthDp,
+            availableHeight = tightGap,
+            text = boundHint,
+            compact = compact,
+            goalVisible = true,
+            fontScale = fontScale
+        )
+        return ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = tightPadding,
+            goalLayout = tightGoal,
+            showHint = true,
+            hintFontSize = hintSize,
+            hintMaxLines = 2
+        )
+    }
+
+    val singleLineSize = canFitSingleLineHint(tightGap)
+    return if (singleLineSize != null) {
+        ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = tightPadding,
+            goalLayout = tightGoal,
+            showHint = true,
+            hintFontSize = singleLineSize,
+            hintMaxLines = 1
+        )
+    } else {
+        ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = tightPadding,
+            goalLayout = tightGoal,
+            showHint = false,
+            hintFontSize = 16.sp,
+            hintMaxLines = 1
+        )
+    }
 }
 
 /**
@@ -243,17 +394,34 @@ fun ReadyOverlay(
     goalHidden: Boolean = false,
     // Offene Tagesaufgaben (ab v2.36): als Zahl am STATISTIK-Taster, in
     // derselben Ecke wie die Serie am DAILY-Taster. 0 = kein Abzeichen.
-    missionsOpen: Int = 0
+    missionsOpen: Int = 0,
+    systemBarsInsets: WindowInsets = WindowInsets.systemBars
 ) {
 
     // Die Taster-Leiste zeichnet bis an den physischen Bildschirmrand,
     // deshalb liegt sie außerhalb des Inset-Paddings — alles andere bleibt
     // wie bisher innerhalb der Systemleisten.
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val viewportWidth = maxWidth
+        val viewportHeight = maxHeight
+        val insetsPadding = systemBarsInsets.asPaddingValues()
+        val topInset = insetsPadding.calculateTopPadding()
+        val bottomInset = insetsPadding.calculateBottomPadding()
+        val rawFontScale = LocalDensity.current.fontScale
+        val goalText = if (goal != null && !goalHidden) goalHeadline(goal) else null
+        val bottomBand = resolveReadyBottomBandLayout(
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
+            topInset = topInset,
+            bottomInset = bottomInset,
+            hint = hint,
+            goalHeadlineText = goalText,
+            fontScale = rawFontScale
+        )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
+                .windowInsetsPadding(systemBarsInsets)
         ) {
             // Ein Zahnrad statt dreier Einzel-Icons: Ton, Erinnerung und Hilfe
             // sind Einstellungen, keine Spielzüge — sie gehören hinter eine Tür.
@@ -272,9 +440,8 @@ fun ReadyOverlay(
             // unter den Titel. Die Titelspalte rückt dann nach oben und der
             // Titel wird kleiner, damit Rekord und Welten-Banner über
             // „NOCH NICHT“ und der Hand enden (Plan 8.5 AP-22).
-            val compact = maxHeight < COMPACT_HEIGHT
+            val compact = bottomBand.compact
             val availableWidth = maxWidth
-            val rawFontScale = LocalDensity.current.fontScale
             val fontScale = safeFontScale(rawFontScale)
             val textScale = fontScale.coerceAtMost(1.2f) / fontScale
             val currentOnToggleDiagnostics by rememberUpdatedState(onToggleDiagnostics)
@@ -344,21 +511,17 @@ fun ReadyOverlay(
             // einmal zu spielen. Sie steht dort, wo früher die Knopfreihe
             // schwebte — die Achse bleibt dabei, "MEDAILLE 199/200" allein
             // läse sich als Medaillen.
-            if (goal != null && !goalHidden) {
+            val goalLayout = bottomBand.goalLayout
+            if (goal != null && goalLayout != null) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = if (compact) 72.dp else 84.dp)
+                        .padding(bottom = bottomBand.goalBottomPadding)
                 ) {
                     // Dunkler Pixel-Untergrund wie bei den Schildern im
                     // Game-Over: Die Zeile liegt ueber Grasnarbe, Huegeln
                     // oder Schnee und bleibt so in jeder Welt klar lesbar.
-                    val goalLayout = readyGoalHeadlineLayout(
-                        availableWidth = (availableWidth - 60.dp).coerceAtLeast(120.dp),
-                        text = goalHeadline(goal),
-                        fontScale = rawFontScale
-                    )
                     Text(
                         text = goalLayout.text,
                         style = ScoreShadowStyle,
@@ -387,7 +550,13 @@ fun ReadyOverlay(
         // hier nicht blind tun. Die Fläche rechnet sich aus derselben
         // Bildgröße wie die Kreisbahn (readyHintArea), deshalb liegt er
         // außerhalb des Inset-Paddings, wie der Ring selbst.
-        ReadyHint(hint, goalVisible = goal != null && !goalHidden)
+        if (bottomBand.showHint) {
+            ReadyHint(
+                hint = hint,
+                hintFontSize = bottomBand.hintFontSize,
+                maxLines = bottomBand.hintMaxLines
+            )
+        }
 
         // Drei Taster statt dreier schwebender Knöpfe: Die Statistik
         // gehört auf den Startscreen, nicht in ein Untermenü — sie ist
@@ -400,6 +569,7 @@ fun ReadyOverlay(
             onDaily = onDaily,
             onSkins = onSkins,
             onStats = onStats,
+            bottomInset = bottomInset,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
@@ -422,9 +592,9 @@ private fun TasterBar(
     onDaily: () -> Unit,
     onSkins: () -> Unit,
     onStats: () -> Unit,
+    bottomInset: Dp,
     modifier: Modifier = Modifier
 ) {
-    val bottomInset = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     Row(modifier = modifier.fillMaxWidth().height(TASTER_BAR_HEIGHT_DP.dp + bottomInset)) {
         // DAILY ist sandfarben wie die anderen Taster und kein zweites
         // „Spielen“ mehr (Plan 7.2). Scharf geschaltet trägt er das Gelb
@@ -588,27 +758,18 @@ private val COMPACT_HEIGHT = 700.dp
  * [readyHintArea]: unter dem Ring, ohne Ring, Zone und Vogel zu berühren.
  */
 @Composable
-private fun ReadyHint(hint: String, goalVisible: Boolean = false) {
-    val bottomInset = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+private fun ReadyHint(
+    hint: String,
+    hintFontSize: TextUnit,
+    maxLines: Int
+) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val compact = maxHeight < COMPACT_HEIGHT
         val density = LocalDensity.current
         val area = with(density) { readyHintArea(Size(maxWidth.toPx(), maxHeight.toPx())) }
         val areaTopDp = with(density) { area.top.toDp() }
         val areaWidthDp = with(density) { area.width.toDp() }
         val areaMinHeightDp = with(density) { area.height.toDp() }
-        val bottomObstruction = bottomInset +
-            if (goalVisible) (if (compact) 136.dp else 156.dp) else (TASTER_BAR_HEIGHT_DP.dp + 8.dp)
-        val availableHeightDp = (maxHeight - areaTopDp - bottomObstruction).coerceAtLeast(24.dp)
         val boundHint = bindSpacedPunctuation(hint)
-        val hintSize = readyHintFontSize(
-            availableWidth = areaWidthDp,
-            availableHeight = availableHeightDp,
-            text = boundHint,
-            compact = compact,
-            goalVisible = goalVisible,
-            fontScale = density.fontScale
-        )
         with(density) {
             Box(
                 contentAlignment = Alignment.TopCenter,
@@ -620,11 +781,12 @@ private fun ReadyHint(hint: String, goalVisible: Boolean = false) {
                 Text(
                     text = boundHint,
                     style = ScoreShadowStyle,
-                    fontSize = hintSize,
-                    lineHeight = proportionalLineHeight(hintSize),
+                    fontSize = hintFontSize,
+                    lineHeight = proportionalLineHeight(hintFontSize),
                     color = Color.White,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    maxLines = maxLines,
+                    softWrap = maxLines > 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }

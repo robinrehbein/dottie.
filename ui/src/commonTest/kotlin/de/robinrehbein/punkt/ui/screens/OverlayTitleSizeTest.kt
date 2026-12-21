@@ -9,6 +9,7 @@ import de.robinrehbein.punkt.ui.components.pixelButtonFontSize
 import de.robinrehbein.punkt.ui.components.pixelButtonLineHeight
 import de.robinrehbein.punkt.ui.components.pixelSwitchLabelSize
 import de.robinrehbein.punkt.ui.world.notYetChordWidth
+import de.robinrehbein.punkt.ui.world.readyHintArea
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1308,5 +1309,142 @@ class OverlayTitleSizeTest {
             best240Large.value * 1.2f >= 11f && best240Large.value * 1.2f <= best240.value + 0.05f,
             "Unexpected 240dp best @ 1.2x: $best240Large"
         )
+    }
+
+    @Test
+    fun readyBottomBandLayoutVerhindertUeberlappungBeiSystemLeistenUndFaltGeraeten() {
+        val frHint = "TOUCHE QUAND LE POINT EST DANS LE VERT"
+        val frGoal = "PROCHAIN SKIN : ARC-EN-CIEL — 12/20 PARTIES"
+
+        fun assertHintClearsGoal(
+            label: String,
+            viewportWidth: Dp,
+            viewportHeight: Dp,
+            bottomInset: Dp,
+            fontScale: Float,
+            layout: ReadyBottomBandLayout
+        ) {
+            val goal = layout.goalLayout ?: error("$label: expected goalLayout")
+            val safeScale = safeFontScale(fontScale)
+            val goalLines = if ('\n' in goal.text) 2 else 1
+            val goalHeightDp = goalLines * goal.fontSize.value * safeScale * PROPORTIONAL_LINE_HEIGHT_FACTOR + 23f
+            val goalTopDp = viewportHeight.value - bottomInset.value - layout.goalBottomPadding.value - goalHeightDp
+            val hintTopDp = readyHintArea(Size(viewportWidth.value, viewportHeight.value)).top
+            val hintBottomDp = hintTopDp +
+                layout.hintMaxLines * layout.hintFontSize.value * safeScale * PROPORTIONAL_LINE_HEIGHT_FACTOR
+            assertTrue(
+                hintBottomDp <= goalTopDp - 4f + 0.05f,
+                "$label: hintBottom=$hintBottomDp overlaps goalTop=$goalTopDp (layout=$layout)"
+            )
+        }
+
+        for (scale in listOf(1.0f, 1.2f)) {
+            val layout = resolveReadyBottomBandLayout(
+                viewportWidth = 360.dp,
+                viewportHeight = 640.dp,
+                topInset = 24.dp,
+                bottomInset = 48.dp,
+                hint = frHint,
+                goalHeadlineText = frGoal,
+                fontScale = scale
+            )
+            assertTrue(layout.compact, "360x640 nav48 @ $scale should be compact")
+            assertTrue(layout.showHint, "360x640 nav48 @ $scale should show hint")
+            assertEquals(68.dp, layout.goalBottomPadding)
+            assertTrue('\n' !in layout.goalLayout!!.text, "360x640 nav48 @ $scale should prefer single-line goal")
+            assertHintClearsGoal("360x640 nav48 @ $scale", 360.dp, 640.dp, 48.dp, scale, layout)
+        }
+
+        val gesture360 = resolveReadyBottomBandLayout(
+            viewportWidth = 360.dp,
+            viewportHeight = 640.dp,
+            topInset = 24.dp,
+            bottomInset = 24.dp,
+            hint = frHint,
+            goalHeadlineText = frGoal,
+            fontScale = 1.2f
+        )
+        assertTrue(gesture360.showHint)
+        assertHintClearsGoal("360x640 gesture24 @ 1.2", 360.dp, 640.dp, 24.dp, 1.2f, gesture360)
+
+        val nav384 = resolveReadyBottomBandLayout(
+            viewportWidth = 384.dp,
+            viewportHeight = 640.dp,
+            topInset = 24.dp,
+            bottomInset = 48.dp,
+            hint = frHint,
+            goalHeadlineText = frGoal,
+            fontScale = 1.2f
+        )
+        assertTrue(nav384.showHint)
+        assertHintClearsGoal("384x640 nav48 @ 1.2", 384.dp, 640.dp, 48.dp, 1.2f, nav384)
+
+        val mismatch412 = resolveReadyBottomBandLayout(
+            viewportWidth = 412.dp,
+            viewportHeight = 732.dp,
+            topInset = 24.dp,
+            bottomInset = 48.dp,
+            hint = frHint,
+            goalHeadlineText = frGoal,
+            fontScale = 1.2f
+        )
+        assertTrue(mismatch412.compact, "412x732 with 24+48 insets (inner 660dp) must be compact")
+
+        val fold0 = resolveReadyBottomBandLayout(
+            viewportWidth = 600.dp,
+            viewportHeight = 600.dp,
+            topInset = 0.dp,
+            bottomInset = 0.dp,
+            hint = frHint,
+            goalHeadlineText = frGoal,
+            fontScale = 1.0f
+        )
+        assertTrue(fold0.showHint, "600x600 without insets should show hint")
+        assertHintClearsGoal("600x600 0dp @ 1.0", 600.dp, 600.dp, 0.dp, 1.0f, fold0)
+
+        val fold24 = resolveReadyBottomBandLayout(
+            viewportWidth = 600.dp,
+            viewportHeight = 600.dp,
+            topInset = 24.dp,
+            bottomInset = 24.dp,
+            hint = frHint,
+            goalHeadlineText = frGoal,
+            fontScale = 1.0f
+        )
+        assertTrue(!fold24.showHint, "600x600 with 24dp insets should yield hint cleanly instead of overlapping")
+
+        val tall412 = resolveReadyBottomBandLayout(
+            viewportWidth = 412.dp,
+            viewportHeight = 915.dp,
+            topInset = 36.dp,
+            bottomInset = 24.dp,
+            hint = frHint,
+            goalHeadlineText = frGoal,
+            fontScale = 1.0f
+        )
+        assertTrue(!tall412.compact, "412x915 should stay non-compact")
+        assertEquals(84.dp, tall412.goalBottomPadding)
+        assertTrue(tall412.showHint)
+        assertEquals(18.sp, tall412.hintFontSize)
+
+        val zeroScale = resolveReadyBottomBandLayout(
+            viewportWidth = 360.dp,
+            viewportHeight = 640.dp,
+            topInset = 24.dp,
+            bottomInset = 48.dp,
+            hint = frHint,
+            goalHeadlineText = frGoal,
+            fontScale = 0f
+        )
+        val nanScale = resolveReadyBottomBandLayout(
+            viewportWidth = 360.dp,
+            viewportHeight = 640.dp,
+            topInset = 24.dp,
+            bottomInset = 48.dp,
+            hint = frHint,
+            goalHeadlineText = frGoal,
+            fontScale = Float.NaN
+        )
+        assertEquals(zeroScale, nanScale)
     }
 }

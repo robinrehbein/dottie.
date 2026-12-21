@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -4740,6 +4741,93 @@ class BedienungTest {
             }
             assertEquals(GamePhase.OVER, secondGame.phase, "OVER-Phase im zweiten Lauf nicht erreicht")
             assertTrue(Twist.PULSE.name in secondStore.explainedTwists, "Twist PULSE muss trotz Live-Rekord erklärt werden")
+        }
+    }
+
+    @Test
+    fun readyOverlayVerhindertHintZielUeberlappungMitNavigationsleisteUndFaltbildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("fr-FR"))
+            val d = 2f
+            val compactW = 720
+            val compactH = 1280
+            val nav48 = WindowInsets(top = 24.dp, bottom = 48.dp)
+            val frGoal = Goal(skin = SkinId.REGENBOGEN, scene = null, axis = GoalAxis.RUN_COUNT, current = 12, target = 20)
+            ProbeScene(compactW, compactH, d, fontScale = 1.2f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                        ReadyOverlay(
+                            bestScore = 12,
+                            hint = stringResource(Res.string.ready_hint),
+                            dailyStreak = 0,
+                            goal = frGoal,
+                            onDaily = {},
+                            onSkins = {},
+                            onStats = {},
+                            onSettings = {},
+                            goalHidden = false,
+                            systemBarsInsets = nav48
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-compact-nav48-fr.png"))
+                }
+                val hintNode = s.findText("TOUCHE QUAND") ?: error("ReadyHint fehlt in ${s.labels()}")
+                val goalNode = s.findText("PROCHAIN") ?: s.findText("ARC-EN-CIEL") ?: error("Ziel-Banner fehlt in ${s.labels()}")
+                val barTop = (640f - 48f - TASTER_BAR_HEIGHT_DP) * d
+                assertTrue(
+                    hintNode.boundsInRoot.bottom <= goalNode.boundsInRoot.top - 4f,
+                    "ReadyHint überlappt Ziel bei 3-Tasten-Nav: hint=${hintNode.boundsInRoot}, goal=${goalNode.boundsInRoot}"
+                )
+                assertTrue(
+                    goalNode.boundsInRoot.bottom <= barTop + 1f,
+                    "Ziel-Banner ragt in TasterBar: goal=${goalNode.boundsInRoot}, barTop=$barTop"
+                )
+            }
+
+            val foldW = 1200
+            val foldH = 1200
+            val nav24 = WindowInsets(top = 24.dp, bottom = 24.dp)
+            ProbeScene(foldW, foldH, d, fontScale = 1.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                        ReadyOverlay(
+                            bestScore = 12,
+                            hint = stringResource(Res.string.ready_hint),
+                            dailyStreak = 0,
+                            goal = frGoal,
+                            onDaily = {},
+                            onSkins = {},
+                            onStats = {},
+                            onSettings = {},
+                            goalHidden = false,
+                            systemBarsInsets = nav24
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-foldable-600x600.png"))
+                }
+                val goalNode = s.findText("PROCHAIN") ?: s.findText("ARC-EN-CIEL") ?: error("Ziel-Banner fehlt in ${s.labels()}")
+                val barTop = (600f - 24f - TASTER_BAR_HEIGHT_DP) * d
+                assertTrue(
+                    goalNode.boundsInRoot.bottom <= barTop + 1f,
+                    "Ziel-Banner ragt auf 600x600 in TasterBar: goal=${goalNode.boundsInRoot}, barTop=$barTop"
+                )
+                assertTrue(
+                    s.findText("TOUCHE QUAND") == null,
+                    "ReadyHint muss auf engem 600x600 mit 24dp Insets zugunsten des Ziels weichen"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
         }
     }
 
