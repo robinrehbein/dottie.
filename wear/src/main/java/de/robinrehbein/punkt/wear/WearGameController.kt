@@ -900,9 +900,7 @@ internal class WearGameController(context: Context) {
                     taunt = pickTaunt(game.score, previousBest)
                     val editor = prefs.edit()
                     var prefsChanged = false
-                    lesson = appendLesson(editor, game.lastDeathCause == DeathCause.TRAP)?.also {
-                        prefsChanged = true
-                    }
+                    lesson = selectPendingLesson(game.lastDeathCause == DeathCause.TRAP)
                     if (newBest) {
                         bestScore = game.score
                         editor.putInt(KEY_BEST, bestScore)
@@ -933,6 +931,7 @@ internal class WearGameController(context: Context) {
                     onStateChanged?.invoke()
                 }
                 GameEventSettled -> {
+                    lesson?.let(::persistSettledLesson)
                     // Der Rekord-Jingle lief meist schon live im Lauf; sonst
                     // (z. B. allererster Lauf) kommt er jetzt — wie am Phone.
                     if (isNewRecord && !recordCelebrated) {
@@ -989,16 +988,20 @@ internal class WearGameController(context: Context) {
 
     /**
      * Welcher Twist in diesem Game-Over erklärt wird (einer je Tod,
-     * siehe [WearLessons]) — und merkt ihn sich gleich als erklärt.
+     * siehe [WearLessons]); gespeichert wird erst bei [GameEventSettled],
+     * damit ein Abbruch während DYING keine Lektion verbraucht.
      */
-    private fun appendLesson(
-        editor: android.content.SharedPreferences.Editor,
-        diedInTrap: Boolean
-    ): Twist? {
+    private fun selectPendingLesson(diedInTrap: Boolean): Twist? {
         val known = WearLessons.decode(prefs.getString(KEY_TWISTS_EXPLAINED, null))
-        val next = WearLessons.next(unlockedThisRun, known, diedInTrap) ?: return null
-        editor.putString(KEY_TWISTS_EXPLAINED, WearLessons.encode(known + next.name))
-        return next
+        return WearLessons.next(unlockedThisRun, known, diedInTrap)
+    }
+
+    private fun persistSettledLesson(settled: Twist) {
+        val known = WearLessons.decode(prefs.getString(KEY_TWISTS_EXPLAINED, null))
+        val updated = WearLessons.markSettled(settled, known)
+        if (updated != known) {
+            prefs.edit().putString(KEY_TWISTS_EXPLAINED, WearLessons.encode(updated)).apply()
+        }
     }
 
     /**

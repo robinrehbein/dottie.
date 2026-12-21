@@ -59,6 +59,9 @@ internal object WearLessons {
         return unlockedThisRun.firstOrNull { it.name !in explained }
     }
 
+    fun markSettled(pending: Twist?, explained: Set<String>): Set<String> =
+        if (pending == null || pending.name in explained) explained else explained + pending.name
+
     /** "FAKE,CHAIN" → {FAKE, CHAIN}; gleiche Schreibweise wie am Telefon. */
     fun decode(stored: String?): Set<String> =
         stored?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()

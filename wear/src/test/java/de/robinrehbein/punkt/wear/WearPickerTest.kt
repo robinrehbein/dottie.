@@ -72,4 +72,17 @@ class WearPickerTest {
         assertFalse(WearPickerCursor.canOpenPicker(GamePhase.DYING))
         assertFalse(WearPickerCursor.canOpenPicker(GamePhase.OVER))
     }
+
+    @Test
+    fun `markSettledPersistsOnlyAfterSettleAndIsIdempotent`() {
+        assertEquals(emptySet<String>(), WearLessons.markSettled(null, emptySet()))
+        assertEquals(setOf("PULSE"), WearLessons.markSettled(Twist.PULSE, emptySet()))
+        val already = setOf("PULSE", "DRIFT")
+        assertEquals(already, WearLessons.markSettled(Twist.PULSE, already))
+        assertEquals(emptySet<String>(), WearLessons.markSettled(null, emptySet()))
+        assertEquals(
+            Twist.PULSE,
+            WearLessons.next(listOf(Twist.PULSE), WearLessons.markSettled(null, emptySet()), diedInTrap = false)
+        )
+    }
 }

@@ -1068,13 +1068,13 @@ private fun GameScreenContent(
                         runState.unlockedTwists,
                         diedInTrap = game.lastDeathCause == de.robinrehbein.punkt.game.DeathCause.TRAP
                     )
-                    twistToExplain?.let { store.markTwistExplained(it) }
                     // Jeder beendete Lauf ist ein moeglicher neuer
                     // Stand fuer die Uhr. Ohne Aenderung ist der
                     // Aufruf ein No-op.
                     currentHooks.onPublishSync()
                 }
                 is GameEventSettled -> {
+                    twistToExplain?.let { store.markTwistExplained(it) }
                     if (game.lastDeathCause != de.robinrehbein.punkt.game.DeathCause.TRAP &&
                         scene != SceneId.WELTRAUM
                     ) {

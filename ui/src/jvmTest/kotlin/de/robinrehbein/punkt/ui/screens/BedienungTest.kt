@@ -4941,6 +4941,69 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun twistErklaerungWirdErstBeiGameOverPersistiertNichtSchonInDying() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val store = GameStore(FakeKeyValueStore())
+            val game = TimingGame(Random(SEED))
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(),
+                    game = game,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.2)
+                game.start()
+                s.step(0.016)
+                var frames = 0
+                while (game.score < 5 && game.phase == GamePhase.RUNNING && frames++ < 1_600) {
+                    if (game.isInZone) {
+                        s.tapAt(Offset(width / 2f, height / 2f))
+                    }
+                    s.step(0.016)
+                }
+                assertTrue(game.score >= 5, "Score 5 nicht erreicht (phase=${game.phase}, score=${game.score})")
+
+                frames = 0
+                while (game.isInZone && game.phase == GamePhase.RUNNING && frames++ < 200) {
+                    s.step(0.016)
+                }
+                if (game.phase == GamePhase.RUNNING) {
+                    s.tapAt(Offset(width / 2f, height / 2f))
+                    s.step(0.016)
+                }
+                assertEquals(GamePhase.DYING, game.phase, "DYING-Phase nach Fehltap erwartet")
+                assertTrue(
+                    Twist.PULSE.name !in store.explainedTwists,
+                    "Twist PULSE darf nicht schon in DYING als erklärt gespeichert werden: ${store.explainedTwists}"
+                )
+
+                frames = 0
+                while (game.phase != GamePhase.OVER && frames++ < 800) {
+                    s.step(0.016)
+                }
+                assertEquals(GamePhase.OVER, game.phase, "OVER-Phase nicht erreicht")
+                s.step(0.05)
+                assertTrue(
+                    Twist.PULSE.name in store.explainedTwists,
+                    "Twist PULSE muss nach GameEventSettled gespeichert sein: ${store.explainedTwists}"
+                )
+                assertTrue(
+                    s.findText("NEU: PULS") != null || s.findText("NEU") != null,
+                    "TwistLessonShield für PULS fehlt im GameOverOverlay: ${s.labels()}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
