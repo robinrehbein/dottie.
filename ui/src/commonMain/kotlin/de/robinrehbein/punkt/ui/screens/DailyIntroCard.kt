@@ -97,8 +97,8 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         val availableWidth = maxWidth
-        val narrow = availableWidth < 320.dp
-        val cardInnerWidth = minOf(300.dp, (availableWidth - if (narrow) 64.dp else 152.dp).coerceAtLeast(160.dp))
+        val metrics = modalCardMetrics(availableWidth)
+        val cardInnerWidth = metrics.contentMaxWidth
         // Seitenrand, damit die Karte auf schmalen Geräten nicht an den
         // Bildrand stößt. Nur um die Karte: Das X sitzt wie in jedem
         // Overlay an der Stelle der Einstellungen.
@@ -107,8 +107,8 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
                 .padding(
                     top = 72.dp,
                     bottom = 24.dp,
-                    start = if (narrow) 12.dp else 24.dp,
-                    end = if (narrow) 12.dp else 24.dp
+                    start = metrics.outerHorizontal,
+                    end = metrics.outerHorizontal
                 )
                 .verticalScroll(rememberScrollState())
         ) {
@@ -116,18 +116,18 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
             val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
             val scale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
             PixelPanel(
-                horizontalPadding = if (narrow) 16.dp else 32.dp,
-                verticalPadding = if (narrow) 16.dp else 24.dp
+                horizontalPadding = metrics.panelHorizontal,
+                verticalPadding = metrics.panelVertical
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .widthIn(max = 300.dp)
+                        .widthIn(max = cardInnerWidth)
                         // Taps auf die Karte selbst schließen nicht.
                         .pointerInput(Unit) { detectTapGestures { } }
                         .padding(
-                            horizontal = if (narrow) 4.dp else 20.dp,
-                            vertical = if (narrow) 8.dp else 20.dp
+                            horizontal = metrics.columnHorizontal,
+                            vertical = metrics.columnVertical
                         )
                 ) {
                     val boundTitle = bindSpacedPunctuation(stringResource(Res.string.daily_intro_title))

@@ -1582,4 +1582,38 @@ class OverlayTitleSizeTest {
         assertTrue("·" !in unselected.text)
         assertEquals(14.sp, unselected.fontSize)
     }
+
+    @Test
+    fun modalCardMetricsWaechstMonotonUndPasstAufSchmaleDisplays() {
+        val minPanelH = panelFrameBorderWidth(CardFrame.SCHLICHT) + 6.dp
+        var prevContent = 0.dp
+        for (wInt in 240..600) {
+            val w = wInt.dp
+            val m = modalCardMetrics(w)
+            assertTrue(
+                m.contentMaxWidth >= prevContent - 0.001.dp,
+                "Non-monotonic contentMaxWidth at $w: ${m.contentMaxWidth} < $prevContent"
+            )
+            prevContent = m.contentMaxWidth
+            val total = (m.outerHorizontal + m.panelHorizontal + m.columnHorizontal) * 2 + m.contentMaxWidth
+            assertTrue(
+                total <= w + 0.01.dp,
+                "Modal card exceeds width $w: total=$total"
+            )
+            assertTrue(
+                m.panelHorizontal >= minPanelH,
+                "Panel padding too tight at $w: ${m.panelHorizontal} < $minPanelH"
+            )
+        }
+
+        assertTrue(
+            modalCardMetrics(320.dp).contentMaxWidth >= 224.dp,
+            "320dp card should fit 220dp button + 4dp shadow, got ${modalCardMetrics(320.dp).contentMaxWidth}"
+        )
+        assertTrue(
+            modalCardMetrics(360.dp).contentMaxWidth >= 224.dp,
+            "360dp card should fit 220dp button + 4dp shadow, got ${modalCardMetrics(360.dp).contentMaxWidth}"
+        )
+        assertEquals(modalCardMetrics(360.dp), modalCardMetrics(Dp.Unspecified))
+    }
 }

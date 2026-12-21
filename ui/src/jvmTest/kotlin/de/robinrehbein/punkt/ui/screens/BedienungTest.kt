@@ -5055,6 +5055,74 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun frageUndDailyKarteNutzenBreiteAuf320Und360Dp() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.FRENCH)
+            ProbeScene(640, 1280, density = 2f, fontScale = 1.2f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    PromptCard(
+                        title = stringResource(Res.string.reminder_ask_title),
+                        text = stringResource(Res.string.reminder_ask_text),
+                        fine = null,
+                        yes = stringResource(Res.string.reminder_ask_yes),
+                        onYes = {},
+                        no = stringResource(Res.string.reminder_ask_no),
+                        onNo = {},
+                        onClose = {}
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "prompt-320-fr.png"))
+                }
+                val yesBtn = s.find("OUI, VOLONTIERS")
+                    ?: error("OUI-Knopf fehlt in ${s.labels()}")
+                assertTrue(
+                    yesBtn.boundsInRoot.width >= 400f,
+                    "PromptCard-Knopf auf 320dp zu schmal: ${yesBtn.boundsInRoot}"
+                )
+                assertTrue(
+                    yesBtn.boundsInRoot.left >= 0f && yesBtn.boundsInRoot.right <= 640f,
+                    "PromptCard-Knopf außerhalb: ${yesBtn.boundsInRoot}"
+                )
+            }
+
+            Locale.setDefault(Locale.GERMAN)
+            ProbeScene(720, 1560, density = 2f, fontScale = 1.2f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    DailyIntroCard(onStart = {}, onClose = {})
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "daily-intro-360-de.png"))
+                }
+                val title = s.findText("TAGESLAUF")
+                    ?: error("TAGESLAUF-Titel fehlt in ${s.labels()}")
+                val startBtn = s.find("START")
+                    ?: error("START-Knopf fehlt in ${s.labels()}")
+                assertTrue(
+                    title.boundsInRoot.left >= 0f && title.boundsInRoot.right <= 720f,
+                    "DailyIntroCard-Titel außerhalb: ${title.boundsInRoot}"
+                )
+                assertTrue(
+                    startBtn.boundsInRoot.width >= 400f,
+                    "DailyIntroCard START-Knopf auf 360dp zu schmal: ${startBtn.boundsInRoot}"
+                )
+                assertTrue(
+                    startBtn.boundsInRoot.left >= 0f && startBtn.boundsInRoot.right <= 720f,
+                    "DailyIntroCard START-Knopf außerhalb: ${startBtn.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

@@ -331,6 +331,34 @@ private val PANEL_FRAME_CELL = 1.5.dp
 internal fun panelFrameBorderWidth(frame: CardFrame): Dp =
     if (frame == CardFrame.SCHLICHT) 4.dp else PANEL_FRAME_CELL * CardStyle.thickness(frame)
 
+internal data class ModalCardMetrics(
+    val outerHorizontal: Dp,
+    val panelHorizontal: Dp,
+    val panelVertical: Dp,
+    val columnHorizontal: Dp,
+    val columnVertical: Dp,
+    val contentMaxWidth: Dp
+)
+
+internal fun modalCardMetrics(availableWidth: Dp): ModalCardMetrics {
+    val safeW = if (availableWidth.value.isFinite()) availableWidth.coerceAtLeast(180.dp) else 360.dp
+    val outerH = ((safeW.value - 240f) * 0.1f).coerceIn(12f, 24f).dp
+    val panelH = ((safeW.value - 220f) * 0.1f).coerceIn(16f, 28f).dp
+    val colH = 4.dp
+    val panelV = if (safeW < 340.dp) 16.dp else 24.dp
+    val colV = if (safeW < 340.dp) 8.dp else 12.dp
+    val chromeH = (outerH + panelH + colH) * 2
+    val contentMax = minOf(300.dp, (safeW - chromeH).coerceAtLeast(160.dp))
+    return ModalCardMetrics(
+        outerHorizontal = outerH,
+        panelHorizontal = panelH,
+        panelVertical = panelV,
+        columnHorizontal = colH,
+        columnVertical = colV,
+        contentMaxWidth = contentMax
+    )
+}
+
 @Composable
 fun PixelPanel(
     frame: CardFrame = CardFrame.SCHLICHT,

@@ -279,15 +279,15 @@ fun PromptCard(
         contentAlignment = Alignment.Center
     ) {
         val availableWidth = maxWidth
-        val narrow = availableWidth < 320.dp
-        val cardInnerWidth = minOf(300.dp, (availableWidth - if (narrow) 64.dp else 152.dp).coerceAtLeast(160.dp))
+        val metrics = modalCardMetrics(availableWidth)
+        val cardInnerWidth = metrics.contentMaxWidth
         Box(
             modifier = Modifier
                 .padding(
                     top = 72.dp,
                     bottom = 24.dp,
-                    start = if (narrow) 12.dp else 24.dp,
-                    end = if (narrow) 12.dp else 24.dp
+                    start = metrics.outerHorizontal,
+                    end = metrics.outerHorizontal
                 )
                 .verticalScroll(rememberScrollState())
         ) {
@@ -295,17 +295,17 @@ fun PromptCard(
             val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
             val scale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
             PixelPanel(
-                horizontalPadding = if (narrow) 16.dp else 32.dp,
-                verticalPadding = if (narrow) 16.dp else 24.dp
+                horizontalPadding = metrics.panelHorizontal,
+                verticalPadding = metrics.panelVertical
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .widthIn(max = 300.dp)
+                        .widthIn(max = cardInnerWidth)
                         .pointerInput(Unit) { detectTapGestures { } }
                         .padding(
-                            horizontal = if (narrow) 4.dp else 20.dp,
-                            vertical = if (narrow) 8.dp else 20.dp
+                            horizontal = metrics.columnHorizontal,
+                            vertical = metrics.columnVertical
                         )
                 ) {
                     val boundTitle = bindSpacedPunctuation(title)
