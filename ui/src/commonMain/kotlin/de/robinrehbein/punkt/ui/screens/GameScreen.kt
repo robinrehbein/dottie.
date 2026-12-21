@@ -506,6 +506,7 @@ private fun GameScreenContent(
     var missionsAllDoneThisRun by remember { mutableStateOf(false) }
     var jokerEarnedThisRun by remember { mutableStateOf(false) }
     var jokerUsedThisRun by remember { mutableStateOf(false) }
+    var dailyStreakExtendedThisRun by remember { mutableStateOf(false) }
     var jokers by remember { mutableIntStateOf(store.streakJokers) }
     // Kann ein Spot die Daily-Serie heute noch retten? Nachgezogen bei
     // jedem Eintritt in den Startbildschirm.
@@ -783,6 +784,7 @@ private fun GameScreenContent(
     // Zurück-Geste im Game-Over rufen dasselbe.
     fun backToMenu() {
         dailyMode = false
+        dailyStreakExtendedThisRun = false
         if (currentHooks.showRemoveAdsNudge) currentHooks.onDismissRemoveAdsNudge()
         game.reset()
         // Auch die Effekte zurücksetzen — sonst läuft die
@@ -872,6 +874,7 @@ private fun GameScreenContent(
                     missionsAllDoneThisRun = false
                     jokerEarnedThisRun = false
                     jokerUsedThisRun = false
+                    dailyStreakExtendedThisRun = false
                     runState.unlockedTwists.clear()
                     skinUnlockedThisRun = false
                     newMedalThisRun = false
@@ -981,6 +984,7 @@ private fun GameScreenContent(
                         val dailyDayBefore = store.dailyDay
                         store.submitDailyRun(runState.epochDay, game.score)
                         val firstDailyToday = store.dailyDay == runState.epochDay && dailyDayBefore != runState.epochDay
+                        dailyStreakExtendedThisRun = firstDailyToday
                         dailyBestToday = store.dailyBestFor(runState.epochDay)
                         dailyStreak = store.dailyStreakPreviewFor(runState.epochDay)
                         jokerUsedThisRun = store.lastDailyJokersUsed > 0
@@ -994,6 +998,8 @@ private fun GameScreenContent(
                                 )
                             )
                         }
+                    } else {
+                        dailyStreakExtendedThisRun = false
                     }
                     currentHooks.onSubmitBest(game.score)
                     // Tagesaufgaben vor der Skin-Prüfung: Die letzte
@@ -1101,7 +1107,12 @@ private fun GameScreenContent(
                     if (!dailyMode) {
                         currentHooks.onRunEnded()
                     }
-                    currentHooks.onRunMilestone(game.score, isNewRecord, dailyStreak, store.runCount)
+                    currentHooks.onRunMilestone(
+                        game.score,
+                        isNewRecord,
+                        if (dailyStreakExtendedThisRun) dailyStreak else 0,
+                        store.runCount
+                    )
                 }
                 else -> Unit
             }
@@ -1775,6 +1786,7 @@ private fun GameScreenContent(
                     missionsAllDoneThisRun = false
                     jokerEarnedThisRun = false
                     jokerUsedThisRun = false
+                    dailyStreakExtendedThisRun = false
                     skinUnlockedThisRun = false
                     newMedalThisRun = false
                     twistToExplain = null

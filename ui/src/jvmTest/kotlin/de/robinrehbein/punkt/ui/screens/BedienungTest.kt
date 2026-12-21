@@ -5435,6 +5435,94 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun bewertungsMeilensteinMeldetDailySerieNurBeimNeuenTageslauf() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val today = deviceCalendar().epochDay
+            val store = GameStore(FakeKeyValueStore()).apply {
+                repeat(5) { submitRun(10, today - 1L, 6, 2026) }
+                submitDailyRun(today - 2L, 5)
+                submitDailyRun(today - 1L, 5)
+                markDailyIntroSeen()
+                reminderAsked = true
+                analyticsConsent = false
+            }
+            val reportedStreaks = mutableListOf<Int>()
+            val game = TimingGame(Random(SEED))
+
+            fun startFromReady(s: ProbeScene) {
+                var frames = 0
+                while (!game.isInZone && frames++ < 500) {
+                    s.step(0.016)
+                }
+                assertTrue(game.isInZone, "Vogel erreichte in READY nicht die Zielzone")
+                s.tapAt(Offset(width / 2f, height / 2f))
+                assertEquals(GamePhase.RUNNING, game.phase, "Lauf startete nicht aus READY")
+            }
+
+            fun waitUntilOver(s: ProbeScene) {
+                var frames = 0
+                while (game.phase != GamePhase.OVER && frames++ < 1_000) {
+                    s.step(0.016)
+                }
+                assertEquals(GamePhase.OVER, game.phase, "Lauf erreichte kein Game-Over")
+                s.step(0.05)
+            }
+
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(
+                        onRunMilestone = { _, _, streak, _ ->
+                            reportedStreaks += streak
+                        }
+                    ),
+                    game = game,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.2)
+
+                // Lauf 1: Klassisch mit bestehender 2-Tage-Serie -> kein Daily-Serien-Meilenstein.
+                startFromReady(s)
+                waitUntilOver(s)
+                assertEquals(listOf(0), reportedStreaks, "Klassischer Lauf darf keine bestehende Daily-Serie melden")
+
+                // Zurück ins Menü und DAILY scharfschalten.
+                s.step(0.9)
+                s.tap("MENÜ")
+                s.step(0.1)
+                assertEquals(GamePhase.READY, game.phase, "MENÜ sollte nach READY führen")
+                s.tap("DAILY")
+                s.step(0.1)
+                assertTrue(s.find("DAILY: AN") != null, "DAILY sollte scharf sein: ${s.labels()}")
+
+                // Lauf 2: Erster Daily-Lauf heute verlängert Serie 2 -> 3.
+                startFromReady(s)
+                waitUntilOver(s)
+                assertEquals(3, store.dailyStreak, "Erster Daily-Lauf heute sollte Serie auf 3 erhöhen")
+                assertEquals(listOf(0, 3), reportedStreaks, "Erster Daily-Lauf heute muss neue Serie melden")
+
+                // Lauf 3: Wiederholter Daily-Lauf am selben Tag -> kein erneuter Serien-Meilenstein.
+                s.step(0.65)
+                s.tapAt(Offset(width / 2f, height / 2f))
+                assertEquals(GamePhase.RUNNING, game.phase, "Neustart aus OVER fehlgeschlagen")
+                waitUntilOver(s)
+                assertEquals(
+                    listOf(0, 3, 0),
+                    reportedStreaks,
+                    "Wiederholter Daily-Lauf am selben Tag darf Serie nicht erneut melden"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
