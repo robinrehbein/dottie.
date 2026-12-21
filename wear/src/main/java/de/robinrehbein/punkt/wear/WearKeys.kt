@@ -95,6 +95,13 @@ internal object WearKeys {
     }
 
     /**
+     * Soll der System-Zurück-Weg (BackHandler / Predictive Back / TalkBack)
+     * abgefangen werden? Nur bei offenem Wähler — sonst verlässt die Geste
+     * die App wie von Wear OS erwartet.
+     */
+    fun shouldInterceptSystemBack(pickerOpen: Boolean): Boolean = pickerOpen
+
+    /**
      * So lange nach dem Tod schluckt das Game-Over ein Zurück — dieselbe
      * Sperre, in der auch ein Finger-Tap noch nichts neu startet.
      */

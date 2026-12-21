@@ -3,6 +3,8 @@ package de.robinrehbein.punkt.wear
 import android.view.KeyEvent
 import de.robinrehbein.punkt.game.GamePhase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -148,5 +150,11 @@ class WearKeysTest {
         acc.reset()
         assertEquals(WearRotaryAction.None, acc.onScroll(0.4f, pickerOpen = false, nowMs = 470L))
         assertEquals(WearRotaryAction.Tap, acc.onScroll(0.6f, pickerOpen = false, nowMs = 480L))
+    }
+
+    @Test
+    fun `System-Zurueck wird nur bei offenem Waehler abgefangen`() {
+        assertTrue(WearKeys.shouldInterceptSystemBack(pickerOpen = true))
+        assertFalse(WearKeys.shouldInterceptSystemBack(pickerOpen = false))
     }
 }

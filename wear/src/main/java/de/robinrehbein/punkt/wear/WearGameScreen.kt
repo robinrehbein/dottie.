@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -513,6 +514,13 @@ internal fun WearGameScreen(controller: WearGameController) {
                 controller.update(dt)
             }
         }
+    }
+
+    // System-Zurück (Geste, Predictive Back, TalkBack) schließt den offenen
+    // Wähler und schreibt die Wahl fest, statt die gesamte App zu beenden.
+    // Physisches KEYCODE_BACK verbraucht MainActivity.onKeyDown bereits vorab.
+    BackHandler(enabled = WearKeys.shouldInterceptSystemBack(controller.pickerOpen)) {
+        controller.closePicker()
     }
 
     // Schwellen statt Rohwerte: phaseElapsed und notYetTimeLeft ändern
