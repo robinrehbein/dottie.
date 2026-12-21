@@ -1696,16 +1696,19 @@ private fun GameScreenContent(
             phase = phase,
             showPrompt = prompt != null && phase == GamePhase.READY
         )
-        // Statusleisten-Symbole hell auf dunklen Overlays, WELTRAUM oder Nachthimmel.
-        val lightStatusIcons = showHelp ||
+        // Status- und Navigationsleisten-Symbole anhand der tatsächlichen Luminanz.
+        val darkOverlayOpen = showHelp ||
             showSettings ||
             showStats ||
             showSkins ||
             showDailyIntro ||
-            (prompt != null && phase == GamePhase.READY) ||
-            scene == SceneId.WELTRAUM ||
-            SkinPaint.skyStage(score) >= 4
-        PlatformSystemBarsEffect(lightIcons = lightStatusIcons)
+            (prompt != null && phase == GamePhase.READY)
+        val lightStatusIcons = statusBarNeedsLightIcons(scene, score, darkOverlayOpen)
+        val lightNavigationIcons = navigationBarNeedsLightIcons(scene, score, phase, darkOverlayOpen)
+        PlatformSystemBarsEffect(
+            lightIcons = lightStatusIcons,
+            lightNavigationIcons = lightNavigationIcons
+        )
         PlatformKeepScreenOnEffect(keepOn = phase == GamePhase.RUNNING || phase == GamePhase.DYING)
         PlatformPauseEffect(
             onPause = {

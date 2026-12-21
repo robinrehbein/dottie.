@@ -9,13 +9,18 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 @Composable
-actual fun PlatformSystemBarsEffect(lightIcons: Boolean) {
+actual fun PlatformSystemBarsEffect(
+    lightIcons: Boolean,
+    lightNavigationIcons: Boolean
+) {
     val view = LocalView.current
     if (!view.isInEditMode) {
-        DisposableEffect(view, lightIcons) {
+        DisposableEffect(view, lightIcons, lightNavigationIcons) {
             val window = view.context.findActivity()?.window
             if (window != null) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !lightIcons
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !lightIcons
+                controller.isAppearanceLightNavigationBars = !lightNavigationIcons
             }
             onDispose {}
         }
