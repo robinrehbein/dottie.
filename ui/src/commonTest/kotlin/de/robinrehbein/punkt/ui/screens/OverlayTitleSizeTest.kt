@@ -1000,4 +1000,68 @@ class OverlayTitleSizeTest {
             "Unexpected trailing em-dash in narrow nudge: ${nudgeNarrow.text}"
         )
     }
+
+    @Test
+    fun remainingLayoutsBindFrenchSpacedPunctuation() {
+        val frLocked = collectionLockedStatusLayout(
+            availableWidth = 222.dp,
+            locked = "VERROUILLÉ",
+            hint = "SÉRIE DU JOUR : 14 JOURS",
+            fontScale = 1.2f
+        )
+        assertEquals("VERROUILLÉ\nSÉRIE DU JOUR\u00A0: 14 JOURS", frLocked.text)
+
+        val frPatronFit = emDashSplitLayout(
+            availableWidth = 214.dp,
+            text = "PACK MÉCÈNE : TROIS SKINS — 2,99 €",
+            fontScale = 1.2f,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
+        )
+        assertEquals("PACK MÉCÈNE\u00A0: TROIS SKINS — 2,99 €", frPatronFit.text)
+
+        val frPatronNarrow = emDashSplitLayout(
+            availableWidth = 180.dp,
+            text = "PACK MÉCÈNE : TROIS SKINS — 2,99 €",
+            fontScale = 1.2f,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
+        )
+        assertEquals("PACK MÉCÈNE\u00A0: TROIS SKINS\n2,99 €", frPatronNarrow.text)
+
+        val frThanks = emDashSplitLayout(
+            availableWidth = 214.dp,
+            text = "MERCI !",
+            fontScale = 1.0f,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
+        )
+        assertEquals("MERCI\u00A0!", frThanks.text)
+
+        val frTwist = twistLessonLayout(
+            availableWidth = 182.dp,
+            text = "NOUVEAU : TEMPO — ORANGE VITE, BLEU LENT",
+            fontScale = 1.5f
+        )
+        assertEquals("NOUVEAU\u00A0: TEMPO\nORANGE VITE, BLEU LENT", frTwist.text)
+
+        val frGoal = readyGoalHeadlineLayout(
+            availableWidth = 210.dp,
+            text = "PROCHAIN SKIN : ARC-EN-CIEL — 42/100 PARTIES",
+            fontScale = 1.2f
+        )
+        assertEquals("PROCHAIN SKIN\u00A0: ARC-EN-CIEL\n42/100 PARTIES", frGoal.text)
+
+        val frDaily = gameOverDailyLayout(
+            availableWidth = 222.dp,
+            daily = "DÉFI",
+            todayScore = "AUJOURD'HUI : 36",
+            streak = "SÉRIE : 14 JOURS",
+            fontScale = 1.2f
+        )
+        assertEquals("DÉFI  ·  AUJOURD'HUI\u00A0: 36\nSÉRIE\u00A0: 14 JOURS", frDaily.text)
+    }
 }

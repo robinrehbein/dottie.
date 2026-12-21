@@ -3436,6 +3436,136 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun franzoesischeInterpunktionUndFeierzeilenPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.FRANCE)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                    GameOverOverlay(
+                        score = 42,
+                        bestScore = 40,
+                        isNewRecord = true,
+                        taunt = "ENCORE !",
+                        daily = true,
+                        dailyBest = 42,
+                        dailyStreak = 14,
+                        skinUnlocked = true,
+                        newMedal = true,
+                        newTwist = Twist.TEMPO,
+                        goal = null,
+                        onShare = {},
+                        onMenu = {}
+                    )
+                }
+            }.use { s ->
+                s.step(1.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-celebrations-narrow-fr.png"))
+                }
+                val medalNode = s.findText("NOUVELLE MÉDAILLE")
+                    ?: error("NOUVELLE MÉDAILLE fehlt in ${s.labels()}")
+                val medalText = medalNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(medalText.contains("\u00A0!"), "NBSP vor '!' fehlt: '$medalText'")
+                assertTrue(medalNode.boundsInRoot.height < 28f * narrowDensity, "Médaille umgebrochen: ${medalNode.boundsInRoot}")
+                assertTrue(medalNode.boundsInRoot.left >= 0f && medalNode.boundsInRoot.right <= narrowW + 1f)
+
+                val skinNode = s.findText("NOUVEAU SKIN DÉBLOQUÉ")
+                    ?: error("NOUVEAU SKIN DÉBLOQUÉ fehlt in ${s.labels()}")
+                val skinText = skinNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(skinText.contains("\u00A0!"), "NBSP vor '!' fehlt: '$skinText'")
+                assertTrue(skinNode.boundsInRoot.height < 28f * narrowDensity, "Skin umgebrochen: ${skinNode.boundsInRoot}")
+                assertTrue(skinNode.boundsInRoot.left >= 0f && skinNode.boundsInRoot.right <= narrowW + 1f)
+
+                val dailyNode = s.findText("DÉFI")
+                    ?: error("Daily-Zeile fehlt in ${s.labels()}")
+                val dailyText = dailyNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(dailyText.contains("\u00A0:"), "NBSP vor ':' fehlt: '$dailyText'")
+                assertTrue(
+                    '\n' !in dailyText || !dailyText.substringBefore('\n').trimEnd().endsWith("·"),
+                    "Daily-Zeile hat verwaisten Punkt: '$dailyText'"
+                )
+
+                val twistNode = s.findText("NOUVEAU\u00A0: TEMPO")
+                    ?: error("Twist-Lektion fehlt in ${s.labels()}")
+                val twistText = twistNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(twistText.contains("\u00A0:"), "NBSP vor ':' fehlt: '$twistText'")
+                assertTrue(
+                    '\n' !in twistText || !twistText.substringBefore('\n').trimEnd().endsWith("—"),
+                    "Twist-Lektion hat verwaisten Gedankenstrich: '$twistText'"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF282028))) {
+                    PatronOffer(
+                        owned = false,
+                        price = "2,99 €",
+                        adsAlreadyRemoved = true,
+                        onPatron = {}
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "patron-offer-narrow-fr.png"))
+                }
+                val patronNode = s.findText("PACK MÉCÈNE")
+                    ?: error("PACK MÉCÈNE fehlt in ${s.labels()}")
+                val patronText = patronNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(patronText.contains("\u00A0:"), "NBSP vor ':' fehlt: '$patronText'")
+                assertTrue(
+                    '\n' !in patronText || !patronText.substringBefore('\n').trimEnd().endsWith("—"),
+                    "PatronOffer hat verwaisten Gedankenstrich: '$patronText'"
+                )
+                assertTrue(patronNode.boundsInRoot.left >= 0f && patronNode.boundsInRoot.right <= narrowW + 1f)
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                    ReadyOverlay(
+                        bestScore = 24,
+                        hint = stringResource(Res.string.ready_hint),
+                        dailyStreak = 14,
+                        goal = Goal(
+                            skin = SkinId.REGENBOGEN,
+                            scene = null,
+                            sound = null,
+                            axis = GoalAxis.RUN_COUNT,
+                            current = 42,
+                            target = 100
+                        ),
+                        onDaily = {},
+                        onSkins = {},
+                        onStats = {},
+                        onSettings = {}
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-goal-narrow-fr.png"))
+                }
+                val goalNode = s.findText("PROCHAIN SKIN")
+                    ?: error("PROCHAIN SKIN fehlt in ${s.labels()}")
+                val goalText = goalNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(goalText.contains("\u00A0:"), "NBSP vor ':' fehlt: '$goalText'")
+                assertTrue(
+                    '\n' !in goalText || !goalText.substringBefore('\n').trimEnd().endsWith("—"),
+                    "Zielzeile hat verwaisten Gedankenstrich: '$goalText'"
+                )
+                assertTrue(goalNode.boundsInRoot.left >= 0f && goalNode.boundsInRoot.right <= narrowW + 1f)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

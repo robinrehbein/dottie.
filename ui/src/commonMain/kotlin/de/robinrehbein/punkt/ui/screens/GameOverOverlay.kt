@@ -191,6 +191,9 @@ fun GameOverOverlay(
                     ),
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 cause()
@@ -321,7 +324,7 @@ fun GameOverOverlay(
 
                 if (newMedal) {
                     Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
-                    val newMedalText = stringResource(Res.string.new_medal)
+                    val newMedalText = bindSpacedPunctuation(stringResource(Res.string.new_medal))
                     Text(
                         text = newMedalText,
                         style = ScoreShadowStyle,
@@ -334,13 +337,16 @@ fun GameOverOverlay(
                         ),
                         color = Color(0xFFFFE95E),
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
                 if (skinUnlocked) {
                     Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
-                    val newSkinText = stringResource(Res.string.new_skin_unlocked)
+                    val newSkinText = bindSpacedPunctuation(stringResource(Res.string.new_skin_unlocked))
                     Text(
                         text = newSkinText,
                         style = ScoreShadowStyle,
@@ -353,6 +359,9 @@ fun GameOverOverlay(
                         ),
                         color = Color(0xFFFFE95E),
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -424,6 +433,9 @@ fun GameOverOverlay(
                     ),
                     color = Color.White,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .graphicsLayer {
@@ -514,8 +526,11 @@ internal fun gameOverDailyLayout(
     fontScale: Float
 ): GameOverDailyLayout {
     val safeScale = safeFontScale(fontScale)
-    val prefix = "$daily  ·  $todayScore"
-    if (streak == null) {
+    val boundDaily = bindSpacedPunctuation(daily)
+    val boundToday = bindSpacedPunctuation(todayScore)
+    val boundStreak = streak?.let(::bindSpacedPunctuation)
+    val prefix = "$boundDaily  ·  $boundToday"
+    if (boundStreak == null) {
         return GameOverDailyLayout(
             text = prefix,
             fontSize = singleLineFitSize(
@@ -527,7 +542,7 @@ internal fun gameOverDailyLayout(
             )
         )
     }
-    val singleLine = "$prefix  ·  $streak"
+    val singleLine = "$prefix  ·  $boundStreak"
     val singleLineSize = singleLineFitSize(
         availableWidth = availableWidth,
         text = singleLine,
@@ -541,9 +556,9 @@ internal fun gameOverDailyLayout(
             fontSize = singleLineSize
         )
     }
-    val longestLine = if (prefix.length >= streak.length) prefix else streak
+    val longestLine = if (prefix.length >= boundStreak.length) prefix else boundStreak
     return GameOverDailyLayout(
-        text = "$prefix\n$streak",
+        text = "$prefix\n$boundStreak",
         fontSize = singleLineFitSize(
             availableWidth = availableWidth,
             text = longestLine,

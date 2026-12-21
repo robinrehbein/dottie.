@@ -109,21 +109,22 @@ internal fun readyGoalHeadlineLayout(
     text: String,
     fontScale: Float
 ): ReadyGoalHeadlineLayout {
+    val bound = bindSpacedPunctuation(text)
     val safeScale = safeFontScale(fontScale)
-    val sep = text.indexOf(" — ")
+    val sep = bound.indexOf(" — ")
     if (sep > 0) {
         val singleLineSize = singleLineFitSize(
             availableWidth = availableWidth,
-            text = text,
+            text = bound,
             fontScale = fontScale,
             baseSp = 15f,
             minSp = 1f
         )
         if (singleLineSize.value * safeScale >= 12.5f) {
-            return ReadyGoalHeadlineLayout(text = text, fontSize = singleLineSize)
+            return ReadyGoalHeadlineLayout(text = bound, fontSize = singleLineSize)
         }
-        val head = text.substring(0, sep)
-        val body = text.substring(sep + 3)
+        val head = bound.substring(0, sep)
+        val body = bound.substring(sep + 3)
         val longestLine = if (head.length >= body.length) head else body
         return ReadyGoalHeadlineLayout(
             text = "$head\n$body",
@@ -137,10 +138,10 @@ internal fun readyGoalHeadlineLayout(
         )
     }
     return ReadyGoalHeadlineLayout(
-        text = text,
+        text = bound,
         fontSize = singleLineFitSize(
             availableWidth = availableWidth,
-            text = text,
+            text = bound,
             fontScale = fontScale,
             baseSp = 15f,
             minSp = 10.5f

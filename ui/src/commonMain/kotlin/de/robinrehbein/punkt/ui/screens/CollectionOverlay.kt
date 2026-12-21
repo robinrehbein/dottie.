@@ -842,12 +842,14 @@ internal fun collectionLockedStatusLayout(
 ): CollectionLockedStatusLayout {
     val safeScale = safeFontScale(fontScale)
     val cappedVisualSp = 14f * safeScale.coerceAtMost(1.2f)
-    if (hint.isNullOrBlank()) {
+    val boundLocked = bindSpacedPunctuation(locked)
+    val boundHint = hint?.let(::bindSpacedPunctuation)
+    if (boundHint.isNullOrBlank()) {
         return CollectionLockedStatusLayout(
-            text = locked,
+            text = boundLocked,
             fontSize = singleLineFitSize(
                 availableWidth = availableWidth,
-                text = locked,
+                text = boundLocked,
                 fontScale = fontScale,
                 baseSp = 14f,
                 minSp = 11f,
@@ -855,7 +857,7 @@ internal fun collectionLockedStatusLayout(
             )
         )
     }
-    val single = "$locked · $hint"
+    val single = "$boundLocked · $boundHint"
     val availableDp = availableWidth.value.coerceAtLeast(24f)
     val letterSpacingDp = 0.5f * safeScale
     val singleChars = single.length.coerceAtLeast(1)
@@ -867,9 +869,9 @@ internal fun collectionLockedStatusLayout(
             fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
         )
     }
-    val longestLine = if (locked.length >= hint.length) locked else hint
+    val longestLine = if (boundLocked.length >= boundHint.length) boundLocked else boundHint
     return CollectionLockedStatusLayout(
-        text = "$locked\n$hint",
+        text = "$boundLocked\n$boundHint",
         fontSize = singleLineFitSize(
             availableWidth = availableWidth,
             text = longestLine,
@@ -895,23 +897,24 @@ internal fun emDashSplitLayout(
     minSplitSp: Float,
     maxFontScale: Float = 1.2f
 ): EmDashSplitLayout {
+    val bound = bindSpacedPunctuation(text)
     val safeScale = safeFontScale(fontScale)
     val cappedVisualSp = baseSp * safeScale.coerceAtMost(maxFontScale)
     val availableDp = availableWidth.value.coerceAtLeast(24f)
     val letterSpacingDp = 0.5f * safeScale
-    val chars = text.length.coerceAtLeast(1)
+    val chars = bound.length.coerceAtLeast(1)
     val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
     val singleVisualSp = usableDp / (chars * 0.52f)
     if (singleVisualSp >= minSingleSp) {
         return EmDashSplitLayout(
-            text = text,
+            text = bound,
             fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
         )
     }
-    val sep = text.indexOf(" — ")
+    val sep = bound.indexOf(" — ")
     if (sep > 0) {
-        val left = text.substring(0, sep).trimEnd()
-        val right = text.substring(sep + 3).trimStart()
+        val left = bound.substring(0, sep).trimEnd()
+        val right = bound.substring(sep + 3).trimStart()
         if (left.isNotEmpty() && right.isNotEmpty()) {
             val longest = if (left.length >= right.length) left else right
             return EmDashSplitLayout(
@@ -928,10 +931,10 @@ internal fun emDashSplitLayout(
         }
     }
     return EmDashSplitLayout(
-        text = text,
+        text = bound,
         fontSize = singleLineFitSize(
             availableWidth = availableWidth,
-            text = text,
+            text = bound,
             fontScale = fontScale,
             baseSp = baseSp,
             minSp = minSplitSp,
@@ -1569,11 +1572,13 @@ internal fun PatronOffer(
 fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
     if (scenes.isEmpty()) return
     val names = scenes.map { sceneTitle(it) }.joinToString(", ")
-    val text = if (scenes.size == 1) {
-        stringResource(Res.string.collection_new_world, names)
-    } else {
-        stringResource(Res.string.collection_new_worlds, names)
-    }
+    val text = bindSpacedPunctuation(
+        if (scenes.size == 1) {
+            stringResource(Res.string.collection_new_world, names)
+        } else {
+            stringResource(Res.string.collection_new_worlds, names)
+        }
+    )
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     BoxWithConstraints(
