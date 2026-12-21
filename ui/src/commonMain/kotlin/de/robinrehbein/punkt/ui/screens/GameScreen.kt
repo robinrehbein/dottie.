@@ -940,13 +940,11 @@ private fun GameScreenContent(
                     // Stammspieler war es in jedem Lauf dasselbe
                     // Rauschen. Erklärt wird jetzt im Game-Over,
                     // einmal je Twist (siehe TwistLessons).
-                    // Fanfare, Haptik und Konfetti bleiben: Die
-                    // brauchen keinen Blick, sie sagen "da war
-                    // gerade was" — und genau das stimmt.
+                    // Fanfare, Haptik und Konfetti laufen gesammelt
+                    // nach der Ereignisschleife (resolveRunCelebration),
+                    // damit sie einen gleichzeitigen Live-Rekord nicht
+                    // doppelt übertönen.
                     runState.unlockedTwists.add(event.twist)
-                    fx.celebrateTime = CELEBRATE_SECONDS
-                    feedback.unlock()
-                    sounds.unlock()
                 }
                 is GameEventDied -> {
                     feedback.death()
@@ -1075,12 +1073,8 @@ private fun GameScreenContent(
                     // Stand fuer die Uhr. Ohne Aenderung ist der
                     // Aufruf ein No-op.
                     currentHooks.onPublishSync()
-                    if (isNewRecord && !bannerState.recordCelebrated) {
-                        feedback.newRecord()
-                    }
                 }
                 is GameEventSettled -> {
-                    feedback.thud()
                     if (game.lastDeathCause != de.robinrehbein.punkt.game.DeathCause.TRAP &&
                         scene != SceneId.WELTRAUM
                     ) {
@@ -1088,11 +1082,15 @@ private fun GameScreenContent(
                         fx.thudPuffAngle = game.angle
                     }
                     // Der Rekord-Jingle lief meist schon live im Lauf;
-                    // sonst (z. B. allererster Lauf) kommt er jetzt.
+                    // sonst (z. B. allererster Lauf) kommt er jetzt —
+                    // samt passender Haptik, damit er die Todes-Vibration
+                    // nicht schon beim Aufprall abschneidet.
                     if (isNewRecord && !bannerState.recordCelebrated) {
                         bannerState.recordCelebrated = true
+                        feedback.newRecord()
                         sounds.newRecord()
                     } else {
+                        feedback.thud()
                         sounds.thud()
                     }
                     // Tot ist tot: Jedes Game-Over ist endgültig, also
@@ -1110,37 +1108,35 @@ private fun GameScreenContent(
 
         advanceSkyPhase(fx, game, dt)
 
-        // Rekord live feiern: In dem Moment, in dem der Lauf den
-        // alten Bestwert überholt — nicht erst beim Tod.
-        if (game.phase == GamePhase.RUNNING &&
-            !bannerState.recordCelebrated &&
-            bestScore > 0 && game.score > bestScore
-        ) {
-            bannerState.recordCelebrated = true
-            showBanner(bannerRecordText, 2.2f, priority = 2)
-            fx.celebrateTime = CELEBRATE_SECONDS
-            feedback.newRecord()
-            sounds.newRecord()
-        }
-
-        // Stufen-Feedback: jede 5er-Stufe färbt den Himmel um — das
-        // wird gefeiert, sofern nicht ohnehin gerade eine
-        // Twist-Freischaltung dieselbe Fanfare gespielt hat. Die
-        // fallen zwangsläufig zusammen (Twists kommen bei 5, 10,
-        // 15, 20, 25), und zweimal Konfetti in einem Frame ist
-        // keine doppelte Feier, sondern ein Fehler.
-        val stage = game.score / 5
-        if (game.phase == GamePhase.RUNNING && stage > bannerState.lastStage) {
-            bannerState.lastStage = stage
-            if (!twistUnlockedThisFrame) {
+        val celebration = resolveRunCelebration(
+            phase = game.phase,
+            score = game.score,
+            bestScore = bestScore,
+            recordCelebrated = bannerState.recordCelebrated,
+            lastStage = bannerState.lastStage,
+            twistUnlockedThisFrame = twistUnlockedThisFrame
+        )
+        bannerState.recordCelebrated = celebration.recordCelebrated
+        bannerState.lastStage = celebration.lastStage
+        when (celebration.celebration) {
+            RunCelebration.NEW_RECORD -> {
+                showBanner(bannerRecordText, 2.2f, priority = 2)
+                fx.celebrateTime = CELEBRATE_SECONDS
+                feedback.newRecord()
+                sounds.newRecord()
+            }
+            RunCelebration.UNLOCK -> {
+                fx.celebrateTime = CELEBRATE_SECONDS
+                feedback.unlock()
+                sounds.unlock()
+            }
+            RunCelebration.STAGE -> {
                 showBanner(bannerStageText, 1.6f, priority = 1)
                 fx.celebrateTime = CELEBRATE_SECONDS
                 feedback.unlock()
                 sounds.unlock()
             }
-        }
-        if (game.phase == GamePhase.READY) {
-            bannerState.lastStage = 0
+            RunCelebration.NONE -> Unit
         }
 
         phase = game.phase
@@ -2113,5 +2109,51 @@ internal fun reconcileRecordStateOnSync(
         isNewRecord = false,
         newMedalThisRun = false,
         recomputeTaunt = false
+    )
+}
+
+internal enum class RunCelebration { NONE, STAGE, UNLOCK, NEW_RECORD }
+
+internal data class RunCelebrationResolution(
+    val celebration: RunCelebration,
+    val recordCelebrated: Boolean,
+    val lastStage: Int
+)
+
+internal fun resolveRunCelebration(
+    phase: GamePhase,
+    score: Int,
+    bestScore: Int,
+    recordCelebrated: Boolean,
+    lastStage: Int,
+    twistUnlockedThisFrame: Boolean
+): RunCelebrationResolution = when (phase) {
+    GamePhase.READY -> RunCelebrationResolution(
+        celebration = RunCelebration.NONE,
+        recordCelebrated = false,
+        lastStage = 0
+    )
+    GamePhase.RUNNING -> {
+        val stage = (score / 5).coerceAtLeast(0)
+        val stageCrossed = stage > lastStage
+        val nextStage = maxOf(lastStage, stage)
+        val recordNow = !recordCelebrated && bestScore > 0 && score > bestScore
+        val nextRecordCelebrated = recordCelebrated || recordNow
+        val celebration = when {
+            recordNow -> RunCelebration.NEW_RECORD
+            twistUnlockedThisFrame -> RunCelebration.UNLOCK
+            stageCrossed -> RunCelebration.STAGE
+            else -> RunCelebration.NONE
+        }
+        RunCelebrationResolution(
+            celebration = celebration,
+            recordCelebrated = nextRecordCelebrated,
+            lastStage = nextStage
+        )
+    }
+    GamePhase.DYING, GamePhase.OVER -> RunCelebrationResolution(
+        celebration = RunCelebration.NONE,
+        recordCelebrated = recordCelebrated,
+        lastStage = lastStage
     )
 }

@@ -4611,6 +4611,138 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun ersteRekordHaptikUndGleichzeitigeStufenFeierKollidierenNicht() {
+        class RecordingSounds : GameSounds {
+            val events = mutableListOf<String>()
+            override var muted = false
+            override var soundSet = SoundSetId.KLASSIK
+            override fun start() { events += "start" }
+            override fun hit(score: Int) { events += "hit" }
+            override fun perfect(streak: Int) { events += "perfect" }
+            override fun chain() { events += "chain" }
+            override fun unlock() { events += "unlock" }
+            override fun death() { events += "death" }
+            override fun thud() { events += "thud" }
+            override fun newRecord() { events += "newRecord" }
+            override fun preview(set: SoundSetId) { events += "preview" }
+            override fun release() {}
+        }
+
+        class RecordingFeedback : GameFeedback {
+            val events = mutableListOf<String>()
+            override fun score() { events += "score" }
+            override fun perfect() { events += "perfect" }
+            override fun unlock() { events += "unlock" }
+            override fun death() { events += "death" }
+            override fun thud() { events += "thud" }
+            override fun newRecord() { events += "newRecord" }
+            override fun tap() { events += "tap" }
+        }
+
+        // 1) Erster Lauf (bestScore == 0): Beim Tod darf newRecord die Todes-Haptik
+        //    nicht sofort überschreiben; erst bei GameEventSettled spielen Sound und
+        //    Haptik gemeinsam newRecord statt thud.
+        val firstStore = GameStore(FakeKeyValueStore())
+        val firstSounds = RecordingSounds()
+        val firstFeedback = RecordingFeedback()
+        val firstGame = TimingGame(Random(SEED))
+        now = 0L
+        ImageComposeScene(width, height, Density(density)) {
+            GameScreen(
+                store = firstStore,
+                sounds = firstSounds,
+                feedback = firstFeedback,
+                game = firstGame,
+                runSeed = SEED
+            )
+        }.use { scene ->
+            scene.step(0.2)
+            firstGame.start()
+            scene.step(0.016)
+            var frames = 0
+            while (firstGame.score < 1 && firstGame.phase == GamePhase.RUNNING && frames++ < 400) {
+                if (firstGame.isInZone) {
+                    scene.tap(width / 2f, height / 2f)
+                } else {
+                    scene.step(0.016)
+                }
+            }
+            assertTrue(firstGame.score >= 1, "Erster Treffer wurde nicht erreicht")
+            firstSounds.events.clear()
+            firstFeedback.events.clear()
+
+            frames = 0
+            while (firstGame.phase != GamePhase.DYING && firstGame.phase != GamePhase.OVER && frames++ < 600) {
+                scene.step(0.016)
+            }
+            assertEquals(GamePhase.DYING, firstGame.phase, "DYING-Phase nicht erreicht")
+            assertTrue("death" in firstFeedback.events, "death-Haptik fehlt: ${firstFeedback.events}")
+            assertEquals(0, firstFeedback.events.count { it == "newRecord" }, "newRecord darf nicht im Tod feuern")
+
+            frames = 0
+            while (firstGame.phase != GamePhase.OVER && frames++ < 600) {
+                scene.step(0.016)
+            }
+            assertEquals(GamePhase.OVER, firstGame.phase, "OVER-Phase nicht erreicht")
+            assertEquals(1, firstSounds.events.count { it == "newRecord" }, "newRecord-Sound fehlt: ${firstSounds.events}")
+            assertEquals(1, firstFeedback.events.count { it == "newRecord" }, "newRecord-Haptik fehlt: ${firstFeedback.events}")
+            assertEquals(0, firstSounds.events.count { it == "thud" }, "thud-Sound unerwartet: ${firstSounds.events}")
+            assertEquals(0, firstFeedback.events.count { it == "thud" }, "thud-Haptik unerwartet: ${firstFeedback.events}")
+        }
+
+        // 2) Live-Rekord auf der 5er-Grenze (bestScore == 4 -> >= 5 mit Twist-Freischaltung):
+        //    Es spielt nur NEW_RECORD, kein zusätzliches unlock().
+        val secondStore = GameStore(FakeKeyValueStore()).apply {
+            submitRun(score = 4, epochDay = 20_600L, month = 6, year = 2026)
+        }
+        val secondSounds = RecordingSounds()
+        val secondFeedback = RecordingFeedback()
+        val secondGame = TimingGame(Random(SEED))
+        now = 0L
+        ImageComposeScene(width, height, Density(density)) {
+            GameScreen(
+                store = secondStore,
+                sounds = secondSounds,
+                feedback = secondFeedback,
+                game = secondGame,
+                runSeed = SEED
+            )
+        }.use { scene ->
+            scene.step(0.2)
+            secondGame.start()
+            scene.step(0.016)
+            var frames = 0
+            while (secondGame.score < 5 && secondGame.phase == GamePhase.RUNNING && frames++ < 1_600) {
+                if (secondGame.isInZone) {
+                    if (secondGame.score in 3..4) {
+                        secondSounds.events.clear()
+                        secondFeedback.events.clear()
+                    }
+                    scene.tap(width / 2f, height / 2f)
+                    if (secondGame.score < 5) {
+                        scene.step(0.016)
+                    }
+                } else {
+                    scene.step(0.016)
+                }
+            }
+            assertTrue(secondGame.score >= 5, "Score 5 nicht erreicht (phase=${secondGame.phase}, score=${secondGame.score})")
+            scene.step(0.016)
+            assertEquals(1, secondSounds.events.count { it == "newRecord" }, "newRecord-Sound fehlt: ${secondSounds.events}")
+            assertEquals(1, secondFeedback.events.count { it == "newRecord" }, "newRecord-Haptik fehlt: ${secondFeedback.events}")
+            assertEquals(0, secondSounds.events.count { it == "unlock" }, "unlock-Sound darf nicht doppelt laufen: ${secondSounds.events}")
+            assertEquals(0, secondFeedback.events.count { it == "unlock" }, "unlock-Haptik darf nicht doppelt laufen: ${secondFeedback.events}")
+
+            frames = 0
+            while (secondGame.phase != GamePhase.OVER && frames++ < 800) {
+                scene.step(0.016)
+            }
+            assertEquals(GamePhase.OVER, secondGame.phase, "OVER-Phase im zweiten Lauf nicht erreicht")
+            assertTrue(Twist.PULSE.name in secondStore.explainedTwists, "Twist PULSE muss trotz Live-Rekord erklärt werden")
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
