@@ -235,7 +235,7 @@ class DailyReminderWorker(
         val streak = store.dailyStreakPreviewFor(today)
         val show = DailyReminder.decide(
             kind = kind,
-            playedToday = store.dailyDay >= today,
+            playedToday = store.hasPlayedDailyOnOrAfter(today),
             streakAlive = streak
         ) ?: return Result.success()
         DailyReminder.show(applicationContext, streak, show)

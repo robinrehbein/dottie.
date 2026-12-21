@@ -131,4 +131,36 @@ class ScoreCardRendererTest {
             }
         }
     }
+
+    @Test
+    fun extremelyLongLinesOnKroneFrameRenderSingleLineCleanly() {
+        var rendered: ImageBitmap? = null
+        val content = ScoreCardContent(
+            score = 999,
+            skin = SkinId.REGENBOGEN,
+            scene = SceneId.WELTRAUM,
+            frame = CardFrame.KRONE,
+            hour = 12,
+            month = 6,
+            dailyLine = "DESAFIO DIÁRIO · SEQUÊNCIA EXTRAORDINÁRIA",
+            epithet = "UNSTOPPABLE REACTION MASTER LEGEND",
+            pointsLine = "PONTOS",
+            sceneLine = "MUNDO: ESPAÇO SIDERAL INFINITO",
+            recordLine = "SEQUÊNCIA DIÁRIA: 365 DIAS SEGUIDOS",
+            recordHighlighted = true,
+            challengeLine = "CONSEGUE SUPERAR ESSE RECORDE HOJE?"
+        )
+        ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
+            val measurer = rememberTextMeasurer()
+            val font = Bytesized
+            SideEffect {
+                rendered = renderScoreCard(content, measurer, font)
+            }
+        }.use { scene ->
+            scene.render(0L).close()
+            scene.render(16_000_000L).close()
+        }
+        val bitmap = checkNotNull(rendered)
+        assertTrue(bitmap.width == 1080 && bitmap.height == 1350)
+    }
 }

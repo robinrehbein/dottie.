@@ -819,6 +819,8 @@ internal class WearGameController(context: Context) {
                     notYetTimeLeft = 0f
                     lastStage = 0
                     recordCelebrated = false
+                    isNewRecord = false
+                    taunt = ""
                     recordBannerTimeLeft = 0f
                     chainBannerTimeLeft = 0f
                     runMaxPerfect = 0
@@ -1004,6 +1006,8 @@ internal class WearGameController(context: Context) {
             phaseElapsed = 0f
             lastStage = 0
             recordCelebrated = false
+            isNewRecord = false
+            taunt = ""
             runMaxPerfect = 0
             unlockedThisRun.clear()
             deathCause = DeathCause.NONE

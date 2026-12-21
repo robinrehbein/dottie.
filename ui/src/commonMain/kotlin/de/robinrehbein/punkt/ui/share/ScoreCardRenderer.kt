@@ -226,6 +226,8 @@ private fun messen(
 ): TextLayoutResult = measurer.measure(
     text = AnnotatedString(text),
     style = TextStyle(fontFamily = font, fontSize = size.sp),
+    softWrap = false,
+    maxLines = 1,
     density = EINS
 )
 

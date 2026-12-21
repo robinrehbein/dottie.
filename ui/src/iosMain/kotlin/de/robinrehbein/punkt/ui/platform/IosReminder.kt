@@ -60,6 +60,8 @@ class IosReminder(private val store: GameStore) {
 
     private var setSeq = 0
     private var pendingSetCount = 0
+    private var refreshInFlight = false
+    private val refreshWaiters = mutableListOf<(Boolean) -> Unit>()
 
     /**
      * Der Schalter wurde umgelegt. Beim Einschalten haengt alles an der
@@ -69,6 +71,8 @@ class IosReminder(private val store: GameStore) {
      */
     fun set(wanted: Boolean, onResult: (Boolean) -> Unit) {
         val seq = ++setSeq
+        refreshWaiters.clear()
+        refreshInFlight = false
         if (!wanted) {
             cancel()
             onResult(false)
@@ -106,7 +110,6 @@ class IosReminder(private val store: GameStore) {
             dismissDelivered()
         }
         if (pendingSetCount > 0) return
-        val seq = setSeq
         if (!store.reminderEnabled) {
             // Aufraeumen: Was ohne Wunsch noch wartet, hat hier nichts
             // mehr zu suchen (z. B. nach einem Abbruch beim Ausschalten).
@@ -114,7 +117,14 @@ class IosReminder(private val store: GameStore) {
             onUpdated(false)
             return
         }
+        refreshWaiters.add(onUpdated)
+        if (refreshInFlight) return
+        refreshInFlight = true
+        val seq = setSeq
         arm { granted ->
+            val waiters = refreshWaiters.toList()
+            refreshWaiters.clear()
+            refreshInFlight = false
             if (seq != setSeq || !store.reminderEnabled) return@arm
             if (granted) {
                 schedule()
@@ -122,7 +132,7 @@ class IosReminder(private val store: GameStore) {
                 cancel()
                 store.reminderEnabled = false
             }
-            onUpdated(granted)
+            waiters.forEach { it(granted) }
         }
     }
 
