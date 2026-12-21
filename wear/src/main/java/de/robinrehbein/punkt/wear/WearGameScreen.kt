@@ -125,8 +125,8 @@ internal fun wearLineHeightSp(fontSizeSp: Float): Float =
 private fun wearLineHeight(fontSize: TextUnit): TextUnit =
     wearLineHeightSp(fontSize.value).sp
 
-internal fun wearOverPanelInnerWidthDp(overlayWidthDp: Float): Float =
-    (wearRingChordWidthDp(overlayWidthDp, 0.72f) - 28f).coerceAtLeast(72f)
+internal fun wearOverPanelInnerWidthDp(overlayWidthDp: Float, horizontalPadDp: Float = 14f): Float =
+    (wearRingChordWidthDp(overlayWidthDp, 0.72f) - horizontalPadDp * 2f).coerceAtLeast(72f)
 
 internal fun wearTopBannerHorizontalInsetDp(screenWidthDp: Float): Float =
     maxOf(20f, screenWidthDp * 0.15f)
@@ -152,15 +152,170 @@ internal fun wearFitFontSp(
     return minOf(cappedVisualSp, fittedVisualSp) / safeScale
 }
 
-internal fun wearModeHalfFontSp(label: String, fontScale: Float): Float =
+internal fun wearModeHalfFontSp(label: String, fontScale: Float, halfWidthDp: Float = MODE_HALF.value): Float =
     wearFitFontSp(
-        availableWidthDp = (MODE_HALF - 6.dp).value,
+        availableWidthDp = (halfWidthDp - 6f).coerceAtLeast(36f),
         text = label,
         fontScale = fontScale,
         baseSp = 12f,
         minSp = 8.5f,
         maxScale = 1.1f
     )
+
+internal fun wearRoundChordMaxHeightDp(
+    diameterDp: Float,
+    elementWidthDp: Float,
+    bezelMarginDp: Float = 2f
+): Float {
+    if (!diameterDp.isFinite() || diameterDp <= 0f || !elementWidthDp.isFinite() || !bezelMarginDp.isFinite()) {
+        return 0f
+    }
+    val radius = (diameterDp / 2f - bezelMarginDp.coerceAtLeast(0f)).coerceAtLeast(0f)
+    val halfWidth = (elementWidthDp / 2f).coerceAtLeast(0f)
+    return if (halfWidth >= radius) 0f else 2f * sqrt(radius * radius - halfWidth * halfWidth)
+}
+
+internal data class WearOverLayoutMetrics(
+    val scoreBaseSp: Float,
+    val causeBaseSp: Float,
+    val medalBaseSp: Float,
+    val bestBaseSp: Float,
+    val subtitleBaseSp: Float,
+    val dailyBaseSp: Float,
+    val tapBaseSp: Float,
+    val medalCoinDp: Float,
+    val panelPadHDp: Float,
+    val panelPadVDp: Float,
+    val subtitleGapDp: Float,
+    val dailyGapDp: Float,
+    val tapGapDp: Float,
+    val modeGapDp: Float,
+    val modeHalfDp: Float,
+    val modeHalfPadVDp: Float,
+    val modeOuterPadVDp: Float,
+    val estimatedHeightDp: Float,
+    val maxChordHeightDp: Float
+)
+
+private data class WearOverTierSpec(
+    val scoreBaseSp: Float,
+    val causeBaseSp: Float,
+    val medalBaseSp: Float,
+    val bestBaseSp: Float,
+    val subtitleBaseSp: Float,
+    val dailyBaseSp: Float,
+    val tapBaseSp: Float,
+    val medalCoinDp: Float,
+    val panelPadHDp: Float,
+    val panelPadVDp: Float,
+    val subtitleGapDp: Float,
+    val dailyGapDp: Float,
+    val tapGapDp: Float,
+    val modeGapDp: Float,
+    val modeHalfDp: Float,
+    val modeHalfPadVDp: Float,
+    val modeOuterPadVDp: Float
+)
+
+private val WEAR_OVER_TIERS = listOf(
+    WearOverTierSpec(
+        scoreBaseSp = 34f, causeBaseSp = 12f, medalBaseSp = 12f, bestBaseSp = 15f,
+        subtitleBaseSp = 12f, dailyBaseSp = 12f, tapBaseSp = 16f, medalCoinDp = 14f,
+        panelPadHDp = 14f, panelPadVDp = 3f, subtitleGapDp = 3f, dailyGapDp = 2f,
+        tapGapDp = 6f, modeGapDp = 2f, modeHalfDp = 56f, modeHalfPadVDp = 4f, modeOuterPadVDp = 2f
+    ),
+    WearOverTierSpec(
+        scoreBaseSp = 28f, causeBaseSp = 11f, medalBaseSp = 11f, bestBaseSp = 13.5f,
+        subtitleBaseSp = 11f, dailyBaseSp = 11f, tapBaseSp = 14f, medalCoinDp = 12f,
+        panelPadHDp = 12f, panelPadVDp = 2f, subtitleGapDp = 2f, dailyGapDp = 1.5f,
+        tapGapDp = 4f, modeGapDp = 1.5f, modeHalfDp = 50f, modeHalfPadVDp = 3f, modeOuterPadVDp = 1.5f
+    ),
+    WearOverTierSpec(
+        scoreBaseSp = 21f, causeBaseSp = 10f, medalBaseSp = 10f, bestBaseSp = 12f,
+        subtitleBaseSp = 10f, dailyBaseSp = 10f, tapBaseSp = 11.5f, medalCoinDp = 11f,
+        panelPadHDp = 10f, panelPadVDp = 1f, subtitleGapDp = 1f, dailyGapDp = 1f,
+        tapGapDp = 2f, modeGapDp = 1f, modeHalfDp = 46f, modeHalfPadVDp = 2f, modeOuterPadVDp = 1f
+    )
+)
+
+internal fun wearOverLayoutMetrics(
+    overlayWidthDp: Float,
+    overlayHeightDp: Float,
+    fontScale: Float,
+    hasCause: Boolean,
+    hasMedal: Boolean,
+    hasSubtitle: Boolean,
+    subtitleLines: Int,
+    hasDailyLine: Boolean
+): WearOverLayoutMetrics {
+    val safeScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val diameter = if (overlayWidthDp.isFinite() && overlayHeightDp.isFinite()) {
+        minOf(overlayWidthDp, overlayHeightDp).takeIf { it > 0f } ?: 192f
+    } else {
+        192f
+    }
+    val lines = subtitleLines.coerceIn(1, 2)
+    val modeTextH = wearLineHeightSp(clampedWearFontSp(12f, safeScale, maxScale = 1.1f)) * safeScale
+    val shadowDp = TASTER_SHADOW.value
+
+    fun evaluate(tier: WearOverTierSpec): WearOverLayoutMetrics {
+        val scoreH = wearLineHeightSp(clampedWearFontSp(tier.scoreBaseSp, safeScale, maxScale = 1.1f)) * safeScale
+        val causeH = if (hasCause) wearLineHeightSp(clampedWearFontSp(tier.causeBaseSp, safeScale)) * safeScale else 0f
+        val medalH = if (hasMedal) {
+            maxOf(tier.medalCoinDp, wearLineHeightSp(clampedWearFontSp(tier.medalBaseSp, safeScale)) * safeScale)
+        } else {
+            0f
+        }
+        val bestH = wearLineHeightSp(clampedWearFontSp(tier.bestBaseSp, safeScale)) * safeScale
+        val panelH = shadowDp + 2f * tier.panelPadVDp + scoreH + causeH + medalH + bestH
+        val subH = if (hasSubtitle) {
+            tier.subtitleGapDp + lines * wearLineHeightSp(clampedWearFontSp(tier.subtitleBaseSp, safeScale)) * safeScale
+        } else {
+            0f
+        }
+        val dailyH = if (hasDailyLine) {
+            tier.dailyGapDp + wearLineHeightSp(clampedWearFontSp(tier.dailyBaseSp, safeScale)) * safeScale
+        } else {
+            0f
+        }
+        val tapH = tier.tapGapDp + wearLineHeightSp(clampedWearFontSp(tier.tapBaseSp, safeScale)) * safeScale
+        val modeH = tier.modeGapDp + 2f * tier.modeOuterPadVDp + shadowDp + 2f * tier.modeHalfPadVDp + modeTextH
+        val estimatedH = panelH + subH + dailyH + tapH + modeH
+        val maxChordH = wearRoundChordMaxHeightDp(
+            diameterDp = diameter,
+            elementWidthDp = 2f * tier.modeHalfDp + 8f + shadowDp
+        )
+        return WearOverLayoutMetrics(
+            scoreBaseSp = tier.scoreBaseSp,
+            causeBaseSp = tier.causeBaseSp,
+            medalBaseSp = tier.medalBaseSp,
+            bestBaseSp = tier.bestBaseSp,
+            subtitleBaseSp = tier.subtitleBaseSp,
+            dailyBaseSp = tier.dailyBaseSp,
+            tapBaseSp = tier.tapBaseSp,
+            medalCoinDp = tier.medalCoinDp,
+            panelPadHDp = tier.panelPadHDp,
+            panelPadVDp = tier.panelPadVDp,
+            subtitleGapDp = tier.subtitleGapDp,
+            dailyGapDp = tier.dailyGapDp,
+            tapGapDp = tier.tapGapDp,
+            modeGapDp = tier.modeGapDp,
+            modeHalfDp = tier.modeHalfDp,
+            modeHalfPadVDp = tier.modeHalfPadVDp,
+            modeOuterPadVDp = tier.modeOuterPadVDp,
+            estimatedHeightDp = estimatedH,
+            maxChordHeightDp = maxChordH
+        )
+    }
+
+    var fallback: WearOverLayoutMetrics? = null
+    for (tier in WEAR_OVER_TIERS) {
+        val candidate = evaluate(tier)
+        if (candidate.estimatedHeightDp <= candidate.maxChordHeightDp) return candidate
+        fallback = candidate
+    }
+    return fallback ?: evaluate(WEAR_OVER_TIERS.last())
+}
 
 internal fun wearPickerRowFontSp(availableWidthDp: Float, label: String, fontScale: Float): Float =
     wearFitFontSp(
@@ -1013,7 +1168,13 @@ private fun WearIconButton(
  * (größer und damit treffsicherer als zwei einzelne Wörter).
  */
 @Composable
-private fun WearModeSwitch(dailyMode: Boolean, onToggle: () -> Unit) {
+private fun WearModeSwitch(
+    dailyMode: Boolean,
+    onToggle: () -> Unit,
+    halfWidth: Dp = MODE_HALF,
+    halfVerticalPad: Dp = 4.dp,
+    outerVerticalPad: Dp = 2.dp
+) {
     val m = rememberTasterMetrics()
     val currentOnToggle by rememberUpdatedState(onToggle)
     val classicLabel = stringResource(R.string.classic)
@@ -1032,24 +1193,29 @@ private fun WearModeSwitch(dailyMode: Boolean, onToggle: () -> Unit) {
                     true
                 }
             }
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .padding(horizontal = 4.dp, vertical = outerVerticalPad)
             .drawBehind { drawWearModeSwitch(m, activeRight = dailyMode) }
             .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
     ) {
-        WearModeHalf(label = classicLabel, active = !dailyMode)
-        WearModeHalf(label = dailyLabel, active = dailyMode)
+        WearModeHalf(label = classicLabel, active = !dailyMode, halfWidth = halfWidth, verticalPad = halfVerticalPad)
+        WearModeHalf(label = dailyLabel, active = dailyMode, halfWidth = halfWidth, verticalPad = halfVerticalPad)
     }
 }
 
 @Composable
-private fun WearModeHalf(label: String, active: Boolean) {
+private fun WearModeHalf(
+    label: String,
+    active: Boolean,
+    halfWidth: Dp = MODE_HALF,
+    verticalPad: Dp = 4.dp
+) {
     Box(
         modifier = Modifier
-            .width(MODE_HALF)
-            .padding(vertical = 4.dp),
+            .width(halfWidth)
+            .padding(vertical = verticalPad),
         contentAlignment = Alignment.Center
     ) {
-        val modeSize = wearModeHalfFontSp(label, LocalDensity.current.fontScale).sp
+        val modeSize = wearModeHalfFontSp(label, LocalDensity.current.fontScale, halfWidth.value).sp
         Text(
             text = label,
             color = WearTextDark.copy(alpha = if (active) 1f else 0.5f),
@@ -1233,8 +1399,36 @@ private fun WearOverOverlay(
     val m = rememberTasterMetrics()
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val overlayWidth = maxWidth
+        val overlayHeight = maxHeight
         val fontScale = LocalDensity.current.fontScale
-        val panelInnerWidthDp = wearOverPanelInnerWidthDp(overlayWidth.value)
+        val cause = deathCauseRes(deathCause)
+        val tier = WearMedalTier.forScore(score)
+        // Bei neuem Rekord gewinnt die Feier, danach die Erklärung
+        // eines neuen Twists (einmal je Twist, siehe WearLessons), sonst
+        // der Spott — höchstens zwei Zeilen, mehr trägt das runde Display nicht.
+        val subtitle = when {
+            isNewRecord -> stringResource(R.string.new_record)
+            lesson != null -> stringResource(lessonRes(lesson))
+            else -> taunt
+        }
+        val showDailyLine = dailyMode && (dailyBestToday > 0 || dailyStreak > 0)
+        val subtitleWidthDp = (overlayWidth - 40.dp).value
+        val subtitleLines = if (subtitle.isNotEmpty() && '\n' in wearSubtitleLayout(subtitleWidthDp, subtitle, fontScale).text) {
+            2
+        } else {
+            1
+        }
+        val layout = wearOverLayoutMetrics(
+            overlayWidthDp = overlayWidth.value,
+            overlayHeightDp = overlayHeight.value,
+            fontScale = fontScale,
+            hasCause = cause != null,
+            hasMedal = tier != null,
+            hasSubtitle = subtitle.isNotEmpty(),
+            subtitleLines = subtitleLines,
+            hasDailyLine = showDailyLine
+        )
+        val panelInnerWidthDp = wearOverPanelInnerWidthDp(overlayWidth.value, layout.panelPadHDp)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // Score, Ursache, Medaille und Rekord liegen auf einem
             // Sand-Panel wie die Game-Over-Karte am Telefon; Spott, TIPP
@@ -1244,9 +1438,9 @@ private fun WearOverOverlay(
                 modifier = Modifier
                     .drawBehind { drawWearPanel(m) }
                     .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
-                    .padding(horizontal = 14.dp, vertical = 3.dp)
+                    .padding(horizontal = layout.panelPadHDp.dp, vertical = layout.panelPadVDp.dp)
             ) {
-                val overScoreSize = wearSp(34f, maxScale = 1.1f)
+                val overScoreSize = wearSp(layout.scoreBaseSp, maxScale = 1.1f)
                 Text(
                     text = score.toString(),
                     color = WearTextDark,
@@ -1256,14 +1450,14 @@ private fun WearOverOverlay(
                 )
                 // Warum es vorbei ist, klein unter dem Score — wie am Telefon
                 // unter dem Titel des Game-Overs.
-                deathCauseRes(deathCause)?.let { cause ->
-                    val causeText = stringResource(cause)
+                cause?.let { causeRes ->
+                    val causeText = stringResource(causeRes)
                     val causeSize = wearFitFontSp(
                         availableWidthDp = panelInnerWidthDp,
                         text = causeText,
                         fontScale = fontScale,
-                        baseSp = 12f,
-                        minSp = 9.5f
+                        baseSp = layout.causeBaseSp,
+                        minSp = minOf(9.5f, layout.causeBaseSp)
                     ).sp
                     Text(
                         text = causeText,
@@ -1279,17 +1473,17 @@ private fun WearOverOverlay(
                 // Medaillen-Zeile ab Bronze: Münze plus Stufen-Name — klein
                 // unter dem Score, der bleibt der Star. Der Name steht in
                 // Dunkel: Die Medaillenfarben verschwinden auf Sand.
-                WearMedalTier.forScore(score)?.let { tier ->
-                    val medalText = stringResource(tier.nameRes)
+                tier?.let { medalTier ->
+                    val medalText = stringResource(medalTier.nameRes)
                     val medalSize = wearFitFontSp(
-                        availableWidthDp = (panelInnerWidthDp - 19f).coerceAtLeast(54f),
+                        availableWidthDp = (panelInnerWidthDp - layout.medalCoinDp - 5f).coerceAtLeast(54f),
                         text = medalText,
                         fontScale = fontScale,
-                        baseSp = 12f,
-                        minSp = 9.5f
+                        baseSp = layout.medalBaseSp,
+                        minSp = minOf(9.5f, layout.medalBaseSp)
                     ).sp
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        WearMedalCoin(tier = tier, coinSize = 14.dp)
+                        WearMedalCoin(tier = medalTier, coinSize = layout.medalCoinDp.dp)
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = medalText,
@@ -1308,8 +1502,8 @@ private fun WearOverOverlay(
                     availableWidthDp = panelInnerWidthDp,
                     text = bestText,
                     fontScale = fontScale,
-                    baseSp = 15f,
-                    minSp = 10f
+                    baseSp = layout.bestBaseSp,
+                    minSp = minOf(10f, layout.bestBaseSp)
                 ).sp
                 Text(
                     text = bestText,
@@ -1322,22 +1516,17 @@ private fun WearOverOverlay(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            // Bei neuem Rekord gewinnt die Feier, danach die Erklärung
-            // eines neuen Twists (einmal je Twist, siehe WearLessons), sonst
-            // der Spott — eine Zeile, mehr trägt das runde Display nicht.
-            val subtitle = when {
-                isNewRecord -> stringResource(R.string.new_record)
-                lesson != null -> stringResource(lessonRes(lesson))
-                else -> taunt
-            }
             if (subtitle.isNotEmpty()) {
                 val subtitleLayout = wearSubtitleLayout(
-                    availableWidthDp = (overlayWidth - 40.dp).value,
+                    availableWidthDp = subtitleWidthDp,
                     text = subtitle,
-                    fontScale = fontScale
+                    fontScale = fontScale,
+                    baseSp = layout.subtitleBaseSp,
+                    minSingleSp = minOf(11f, layout.subtitleBaseSp),
+                    minSp = minOf(9f, layout.subtitleBaseSp)
                 )
                 val subtitleSize = subtitleLayout.fontSizeSp.sp
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(layout.subtitleGapDp.dp))
                 Text(
                     text = subtitleLayout.text,
                     color = when {
@@ -1356,7 +1545,7 @@ private fun WearOverOverlay(
             }
             // Nach einem Daily-Lauf: Tagesbest und Serie kompakt in einer
             // Zeile (wie die Daily-Zeile im GameOverOverlay am Phone).
-            if (dailyMode && (dailyBestToday > 0 || dailyStreak > 0)) {
+            if (showDailyLine) {
                 val dailyLineText = formatWearDailyLine(
                     todayText = if (dailyBestToday > 0) {
                         stringResource(R.string.today_score, dailyBestToday)
@@ -1373,10 +1562,10 @@ private fun WearOverOverlay(
                     availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.72f),
                     text = dailyLineText,
                     fontScale = fontScale,
-                    baseSp = 12f,
-                    minSp = 9f
+                    baseSp = layout.dailyBaseSp,
+                    minSp = minOf(9f, layout.dailyBaseSp)
                 ).sp
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(layout.dailyGapDp.dp))
                 Text(
                     text = dailyLineText,
                     color = WearDotBody,
@@ -1393,8 +1582,8 @@ private fun WearOverOverlay(
             // Erst nach RESTART_LOCK zeigen, sonst wirkt ein Wut-Tap direkt
             // nach dem Tod wie eine funktionslose Anzeige statt wie eine
             // echte Sperre. Ohne Blinken, wie im READY.
-            Spacer(modifier = Modifier.height(6.dp))
-            val overTapSize = wearSp(16f)
+            Spacer(modifier = Modifier.height(layout.tapGapDp.dp))
+            val overTapSize = wearSp(layout.tapBaseSp)
             Text(
                 text = stringResource(R.string.tap),
                 color = Color.White,
@@ -1409,8 +1598,14 @@ private fun WearOverOverlay(
             // nächsten Lauf, zurück ins READY-Overlay führt sonst kein Weg —
             // ohne diese Zeile käme man aus der Daily nie zurück zu CLASSIC
             // (und umgekehrt), ohne die App zu verlassen.
-            Spacer(modifier = Modifier.height(2.dp))
-            WearModeSwitch(dailyMode = dailyMode, onToggle = onToggleMode)
+            Spacer(modifier = Modifier.height(layout.modeGapDp.dp))
+            WearModeSwitch(
+                dailyMode = dailyMode,
+                onToggle = onToggleMode,
+                halfWidth = layout.modeHalfDp.dp,
+                halfVerticalPad = layout.modeHalfPadVDp.dp,
+                outerVerticalPad = layout.modeOuterPadVDp.dp
+            )
         }
     }
 }

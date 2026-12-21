@@ -249,4 +249,74 @@ class WearDailyLineTest {
             chordDailySp < clampedWearFontSp(14f, 1.35f) && chordDailySp * 1.35f >= 9.5f
         )
     }
+
+    @Test
+    fun wearOverLayoutMetricsFitsRoundBezelAcrossWatchSizesAndFontScales() {
+        val scenarios = listOf(
+            Triple("Classic+medal+1L", 1, false),
+            Triple("Daily+medal+1L", 1, true),
+            Triple("Daily+medal+2L", 2, true)
+        )
+        for (diameter in listOf(192f, 213f, 227f)) {
+            for (scale in listOf(1.0f, 1.15f, 1.35f)) {
+                for ((name, subtitleLines, hasDaily) in scenarios) {
+                    val metrics = wearOverLayoutMetrics(
+                        overlayWidthDp = diameter,
+                        overlayHeightDp = diameter,
+                        fontScale = scale,
+                        hasCause = true,
+                        hasMedal = true,
+                        hasSubtitle = true,
+                        subtitleLines = subtitleLines,
+                        hasDailyLine = hasDaily
+                    )
+                    assertTrue(
+                        "$diameter @ $scale $name exceeds round bezel chord: ${metrics.estimatedHeightDp} > ${metrics.maxChordHeightDp}",
+                        metrics.estimatedHeightDp <= metrics.maxChordHeightDp
+                    )
+                    for (label in listOf("KLASSIK", "CLASSIC")) {
+                        val visual = wearModeHalfFontSp(label, scale, metrics.modeHalfDp) * scale
+                        assertTrue(
+                            "$diameter @ $scale $name mode '$label' below 8.5sp visual: $visual",
+                            visual >= 8.5f
+                        )
+                    }
+                }
+            }
+        }
+
+        val largeClassic = wearOverLayoutMetrics(
+            overlayWidthDp = 227f,
+            overlayHeightDp = 227f,
+            fontScale = 1.0f,
+            hasCause = true,
+            hasMedal = true,
+            hasSubtitle = true,
+            subtitleLines = 1,
+            hasDailyLine = false
+        )
+        assertEquals(34f, largeClassic.scoreBaseSp, 0.01f)
+        assertEquals(56f, largeClassic.modeHalfDp, 0.01f)
+
+        assertEquals(0f, wearRoundChordMaxHeightDp(0f, 100f), 0.01f)
+        assertEquals(0f, wearRoundChordMaxHeightDp(-10f, 100f), 0.01f)
+        assertEquals(0f, wearRoundChordMaxHeightDp(Float.NaN, 100f), 0.01f)
+        assertEquals(0f, wearRoundChordMaxHeightDp(192f, Float.POSITIVE_INFINITY), 0.01f)
+        assertEquals(0f, wearRoundChordMaxHeightDp(192f, 200f), 0.01f)
+
+        for (bad in listOf(0f, -10f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            val metrics = wearOverLayoutMetrics(
+                overlayWidthDp = bad,
+                overlayHeightDp = bad,
+                fontScale = bad,
+                hasCause = true,
+                hasMedal = true,
+                hasSubtitle = true,
+                subtitleLines = 2,
+                hasDailyLine = true
+            )
+            assertTrue(metrics.estimatedHeightDp.isFinite() && metrics.estimatedHeightDp > 0f)
+            assertTrue(metrics.maxChordHeightDp.isFinite() && metrics.maxChordHeightDp >= 0f)
+        }
+    }
 }
