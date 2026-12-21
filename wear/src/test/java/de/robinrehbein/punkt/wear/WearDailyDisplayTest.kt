@@ -239,4 +239,28 @@ class WearDailyDisplayTest {
             WearDailyDisplay.resolve(storedDay = day1, storedBest = 19, storedStreak = 4, today = day2)
         )
     }
+
+    @Test
+    fun displayEpochDayPreservesRunDayOnlyInOverDailyMode() {
+        val day1 = LocalDate.of(2026, 6, 15).toEpochDay()
+        val day3 = LocalDate.of(2026, 6, 17).toEpochDay()
+
+        assertEquals(day1, WearDailyDisplay.displayEpochDay(GamePhase.OVER, dailyMode = true, runEpochDay = day1, currentEpochDay = day3))
+        assertEquals(day3, WearDailyDisplay.displayEpochDay(GamePhase.OVER, dailyMode = false, runEpochDay = day1, currentEpochDay = day3))
+        assertEquals(day3, WearDailyDisplay.displayEpochDay(GamePhase.READY, dailyMode = true, runEpochDay = day1, currentEpochDay = day3))
+        assertEquals(day3, WearDailyDisplay.displayEpochDay(GamePhase.RUNNING, dailyMode = true, runEpochDay = day1, currentEpochDay = day3))
+        assertEquals(day3, WearDailyDisplay.displayEpochDay(GamePhase.DYING, dailyMode = true, runEpochDay = day1, currentEpochDay = day3))
+        assertEquals(day3, WearDailyDisplay.displayEpochDay(GamePhase.OVER, dailyMode = true, runEpochDay = 0L, currentEpochDay = day3))
+        assertEquals(day3, WearDailyDisplay.displayEpochDay(GamePhase.OVER, dailyMode = true, runEpochDay = -5L, currentEpochDay = day3))
+
+        val effectiveDay = WearDailyDisplay.displayEpochDay(GamePhase.OVER, dailyMode = true, runEpochDay = day1, currentEpochDay = day3)
+        assertEquals(
+            WearDailyDisplay.State(bestToday = 19, streak = 4),
+            WearDailyDisplay.resolve(storedDay = day1, storedBest = 19, storedStreak = 4, today = effectiveDay)
+        )
+        assertEquals(
+            WearDailyDisplay.State(bestToday = 0, streak = 0),
+            WearDailyDisplay.resolve(storedDay = day1, storedBest = 19, storedStreak = 4, today = day3)
+        )
+    }
 }

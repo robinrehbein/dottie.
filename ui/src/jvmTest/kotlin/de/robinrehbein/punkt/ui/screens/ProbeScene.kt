@@ -87,6 +87,12 @@ internal class ProbeScene(
         }
     }
 
+    /** Springt die Frame-Uhr vorwärts (z. B. für Minuten-Polls ohne tausende Frames). */
+    fun jumpSeconds(seconds: Double) {
+        now += (seconds * 1_000_000_000L).toLong()
+        render()
+    }
+
     /** Alle antippbaren Knoten mit Beschriftung und Rolle. */
     fun clickables(): List<Triple<String, Role?, SemanticsNode>> {
         val out = mutableListOf<Triple<String, Role?, SemanticsNode>>()

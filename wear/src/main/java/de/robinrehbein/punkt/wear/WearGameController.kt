@@ -340,7 +340,9 @@ internal class WearGameController(context: Context) {
         clockHour = clock.hour
         clockMonth = clock.month
         if (dayChanged) {
-            refreshDailyDisplay(clock.epochDay)
+            refreshDailyDisplay(
+                WearDailyDisplay.displayEpochDay(game.phase, dailyMode, runEpochDay, clock.epochDay)
+            )
         }
     }
 
@@ -816,7 +818,9 @@ internal class WearGameController(context: Context) {
         } else {
             refreshOpenPicker()
         }
-        refreshDailyDisplay()
+        refreshDailyDisplay(
+            WearDailyDisplay.displayEpochDay(game.phase, dailyMode, runEpochDay, LocalDate.now().toEpochDay())
+        )
         return true
     }
 
@@ -1049,7 +1053,9 @@ internal class WearGameController(context: Context) {
     fun onAppResumed() {
         audio.resume()
         refreshClock(force = true)
-        refreshDailyDisplay(clock.epochDay)
+        refreshDailyDisplay(
+            WearDailyDisplay.displayEpochDay(game.phase, dailyMode, runEpochDay, clock.epochDay)
+        )
     }
 
     /** Der gespeicherte Ausdauer-Stand als reine Zahlen. */
@@ -1288,6 +1294,17 @@ internal class WearClockTracker(private val refreshIntervalMs: Long = 60_000L) {
 
 internal object WearDailyDisplay {
     data class State(val bestToday: Int, val streak: Int)
+
+    fun displayEpochDay(
+        phase: GamePhase,
+        dailyMode: Boolean,
+        runEpochDay: Long,
+        currentEpochDay: Long
+    ): Long = if (phase == GamePhase.OVER && dailyMode && runEpochDay > 0L) {
+        runEpochDay
+    } else {
+        currentEpochDay
+    }
 
     fun resolve(storedDay: Long, storedBest: Int, storedStreak: Int, today: Long): State {
         val bestToday = if (storedDay == today) storedBest.coerceAtLeast(0) else 0

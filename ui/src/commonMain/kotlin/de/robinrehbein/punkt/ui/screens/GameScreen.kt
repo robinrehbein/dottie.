@@ -268,6 +268,17 @@ internal class DayClockTracker(
     }
 }
 
+internal fun dailyDisplayEpochDay(
+    phase: GamePhase,
+    dailyMode: Boolean,
+    runEpochDay: Long,
+    currentEpochDay: Long
+): Long = if (phase == GamePhase.OVER && dailyMode && runEpochDay > 0L) {
+    runEpochDay
+} else {
+    currentEpochDay
+}
+
 // == AP-14 bedienung ==
 /**
  * Der Spielbildschirm. Hängt den Haptik-Tick der Knöpfe an
@@ -695,8 +706,9 @@ private fun GameScreenContent(
         val now = deviceCalendar()
         val previousBest = bestScore
         bestScore = store.bestScore
-        dailyBestToday = store.dailyBestFor(now.epochDay)
-        dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
+        val dailyDay = dailyDisplayEpochDay(phase, dailyMode, runState.epochDay, now.epochDay)
+        dailyBestToday = store.dailyBestFor(dailyDay)
+        dailyStreak = store.dailyStreakPreviewFor(dailyDay)
         if (phase != GamePhase.READY) {
             refreshStreakRescue(now.epochDay)
         }
@@ -1169,7 +1181,9 @@ private fun GameScreenContent(
             DayClockChange.NONE -> Unit
             DayClockChange.CLOCK -> {
                 val now = clockTracker.calendar
-                runState.applyCalendar(now)
+                if (phase == GamePhase.READY) {
+                    runState.applyCalendar(now)
+                }
                 if (showSkins) {
                     collectionCalendar = now
                 }
@@ -1179,10 +1193,10 @@ private fun GameScreenContent(
                 if (phase == GamePhase.READY) {
                     refreshReadyDayState()
                 } else {
-                    runState.applyCalendar(now)
                     refreshDayPasses(now.epochDay)
-                    dailyBestToday = store.dailyBestFor(now.epochDay)
-                    dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
+                    val dailyDay = dailyDisplayEpochDay(phase, dailyMode, runState.epochDay, now.epochDay)
+                    dailyBestToday = store.dailyBestFor(dailyDay)
+                    dailyStreak = store.dailyStreakPreviewFor(dailyDay)
                     missionDay = store.missionDayFor(now.epochDay)
                     refreshStreakRescue(now.epochDay)
                 }
@@ -1806,13 +1820,11 @@ private fun GameScreenContent(
                     refreshReadyDayState()
                 } else {
                     val now = deviceCalendar()
-                    if (phase == GamePhase.OVER) {
-                        runState.applyCalendar(now)
-                    }
                     clockTracker.sync(now)
                     refreshDayPasses(now.epochDay)
-                    dailyBestToday = store.dailyBestFor(now.epochDay)
-                    dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
+                    val dailyDay = dailyDisplayEpochDay(phase, dailyMode, runState.epochDay, now.epochDay)
+                    dailyBestToday = store.dailyBestFor(dailyDay)
+                    dailyStreak = store.dailyStreakPreviewFor(dailyDay)
                     missionDay = store.missionDayFor(now.epochDay)
                     refreshStreakRescue(now.epochDay)
                 }

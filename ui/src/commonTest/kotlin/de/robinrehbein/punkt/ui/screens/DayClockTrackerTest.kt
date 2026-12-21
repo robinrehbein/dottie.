@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.ui.screens
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.ui.data.DeviceCalendar
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -95,5 +96,18 @@ class DayClockTrackerTest {
         assertEquals(14 to 8, resolveCollectionClock(hour = 24, month = 13, fallback = fallback))
         assertEquals(5 to 8, resolveCollectionClock(hour = 5, month = 0, fallback = fallback))
         assertEquals(14 to 3, resolveCollectionClock(hour = 99, month = 3, fallback = fallback))
+    }
+
+    @Test
+    fun dailyDisplayEpochDayPreservesRunDayOnlyForFinishedDailyRuns() {
+        val runDay = 20_000L
+        val nextDay = 20_002L
+        assertEquals(runDay, dailyDisplayEpochDay(GamePhase.OVER, dailyMode = true, runEpochDay = runDay, currentEpochDay = nextDay))
+        assertEquals(nextDay, dailyDisplayEpochDay(GamePhase.OVER, dailyMode = false, runEpochDay = runDay, currentEpochDay = nextDay))
+        assertEquals(nextDay, dailyDisplayEpochDay(GamePhase.READY, dailyMode = true, runEpochDay = runDay, currentEpochDay = nextDay))
+        assertEquals(nextDay, dailyDisplayEpochDay(GamePhase.RUNNING, dailyMode = true, runEpochDay = runDay, currentEpochDay = nextDay))
+        assertEquals(nextDay, dailyDisplayEpochDay(GamePhase.DYING, dailyMode = true, runEpochDay = runDay, currentEpochDay = nextDay))
+        assertEquals(nextDay, dailyDisplayEpochDay(GamePhase.OVER, dailyMode = true, runEpochDay = 0L, currentEpochDay = nextDay))
+        assertEquals(nextDay, dailyDisplayEpochDay(GamePhase.OVER, dailyMode = true, runEpochDay = -1L, currentEpochDay = nextDay))
     }
 }
