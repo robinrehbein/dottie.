@@ -58,6 +58,7 @@ class IosSounds(
 
     /** Einzelne Fanfare je Set fuer die Hoerprobe, ohne alle 16 Sounds zu bauen. */
     private val previewPlayers = mutableMapOf<SoundSetId, AVAudioPlayer>()
+    private var activePreview: AVAudioPlayer? = null
 
     private var released = false
 
@@ -85,11 +86,16 @@ class IosSounds(
     override fun preview(set: SoundSetId) {
         if (muted || released) return
         val spieler = previewPlayerFor(set) ?: return
+        activePreview?.let { prev ->
+            if (prev !== spieler) prev.stop()
+        }
+        activePreview = spieler
         spieler.currentTime = 0.0
         spieler.play()
     }
 
     override fun pause() {
+        activePreview = null
         players.values.forEach { entries -> entries.values.forEach { it.stop() } }
         previewPlayers.values.forEach { it.stop() }
     }
@@ -108,6 +114,7 @@ class IosSounds(
 
     override fun release() {
         released = true
+        activePreview = null
         players.values.forEach { entries -> entries.values.forEach { it.stop() } }
         players.clear()
         previewPlayers.values.forEach { it.stop() }

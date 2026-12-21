@@ -45,6 +45,7 @@ class GameAudio(
     private val poolLock = Any()
 
     private val activeStreams = ActiveStreamRing(MAX_STREAMS)
+    private val previewStream = PreviewStreamTracker()
 
     @Volatile
     private var released: Boolean = false
@@ -131,11 +132,36 @@ class GameAudio(
      * eine Kachel, die man kaufen soll, ohne sie gesehen zu haben — und
      * die Fanfare zeigt vom Set am meisten: Lage, Länge und Anschlag.
      */
-    override fun preview(set: SoundSetId) = play("unlock", set = set)
+    override fun preview(set: SoundSetId) {
+        if (muted || released) return
+        val id = soundIds[set]?.get("unlock") ?: return
+        synchronized(poolLock) {
+            if (released || muted) return
+            previewStream.replace(
+                stopPrevious = { prev ->
+                    activeStreams.remove(prev)
+                    try {
+                        soundPool.stop(prev)
+                    } catch (_: Throwable) {
+                    }
+                },
+                startNew = {
+                    try {
+                        val streamId = soundPool.play(id, 1f, 1f, 1, 0, 1f)
+                        activeStreams.record(streamId)
+                        streamId
+                    } catch (_: Throwable) {
+                        0
+                    }
+                }
+            )
+        }
+    }
 
     override fun pause() {
         synchronized(poolLock) {
             if (released) return
+            previewStream.clear()
             pauseSoundPool(
                 activeStreams = activeStreams,
                 stopStream = { id ->
@@ -169,6 +195,7 @@ class GameAudio(
         synchronized(poolLock) {
             if (released) return
             released = true
+            previewStream.clear()
             activeStreams.clear()
             try {
                 soundPool.release()
@@ -180,6 +207,7 @@ class GameAudio(
     private fun stopActiveStreams() {
         synchronized(poolLock) {
             if (released) return
+            previewStream.clear()
             activeStreams.drain { id ->
                 try {
                     soundPool.stop(id)
@@ -228,9 +256,33 @@ internal class ActiveStreamRing(capacity: Int) {
         cursor = 0
     }
 
+    fun remove(streamId: Int) {
+        if (streamId <= 0) return
+        for (i in slots.indices) {
+            if (slots[i] == streamId) slots[i] = 0
+        }
+    }
+
     fun clear() {
         slots.fill(0)
         cursor = 0
+    }
+}
+
+internal class PreviewStreamTracker {
+    private var currentStreamId: Int = 0
+
+    fun replace(stopPrevious: (Int) -> Unit, startNew: () -> Int): Int {
+        val previous = currentStreamId
+        currentStreamId = 0
+        if (previous > 0) stopPrevious(previous)
+        val started = startNew()
+        if (started > 0) currentStreamId = started
+        return started
+    }
+
+    fun clear() {
+        currentStreamId = 0
     }
 }
 

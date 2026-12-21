@@ -65,6 +65,7 @@ class WearAudio(
     private val poolLock = Any()
 
     private val activeStreams = WearActiveStreamRing(MAX_STREAMS)
+    private val previewStream = WearPreviewStreamTracker()
 
     @Volatile
     private var released = false
@@ -142,11 +143,36 @@ class WearAudio(
      * Hörprobe im Ton-Wähler: die Fanfare des Sets [set], auch wenn es
      * noch nicht festgeschrieben ist — wie preview am Telefon.
      */
-    fun preview(set: SoundSetId) = play("unlock", set = set)
+    fun preview(set: SoundSetId) {
+        if (muted || released) return
+        val id = soundIds[set]?.get("unlock") ?: return
+        synchronized(poolLock) {
+            if (released || muted) return
+            previewStream.replace(
+                stopPrevious = { prev ->
+                    activeStreams.remove(prev)
+                    try {
+                        soundPool.stop(prev)
+                    } catch (_: Throwable) {
+                    }
+                },
+                startNew = {
+                    try {
+                        val streamId = soundPool.play(id, VOLUME, VOLUME, 1, 0, 1f)
+                        activeStreams.record(streamId)
+                        streamId
+                    } catch (_: Throwable) {
+                        0
+                    }
+                }
+            )
+        }
+    }
 
     fun pause() {
         synchronized(poolLock) {
             if (released) return
+            previewStream.clear()
             pauseWearSoundPool(
                 activeStreams = activeStreams,
                 stopStream = { id ->
@@ -180,6 +206,7 @@ class WearAudio(
         synchronized(poolLock) {
             if (released) return
             released = true
+            previewStream.clear()
             activeStreams.clear()
             try {
                 soundPool.release()
@@ -191,6 +218,7 @@ class WearAudio(
     private fun stopActiveStreams() {
         synchronized(poolLock) {
             if (released) return
+            previewStream.clear()
             activeStreams.drain { id ->
                 try {
                     soundPool.stop(id)
@@ -249,9 +277,33 @@ internal class WearActiveStreamRing(capacity: Int) {
         cursor = 0
     }
 
+    fun remove(streamId: Int) {
+        if (streamId <= 0) return
+        for (i in slots.indices) {
+            if (slots[i] == streamId) slots[i] = 0
+        }
+    }
+
     fun clear() {
         slots.fill(0)
         cursor = 0
+    }
+}
+
+internal class WearPreviewStreamTracker {
+    private var currentStreamId: Int = 0
+
+    fun replace(stopPrevious: (Int) -> Unit, startNew: () -> Int): Int {
+        val previous = currentStreamId
+        currentStreamId = 0
+        if (previous > 0) stopPrevious(previous)
+        val started = startNew()
+        if (started > 0) currentStreamId = started
+        return started
+    }
+
+    fun clear() {
+        currentStreamId = 0
     }
 }
 

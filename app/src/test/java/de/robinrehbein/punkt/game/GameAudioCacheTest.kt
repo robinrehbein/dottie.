@@ -188,4 +188,92 @@ class GameAudioCacheTest {
         val result = validateWavFiles(arrayOf(validFile, missingFile, corruptFile))
         assertArrayEquals(booleanArrayOf(true, false, false), result)
     }
+
+    @Test
+    fun activeStreamRingRemoveClearsMatchingEntryAndIgnoresNonPositive() {
+        val ring = ActiveStreamRing(4)
+        ring.record(10)
+        ring.record(20)
+        ring.record(30)
+        ring.record(20)
+
+        ring.remove(0)
+        ring.remove(-5)
+        ring.remove(20)
+
+        val stopped = mutableListOf<Int>()
+        ring.drain { stopped.add(it) }
+        assertEquals(listOf(10, 30), stopped)
+    }
+
+    @Test
+    fun previewStreamTrackerStopsPreviousBeforeStartingNextAndHandlesZeroAndClear() {
+        val tracker = PreviewStreamTracker()
+        val events = mutableListOf<String>()
+
+        assertEquals(
+            11,
+            tracker.replace(
+                stopPrevious = { events.add("stop:$it") },
+                startNew = {
+                    events.add("start:11")
+                    11
+                }
+            )
+        )
+        assertEquals(listOf("start:11"), events)
+
+        events.clear()
+        assertEquals(
+            22,
+            tracker.replace(
+                stopPrevious = { events.add("stop:$it") },
+                startNew = {
+                    events.add("start:22")
+                    22
+                }
+            )
+        )
+        assertEquals(listOf("stop:11", "start:22"), events)
+
+        events.clear()
+        assertEquals(
+            0,
+            tracker.replace(
+                stopPrevious = { events.add("stop:$it") },
+                startNew = {
+                    events.add("start:0")
+                    0
+                }
+            )
+        )
+        assertEquals(listOf("stop:22", "start:0"), events)
+
+        events.clear()
+        assertEquals(
+            33,
+            tracker.replace(
+                stopPrevious = { events.add("stop:$it") },
+                startNew = {
+                    events.add("start:33")
+                    33
+                }
+            )
+        )
+        assertEquals(listOf("start:33"), events)
+
+        tracker.clear()
+        events.clear()
+        assertEquals(
+            44,
+            tracker.replace(
+                stopPrevious = { events.add("stop:$it") },
+                startNew = {
+                    events.add("start:44")
+                    44
+                }
+            )
+        )
+        assertEquals(listOf("start:44"), events)
+    }
 }
