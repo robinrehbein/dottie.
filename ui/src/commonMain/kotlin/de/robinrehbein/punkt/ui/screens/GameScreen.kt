@@ -1520,6 +1520,7 @@ private fun GameScreenContent(
                                             frame = CardStyle.frame(cardFrame, stand),
                                             hour = stunde,
                                             month = monat,
+                                            perfectStreak = runState.maxPerfect,
                                             dailyLine = if (dailyMode) kartenDaily else null,
                                             epithet = CardStyle.epithet(stand)?.let {
                                                 CardStyle.label(it, deutsch)

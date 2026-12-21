@@ -47,6 +47,8 @@ data class ScoreCardContent(
     val frame: CardFrame,
     val hour: Int,
     val month: Int,
+    /** Peak-Perfekt-Serie des Laufs für den reaktiven KOMBO-Skin. */
+    val perfectStreak: Int = 0,
     /** Der Daily-Hinweis über dem Beinamen — null außerhalb der Challenge. */
     val dailyLine: String?,
     /** Der Beiname, schon in der Sprache der Oberfläche — null in den ersten Läufen. */
@@ -107,6 +109,13 @@ private val EINS = Density(1f)
 private val GOLD = Color(FrameTone.GOLD.argb)
 private val ACCENT = Color(FrameTone.ACCENT.argb)
 
+internal fun scoreCardSkinState(content: ScoreCardContent): SkinState = SkinState(
+    score = content.score.coerceAtLeast(0),
+    perfectStreak = content.perfectStreak.coerceAtLeast(0),
+    hour = content.hour,
+    month = content.month
+)
+
 private fun DrawScope.drawScoreCard(
     content: ScoreCardContent,
     measurer: TextMeasurer,
@@ -155,8 +164,10 @@ private fun DrawScope.drawScoreCard(
     }
 
     // Punkt im gewählten Skin, mittig über dem Score — als Kugel, wie
-    // er über die Bahn fliegt (CardPlan.dotCell).
-    val kleid = SkinState(hour = content.hour, month = content.month)
+    // er über die Bahn fliegt (CardPlan.dotCell). Reaktive Skins zeigen
+    // den Punktestand und die höchste Perfekt-Serie des Laufs; bewegte
+    // Skins bleiben auf dem Standbild bei elapsed = 0f stehen.
+    val kleid = scoreCardSkinState(content)
     val dotY = hoehe * layout.dot
     drawPixelCircle(
         outline = OutlineColor,

@@ -8,8 +8,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.CardFrame
+import de.robinrehbein.punkt.game.CardPlan
+import de.robinrehbein.punkt.game.CardStyle
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import java.io.File
 import kotlin.test.Test
@@ -162,5 +165,109 @@ class ScoreCardRendererTest {
         }
         val bitmap = checkNotNull(rendered)
         assertTrue(bitmap.width == 1080 && bitmap.height == 1350)
+    }
+
+    @Test
+    fun reactiveSkinsReflectScoreAndPerfectStreakOnScoreCard() {
+        val base = ScoreCardContent(
+            score = -5,
+            skin = SkinId.MEDAILLE,
+            scene = SceneId.WIESE,
+            frame = CardFrame.SCHLICHT,
+            hour = 21,
+            month = 10,
+            perfectStreak = -3,
+            dailyLine = null,
+            epithet = null,
+            pointsLine = "POINTS",
+            sceneLine = "WORLD: MEADOW",
+            recordLine = "BEST: 0",
+            recordHighlighted = false,
+            challengeLine = "BEAT THAT?"
+        )
+        assertEquals(
+            SkinState(score = 0, perfectStreak = 0, hour = 21, month = 10),
+            scoreCardSkinState(base)
+        )
+        val positive = base.copy(score = 42, perfectStreak = 4)
+        assertEquals(
+            SkinState(score = 42, perfectStreak = 4, hour = 21, month = 10),
+            scoreCardSkinState(positive)
+        )
+
+        val dir = System.getProperty("shots.dir") ?: System.getenv("SHOTS_DIR")
+        val out = dir?.let { File(it, "share").apply { mkdirs() } }
+        val layout = CardStyle.layout(CardFrame.SCHLICHT)
+        val u = layout.dotRadius * 2f / 13f
+        val sampleX = (CardPlan.CENTER_X - layout.dotRadius + (5 + 0.5f) * u).toInt()
+        val sampleY = (CardPlan.HEIGHT * layout.dot - layout.dotRadius + (9 + 0.5f) * u).toInt()
+
+        fun renderCard(content: ScoreCardContent): ImageBitmap {
+            var rendered: ImageBitmap? = null
+            ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
+                val measurer = rememberTextMeasurer()
+                val font = Bytesized
+                SideEffect {
+                    rendered = renderScoreCard(content, measurer, font)
+                }
+            }.use { scene ->
+                scene.render(0L).close()
+                scene.render(16_000_000L).close()
+            }
+            return checkNotNull(rendered)
+        }
+
+        fun card(
+            skin: SkinId,
+            score: Int,
+            perfectStreak: Int = 0,
+            scene: SceneId = SceneId.WIESE
+        ) = ScoreCardContent(
+            score = score,
+            skin = skin,
+            scene = scene,
+            frame = CardFrame.SCHLICHT,
+            hour = 12,
+            month = 6,
+            perfectStreak = perfectStreak,
+            dailyLine = null,
+            epithet = null,
+            pointsLine = "POINTS",
+            sceneLine = "WORLD: ${scene.name}",
+            recordLine = "BEST: $score",
+            recordHighlighted = score > 0,
+            challengeLine = "BEAT THAT?"
+        )
+
+        val cases = listOf(
+            Triple("scorecard-medaille-57.png", card(SkinId.MEDAILLE, score = 57), card(SkinId.MEDAILLE, score = 0)),
+            Triple("scorecard-thermo-35.png", card(SkinId.THERMO, score = 35), card(SkinId.THERMO, score = 0)),
+            Triple("scorecard-chamaeleon-30.png", card(SkinId.CHAMAELEON, score = 30), card(SkinId.CHAMAELEON, score = 0)),
+            Triple(
+                "scorecard-kombo-5x.png",
+                card(SkinId.KOMBO, score = 20, perfectStreak = 5),
+                card(SkinId.KOMBO, score = 20, perfectStreak = 0)
+            )
+        )
+        for ((fileName, activeContent, zeroContent) in cases) {
+            val activeBitmap = renderCard(activeContent)
+            val zeroBitmap = renderCard(zeroContent)
+            val activePixel = activeBitmap.asSkiaBitmap().getColor(sampleX, sampleY).toLong() and 0xFFFFFFFFL
+            val zeroPixel = zeroBitmap.asSkiaBitmap().getColor(sampleX, sampleY).toLong() and 0xFFFFFFFFL
+            val expectedActive = CardPlan.dotCell(activeContent.skin, scoreCardSkinState(activeContent), 5, 9)
+            val expectedZero = CardPlan.dotCell(zeroContent.skin, scoreCardSkinState(zeroContent), 5, 9)
+            assertEquals(expectedActive, activePixel, "Active pixel mismatch for ${activeContent.skin}")
+            assertEquals(expectedZero, zeroPixel, "Zero pixel mismatch for ${zeroContent.skin}")
+            assertTrue(
+                activePixel != zeroPixel,
+                "Expected reactive skin ${activeContent.skin} to differ at ($sampleX,$sampleY): $activePixel vs $zeroPixel"
+            )
+            if (out != null) {
+                val data = Image.makeFromBitmap(activeBitmap.asSkiaBitmap())
+                    .encodeToData(EncodedImageFormat.PNG)!!
+                File(out, fileName).writeBytes(data.bytes)
+                println("-> share/$fileName")
+            }
+        }
     }
 }
