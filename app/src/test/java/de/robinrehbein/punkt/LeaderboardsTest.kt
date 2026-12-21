@@ -50,4 +50,20 @@ class LeaderboardsTest {
         leaderboards.show()
         assertFalse(leaderboards.available)
     }
+
+    @Test
+    fun tryBeginShowPreventsConcurrentDuplicateLaunches() {
+        val leaderboards = Leaderboards(activity = null)
+        assertFalse(leaderboards.tryBeginShow())
+
+        leaderboards.onAuthenticationResult(true)
+        assertTrue(leaderboards.tryBeginShow())
+        assertFalse(leaderboards.tryBeginShow())
+
+        leaderboards.endShow()
+        assertTrue(leaderboards.tryBeginShow())
+
+        leaderboards.release()
+        assertFalse(leaderboards.tryBeginShow())
+    }
 }

@@ -10,6 +10,7 @@ import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
 import de.robinrehbein.punkt.R
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Duenner Wrapper um Play Games Services v2 (Bestenlisten).
@@ -29,6 +30,8 @@ class Leaderboards(activity: Activity?) {
     @Volatile
     private var released = false
 
+    private val showInFlight = AtomicBoolean(false)
+
     private val enabled: Boolean =
         isGamesAppIdConfigured(activity?.getString(R.string.games_app_id))
 
@@ -44,9 +47,17 @@ class Leaderboards(activity: Activity?) {
         available = authenticated
     }
 
+    internal fun tryBeginShow(): Boolean =
+        !released && available && showInFlight.compareAndSet(false, true)
+
+    internal fun endShow() {
+        showInFlight.set(false)
+    }
+
     fun release() {
         released = true
         available = false
+        endShow()
         activityRef.clear()
     }
 
@@ -89,23 +100,32 @@ class Leaderboards(activity: Activity?) {
     /** Oeffnet die Play-Games-Bestenlisten-UI. */
     fun show() {
         val current = currentActivity() ?: return
-        if (!available) return
+        if (!tryBeginShow()) return
         try {
             val mainExecutor = ContextCompat.getMainExecutor(current)
             PlayGames.getLeaderboardsClient(current).allLeaderboardsIntent
                 .addOnSuccessListener(mainExecutor) { intent ->
-                    val target = currentActivity() ?: return@addOnSuccessListener
                     try {
-                        @Suppress("DEPRECATION")
-                        target.startActivityForResult(intent, RC_LEADERBOARD)
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "Leaderboard-Ansicht fehlgeschlagen", t)
+                        val target = currentActivity() ?: return@addOnSuccessListener
+                        try {
+                            @Suppress("DEPRECATION")
+                            target.startActivityForResult(intent, RC_LEADERBOARD)
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Leaderboard-Ansicht fehlgeschlagen", t)
+                        }
+                    } finally {
+                        endShow()
                     }
                 }
                 .addOnFailureListener(mainExecutor) { t ->
+                    endShow()
                     Log.w(TAG, "Leaderboard-Intent fehlgeschlagen", t)
                 }
+                .addOnCanceledListener(mainExecutor) {
+                    endShow()
+                }
         } catch (t: Throwable) {
+            endShow()
             Log.w(TAG, "Leaderboard-Abfrage fehlgeschlagen", t)
         }
     }
