@@ -230,16 +230,22 @@ fun GameOverOverlay(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             val tier = MedalPaint.forScore(score)
+                            val medalLabelSize = (12f * textScale).sp
                             Text(
                                 text = tier?.let { medalName(it) }
                                     ?: stringResource(Res.string.medal),
                                 fontFamily = Bytesized,
-                                fontSize = (12f * textScale).sp,
+                                fontSize = medalLabelSize,
+                                lineHeight = proportionalLineHeight(medalLabelSize),
                                 color = TextDark,
-                                textAlign = TextAlign.Center
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             // Nahziel: "NOCH 4 BIS GOLD" — gibt jedem Run ein Ziel.
                             MedalPaint.next(score)?.let { next ->
+                                val medalNextSize = (11f * textScale).sp
                                 Text(
                                     text = stringResource(
                                         Res.string.medal_next,
@@ -247,38 +253,57 @@ fun GameOverOverlay(
                                         medalName(next)
                                     ),
                                     fontFamily = Bytesized,
-                                    fontSize = (11f * textScale).sp,
+                                    fontSize = medalNextSize,
+                                    lineHeight = proportionalLineHeight(medalNextSize),
                                     color = Color(0xFF6E6342),
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                         Spacer(modifier = Modifier.width(if (narrow) 12.dp else 20.dp))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val metricLabelSize = ((if (narrow) 14f else 16f) * textScale).sp
+                            val metricScoreSize = ((if (compact && narrow) 28f else if (compact) 32f else 40f) * textScale).sp
                             Text(
                                 text = stringResource(Res.string.points_label),
                                 fontFamily = Bytesized,
-                                fontSize = ((if (narrow) 14f else 16f) * textScale).sp,
-                                color = TextDark
+                                fontSize = metricLabelSize,
+                                lineHeight = proportionalLineHeight(metricLabelSize),
+                                color = TextDark,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = score.toString(),
                                 fontFamily = Bytesized,
-                                fontSize = ((if (compact && narrow) 28f else if (compact) 32f else 40f) * textScale).sp,
-                                color = TextDark
+                                fontSize = metricScoreSize,
+                                lineHeight = proportionalLineHeight(metricScoreSize, factor = 1.08f),
+                                color = TextDark,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = stringResource(Res.string.record_label),
                                 fontFamily = Bytesized,
-                                fontSize = ((if (narrow) 14f else 16f) * textScale).sp,
-                                color = if (isNewRecord) RecordRed else TextDark
+                                fontSize = metricLabelSize,
+                                lineHeight = proportionalLineHeight(metricLabelSize),
+                                color = if (isNewRecord) RecordRed else TextDark,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = bestScore.toString(),
                                 fontFamily = Bytesized,
-                                fontSize = ((if (compact && narrow) 28f else if (compact) 32f else 40f) * textScale).sp,
-                                color = if (isNewRecord) RecordRed else TextDark
+                                fontSize = metricScoreSize,
+                                lineHeight = proportionalLineHeight(metricScoreSize, factor = 1.08f),
+                                color = if (isNewRecord) RecordRed else TextDark,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

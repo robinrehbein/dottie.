@@ -505,11 +505,13 @@ private val PLATINUM_SPARK_R = floatArrayOf(4f, 7f, 0.2f)
 @Composable
 fun SkinFamilyHeading(text: String) {
     val fontScale = safeFontScale(LocalDensity.current.fontScale)
+    val headingSize = (18f * fontScale.coerceAtMost(1.2f) / fontScale).sp
     Spacer(modifier = Modifier.height(10.dp))
     Text(
         text = text,
         style = ScoreShadowStyle,
-        fontSize = (18f * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+        fontSize = headingSize,
+        lineHeight = proportionalLineHeight(headingSize),
         color = Color(0xFFFF8A3C),
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 2.dp)

@@ -4172,6 +4172,135 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun gameOverKarteUndEinstellungenBleibenBeiDoppelterSchriftKompakt() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            val d = 2f
+            val w = 540
+            val h = 1080
+
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(w, h, d, fontScale = 2.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF4EC0CA))) {
+                        GameOverOverlay(
+                            score = 18,
+                            bestScore = 24,
+                            isNewRecord = false,
+                            taunt = "QUASE!",
+                            daily = false,
+                            dailyBest = 0,
+                            dailyStreak = 0,
+                            skinUnlocked = false,
+                            newMedal = false,
+                            newTwist = null,
+                            goal = null,
+                            onShare = {},
+                            onMenu = {}
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-2x-narrow-pt.png"))
+                }
+                val pontos = s.findText("PONTOS") ?: error("PONTOS fehlt")
+                val recorde = s.findText("RECORDE") ?: error("RECORDE fehlt")
+                val faltam = s.findText("FALTAM") ?: error("medal_next (FALTAM) fehlt")
+                val toque = s.findText("TOQUE") ?: error("tap_retry (TOQUE) fehlt")
+                assertTrue(
+                    pontos.boundsInRoot.height < 28f * d,
+                    "PONTOS zu hoch bei 2× fontScale: ${pontos.boundsInRoot}"
+                )
+                assertTrue(
+                    recorde.boundsInRoot.height < 28f * d,
+                    "RECORDE zu hoch bei 2× fontScale: ${recorde.boundsInRoot}"
+                )
+                assertTrue(
+                    faltam.boundsInRoot.height < 42f * d,
+                    "medal_next zu hoch bei 2× fontScale: ${faltam.boundsInRoot}"
+                )
+                assertTrue(
+                    toque.boundsInRoot.bottom <= h.toFloat(),
+                    "tap_retry außerhalb des Viewports: ${toque.boundsInRoot}"
+                )
+            }
+
+            Locale.setDefault(Locale.forLanguageTag("fr-FR"))
+            ProbeScene(w, h, d, fontScale = 2.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    SettingsOverlay(
+                        soundOn = true,
+                        onToggleSound = {},
+                        reminderOn = false,
+                        onToggleReminder = {},
+                        onHelp = {},
+                        onClose = {},
+                        removeAdsPrice = "1,99 €",
+                        onRemoveAds = {},
+                        privacyVisible = true,
+                        onPrivacy = {},
+                        reminderSupported = true,
+                        analyticsSupported = true,
+                        analyticsOn = true,
+                        onToggleAnalytics = {}
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "settings-2x-narrow-fr.png"))
+                }
+                listOf("SON", "RAPPEL", "PARTAGER STATS").forEach { prefix ->
+                    val label = s.findText(prefix) ?: error("Schalter '$prefix' fehlt")
+                    assertTrue(
+                        label.boundsInRoot.height < 52f * d,
+                        "Schalter '$prefix' zu hoch bei 2× fontScale: ${label.boundsInRoot}"
+                    )
+                }
+            }
+
+            ProbeScene(w, h, d, fontScale = 2.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF4EC0CA))) {
+                        ReadyOverlay(
+                            bestScore = 10,
+                            hint = "TOUCHE QUAND LE POINT EST DANS LE VERT",
+                            dailyStreak = 0,
+                            goal = null,
+                            onDaily = {},
+                            onSkins = {},
+                            onStats = {},
+                            onSettings = {},
+                            missionsOpen = 3,
+                            banner = { AttentionBanner("SAUVE TA SÉRIE DE 7 JOURS !") {} }
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-badges-2x-narrow-fr.png"))
+                }
+                val bannerText = s.findText("SAUVE TA") ?: error("AttentionBanner fehlt")
+                assertTrue(
+                    bannerText.boundsInRoot.height < 30f * d,
+                    "AttentionBanner zu hoch bei 2× fontScale: ${bannerText.boundsInRoot}"
+                )
+                val badgeDescs = s.descriptions().filter { "3" in it }
+                assertTrue(
+                    badgeDescs.isNotEmpty(),
+                    "MissionBadge-Beschreibung mit '3' fehlt in ${s.descriptions()}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

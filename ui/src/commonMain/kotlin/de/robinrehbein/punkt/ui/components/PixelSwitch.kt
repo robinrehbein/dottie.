@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.punkt.ui.screens.proportionalLineHeight
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.TextDark
@@ -129,6 +130,7 @@ fun PixelSwitchRow(
             text = label,
             fontFamily = Bytesized,
             fontSize = labelSize,
+            lineHeight = proportionalLineHeight(labelSize),
             color = TextDark,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

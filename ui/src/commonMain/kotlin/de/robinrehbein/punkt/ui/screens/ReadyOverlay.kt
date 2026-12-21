@@ -307,10 +307,12 @@ fun ReadyOverlay(
                     )
                 }
                 if (diagnostics != null) {
+                    val diagSize = (11f * textScale).sp
                     Text(
                         text = diagnostics,
                         fontFamily = Bytesized,
-                        fontSize = (11f * textScale).sp,
+                        fontSize = diagSize,
+                        lineHeight = proportionalLineHeight(diagSize),
                         color = Color.White.copy(alpha = 0.85f),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp)
@@ -544,6 +546,7 @@ internal fun Taster(
                 text = text,
                 fontFamily = Bytesized,
                 fontSize = size,
+                lineHeight = proportionalLineHeight(size),
                 color = TextDark,
                 maxLines = 1,
                 softWrap = false,
@@ -654,6 +657,7 @@ private fun CountBadge(count: Int, description: String, modifier: Modifier = Mod
             text = count.toString(),
             fontFamily = Bytesized,
             fontSize = countSize,
+            lineHeight = proportionalLineHeight(countSize, factor = 1.08f),
             color = Color.White,
             maxLines = 1,
             softWrap = false,

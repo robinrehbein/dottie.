@@ -135,7 +135,8 @@ fun MissionRows(day: MissionDay, horizontalPadding: Dp = 48.dp) {
                 Text(
                     text = stringResource(Res.string.mission_progress, day.progress[i], mission.target),
                     fontFamily = Bytesized,
-                    fontSize = (15f * textScale).sp,
+                    fontSize = rowFontSize,
+                    lineHeight = proportionalLineHeight(rowFontSize),
                     color = if (done) DotBody else Color.White.copy(alpha = 0.8f)
                 )
             }
@@ -222,17 +223,19 @@ fun AttentionBanner(text: String, onClick: () -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 4.dp)
         ) {
             val rawFontScale = LocalDensity.current.fontScale
+            val bannerFontSize = singleLineFitSize(
+                availableWidth = bannerMaxWidth - 24.dp,
+                text = text,
+                fontScale = rawFontScale,
+                baseSp = 13f,
+                minSp = 9f,
+                maxFontScale = 1.15f
+            )
             Text(
                 text = text,
                 fontFamily = Bytesized,
-                fontSize = singleLineFitSize(
-                    availableWidth = bannerMaxWidth - 24.dp,
-                    text = text,
-                    fontScale = rawFontScale,
-                    baseSp = 13f,
-                    minSp = 9f,
-                    maxFontScale = 1.15f
-                ),
+                fontSize = bannerFontSize,
+                lineHeight = proportionalLineHeight(bannerFontSize),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 maxLines = 1,

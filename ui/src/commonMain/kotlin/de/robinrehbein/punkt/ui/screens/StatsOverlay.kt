@@ -261,11 +261,15 @@ private fun StatRow(label: String, value: String, horizontalPadding: Dp = 48.dp)
                 .weight(1f)
                 .padding(end = 12.dp)
         )
+        val valueSize = (18f * textScale).sp
         Text(
             text = value,
             fontFamily = Bytesized,
-            fontSize = (18f * textScale).sp,
-            color = DotBody
+            fontSize = valueSize,
+            lineHeight = proportionalLineHeight(valueSize),
+            color = DotBody,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
