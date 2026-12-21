@@ -5261,6 +5261,98 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun werbungEntfernenHinweisSchliesstBeiNeustartUndMenue() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val store = GameStore(FakeKeyValueStore()).apply {
+                analyticsConsent = true
+                reminderAsked = true
+            }
+            var showNudge by mutableStateOf(false)
+            var dismissCalls = 0
+            var runEndedCalls = 0
+            val events = mutableListOf<AnalyticsEvent>()
+            val game = TimingGame(Random(SEED))
+
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(
+                        adsEnabled = true,
+                        removeAdsPrice = "2,99 €",
+                        showRemoveAdsNudge = showNudge,
+                        onDismissRemoveAdsNudge = {
+                            dismissCalls++
+                            showNudge = false
+                        },
+                        onRunEnded = {
+                            runEndedCalls++
+                            if (runEndedCalls == 1) showNudge = true
+                        },
+                        analyticsSupported = true,
+                        onAnalytics = { events += it }
+                    ),
+                    game = game,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.2)
+                game.start()
+                var frames = 0
+                while (game.phase != GamePhase.OVER && frames++ < 1_000) {
+                    s.step(0.016)
+                }
+                assertEquals(GamePhase.OVER, game.phase, "Erster Lauf erreichte kein Game-Over")
+                s.step(0.1)
+                assertTrue(showNudge, "Erstes Game-Over sollte den Nudge aktivieren")
+                assertTrue(s.findText("WERBUNG ENTFERNEN") != null, "Remove-Ads-Banner fehlt in ${s.labels()}")
+                assertEquals(
+                    1,
+                    events.count { it.name == "iap_offer_shown" },
+                    "Genau ein iap_offer_shown erwartet: $events"
+                )
+
+                // Nach Ablauf der Neustart-Sperre ins nächste Spiel tippen.
+                s.step(0.65)
+                s.tapAt(Offset(width / 2f, height / 2f))
+                assertEquals(GamePhase.RUNNING, game.phase, "Neustart aus OVER fehlgeschlagen")
+                assertTrue(!showNudge, "Nudge muss beim Neustart ausgeblendet werden")
+                assertEquals(1, dismissCalls, "onDismissRemoveAdsNudge muss beim Neustart laufen")
+
+                // Zweiter Lauf endet ohne neuen Nudge und ohne doppeltes Telemetrie-Event.
+                frames = 0
+                while (game.phase != GamePhase.OVER && frames++ < 1_000) {
+                    s.step(0.016)
+                }
+                assertEquals(GamePhase.OVER, game.phase, "Zweiter Lauf erreichte kein Game-Over")
+                s.step(0.1)
+                assertTrue(!showNudge, "Nudge darf beim zweiten Game-Over nicht kleben bleiben")
+                assertEquals(null, s.findText("WERBUNG ENTFERNEN"), "Remove-Ads-Banner darf nicht wieder erscheinen")
+                assertEquals(
+                    1,
+                    events.count { it.name == "iap_offer_shown" },
+                    "Kein doppeltes iap_offer_shown erwartet: $events"
+                )
+
+                // Erneuten Nudge per MENÜ verlassen.
+                showNudge = true
+                s.step(0.9)
+                assertTrue(s.findText("WERBUNG ENTFERNEN") != null, "Remove-Ads-Banner fehlt vor MENÜ")
+                s.tap("MENÜ")
+                s.step(0.1)
+                assertEquals(GamePhase.READY, game.phase, "MENÜ sollte nach READY führen")
+                assertTrue(!showNudge, "Nudge muss beim Wechsel ins Menü ausgeblendet werden")
+                assertEquals(2, dismissCalls, "onDismissRemoveAdsNudge muss bei MENÜ laufen")
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

@@ -536,7 +536,9 @@ class AdsManager(
      * endgültig — die Häufigkeit regelt deshalb allein [InterstitialGate].
      */
     fun onGameOver(activity: Activity) {
-        if (released || !canServeAds() || !activity.isAlive()) return
+        if (released) return
+        dismissRemoveAdsNudge()
+        if (!canServeAds() || !activity.isAlive()) return
         // Erst nachladen, dann fragen: Ein fehlgeschlagener Ladeversuch
         // (kein Netz beim Start, "no fill") hielt sonst die ganze Sitzung
         // an — geladen wurde bisher nur nach einem GEZEIGTEN Spot. Der

@@ -783,6 +783,7 @@ private fun GameScreenContent(
     // Zurück-Geste im Game-Over rufen dasselbe.
     fun backToMenu() {
         dailyMode = false
+        if (currentHooks.showRemoveAdsNudge) currentHooks.onDismissRemoveAdsNudge()
         game.reset()
         // Auch die Effekte zurücksetzen — sonst läuft die
         // Sturz-Animation weiter und der Vogel fehlt im
@@ -856,6 +857,7 @@ private fun GameScreenContent(
         events.forEach { event ->
             when (event) {
                 is GameEventStarted -> {
+                    if (currentHooks.showRemoveAdsNudge) currentHooks.onDismissRemoveAdsNudge()
                     // Auch beim Sofort-Neustart aus dem Game-Over:
                     // Banner, Stufen-Zähler und Rekord-Feier auf Anfang.
                     bannerState.lastStage = 0

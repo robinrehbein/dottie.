@@ -356,4 +356,30 @@ class AdsManagerTest {
         manager.markSdkInitializingStatus(isConfigured = true)
         assertEquals(before, manager.status)
     }
+
+    @Test
+    fun dismissRemoveAdsNudgeHidesActiveNudgeWithoutBreakingLaterTriggers() {
+        val manager = AdsManager(activity = null, store = GameStore(MemoryStore()))
+
+        manager.recordInterstitialShown()
+        assertFalse(manager.showRemoveAdsNudge)
+
+        manager.recordInterstitialShown()
+        assertTrue(manager.showRemoveAdsNudge)
+
+        manager.dismissRemoveAdsNudge()
+        assertFalse(manager.showRemoveAdsNudge)
+
+        manager.recordInterstitialShown()
+        assertFalse(manager.showRemoveAdsNudge)
+
+        manager.recordInterstitialShown()
+        assertFalse(manager.showRemoveAdsNudge)
+
+        manager.recordInterstitialShown()
+        assertTrue(manager.showRemoveAdsNudge)
+
+        manager.dismissRemoveAdsNudge()
+        assertFalse(manager.showRemoveAdsNudge)
+    }
 }
