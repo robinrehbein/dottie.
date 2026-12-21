@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.wear
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.game.DayCycle
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
@@ -13,6 +14,7 @@ import de.robinrehbein.punkt.game.TrapPaint
 import de.robinrehbein.punkt.game.Twist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -363,5 +365,68 @@ class WearSceneryTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `Wear Kulisse folgt DayCycle bei Tag Daemmerung und Nacht`() {
+        for (sceneId in SceneId.entries) {
+            for (stage in 0..6) {
+                DayCycle.cloud(sceneId, stage)?.let { cloudArgb ->
+                    assertEquals(
+                        "Cloud shade mismatch for $sceneId stage $stage",
+                        Color(BevelPaint.cloudShade(cloudArgb)),
+                        wearCloudShade(cloudArgb)
+                    )
+                }
+            }
+            if (sceneId == SceneId.WELTRAUM) {
+                assertNull(wearCloudColors(sceneId, 0f))
+                assertNull(wearCloudColors(sceneId, 3f))
+                assertNull(wearCloudColors(sceneId, 6f))
+            } else {
+                val day = wearCloudColors(sceneId, 0f)!!
+                assertEquals(Color(ScenePaint.of(sceneId).cloud!!), day.body)
+                assertEquals(Color.White, day.light)
+
+                for (phase in listOf(3f, 6f)) {
+                    val tinted = wearCloudColors(sceneId, phase)!!
+                    assertEquals(Color(DayCycle.cloud(sceneId, phase)!!), tinted.body)
+                    assertEquals(Color(DayCycle.cloudLight(sceneId, phase)), tinted.light)
+                    assertNotEquals("$sceneId phase $phase should tint cloud light", Color.White, tinted.light)
+                }
+            }
+        }
+
+        val sample = Color(red = 0.8f, green = 0.6f, blue = 0.4f, alpha = 0.75f)
+        val veilColor = Color(red = 0.2f, green = 0.3f, blue = 0.5f, alpha = 1f)
+        assertEquals(sample, wearVeilModulate(sample, 0f, veilColor))
+        assertEquals(sample, wearVeilModulate(sample, -0.5f, veilColor))
+        assertEquals(sample, wearVeilModulate(sample, Float.NaN, veilColor))
+
+        val dimmed = wearVeilModulate(sample, 0.3f, veilColor)
+        assertEquals(
+            Color(
+                red = sample.red * (1f - 0.3f * (1f - veilColor.red)),
+                green = sample.green * (1f - 0.3f * (1f - veilColor.green)),
+                blue = sample.blue * (1f - 0.3f * (1f - veilColor.blue)),
+                alpha = sample.alpha
+            ),
+            dimmed
+        )
+
+        val clamped = wearVeilModulate(sample, 2f, veilColor)
+        assertEquals(
+            Color(
+                red = sample.red * veilColor.red,
+                green = sample.green * veilColor.green,
+                blue = sample.blue * veilColor.blue,
+                alpha = sample.alpha
+            ),
+            clamped
+        )
+
+        val bergDay = ScenePaint.of(SceneId.BERG).backdrop!!.colors
+        assertEquals(bergDay, DayCycle.backdrop(SceneId.BERG, 0f))
+        assertNotEquals(bergDay, DayCycle.backdrop(SceneId.BERG, 6f))
     }
 }

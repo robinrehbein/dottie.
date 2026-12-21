@@ -169,12 +169,14 @@ internal fun DrawScope.drawWearWorld(
         val cell = wearCell(d)
         val trackOuter = radius + round(2f * PI.toFloat() * radius / WEAR_TRACK_SEGMENTS * WEAR_SEG_ZONE) / 2f
         drawWearScenery(
-            kulisse,
-            game.elapsed,
-            cx,
-            cy,
-            trackOuter,
-            cell,
+            sceneId = scene,
+            scene = kulisse,
+            time = game.elapsed,
+            cx = cx,
+            cy = cy,
+            trackOuter = trackOuter,
+            cell = cell,
+            skyPhase = skyPhase,
             clipPathBuffer = fx?.obtainSceneryClipPath()
         )
         drawWearTrack(
