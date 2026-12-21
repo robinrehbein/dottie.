@@ -169,7 +169,7 @@ object DailyReminder {
             // zweite PendingIntent das Extra des ersten.
             if (kind == KIND_RISK) 1 else 0,
             Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = reminderLaunchFlags()
                 putExtra(EXTRA_FROM_REMINDER, kind)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -213,6 +213,11 @@ object DailyReminder {
      *   GEFAHR" ein großes Wort, und eine schon gerissene ist nicht mehr
      *   in Gefahr.
      */
+    internal fun reminderLaunchFlags(): Int =
+        Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+
     fun decide(kind: String, playedToday: Boolean, streakAlive: Int): String? = when {
         playedToday -> null
         kind == KIND_RISK -> if (streakAlive >= RISK_MIN_STREAK) KIND_RISK else null

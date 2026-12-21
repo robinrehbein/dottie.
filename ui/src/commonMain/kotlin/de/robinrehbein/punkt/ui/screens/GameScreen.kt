@@ -573,8 +573,9 @@ private fun GameScreenContent(
 
     // Über eine Erinnerung geöffnet? Das zählt für die Messung, ob die
     // Erinnerung überhaupt jemanden zurückholt.
-    LaunchedEffect(Unit) {
-        currentHooks.openedFromReminder?.let { track(Telemetry.reminderOpened(it)) }
+    LaunchedEffect(hooks.openedFromReminder, hooks.openedFromReminderSeq) {
+        val kind = hooks.openedFromReminder?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        track(Telemetry.reminderOpened(kind))
     }
 
     // Beim Eintritt in den Startbildschirm: Aufgaben des Tages (Mitternacht

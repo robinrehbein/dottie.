@@ -132,6 +132,9 @@ class PlatformHooks(
      */
     val openedFromReminder: String? = null,
 
+    /** Monoton steigender Zaehler pro Erinnerungs-Oeffnung (inkl. onNewIntent). */
+    val openedFromReminderSeq: Int = 0,
+
     // ===== Teilen =====
 
     /**

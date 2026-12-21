@@ -51,7 +51,11 @@ import org.jetbrains.compose.resources.stringResource
  * `LocalLifecycleOwner` kennt. Genau das war der Sinn der Uebung.
  */
 @Composable
-fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? = null) {
+fun TimingGameScreen(
+    modifier: Modifier = Modifier,
+    openedFromReminder: String? = null,
+    reminderLaunchSeq: Int = 0
+) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val keyValueStore = remember { AndroidKeyValueStore(context) }
@@ -269,6 +273,7 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             setAnalyticsConsent = { analytics.setConsent(it) },
             onAnalytics = { analytics.log(it) },
             openedFromReminder = openedFromReminder,
+            openedFromReminderSeq = reminderLaunchSeq,
             onRunMilestone = { score, newRecord, dailyStreak, runCount ->
                 reviewManager.onRunMilestone(score, newRecord, dailyStreak, runCount)
             },

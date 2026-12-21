@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt
 
+import android.content.Intent
 import de.robinrehbein.punkt.notify.DailyReminder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -54,5 +55,24 @@ class DailyReminderDecisionTest {
         // Winterzeit-Umstellung (2026-10-25: 25h-Tag in Europe/Berlin): 22:00 -> 18:00 = 21h.
         val fallBack = ZonedDateTime.of(2026, 10, 24, 22, 0, 0, 0, berlin)
         assertEquals(1260L, DailyReminder.computeReminderDelayMinutes(fallBack, target))
+    }
+
+    @Test
+    fun `reminderLaunchFlags enthaelt SINGLE_TOP fuer Warmstart`() {
+        val flags = DailyReminder.reminderLaunchFlags()
+        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, flags and Intent.FLAG_ACTIVITY_NEW_TASK)
+        assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TOP, flags and Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        assertEquals(Intent.FLAG_ACTIVITY_SINGLE_TOP, flags and Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
+
+    @Test
+    fun `extractReminderKind filtert Wiederherstellung und Leerwerte`() {
+        assertEquals("daily", extractReminderKind("daily", restored = false))
+        assertEquals("risk", extractReminderKind(" risk ", restored = false))
+        assertNull(extractReminderKind(null, restored = false))
+        assertNull(extractReminderKind("", restored = false))
+        assertNull(extractReminderKind("   ", restored = false))
+        assertNull(extractReminderKind("daily", restored = true))
+        assertNull(extractReminderKind("risk", restored = true))
     }
 }

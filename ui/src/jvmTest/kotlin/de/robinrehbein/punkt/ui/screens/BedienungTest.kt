@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -24,6 +28,7 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
+import de.robinrehbein.punkt.ui.platform.AnalyticsEvent
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -3380,6 +3385,54 @@ class BedienungTest {
             }
         } finally {
             Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun erinnerungsOeffnungWirdAuchBeiWarmstartGezaehlt() {
+        val store = GameStore(FakeKeyValueStore())
+        store.analyticsConsent = true
+        val events = ArrayList<AnalyticsEvent>()
+        var reminderKind by mutableStateOf<String?>(null)
+        var reminderSeq by mutableIntStateOf(0)
+
+        ProbeScene(width, height, density) {
+            GameScreen(
+                store = store,
+                sounds = NoSounds(),
+                feedback = CountingFeedback(),
+                hooks = PlatformHooks(
+                    analyticsSupported = true,
+                    onAnalytics = { events.add(it) },
+                    openedFromReminder = reminderKind,
+                    openedFromReminderSeq = reminderSeq
+                ),
+                game = TimingGame(Random(SEED)),
+                runSeed = SEED
+            )
+        }.use { s ->
+            fun reminderEvents() = events.filter { it.name == "reminder_opened" }
+
+            s.step(0.1)
+            assertEquals(0, reminderEvents().size)
+
+            reminderKind = "daily"
+            reminderSeq = 1
+            s.step(0.1)
+            assertEquals(listOf("daily"), reminderEvents().map { it.params["kind"] })
+
+            reminderKind = "daily"
+            reminderSeq = 2
+            s.step(0.1)
+            assertEquals(listOf("daily", "daily"), reminderEvents().map { it.params["kind"] })
+
+            reminderKind = "risk"
+            reminderSeq = 3
+            s.step(0.1)
+            assertEquals(listOf("daily", "daily", "risk"), reminderEvents().map { it.params["kind"] })
+
+            s.step(0.1)
+            assertEquals(3, reminderEvents().size)
         }
     }
 
