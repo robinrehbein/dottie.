@@ -319,4 +319,110 @@ class WearDailyLineTest {
             assertTrue(metrics.maxChordHeightDp.isFinite() && metrics.maxChordHeightDp >= 0f)
         }
     }
+
+    @Test
+    fun resolveWearOverLayoutKeepsTierEstimateAndSubtitleLineCountInSync() {
+        val subtitles = listOf(
+            "",
+            "NEW RECORD!",
+            "NEU: SPIEGEL - KEINE WENDE",
+            "NEW: PULSE - ZONE BREATHES",
+            "NEU: TEMPO - AUF DAS BAND"
+        )
+        for (diameter in listOf(192f, 200f, 213f, 227f)) {
+            val subtitleWidthDp = diameter - 40f
+            for (scale in listOf(1.0f, 1.15f, 1.35f)) {
+                for (subtitle in subtitles) {
+                    val resolved = resolveWearOverLayout(
+                        overlayWidthDp = diameter,
+                        overlayHeightDp = diameter,
+                        fontScale = scale,
+                        hasCause = true,
+                        hasMedal = true,
+                        subtitle = subtitle,
+                        subtitleWidthDp = subtitleWidthDp,
+                        hasDailyLine = true
+                    )
+                    assertTrue(
+                        "$diameter @ $scale '$subtitle' exceeds chord: ${resolved.metrics.estimatedHeightDp} > ${resolved.metrics.maxChordHeightDp}",
+                        resolved.metrics.estimatedHeightDp <= resolved.metrics.maxChordHeightDp
+                    )
+                    val expectedSub = if (subtitle.isNotEmpty()) {
+                        wearSubtitleLayout(
+                            availableWidthDp = subtitleWidthDp,
+                            text = subtitle,
+                            fontScale = scale,
+                            baseSp = resolved.metrics.subtitleBaseSp,
+                            minSingleSp = minOf(11f, resolved.metrics.subtitleBaseSp),
+                            minSp = minOf(9f, resolved.metrics.subtitleBaseSp)
+                        )
+                    } else {
+                        null
+                    }
+                    assertEquals(expectedSub, resolved.subtitleLayout)
+                    val actualLines = if (expectedSub != null && '\n' in expectedSub.text) 2 else 1
+                    val m = resolved.metrics
+                    val modeTextH = wearLineHeightSp(clampedWearFontSp(12f, scale, maxScale = 1.1f)) * scale
+                    val scoreH = wearLineHeightSp(clampedWearFontSp(m.scoreBaseSp, scale, maxScale = 1.1f)) * scale
+                    val causeH = wearLineHeightSp(clampedWearFontSp(m.causeBaseSp, scale)) * scale
+                    val medalH = maxOf(m.medalCoinDp, wearLineHeightSp(clampedWearFontSp(m.medalBaseSp, scale)) * scale)
+                    val bestH = wearLineHeightSp(clampedWearFontSp(m.bestBaseSp, scale)) * scale
+                    val panelH = 2f + 2f * m.panelPadVDp + scoreH + causeH + medalH + bestH
+                    val subH = if (subtitle.isNotEmpty()) {
+                        m.subtitleGapDp + actualLines * wearLineHeightSp(clampedWearFontSp(m.subtitleBaseSp, scale)) * scale
+                    } else {
+                        0f
+                    }
+                    val dailyH = m.dailyGapDp + wearLineHeightSp(clampedWearFontSp(m.dailyBaseSp, scale)) * scale
+                    val tapH = m.tapGapDp + wearLineHeightSp(clampedWearFontSp(m.tapBaseSp, scale)) * scale
+                    val modeH = m.modeGapDp + 2f * m.modeOuterPadVDp + 2f + 2f * m.modeHalfPadVDp + modeTextH
+                    assertEquals(panelH + subH + dailyH + tapH + modeH, m.estimatedHeightDp, 0.001f)
+
+                    val fixedLineMetrics = wearOverLayoutMetrics(
+                        overlayWidthDp = diameter,
+                        overlayHeightDp = diameter,
+                        fontScale = scale,
+                        hasCause = true,
+                        hasMedal = true,
+                        hasSubtitle = subtitle.isNotEmpty(),
+                        subtitleLines = actualLines,
+                        hasDailyLine = true
+                    )
+                    if (fixedLineMetrics.subtitleBaseSp == m.subtitleBaseSp) {
+                        assertEquals(fixedLineMetrics.estimatedHeightDp, m.estimatedHeightDp, 0.001f)
+                    } else {
+                        assertTrue(
+                            "Expected tier mismatch only when taller tier wraps to 2 lines ($diameter @ $scale '$subtitle')",
+                            m.subtitleBaseSp < fixedLineMetrics.subtitleBaseSp && actualLines == 1
+                        )
+                        val fixedSub = wearSubtitleLayout(
+                            availableWidthDp = subtitleWidthDp,
+                            text = subtitle,
+                            fontScale = scale,
+                            baseSp = fixedLineMetrics.subtitleBaseSp,
+                            minSingleSp = minOf(11f, fixedLineMetrics.subtitleBaseSp),
+                            minSp = minOf(9f, fixedLineMetrics.subtitleBaseSp)
+                        )
+                        assertTrue('\n' in fixedSub.text)
+                    }
+                }
+            }
+        }
+
+        for (bad in listOf(0f, -10f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            val resolved = resolveWearOverLayout(
+                overlayWidthDp = bad,
+                overlayHeightDp = bad,
+                fontScale = bad,
+                hasCause = true,
+                hasMedal = true,
+                subtitle = "NEU: SPIEGEL - KEINE WENDE",
+                subtitleWidthDp = bad,
+                hasDailyLine = true
+            )
+            assertTrue(resolved.metrics.estimatedHeightDp.isFinite() && resolved.metrics.estimatedHeightDp > 0f)
+            assertTrue(resolved.metrics.maxChordHeightDp.isFinite() && resolved.metrics.maxChordHeightDp >= 0f)
+            assertTrue(resolved.subtitleLayout != null && resolved.subtitleLayout!!.fontSizeSp.isFinite())
+        }
+    }
 }

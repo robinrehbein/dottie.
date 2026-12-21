@@ -380,6 +380,7 @@ internal class WearGameController(context: Context) {
 
     /** Schaltet zwischen CLASSIC und DAILY um (READY-/OVER-Overlay). */
     fun toggleDailyMode() {
+        if (!WearNotYet.canToggleMode(game.phase, game.elapsed)) return
         dailyMode = !dailyMode
         refreshDailyDisplay()
     }
@@ -1184,6 +1185,16 @@ internal object WearNotYet {
 
     /** Wie lange „NOCH NICHT“ steht und wackelt, wie am Telefon. */
     const val SECONDS = 0.7f
+
+    /** Sperrzeit der Game-Over-Steuerung nach dem Tod (analog zu GAME_OVER_BAR_LOCK_SECONDS am Telefon). */
+    const val OVER_CONTROL_LOCK_SECONDS = 0.8f
+
+    /** Darf der Modus-Schalter (CLASSIC/DAILY) jetzt umgeschaltet werden? */
+    fun canToggleMode(phase: GamePhase, phaseElapsed: Float): Boolean = when (phase) {
+        GamePhase.READY -> true
+        GamePhase.OVER -> phaseElapsed.isFinite() && phaseElapsed >= OVER_CONTROL_LOCK_SECONDS
+        GamePhase.RUNNING, GamePhase.DYING -> false
+    }
 
     /** Ausschlag des Wackelns je Sekunde Restzeit, in Vogel-Pixeln (Mockup: 4). */
     const val WOBBLE_PER_SECOND = 4f
