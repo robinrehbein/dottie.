@@ -265,4 +265,22 @@ class AdsManagerTest {
             )
         )
     }
+
+    @Test
+    fun tryBeginPrivacyOptionsPreventsConcurrentFormLaunchesAndResetsOnCleanup() {
+        val manager = AdsManager(activity = null, store = GameStore(MemoryStore()))
+        assertFalse(manager.tryBeginPrivacyOptions(canShow = false))
+
+        assertTrue(manager.tryBeginPrivacyOptions(canShow = true))
+        assertFalse(manager.tryBeginPrivacyOptions(canShow = true))
+
+        manager.endPrivacyOptions()
+        assertTrue(manager.tryBeginPrivacyOptions(canShow = true))
+
+        manager.disableAfterPurchase()
+        assertTrue(manager.tryBeginPrivacyOptions(canShow = true))
+
+        manager.release()
+        assertFalse(manager.tryBeginPrivacyOptions(canShow = true))
+    }
 }

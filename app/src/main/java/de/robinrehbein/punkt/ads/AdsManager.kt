@@ -23,6 +23,7 @@ import de.robinrehbein.punkt.R
 import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Alles rund um AdMob an einer Stelle: UMP-Consent, ein Rewarded-Spot
@@ -117,6 +118,7 @@ class AdsManager(
      */
     private var sdkReady = false
     private var sdkInitializing = false
+    private val privacyFormInFlight = AtomicBoolean(false)
 
     /** Frequenz-Deckel für Interstitials (siehe [InterstitialGate]). */
     private val gate = InterstitialGate { monotonicMillis() }
@@ -164,6 +166,9 @@ class AdsManager(
         released = true
         started = false
         consentFlowCompleted = false
+        sdkInitializing = false
+        privacyOptionsRequired = false
+        endPrivacyOptions()
         activityRef?.clear()
         rewarded = null
         interstitial = null
@@ -253,10 +258,18 @@ class AdsManager(
      * wäre die Einwilligung nach DSGVO nicht widerrufbar — und Google
      * verlangt ihn ausdrücklich, sobald [privacyOptionsRequired] gilt.
      */
+    internal fun tryBeginPrivacyOptions(canShow: Boolean): Boolean =
+        !released && canShow && privacyFormInFlight.compareAndSet(false, true)
+
+    internal fun endPrivacyOptions() {
+        privacyFormInFlight.set(false)
+    }
+
     fun showPrivacyOptions(activity: Activity) {
-        if (released || !enabled || !activity.isAlive()) return
+        if (!tryBeginPrivacyOptions(enabled && activity.isAlive())) return
         try {
             UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
+                endPrivacyOptions()
                 if (released || !enabled || liveActivity() == null) return@showPrivacyOptionsForm
                 if (formError != null) {
                     Log.w(TAG, "Datenschutz-Formular: ${formError.message}")
@@ -275,6 +288,7 @@ class AdsManager(
                 }
             }
         } catch (t: Throwable) {
+            endPrivacyOptions()
             Log.w(TAG, "Datenschutz-Formular fehlgeschlagen", t)
         }
     }
@@ -554,6 +568,7 @@ class AdsManager(
      */
     fun disableAfterPurchase() {
         enabled = false
+        endPrivacyOptions()
         rewardedReady = false
         rewarded = null
         interstitial = null
