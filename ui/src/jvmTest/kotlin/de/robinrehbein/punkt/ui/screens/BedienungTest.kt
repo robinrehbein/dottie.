@@ -58,6 +58,7 @@ import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundSetId
+import de.robinrehbein.punkt.game.SyncState
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.resources.Res
@@ -5179,6 +5180,81 @@ class BedienungTest {
                     bonusNode.boundsInRoot.left >= 0f && bonusNode.boundsInRoot.right <= narrowW + 1f,
                     "Bonus-Zeile außerhalb: ${bonusNode.boundsInRoot}"
                 )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun serienRettungWartetAufGeladenenSpot() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val today = deviceCalendar().epochDay
+            val store = GameStore(FakeKeyValueStore()).apply {
+                analyticsConsent = true
+                reminderAsked = true
+                applySync(
+                    SyncState(
+                        dailyDay = today - 2L,
+                        dailyBest = 12,
+                        dailyStreak = 3,
+                        bestDailyStreak = 3
+                    )
+                )
+            }
+            var rewardedReady by mutableStateOf(false)
+            var rewardedRequests = 0
+            val events = mutableListOf<AnalyticsEvent>()
+            val game = TimingGame(Random(SEED))
+
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(
+                        adsEnabled = true,
+                        rewardedReady = rewardedReady,
+                        onRewardedNeeded = { rewardedRequests++ },
+                        analyticsSupported = true,
+                        onAnalytics = { events += it }
+                    ),
+                    game = game,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.1)
+                assertEquals(1, rewardedRequests, "Spot sollte im Hintergrund angefordert werden")
+                assertEquals(null, s.findText("SERIE VON 3 TAGEN RETTEN?"))
+                assertEquals(
+                    0,
+                    events.count { it.name == "streak_rescue" },
+                    "Ohne geladenen Spot darf kein shown-Event gefeuert werden: $events"
+                )
+
+                rewardedReady = true
+                s.step(0.1)
+                val banner = s.find("SERIE VON 3 TAGEN RETTEN?")
+                    ?: error("Rettungs-Banner fehlt nach rewardedReady=true in ${s.labels()}")
+                assertEquals(
+                    1,
+                    events.count { it.name == "streak_rescue" && it.params["action"] == "shown" },
+                    "Genau ein streak_rescue(shown) erwartet: $events"
+                )
+
+                s.tapAt(banner.boundsInRoot.center)
+                s.step(0.1)
+                assertTrue(s.findText("SERIE IN GEFAHR") != null, "Prompt.RESCUE sollte offen sein: ${s.labels()}")
+                assertTrue(s.findText("SPOT ANSEHEN") != null, "SPOT ANSEHEN fehlt in ${s.labels()}")
+
+                rewardedReady = false
+                s.step(0.1)
+                assertEquals(null, s.findText("SERIE IN GEFAHR"), "Prompt.RESCUE muss sich ohne Spot schliessen")
+                assertEquals(null, s.findText("SPOT ANSEHEN"), "SPOT ANSEHEN muss ohne Spot verschwinden")
+                assertEquals(null, s.findText("SERIE VON 3 TAGEN RETTEN?"), "Banner muss ohne Spot verschwinden")
+                assertTrue(rewardedRequests >= 2, "Ersatz-Spot sollte erneut angefordert werden ($rewardedRequests)")
             }
         } finally {
             Locale.setDefault(prevLocale)

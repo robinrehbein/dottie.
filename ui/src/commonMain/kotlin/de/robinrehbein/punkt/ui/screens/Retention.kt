@@ -418,6 +418,36 @@ internal fun canPresentAutoPrompt(
     overlayOpen: Boolean
 ): Boolean = phase == GamePhase.READY && currentPrompt == null && !overlayOpen
 
+internal data class StreakRescueUiState(
+    val eligible: Boolean,
+    val bannerVisible: Boolean,
+    val shouldRequestRewarded: Boolean,
+    val shouldTrackShown: Boolean,
+    val shownTracked: Boolean,
+    val shouldDismissPrompt: Boolean
+)
+
+internal fun resolveStreakRescueUiState(
+    adsEnabled: Boolean,
+    rewardedReady: Boolean,
+    storeRescuable: Boolean,
+    shownTracked: Boolean,
+    phase: GamePhase,
+    promptIsRescue: Boolean
+): StreakRescueUiState {
+    val eligible = adsEnabled && storeRescuable
+    val bannerVisible = eligible && rewardedReady
+    val trackNow = bannerVisible && phase == GamePhase.READY && !shownTracked
+    return StreakRescueUiState(
+        eligible = eligible,
+        bannerVisible = bannerVisible,
+        shouldRequestRewarded = eligible && !rewardedReady && phase == GamePhase.READY,
+        shouldTrackShown = trackNow,
+        shownTracked = if (!bannerVisible) false else (shownTracked || trackNow),
+        shouldDismissPrompt = !bannerVisible && promptIsRescue
+    )
+}
+
 fun nextPrompt(
     reminderSupported: Boolean,
     reminderEnabled: Boolean,
