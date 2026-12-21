@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.wear
 
 import kotlin.math.PI
+import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,5 +68,52 @@ class WearBlindPopLayoutTest {
         assertEquals(14f * 1.15f, scaled * 1.5f, 1e-4f)
         assertEquals(14f, clampedWearFontSp(14f, fontScale = 0f), 1e-5f)
         assertEquals(14f, clampedWearFontSp(14f, fontScale = Float.NaN), 1e-5f)
+    }
+
+    @Test
+    fun allFourCornersStayInsideRoundWatchFace() {
+        val roundAngles = FloatArray(16) { i -> (i * PI / 8.0).toFloat() }
+        val labelSizes = listOf(
+            120 to 36,
+            260 to 44
+        )
+        for (size in watchSizes) {
+            val center = size / 2f
+            val safeRadius = center - margin
+            for ((textW, textH) in labelSizes) {
+                for (angle in roundAngles) {
+                    val pos = wearBlindPopOffset(size, size, textW, textH, angle, margin)
+                    val corners = listOf(
+                        pos.x.toFloat() to pos.y.toFloat(),
+                        (pos.x + textW).toFloat() to pos.y.toFloat(),
+                        pos.x.toFloat() to (pos.y + textH).toFloat(),
+                        (pos.x + textW).toFloat() to (pos.y + textH).toFloat()
+                    )
+                    for ((cx, cy) in corners) {
+                        val dist = hypot(cx - center, cy - center)
+                        assertTrue(
+                            "corner ($cx, $cy) outside safe radius $safeRadius (dist=$dist) size=$size text=${textW}x$textH angle=$angle",
+                            dist <= safeRadius + 1f
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun wearBlindPopFontSpFitsSmallRoundWatchAndLargeFontScale() {
+        assertEquals(14f, wearBlindPopFontSp(227f, "BLIND! +1", fontScale = 1.0f), 1e-4f)
+        val compactWide = wearBlindPopFontSp(192f, "BLIND! +10", fontScale = 1.3f)
+        val maxVisual = 14f * 1.15f
+        val minVisual = 10f
+        assertTrue(
+            "expected compact wide blind pop to shrink cleanly, got visual=${compactWide * 1.3f}",
+            compactWide * 1.3f <= maxVisual && compactWide * 1.3f >= minVisual
+        )
+        assertTrue(
+            "expected compact wide blind pop below 14sp, got $compactWide",
+            compactWide < 14f
+        )
     }
 }

@@ -68,9 +68,13 @@ import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.TimingGame
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.coroutines.isActive
 
 /** Rot fürs "neuer Rekord"-Feedback, wie RecordRed in ui/.../world/Palette.kt. */
@@ -581,6 +585,7 @@ private fun WearPickerRow(
             fontSize = wearSp(14f),
             fontFamily = WearBytesized,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -600,64 +605,102 @@ internal fun wearBlindPopOffset(
     angle: Float,
     marginPx: Int
 ): IntOffset {
+    val centerX = viewportWidth / 2f
+    val centerY = viewportHeight / 2f
+    val safeRadius = minOf(viewportWidth, viewportHeight) / 2f - marginPx
     val reach = minOf(viewportWidth, viewportHeight) * 0.38f * 0.62f
-    val cx = viewportWidth / 2f + cos(angle) * reach
-    val cy = viewportHeight / 2f + sin(angle) * reach
-    val left = if (textWidth + 2 * marginPx >= viewportWidth) {
-        ((viewportWidth - textWidth) / 2f).roundToInt()
-    } else {
-        (cx - textWidth / 2f).roundToInt().coerceIn(marginPx, viewportWidth - marginPx - textWidth)
-    }
-    val top = if (textHeight + 2 * marginPx >= viewportHeight) {
+    val cx = centerX + cos(angle) * reach
+    val cy = centerY + sin(angle) * reach
+    val top = if (textHeight + 2 * marginPx >= viewportHeight || safeRadius <= 0f) {
         ((viewportHeight - textHeight) / 2f).roundToInt()
     } else {
-        (cy - textHeight / 2f).roundToInt().coerceIn(marginPx, viewportHeight - marginPx - textHeight)
+        val maxHalfY = sqrt((safeRadius * safeRadius - (textWidth / 2f) * (textWidth / 2f)).coerceAtLeast(0f))
+        val minTop = maxOf(marginPx, ceil(centerY - maxHalfY).toInt())
+        val maxTop = minOf(viewportHeight - marginPx - textHeight, floor(centerY + maxHalfY - textHeight).toInt())
+        if (minTop > maxTop) {
+            ((viewportHeight - textHeight) / 2f).roundToInt()
+        } else {
+            (cy - textHeight / 2f).roundToInt().coerceIn(minTop, maxTop)
+        }
+    }
+    val left = if (textWidth + 2 * marginPx >= viewportWidth || safeRadius <= 0f) {
+        ((viewportWidth - textWidth) / 2f).roundToInt()
+    } else {
+        val farthestDy = maxOf(abs(top - centerY), abs(top + textHeight - centerY))
+        val halfChord = sqrt((safeRadius * safeRadius - farthestDy * farthestDy).coerceAtLeast(0f))
+        val minLeft = maxOf(marginPx, ceil(centerX - halfChord).toInt())
+        val maxLeft = minOf(viewportWidth - marginPx - textWidth, floor(centerX + halfChord - textWidth).toInt())
+        if (minLeft > maxLeft) {
+            ((viewportWidth - textWidth) / 2f).roundToInt()
+        } else {
+            (cx - textWidth / 2f).roundToInt().coerceIn(minLeft, maxLeft)
+        }
     }
     return IntOffset(left, top)
 }
 
+internal fun wearBlindPopFontSp(
+    overlayWidthDp: Float,
+    text: String,
+    fontScale: Float
+): Float = wearFitFontSp(
+    availableWidthDp = wearRingChordWidthDp(overlayWidthDp, 0.56f),
+    text = text,
+    fontScale = fontScale,
+    baseSp = 14f,
+    minSp = 10f,
+    maxScale = 1.15f
+)
+
 @Composable
 private fun WearBlindPop(points: Int, angle: Float) {
     val density = LocalDensity.current
-    val popSize = wearSp(14f, maxScale = 1.2f)
+    val blindText = stringResource(R.string.blind_plus, points)
     val marginPx = with(density) { 12.dp.roundToPx() }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .layout { measurable, constraints ->
-                val maxTextWidth = (constraints.maxWidth - 2 * marginPx).coerceAtLeast(0)
-                val placeable = measurable.measure(
-                    constraints.copy(
-                        minWidth = 0,
-                        maxWidth = maxTextWidth,
-                        minHeight = 0
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val popSize = wearBlindPopFontSp(
+            overlayWidthDp = maxWidth.value,
+            text = blindText,
+            fontScale = density.fontScale
+        ).sp
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layout { measurable, constraints ->
+                    val maxTextWidth = (constraints.maxWidth - 2 * marginPx).coerceAtLeast(0)
+                    val placeable = measurable.measure(
+                        constraints.copy(
+                            minWidth = 0,
+                            maxWidth = maxTextWidth,
+                            minHeight = 0
+                        )
                     )
-                )
-                val w = constraints.maxWidth
-                val h = constraints.maxHeight
-                val offset = wearBlindPopOffset(
-                    viewportWidth = w,
-                    viewportHeight = h,
-                    textWidth = placeable.width,
-                    textHeight = placeable.height,
-                    angle = angle,
-                    marginPx = marginPx
-                )
-                layout(w, h) {
-                    placeable.place(offset.x, offset.y)
+                    val w = constraints.maxWidth
+                    val h = constraints.maxHeight
+                    val offset = wearBlindPopOffset(
+                        viewportWidth = w,
+                        viewportHeight = h,
+                        textWidth = placeable.width,
+                        textHeight = placeable.height,
+                        angle = angle,
+                        marginPx = marginPx
+                    )
+                    layout(w, h) {
+                        placeable.place(offset.x, offset.y)
+                    }
                 }
-            }
-    ) {
-        Text(
-            text = stringResource(R.string.blind_plus, points),
-            color = WearBlindColor,
-            fontSize = popSize,
-            fontFamily = WearBytesized,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        ) {
+            Text(
+                text = blindText,
+                color = WearBlindColor,
+                fontSize = popSize,
+                fontFamily = WearBytesized,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -788,6 +831,7 @@ private fun WearReadyOverlay(
                         fontFamily = WearBytesized,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -1097,6 +1141,7 @@ private fun WearRunningOverlay(
                 fontFamily = WearBytesized,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -1244,6 +1289,7 @@ private fun WearOverOverlay(
                     fontFamily = WearBytesized,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 20.dp)
                 )
