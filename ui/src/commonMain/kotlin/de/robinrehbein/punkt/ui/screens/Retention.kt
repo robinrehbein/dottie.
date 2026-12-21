@@ -302,12 +302,13 @@ fun PromptCard(
                             vertical = if (narrow) 8.dp else 20.dp
                         )
                 ) {
+                    val boundTitle = bindSpacedPunctuation(title)
                     Text(
-                        text = title,
+                        text = boundTitle,
                         fontFamily = Bytesized,
                         fontSize = overlayTitleSize(
                             maxWidth = cardInnerWidth,
-                            text = title,
+                            text = boundTitle,
                             fontScale = rawFontScale,
                             baseSp = 26f,
                             horizontalMargin = 0.dp
@@ -317,7 +318,7 @@ fun PromptCard(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = text,
+                        text = bindSpacedPunctuation(text),
                         fontFamily = Bytesized,
                         fontSize = (16f * scale).sp,
                         color = TextDark,
@@ -326,7 +327,7 @@ fun PromptCard(
                     if (fine != null) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = fine,
+                            text = bindSpacedPunctuation(fine),
                             fontFamily = Bytesized,
                             fontSize = (12f * scale).sp,
                             color = TextDark.copy(alpha = 0.75f),
@@ -487,7 +488,7 @@ internal fun rewardLineLayout(
     val singleVisualSp = usableDp / (chars * 0.52f)
     if (singleVisualSp >= 10.5f) {
         return RewardLineLayout(
-            text = text,
+            text = bindSpacedPunctuation(text),
             fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
         )
     }
@@ -505,9 +506,11 @@ internal fun rewardLineLayout(
         val left = text.substring(0, sepIndex).trimEnd()
         val right = text.substring(sepIndex + sepLength).trimStart()
         if (left.isNotEmpty() && right.isNotEmpty()) {
-            val longest = if (left.length >= right.length) left else right
+            val boundLeft = bindSpacedPunctuation(left)
+            val boundRight = bindSpacedPunctuation(right)
+            val longest = if (boundLeft.length >= boundRight.length) boundLeft else boundRight
             return RewardLineLayout(
-                text = "$left\n$right",
+                text = "$boundLeft\n$boundRight",
                 fontSize = singleLineFitSize(
                     availableWidth = availableWidth,
                     text = longest,
@@ -518,11 +521,12 @@ internal fun rewardLineLayout(
             )
         }
     }
+    val bound = bindSpacedPunctuation(text)
     return RewardLineLayout(
-        text = text,
+        text = bound,
         fontSize = singleLineFitSize(
             availableWidth = availableWidth,
-            text = text,
+            text = bound,
             fontScale = fontScale,
             baseSp = 16f,
             minSp = 10f

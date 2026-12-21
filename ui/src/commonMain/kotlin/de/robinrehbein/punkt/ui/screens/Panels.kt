@@ -78,6 +78,18 @@ val ScoreShadowStyle: TextStyle
 internal fun safeFontScale(fontScale: Float): Float =
     if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
 
+/**
+ * Ersetzt ein reguläres Leerzeichen vor französischer Interpunktion
+ * (` !`, ` ?`, ` :`, ` ;`) durch ein geschütztes Leerzeichen (`U+00A0`,
+ * in `Bytesized` enthalten), damit Compose Satzzeichen beim Umbruch nie
+ * allein auf die nächste Zeile schiebt.
+ */
+internal fun bindSpacedPunctuation(text: String): String = text
+    .replace(" !", "\u00A0!")
+    .replace(" ?", "\u00A0?")
+    .replace(" :", "\u00A0:")
+    .replace(" ;", "\u00A0;")
+
 internal fun overlayTitleSize(
     maxWidth: Dp,
     text: String,

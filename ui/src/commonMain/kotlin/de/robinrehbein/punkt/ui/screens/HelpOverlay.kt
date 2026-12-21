@@ -199,9 +199,10 @@ private fun StopHelpContent(maxWidth: Dp) {
 @Composable
 private fun HelpHeading(text: String, maxWidth: Dp) {
     val fontScale = LocalDensity.current.fontScale
-    val titleSize = overlayTitleSize(maxWidth, text, fontScale)
+    val bound = bindSpacedPunctuation(text)
+    val titleSize = overlayTitleSize(maxWidth, bound, fontScale)
     Text(
-        text = text,
+        text = bound,
         style = ScoreShadowStyle,
         fontSize = titleSize,
         color = Color.White,
@@ -215,7 +216,7 @@ private fun HelpLine(text: String, color: Color = Color.White, horizontalPadding
     val fontScale = safeFontScale(LocalDensity.current.fontScale)
     val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Text(
-        text = text,
+        text = bindSpacedPunctuation(text),
         fontFamily = Bytesized,
         fontSize = (15f * textScale).sp,
         color = color,
@@ -253,13 +254,13 @@ private fun TwistHelpRow(
         val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Column {
             Text(
-                text = title,
+                text = bindSpacedPunctuation(title),
                 fontFamily = Bytesized,
                 fontSize = (15f * textScale).sp,
                 color = color
             )
             Text(
-                text = text,
+                text = bindSpacedPunctuation(text),
                 fontFamily = Bytesized,
                 fontSize = (14f * textScale).sp,
                 color = Color.White.copy(alpha = 0.85f)

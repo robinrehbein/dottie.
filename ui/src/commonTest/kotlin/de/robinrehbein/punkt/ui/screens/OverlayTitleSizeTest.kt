@@ -871,4 +871,54 @@ class OverlayTitleSizeTest {
         assertEquals(16.sp, zeroReward.fontSize)
         assertEquals(16.sp, nanReward.fontSize)
     }
+
+    @Test
+    fun bindSpacedPunctuationBindsFrenchMarksWithoutAffectingOtherLocales() {
+        assertEquals(
+            "AIDER DOTTIE\u00A0? PARFAIT\u00A0: +2\u00A0! OUI\u00A0; NON",
+            bindSpacedPunctuation("AIDER DOTTIE ? PARFAIT : +2 ! OUI ; NON")
+        )
+        assertEquals(
+            "HELP DOTTIE? PERFECT: +2! YES; NO",
+            bindSpacedPunctuation("HELP DOTTIE? PERFECT: +2! YES; NO")
+        )
+        assertEquals(
+            "HILFST DU DOTTIE? PERFEKT: +2!",
+            bindSpacedPunctuation("HILFST DU DOTTIE? PERFEKT: +2!")
+        )
+
+        val boundTitle = bindSpacedPunctuation("AIDER DOTTIE ?")
+        val narrowUnbound = overlayTitleSize(
+            maxWidth = 120.dp,
+            text = "AIDER DOTTIE ?",
+            fontScale = 1.2f,
+            baseSp = 26f,
+            horizontalMargin = 0.dp
+        )
+        val narrowBound = overlayTitleSize(
+            maxWidth = 120.dp,
+            text = boundTitle,
+            fontScale = 1.2f,
+            baseSp = 26f,
+            horizontalMargin = 0.dp
+        )
+        assertTrue(
+            narrowBound.value < narrowUnbound.value,
+            "Expected bound 'DOTTIE\\u00A0?' token (8 chars) to shrink below unbound 'DOTTIE' (6 chars): $narrowBound vs $narrowUnbound"
+        )
+
+        val frRewardAllDone = rewardLineLayout(
+            availableWidth = 328.dp,
+            text = "LES 3 RÉUSSIES ! +1 JOKER",
+            fontScale = 1.0f
+        )
+        assertEquals("LES 3 RÉUSSIES\u00A0! +1 JOKER", frRewardAllDone.text)
+
+        val frRewardSplit = rewardLineLayout(
+            availableWidth = 238.dp,
+            text = "MISSION RÉUSSIE : TOUCHER À L'AVEUGLE 3 FOIS",
+            fontScale = 1.2f
+        )
+        assertEquals("MISSION RÉUSSIE\nTOUCHER À L'AVEUGLE 3 FOIS", frRewardSplit.text)
+    }
 }

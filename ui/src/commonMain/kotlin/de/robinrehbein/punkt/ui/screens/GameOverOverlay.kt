@@ -471,7 +471,7 @@ internal fun gameOverHeadlineLayout(
     isNewRecord: Boolean,
     fontScale: Float
 ): GameOverHeadlineLayout {
-    val bound = text.replace(" !", "\u00A0!").replace(" ?", "\u00A0?")
+    val bound = bindSpacedPunctuation(text)
     if (isNewRecord) {
         return GameOverHeadlineLayout(
             text = bound,
