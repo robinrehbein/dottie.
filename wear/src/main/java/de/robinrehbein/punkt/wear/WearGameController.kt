@@ -880,13 +880,12 @@ internal class WearGameController(context: Context) {
                 }
                 is GameEventTwistUnlocked -> {
                     // Ohne Text im Lauf (wie am Telefon): Fanfare, Haptik
-                    // und Goldring sagen „da war was“, erklärt wird im
-                    // Game-Over (siehe lesson).
+                    // und Goldring laufen gesammelt nach der Ereignisschleife
+                    // (resolveWearRunCelebration), damit ein gleichzeitiger
+                    // Live-Rekord nicht doppelt gefeiert wird. Erklärt wird
+                    // im Game-Over (siehe lesson).
                     twistUnlockedThisFrame = true
                     unlockedThisRun.add(event.twist)
-                    fx.celebrate()
-                    haptics.unlock()
-                    audio.unlock()
                 }
                 GameEventDied -> {
                     haptics.died()
@@ -950,32 +949,29 @@ internal class WearGameController(context: Context) {
         }
         fx.stepSky(SkinPaint.skyStage(game.score), dt)
 
-        // Rekord live feiern: In dem Moment, in dem der Lauf den alten
-        // Bestwert überholt — nicht erst beim Tod (wie am Phone).
-        if (game.phase == GamePhase.RUNNING &&
-            !recordCelebrated && bestScore > 0 && game.score > bestScore
-        ) {
-            recordCelebrated = true
-            recordBannerTimeLeft = RECORD_BANNER_SECONDS
-            fx.celebrate()
-            haptics.newRecord()
-            audio.newRecord()
-        }
-
-        // Stufen-Fanfare: jede 5er-Stufe färbt den Himmel um — hörbar
-        // gefeiert, sofern nicht gerade ohnehin ein Twist freigeschaltet
-        // wurde (dann lief die Fanfare schon).
-        val stage = game.score / 5
-        if (game.phase == GamePhase.RUNNING && stage > lastStage) {
-            lastStage = stage
-            if (!twistUnlockedThisFrame) {
+        val celebration = resolveWearRunCelebration(
+            phase = game.phase,
+            score = game.score,
+            bestScore = bestScore,
+            recordCelebrated = recordCelebrated,
+            lastStage = lastStage,
+            twistUnlockedThisFrame = twistUnlockedThisFrame
+        )
+        recordCelebrated = celebration.recordCelebrated
+        lastStage = celebration.lastStage
+        when (celebration.celebration) {
+            WearRunCelebration.NEW_RECORD -> {
+                recordBannerTimeLeft = RECORD_BANNER_SECONDS
+                fx.celebrate()
+                haptics.newRecord()
+                audio.newRecord()
+            }
+            WearRunCelebration.UNLOCK -> {
                 fx.celebrate()
                 haptics.unlock()
                 audio.unlock()
             }
-        }
-        if (game.phase == GamePhase.READY) {
-            lastStage = 0
+            WearRunCelebration.NONE -> Unit
         }
 
         phase = game.phase
@@ -1346,4 +1342,49 @@ internal class WearBlindTracker {
         }
         return angle
     }
+}
+
+internal enum class WearRunCelebration { NONE, UNLOCK, NEW_RECORD }
+
+internal data class WearCelebrationResolution(
+    val celebration: WearRunCelebration,
+    val recordCelebrated: Boolean,
+    val lastStage: Int
+)
+
+internal fun resolveWearRunCelebration(
+    phase: GamePhase,
+    score: Int,
+    bestScore: Int,
+    recordCelebrated: Boolean,
+    lastStage: Int,
+    twistUnlockedThisFrame: Boolean
+): WearCelebrationResolution = when (phase) {
+    GamePhase.READY -> WearCelebrationResolution(
+        celebration = WearRunCelebration.NONE,
+        recordCelebrated = false,
+        lastStage = 0
+    )
+    GamePhase.RUNNING -> {
+        val stage = (score / 5).coerceAtLeast(0)
+        val stageCrossed = stage > lastStage
+        val nextStage = maxOf(lastStage, stage)
+        val recordNow = !recordCelebrated && bestScore > 0 && score > bestScore
+        val nextRecordCelebrated = recordCelebrated || recordNow
+        val celebration = when {
+            recordNow -> WearRunCelebration.NEW_RECORD
+            twistUnlockedThisFrame || stageCrossed -> WearRunCelebration.UNLOCK
+            else -> WearRunCelebration.NONE
+        }
+        WearCelebrationResolution(
+            celebration = celebration,
+            recordCelebrated = nextRecordCelebrated,
+            lastStage = nextStage
+        )
+    }
+    GamePhase.DYING, GamePhase.OVER -> WearCelebrationResolution(
+        celebration = WearRunCelebration.NONE,
+        recordCelebrated = recordCelebrated,
+        lastStage = lastStage
+    )
 }
