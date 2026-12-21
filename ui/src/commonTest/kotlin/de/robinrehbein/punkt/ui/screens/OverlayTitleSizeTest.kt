@@ -1171,4 +1171,70 @@ class OverlayTitleSizeTest {
         assertEquals(10f, notYetFontSizeSp(0.dp, 0.dp, "NOCH NICHT", fontScale = 1.0f), 1e-4f)
         assertEquals(22f, notYetFontSizeSp(360.dp, 640.dp, "NOCH NICHT", fontScale = Float.NaN), 1e-4f)
     }
+
+    @Test
+    fun proportionalLineHeightAndReadyHintFitRingToBarBand() {
+        assertEquals(
+            (16f * PROPORTIONAL_LINE_HEIGHT_FACTOR).sp,
+            proportionalLineHeight(16.sp)
+        )
+        assertEquals(
+            18.sp,
+            readyHintFontSize(
+                availableWidth = 362.dp,
+                availableHeight = 240.dp,
+                text = "TAP WHEN THE DOT IS IN THE GREEN",
+                compact = false,
+                goalVisible = false,
+                fontScale = 1.0f
+            )
+        )
+        assertEquals(
+            16.sp,
+            readyHintFontSize(
+                availableWidth = 316.dp,
+                availableHeight = 58.dp,
+                text = "TAP WHEN THE DOT IS IN THE GREEN",
+                compact = true,
+                goalVisible = true,
+                fontScale = 1.0f
+            )
+        )
+
+        val frHint = "TOUCHE QUAND LE POINT EST DANS LE VERT"
+        val narrowFr = readyHintFontSize(
+            availableWidth = 211.dp,
+            availableHeight = 62.dp,
+            text = frHint,
+            compact = true,
+            goalVisible = false,
+            fontScale = 1.5f
+        )
+        val narrowVisual = narrowFr.value * 1.5f
+        assertTrue(narrowVisual >= 9.5f, "Narrow FR hint below floor: $narrowVisual")
+        assertTrue(
+            2f * narrowVisual * PROPORTIONAL_LINE_HEIGHT_FACTOR <= 62f + 0.05f,
+            "Narrow FR hint exceeds height budget: $narrowVisual"
+        )
+
+        val shortGoalFr = readyHintFontSize(
+            availableWidth = 211.dp,
+            availableHeight = 36.dp,
+            text = frHint,
+            compact = true,
+            goalVisible = true,
+            fontScale = 1.5f
+        )
+        val shortVisual = shortGoalFr.value * 1.5f
+        assertTrue(shortVisual >= 9.5f, "Short goal hint below floor: $shortVisual")
+        assertTrue(
+            2f * shortVisual * PROPORTIONAL_LINE_HEIGHT_FACTOR <= 36f + 0.05f,
+            "Short goal hint exceeds height budget: $shortVisual"
+        )
+
+        val zeroScale = readyHintFontSize(362.dp, 240.dp, frHint, compact = false, goalVisible = false, fontScale = 0f)
+        val nanScale = readyHintFontSize(362.dp, 240.dp, frHint, compact = false, goalVisible = false, fontScale = Float.NaN)
+        assertEquals(18.sp, zeroScale)
+        assertEquals(18.sp, nanScale)
+    }
 }

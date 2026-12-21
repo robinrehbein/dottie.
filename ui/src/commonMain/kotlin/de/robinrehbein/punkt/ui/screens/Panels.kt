@@ -79,6 +79,14 @@ val ScoreShadowStyle: TextStyle
 internal fun safeFontScale(fontScale: Float): Float =
     if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
 
+/** Standard-Zeilenhöhe als Vielfaches der gekappten Schriftgröße (verhindert Material3-bodyLarge-24sp-Leck bei großem fontScale). */
+internal const val PROPORTIONAL_LINE_HEIGHT_FACTOR = 1.22f
+
+internal fun proportionalLineHeight(
+    fontSize: TextUnit,
+    factor: Float = PROPORTIONAL_LINE_HEIGHT_FACTOR
+): TextUnit = (fontSize.value * factor).sp
+
 /**
  * Ersetzt ein reguläres Leerzeichen vor französischer Interpunktion
  * (` !`, ` ?`, ` :`, ` ;`) durch ein geschütztes Leerzeichen (`U+00A0`,

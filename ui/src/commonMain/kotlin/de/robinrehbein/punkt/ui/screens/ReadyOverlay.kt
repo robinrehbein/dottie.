@@ -76,6 +76,35 @@ import org.jetbrains.compose.resources.stringResource
 // Der Startbildschirm mit Taster-Leiste. Bis v2.27 Teil von
 // GameOverlays.kt (aufgeteilt nach Plan 8.4).
 
+/** Höhe der unteren Taster-Leiste ohne Systemleiste. */
+internal const val TASTER_BAR_HEIGHT_DP = 64f
+
+internal fun readyHintFontSize(
+    availableWidth: Dp,
+    availableHeight: Dp,
+    text: String,
+    compact: Boolean,
+    goalVisible: Boolean,
+    fontScale: Float
+): TextUnit {
+    val safeScale = safeFontScale(fontScale)
+    val baseSp = if (compact && goalVisible) 16f else 18f
+    val cappedVisualSp = baseSp * safeScale.coerceAtMost(1.2f)
+    val bound = bindSpacedPunctuation(text)
+    val availW = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val chars = bound.length.coerceAtLeast(1)
+    val longestWord = bound.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val wordUsable = (availW - longestWord * letterSpacingDp).coerceAtLeast(availW * 0.5f)
+    val wordVisualSp = wordUsable / (longestWord * 0.54f)
+    val twoLineUsable = (availW * 1.75f - chars * letterSpacingDp).coerceAtLeast(availW)
+    val twoLineVisualSp = twoLineUsable / (chars * 0.54f)
+    val availH = availableHeight.value.coerceAtLeast(22f)
+    val heightVisualSp = availH / (2f * PROPORTIONAL_LINE_HEIGHT_FACTOR)
+    val fittedVisualSp = minOf(cappedVisualSp, wordVisualSp, twoLineVisualSp, heightVisualSp).coerceAtLeast(9.5f)
+    return (fittedVisualSp / safeScale).sp
+}
+
 internal fun readyTitleFontSize(maxWidth: Dp, compact: Boolean, fontScale: Float): TextUnit {
     val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
     val baseSp = if (compact) 44f else 64f
@@ -315,6 +344,7 @@ fun ReadyOverlay(
                         text = goalLayout.text,
                         style = ScoreShadowStyle,
                         fontSize = goalLayout.fontSize,
+                        lineHeight = proportionalLineHeight(goalLayout.fontSize),
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
@@ -376,7 +406,7 @@ private fun TasterBar(
     modifier: Modifier = Modifier
 ) {
     val bottomInset = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
-    Row(modifier = modifier.fillMaxWidth().height(64.dp + bottomInset)) {
+    Row(modifier = modifier.fillMaxWidth().height(TASTER_BAR_HEIGHT_DP.dp + bottomInset)) {
         // DAILY ist sandfarben wie die anderen Taster und kein zweites
         // „Spielen“ mehr (Plan 7.2). Scharf geschaltet trägt er das Gelb
         // des Vogels und sagt es: DAILY: AN.
@@ -539,26 +569,43 @@ private val COMPACT_HEIGHT = 700.dp
  */
 @Composable
 private fun ReadyHint(hint: String, goalVisible: Boolean = false) {
+    val bottomInset = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = maxHeight < COMPACT_HEIGHT
         val density = LocalDensity.current
         val area = with(density) { readyHintArea(Size(maxWidth.toPx(), maxHeight.toPx())) }
+        val areaTopDp = with(density) { area.top.toDp() }
+        val areaWidthDp = with(density) { area.width.toDp() }
+        val areaMinHeightDp = with(density) { area.height.toDp() }
+        val bottomObstruction = bottomInset +
+            if (goalVisible) (if (compact) 136.dp else 156.dp) else (TASTER_BAR_HEIGHT_DP.dp + 8.dp)
+        val availableHeightDp = (maxHeight - areaTopDp - bottomObstruction).coerceAtLeast(24.dp)
+        val boundHint = bindSpacedPunctuation(hint)
+        val hintSize = readyHintFontSize(
+            availableWidth = areaWidthDp,
+            availableHeight = availableHeightDp,
+            text = boundHint,
+            compact = compact,
+            goalVisible = goalVisible,
+            fontScale = density.fontScale
+        )
         with(density) {
             Box(
                 contentAlignment = Alignment.TopCenter,
                 modifier = Modifier
-                    .offset(x = area.left.toDp(), y = area.top.toDp())
-                    .width(area.width.toDp())
-                    .heightIn(min = area.height.toDp())
+                    .offset(x = area.left.toDp(), y = areaTopDp)
+                    .width(areaWidthDp)
+                    .heightIn(min = areaMinHeightDp)
             ) {
-                val fontScale = safeFontScale(density.fontScale)
-                val baseSize = if (compact && goalVisible) 16f else 18f
                 Text(
-                    text = hint,
+                    text = boundHint,
                     style = ScoreShadowStyle,
-                    fontSize = (baseSize * fontScale.coerceAtMost(1.2f) / fontScale).sp,
+                    fontSize = hintSize,
+                    lineHeight = proportionalLineHeight(hintSize),
                     color = Color.White,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

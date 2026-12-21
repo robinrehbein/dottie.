@@ -4027,6 +4027,83 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun readyHintPasstAufSchmalenFranzoesischenBildschirmUeberLeisteUndZiel() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("fr-FR"))
+            val d = 2f
+            val noGoalW = 480
+            val noGoalH = 880
+            ProbeScene(noGoalW, noGoalH, d, fontScale = 1.5f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                        ReadyOverlay(
+                            bestScore = 12,
+                            hint = stringResource(Res.string.ready_hint),
+                            dailyStreak = 0,
+                            goal = null,
+                            onDaily = {},
+                            onSkins = {},
+                            onStats = {},
+                            onSettings = {},
+                            goalHidden = true
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-hint-narrow-fr.png"))
+                }
+                val hintNode = s.findText("TOUCHE QUAND") ?: error("ReadyHint fehlt in ${s.labels()}")
+                val barTop = noGoalH - TASTER_BAR_HEIGHT_DP * d
+                assertTrue(
+                    hintNode.boundsInRoot.bottom <= barTop - 4f,
+                    "ReadyHint berührt TasterBar: hint=${hintNode.boundsInRoot}, barTop=$barTop"
+                )
+                assertTrue(
+                    hintNode.boundsInRoot.height < 52f * d,
+                    "ReadyHint zu hoch (mehr als 2 kompakte Zeilen): ${hintNode.boundsInRoot}"
+                )
+            }
+
+            val goalW = 540
+            val goalH = 1120
+            ProbeScene(goalW, goalH, d, fontScale = 1.5f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                        ReadyOverlay(
+                            bestScore = 12,
+                            hint = stringResource(Res.string.ready_hint),
+                            dailyStreak = 0,
+                            goal = Goal(skin = SkinId.TIGER, scene = null, axis = GoalAxis.RUN_COUNT, current = 12, target = 100),
+                            onDaily = {},
+                            onSkins = {},
+                            onStats = {},
+                            onSettings = {},
+                            goalHidden = false
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-hint-goal-narrow-fr.png"))
+                }
+                val hintNode = s.findText("TOUCHE QUAND") ?: error("ReadyHint fehlt")
+                val goalNode = s.findText("PROCHAIN") ?: s.findText("TIGRE") ?: error("Ziel-Banner fehlt")
+                assertTrue(
+                    hintNode.boundsInRoot.bottom <= goalNode.boundsInRoot.top - 4f,
+                    "ReadyHint zu dicht am Ziel-Banner: hint=${hintNode.boundsInRoot}, goal=${goalNode.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
