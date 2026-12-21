@@ -1,9 +1,11 @@
 package de.robinrehbein.punkt.ui.screens
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.ui.components.pixelButtonFontSize
 import de.robinrehbein.punkt.ui.components.pixelSwitchLabelSize
+import de.robinrehbein.punkt.ui.world.notYetChordWidth
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1124,5 +1126,35 @@ class OverlayTitleSizeTest {
 
         val oversizedOrigin = clampPopOrigin(anchor = 400f, size = 500, container = 540, pad = 16, peakScale = 1.14f)
         assertEquals(20, oversizedOrigin)
+    }
+
+    @Test
+    fun notYetChordWidthAndFontSizeStayInsideRingAcrossViewports() {
+        assertTrue(notYetChordWidth(Size(412f, 915f), wobbleMargin = 9f) > 0f)
+        assertTrue(notYetChordWidth(Size(240f, 440f), wobbleMargin = 9f) > 0f)
+        assertTrue(notYetChordWidth(Size(360f, 300f), wobbleMargin = 9f) > 0f)
+        assertEquals(0f, notYetChordWidth(Size.Zero, wobbleMargin = 9f))
+        assertEquals(0f, notYetChordWidth(Size(-100f, 400f), wobbleMargin = 9f))
+        assertEquals(0f, notYetChordWidth(Size(Float.NaN, 400f), wobbleMargin = 9f))
+        assertEquals(0f, notYetChordWidth(Size(360f, Float.POSITIVE_INFINITY), wobbleMargin = 9f))
+
+        assertEquals(22f, notYetFontSizeSp(412.dp, 915.dp, "NOCH NICHT", fontScale = 1.0f), 1e-4f)
+        assertEquals(22f, notYetFontSizeSp(360.dp, 640.dp, "NOCH NICHT", fontScale = 1.0f), 1e-4f)
+        assertEquals(
+            22f * 1.2f / 1.5f,
+            notYetFontSizeSp(360.dp, 640.dp, "NOCH NICHT", fontScale = 1.5f),
+            1e-4f
+        )
+
+        val maxLargeSp = 22f * 1.2f / 1.5f
+        val narrowFr = notYetFontSizeSp(240.dp, 440.dp, "PAS ENCORE", fontScale = 1.5f)
+        val narrowDe = notYetFontSizeSp(240.dp, 440.dp, "NOCH NICHT", fontScale = 1.5f)
+        val shortFr = notYetFontSizeSp(360.dp, 300.dp, "PAS ENCORE", fontScale = 1.5f)
+        assertTrue(narrowFr < maxLargeSp && narrowFr >= 10f / 1.5f, "Unexpected narrow FR size: $narrowFr")
+        assertTrue(narrowDe < maxLargeSp && narrowDe >= 10f / 1.5f, "Unexpected narrow DE size: $narrowDe")
+        assertTrue(shortFr < maxLargeSp && shortFr >= 10f / 1.5f, "Unexpected short FR size: $shortFr")
+
+        assertEquals(10f, notYetFontSizeSp(0.dp, 0.dp, "NOCH NICHT", fontScale = 1.0f), 1e-4f)
+        assertEquals(22f, notYetFontSizeSp(360.dp, 640.dp, "NOCH NICHT", fontScale = Float.NaN), 1e-4f)
     }
 }

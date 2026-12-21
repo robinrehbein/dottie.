@@ -17,6 +17,7 @@ import de.robinrehbein.punkt.game.TimingGame
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Der Startbildschirm als Tutorial (Plan 3.1, 8.5 AP-22).
@@ -301,6 +302,19 @@ fun notYetCenter(size: Size): Offset {
     return Offset(ring.cx, ring.cy - ring.radius * 0.45f)
 }
 
+private val NOT_YET_CHORD_FACTOR = sqrt(1f - 0.45f * 0.45f)
+
+/** Waagrechte Innenweite des Rings auf Höhe von „NOCH NICHT“ (abzüglich Blöcke und Wackel-Spielraum). */
+internal fun notYetChordWidth(size: Size, wobbleMargin: Float = 0f): Float {
+    if (!size.width.isFinite() || !size.height.isFinite() || size.width <= 0f || size.height <= 0f) return 0f
+    val ring = ringGeometry(size)
+    if (ring.radius <= 0f) return 0f
+    val chord = 2f * ring.radius * NOT_YET_CHORD_FACTOR
+    val blockInset = max(size.height * (5f / 220f), ring.radius * 0.12f)
+    val safeMargin = if (wobbleMargin.isFinite() && wobbleMargin > 0f) wobbleMargin else 0f
+    return (chord - blockInset - safeMargin * 2f).coerceAtLeast(0f)
+}
+
 /**
  * „NOCH NICHT“ nach einem Tap daneben in READY. Weiß mit dunklem
  * Schatten wie alle Texte über der Welt, und es wackelt, solange es steht.
@@ -313,7 +327,7 @@ fun DrawScope.drawNotYet(
     premeasured: TextLayoutResult? = null
 ) {
     if (fx.notYetTime <= 0f || text.isEmpty()) return
-    val layout = premeasured ?: measurer.measure(text, style)
+    val layout = premeasured ?: measurer.measure(text, style, softWrap = false, maxLines = 1)
     val center = notYetCenter(size)
     val pad = 8.dp.toPx()
     val maxX = (size.width - layout.size.width - pad).coerceAtLeast(pad)

@@ -158,6 +158,7 @@ import de.robinrehbein.punkt.ui.world.advanceSkyPhase
 import de.robinrehbein.punkt.ui.world.advanceStartCoach
 import de.robinrehbein.punkt.ui.world.drawNotYet
 import de.robinrehbein.punkt.ui.world.drawTapEchoes
+import de.robinrehbein.punkt.ui.world.notYetChordWidth
 import de.robinrehbein.punkt.ui.world.startCoachActive
 import kotlin.math.abs
 import kotlin.math.cos
@@ -405,17 +406,7 @@ private fun GameScreenContent(
     val notYetText = stringResource(Res.string.start_not_yet)
     val notYetMeasurer = rememberTextMeasurer()
     val baseNotYetStyle = ScoreShadowStyle
-    val notYetFontSize = clampedNotYetFontSizeSp(density.fontScale).sp
-    val notYetStyle = remember(baseNotYetStyle, notYetFontSize) {
-        baseNotYetStyle.copy(
-            fontSize = notYetFontSize,
-            color = Color.White
-        )
-    }
     val layoutDirection = LocalLayoutDirection.current
-    val notYetLayout = remember(notYetText, notYetStyle, density, layoutDirection) {
-        if (notYetText.isEmpty()) null else notYetMeasurer.measure(notYetText, notYetStyle)
-    }
     // == /AP-22 ==
     var skin by remember { mutableStateOf(store.selectedSkin) }
     // Die Kulisse ist die zweite Sammlung: kein Tagespass, kein
@@ -1226,6 +1217,22 @@ private fun GameScreenContent(
                 }
             }
     ) {
+        val notYetFontSize = notYetFontSizeSp(maxWidth, maxHeight, notYetText, density.fontScale).sp
+        val notYetStyle = remember(baseNotYetStyle, notYetFontSize) {
+            baseNotYetStyle.copy(
+                fontSize = notYetFontSize,
+                color = Color.White
+            )
+        }
+        val notYetLayout = remember(notYetText, notYetStyle, density, layoutDirection) {
+            if (notYetText.isEmpty()) null
+            else notYetMeasurer.measure(
+                text = notYetText,
+                style = notYetStyle,
+                softWrap = false,
+                maxLines = 1
+            )
+        }
         Canvas(modifier = Modifier.fillMaxSize()) {
             frameTick // Frame-Abhängigkeit: erzwingt Neuzeichnen pro Tick.
             // Stunde und Monat kommen aus dem Lauf-Zustand, nicht frisch
@@ -1932,6 +1939,26 @@ private fun GameScreenContent(
 internal fun clampedNotYetFontSizeSp(fontScale: Float): Float {
     val safe = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
     return 22f * safe.coerceAtMost(1.2f) / safe
+}
+
+internal fun notYetFontSizeSp(
+    viewportWidth: Dp,
+    viewportHeight: Dp,
+    text: String,
+    fontScale: Float
+): Float {
+    val chordDp = notYetChordWidth(
+        size = Size(viewportWidth.value, viewportHeight.value),
+        wobbleMargin = 9f
+    ).dp
+    return singleLineFitSize(
+        availableWidth = chordDp,
+        text = text,
+        fontScale = fontScale,
+        baseSp = 22f,
+        minSp = 10f,
+        maxFontScale = 1.2f
+    ).value
 }
 
 internal fun perfectCalloutSize(maxWidth: Dp, text: String, fontScale: Float): TextUnit =

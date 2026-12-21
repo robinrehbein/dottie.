@@ -73,6 +73,7 @@ import de.robinrehbein.punkt.ui.resources.reminder_ask_yes
 import de.robinrehbein.punkt.ui.resources.start_not_yet
 import de.robinrehbein.punkt.ui.world.FxState
 import de.robinrehbein.punkt.ui.world.drawTimingWorld
+import de.robinrehbein.punkt.ui.world.notYetChordWidth
 import de.robinrehbein.punkt.ui.world.ringGeometry
 import de.robinrehbein.punkt.ui.data.FakeKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
@@ -3951,6 +3952,75 @@ class BedienungTest {
                     progressNode.boundsInRoot.left >= 0f && progressNode.boundsInRoot.right <= narrowW + 1f,
                     "Fortschrittstext außerhalb: ${progressNode.boundsInRoot}"
                 )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun nochNichtPasstAufSchmalenFranzoesischenBildschirmInRingSehne() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("fr-FR"))
+            val narrowDensity = 2f
+            val narrowW = 480
+            val narrowH = 880
+            val readyGame = TimingGame(Random(SEED))
+            var safety = 0
+            while (readyGame.isInZone && safety++ < 200) {
+                readyGame.update(1f / 60f)
+            }
+            assertTrue(!readyGame.isInZone, "Startpunkt sollte außerhalb der Zone liegen")
+
+            val store = GameStore(FakeKeyValueStore())
+            val ring = ringGeometry(Size(narrowW.toFloat(), narrowH.toFloat()))
+            val chordPx = notYetChordWidth(
+                size = Size(narrowW.toFloat(), narrowH.toFloat()),
+                wobbleMargin = 9f * narrowDensity
+            )
+            var measuredWidthPx = -1f
+            var measuredLabel = ""
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.5f) {
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val text = stringResource(Res.string.start_not_yet)
+                measuredLabel = text
+                val style = ScoreShadowStyle.copy(
+                    fontSize = androidx.compose.ui.unit.TextUnit(
+                        notYetFontSizeSp(240.dp, 440.dp, text, 1.5f),
+                        androidx.compose.ui.unit.TextUnitType.Sp
+                    )
+                )
+                measuredWidthPx = measurer.measure(
+                    text = text,
+                    style = style,
+                    softWrap = false,
+                    maxLines = 1
+                ).size.width.toFloat()
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(),
+                    game = readyGame,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                var safetyTap = 0
+                while (readyGame.isInZone && safetyTap++ < 200) {
+                    s.step(0.05)
+                }
+                s.tapAt(Offset(ring.cx, ring.cy))
+                s.step(0.05)
+                assertTrue(readyGame.phase == GamePhase.READY, "Fehltap in READY darf Lauf nicht starten")
+                assertTrue(
+                    measuredWidthPx in 1f..chordPx,
+                    "'$measuredLabel' überragt die Ringsehne: width=$measuredWidthPx, chord=$chordPx"
+                )
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-notyet-narrow-fr.png"))
+                }
             }
         } finally {
             Locale.setDefault(prevLocale)
