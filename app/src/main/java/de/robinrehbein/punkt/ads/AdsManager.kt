@@ -131,6 +131,10 @@ class AdsManager(
     var showRemoveAdsNudge by mutableStateOf(false)
         private set
 
+    /** Läuft gerade ein Vollbild-Interstitial? Verhindert gleichzeitige Overlays (z. B. Play-Review). */
+    var interstitialShowing: Boolean = false
+        private set
+
     /** Aktive Gate-Schwellen als Kurztext für die versteckte Diagnose-Zeile. */
     var gateConfigSummary by mutableStateOf(formatGateConfig())
         private set
@@ -175,6 +179,7 @@ class AdsManager(
         activityRef?.clear()
         rewarded = null
         interstitial = null
+        endInterstitialPresentation()
         rewardedReady = false
         nudgeGate.dismiss()
         showRemoveAdsNudge = false
@@ -331,6 +336,7 @@ class AdsManager(
         rewarded = null
         rewardedReady = false
         interstitial = null
+        endInterstitialPresentation()
         nudgeGate.dismiss()
         showRemoveAdsNudge = false
         if (isConfigured) status = "keine Einwilligung — Werbung aus"
@@ -538,6 +544,7 @@ class AdsManager(
     fun onGameOver(activity: Activity) {
         if (released) return
         dismissRemoveAdsNudge()
+        endInterstitialPresentation()
         if (!canServeAds() || !activity.isAlive()) return
         // Erst nachladen, dann fragen: Ein fehlgeschlagener Ladeversuch
         // (kein Netz beim Start, "no fill") hielt sonst die ganze Sitzung
@@ -557,20 +564,32 @@ class AdsManager(
             }
 
             override fun onAdDismissedFullScreenContent() {
+                endInterstitialPresentation()
                 if (!released) loadInterstitial()
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 Log.i(TAG, "Interstitial nicht gezeigt: ${error.message}")
+                endInterstitialPresentation()
                 if (!released) loadInterstitial()
             }
         }
+        beginInterstitialPresentation()
         try {
             ad.show(activity)
         } catch (t: Throwable) {
+            endInterstitialPresentation()
             Log.w(TAG, "Interstitial-Anzeige fehlgeschlagen", t)
             if (!released) loadInterstitial()
         }
+    }
+
+    internal fun beginInterstitialPresentation() {
+        interstitialShowing = true
+    }
+
+    internal fun endInterstitialPresentation() {
+        interstitialShowing = false
     }
 
     internal fun recordInterstitialShown() {
@@ -607,6 +626,7 @@ class AdsManager(
         rewardedReady = false
         rewarded = null
         interstitial = null
+        endInterstitialPresentation()
         nudgeGate.dismiss()
         showRemoveAdsNudge = false
         if (configured) status = "aus — gekauft"

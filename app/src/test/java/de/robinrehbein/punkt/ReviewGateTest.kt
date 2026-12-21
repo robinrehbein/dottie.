@@ -4,6 +4,7 @@ import de.robinrehbein.punkt.review.ReviewGate
 import de.robinrehbein.punkt.review.ReviewManager
 import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
+import de.robinrehbein.punkt.ui.screens.shouldRequestReviewAfterRun
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -216,5 +217,11 @@ class ReviewGateTest {
         manager.onRunMilestone(score = 40, newRecord = true, dailyStreak = 5, runCount = 10)
         assertFalse(called)
         assertEquals(0, gate.requestCount)
+    }
+
+    @Test
+    fun `review request is skipped while interstitial ad is showing`() {
+        assertTrue(shouldRequestReviewAfterRun(interstitialShowing = false))
+        assertFalse(shouldRequestReviewAfterRun(interstitialShowing = true))
     }
 }

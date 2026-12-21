@@ -280,7 +280,9 @@ fun TimingGameScreen(
             openedFromReminder = openedFromReminder,
             openedFromReminderSeq = reminderLaunchSeq,
             onRunMilestone = { score, newRecord, dailyStreak, runCount ->
-                reviewManager.onRunMilestone(score, newRecord, dailyStreak, runCount)
+                if (shouldRequestReviewAfterRun(ads.interstitialShowing)) {
+                    reviewManager.onRunMilestone(score, newRecord, dailyStreak, runCount)
+                }
             },
             onShare = { anfrage ->
                 ScoreCard.share(context, anfrage.image, anfrage.text, chooserTitle)
@@ -313,6 +315,9 @@ internal fun shouldDismissReminderOnStart(dailyDay: Long, today: Long): Boolean 
 
 internal fun shouldDismissReminderOnSync(syncRevision: Int, dailyDay: Long, today: Long): Boolean =
     syncRevision > 0 && shouldDismissReminderOnStart(dailyDay, today)
+
+internal fun shouldRequestReviewAfterRun(interstitialShowing: Boolean): Boolean =
+    !interstitialShowing
 
 internal fun reconcileReminderPreference(
     enabled: Boolean,

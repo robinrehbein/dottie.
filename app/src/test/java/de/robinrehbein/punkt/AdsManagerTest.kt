@@ -382,4 +382,29 @@ class AdsManagerTest {
         manager.dismissRemoveAdsNudge()
         assertFalse(manager.showRemoveAdsNudge)
     }
+
+    @Test
+    fun interstitialShowingClearsOnDismissConsentRevocationPurchaseAndRelease() {
+        val manager = AdsManager(activity = null, store = GameStore(MemoryStore()))
+
+        assertFalse(manager.interstitialShowing)
+
+        manager.beginInterstitialPresentation()
+        assertTrue(manager.interstitialShowing)
+
+        manager.endInterstitialPresentation()
+        assertFalse(manager.interstitialShowing)
+
+        manager.beginInterstitialPresentation()
+        manager.clearOnConsentRevoked()
+        assertFalse(manager.interstitialShowing)
+
+        manager.beginInterstitialPresentation()
+        manager.disableAfterPurchase()
+        assertFalse(manager.interstitialShowing)
+
+        manager.beginInterstitialPresentation()
+        manager.release()
+        assertFalse(manager.interstitialShowing)
+    }
 }
