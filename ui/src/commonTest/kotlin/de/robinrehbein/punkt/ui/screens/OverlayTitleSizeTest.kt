@@ -1282,4 +1282,31 @@ class OverlayTitleSizeTest {
         assertEquals(10.sp, newBadgeFontSize(51.5.dp, "NOUVEAU", fontScale = 0f))
         assertEquals(10.sp, newBadgeFontSize(51.5.dp, "NOUVEAU", fontScale = Float.NaN))
     }
+
+    @Test
+    fun compactReadyTitleAndBestStayInsideUltraNarrowClearance() {
+        val title270 = readyTitleFontSize(maxWidth = 270.dp, compact = true, fontScale = 1.0f)
+        val title240 = readyTitleFontSize(maxWidth = 240.dp, compact = true, fontScale = 1.0f)
+        assertTrue(
+            title240.value < title270.value && title240.value >= 16f,
+            "Expected 240dp title to shrink below 270dp ($title270), got $title240"
+        )
+        val title240Large = readyTitleFontSize(maxWidth = 240.dp, compact = true, fontScale = 1.2f)
+        assertTrue(
+            title240Large.value * 1.2f >= 16f && title240Large.value * 1.2f <= title240.value + 0.05f,
+            "Unexpected 240dp title @ 1.2x: $title240Large"
+        )
+
+        val best270 = readyBestScoreFontSize(maxWidth = 270.dp, compact = true, text = "RECORD\u00A0: 124", fontScale = 1.0f)
+        val best240 = readyBestScoreFontSize(maxWidth = 240.dp, compact = true, text = "RECORD\u00A0: 124", fontScale = 1.0f)
+        assertTrue(
+            best240.value < best270.value && best240.value >= 11f,
+            "Expected 240dp best to shrink below 270dp ($best270), got $best240"
+        )
+        val best240Large = readyBestScoreFontSize(maxWidth = 240.dp, compact = true, text = "RECORD\u00A0: 124", fontScale = 1.2f)
+        assertTrue(
+            best240Large.value * 1.2f >= 11f && best240Large.value * 1.2f <= best240.value + 0.05f,
+            "Unexpected 240dp best @ 1.2x: $best240Large"
+        )
+    }
 }

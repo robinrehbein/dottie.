@@ -79,6 +79,9 @@ import org.jetbrains.compose.resources.stringResource
 /** Höhe der unteren Taster-Leiste ohne Systemleiste. */
 internal const val TASTER_BAR_HEIGHT_DP = 64f
 
+/** Mindesthöhe des kompakten Kopfblocks, damit Banner/Diagnose unter dem Eckknopf (16+48+4 dp) starten. */
+internal val COMPACT_HEADER_MIN_HEIGHT = 62.dp
+
 internal fun readyHintFontSize(
     availableWidth: Dp,
     availableHeight: Dp,
@@ -112,8 +115,8 @@ internal fun readyTitleFontSize(maxWidth: Dp, compact: Boolean, fontScale: Float
     // Im kompakten Modus teilt sich „DOTTIE.“ die obere Zeile mit dem
     // rechten Eckknopf (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft).
     val horizontalMargin = if (compact) 152.dp else 32.dp
-    val availableDp = (maxWidth - horizontalMargin).value.coerceAtLeast(96f)
-    val fittedVisualSp = (availableDp / (7f * 0.62f)).coerceAtLeast(18f)
+    val availableDp = (maxWidth - horizontalMargin).value.coerceAtLeast(48f)
+    val fittedVisualSp = (availableDp / (7f * 0.62f)).coerceAtLeast(16f)
     return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
 }
 
@@ -127,7 +130,7 @@ internal fun readyBestScoreFontSize(
     // Eckknopfs (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft = 76 dp je Seite).
     val horizontalMargin = if (compact) 152.dp else 48.dp
     return singleLineFitSize(
-        availableWidth = (maxWidth - horizontalMargin).coerceAtLeast(80.dp),
+        availableWidth = (maxWidth - horizontalMargin).coerceAtLeast(48.dp),
         text = text,
         fontScale = fontScale,
         baseSp = if (compact) 18f else 22f,
@@ -281,30 +284,40 @@ fun ReadyOverlay(
                     .align(Alignment.TopCenter)
                     .padding(top = if (compact) 8.dp else 80.dp)
             ) {
-                Text(
-                    // "DOTTIE." ist mit 7 Zeichen schmal genug für die vollen
-                    // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
-                    text = "DOTTIE.",
-                    style = ScoreShadowStyle,
-                    fontSize = readyTitleFontSize(availableWidth, compact, fontScale),
-                    color = Color.White,
-                    modifier = Modifier.pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { currentOnToggleDiagnostics() })
-                    }
-                )
-                if (bestScore > 0) {
-                    val bestText = bindSpacedPunctuation(stringResource(Res.string.best_score, bestScore))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.heightIn(min = if (compact) COMPACT_HEADER_MIN_HEIGHT else 0.dp)
+                ) {
                     Text(
-                        text = bestText,
+                        // "DOTTIE." ist mit 7 Zeichen schmal genug für die vollen
+                        // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
+                        text = "DOTTIE.",
                         style = ScoreShadowStyle,
-                        fontSize = readyBestScoreFontSize(availableWidth, compact, bestText, rawFontScale),
+                        fontSize = readyTitleFontSize(availableWidth, compact, fontScale),
                         color = Color.White,
-                        textAlign = TextAlign.Center,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = if (compact) 76.dp else 24.dp)
+                        modifier = Modifier
+                            .padding(horizontal = if (compact) 76.dp else 16.dp)
+                            .pointerInput(Unit) {
+                                detectTapGestures(onLongPress = { currentOnToggleDiagnostics() })
+                            }
                     )
+                    if (bestScore > 0) {
+                        val bestText = bindSpacedPunctuation(stringResource(Res.string.best_score, bestScore))
+                        Text(
+                            text = bestText,
+                            style = ScoreShadowStyle,
+                            fontSize = readyBestScoreFontSize(availableWidth, compact, bestText, rawFontScale),
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = if (compact) 76.dp else 24.dp)
+                        )
+                    }
                 }
                 if (diagnostics != null) {
                     val diagSize = (11f * textScale).sp

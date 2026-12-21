@@ -4290,10 +4290,45 @@ class BedienungTest {
                     bannerText.boundsInRoot.height < 30f * d,
                     "AttentionBanner zu hoch bei 2× fontScale: ${bannerText.boundsInRoot}"
                 )
+                val settingsBtn = s.find("RÉGLAGES") ?: error("RÉGLAGES fehlt in ${s.labels()}")
+                val bannerNode = s.find("SAUVE TA") ?: error("AttentionBanner-Knoten fehlt in ${s.labels()}")
+                assertTrue(
+                    bannerNode.boundsInRoot.top >= settingsBtn.boundsInRoot.bottom,
+                    "AttentionBanner überlappt Settings-Knopf: banner=${bannerNode.boundsInRoot}, settings=${settingsBtn.boundsInRoot}"
+                )
                 val badgeDescs = s.descriptions().filter { "3" in it }
                 assertTrue(
                     badgeDescs.isNotEmpty(),
                     "MissionBadge-Beschreibung mit '3' fehlt in ${s.descriptions()}"
+                )
+            }
+
+            ProbeScene(w, h, d, fontScale = 1.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF4EC0CA))) {
+                        ReadyOverlay(
+                            bestScore = 0,
+                            hint = "TOUCHE QUAND LE POINT EST DANS LE VERT",
+                            dailyStreak = 0,
+                            goal = null,
+                            onDaily = {},
+                            onSkins = {},
+                            onStats = {},
+                            onSettings = {},
+                            banner = { NewWorldsBanner(listOf(de.robinrehbein.punkt.game.SceneId.WUESTE)) {} }
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "ready-banner-zero-best-narrow-fr.png"))
+                }
+                val settingsBtn = s.find("RÉGLAGES") ?: error("RÉGLAGES fehlt in ${s.labels()}")
+                val bannerNode = s.find("NOUVEAU MONDE") ?: error("NewWorldsBanner-Knoten fehlt in ${s.labels()}")
+                assertTrue(
+                    bannerNode.boundsInRoot.top >= settingsBtn.boundsInRoot.bottom,
+                    "NewWorldsBanner bei bestScore=0 überlappt Settings-Knopf: banner=${bannerNode.boundsInRoot}, settings=${settingsBtn.boundsInRoot}"
                 )
             }
         } finally {
