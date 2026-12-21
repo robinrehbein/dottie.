@@ -782,8 +782,21 @@ internal class WearGameController(context: Context) {
 
         // Angezeigte Werte nachziehen — die Compose-Felder lesen die Prefs
         // nur beim Erzeugen.
+        val previousBest = bestScore
         bestScore = prefs.getInt(KEY_BEST, 0)
-        if (bestScore >= game.score) recordCelebrated = false
+        val reconciled = WearSyncMerge.reconcileRecordState(
+            phase = game.phase,
+            runScore = game.score,
+            previousBestScore = previousBest,
+            syncedBestScore = bestScore,
+            recordCelebrated = recordCelebrated,
+            isNewRecord = isNewRecord
+        )
+        recordCelebrated = reconciled.recordCelebrated
+        isNewRecord = reconciled.isNewRecord
+        if (reconciled.recomputeTaunt) {
+            taunt = pickTaunt(game.score, bestScore)
+        }
         bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
         // Ein offener Wähler behält seine Vorschau: Was dort gerade
         // angezeigt wird, schreibt closePicker gleich mit frischem

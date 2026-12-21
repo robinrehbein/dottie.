@@ -683,6 +683,7 @@ private fun GameScreenContent(
         // schon frisch aus dem Speicher.
         if (store.syncRevision == 0) return@LaunchedEffect
         val now = deviceCalendar()
+        val previousBest = bestScore
         bestScore = store.bestScore
         dailyBestToday = store.dailyBestFor(now.epochDay)
         dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
@@ -719,7 +720,21 @@ private fun GameScreenContent(
         // gegen den alten, kleineren Wert, war sie verfrüht — dann darf
         // sie noch einmal kommen, sobald der Punkt den echten Rekord
         // wirklich überholt.
-        if (bestScore >= game.score) bannerState.recordCelebrated = false
+        val reconciled = reconcileRecordStateOnSync(
+            phase = game.phase,
+            runScore = game.score,
+            previousBestScore = previousBest,
+            syncedBestScore = bestScore,
+            recordCelebrated = bannerState.recordCelebrated,
+            isNewRecord = isNewRecord,
+            newMedalThisRun = newMedalThisRun
+        )
+        bannerState.recordCelebrated = reconciled.recordCelebrated
+        isNewRecord = reconciled.isNewRecord
+        newMedalThisRun = reconciled.newMedalThisRun
+        if (reconciled.recomputeTaunt) {
+            taunt = taunter(game.score, bestScore, false)
+        }
     }
 
     // Vor jedem Lauf-Start: Tag fixieren und die Zufallsquelle passend zum
@@ -773,6 +788,8 @@ private fun GameScreenContent(
         bannerAlpha = 1f
         bannerState.lastStage = 0
         bannerState.recordCelebrated = false
+        isNewRecord = false
+        taunt = ""
         bombLesson = false
         deathMissSeconds = 0f
         deathMissNear = false
@@ -844,6 +861,8 @@ private fun GameScreenContent(
                     runState.unlockedTwists.clear()
                     skinUnlockedThisRun = false
                     newMedalThisRun = false
+                    isNewRecord = false
+                    taunt = ""
                     twistToExplain = null
                     bombLesson = false
                     deathMissSeconds = 0f
@@ -1057,6 +1076,7 @@ private fun GameScreenContent(
                     // Der Rekord-Jingle lief meist schon live im Lauf;
                     // sonst (z. B. allererster Lauf) kommt er jetzt.
                     if (isNewRecord && !bannerState.recordCelebrated) {
+                        bannerState.recordCelebrated = true
                         sounds.newRecord()
                     } else {
                         sounds.thud()
@@ -2033,4 +2053,43 @@ internal fun RemoveAdsNudgeBanner(
             }
         }
     }
+}
+
+internal data class SyncedRecordReconciliation(
+    val recordCelebrated: Boolean,
+    val isNewRecord: Boolean,
+    val newMedalThisRun: Boolean,
+    val recomputeTaunt: Boolean
+)
+
+internal fun reconcileRecordStateOnSync(
+    phase: GamePhase,
+    runScore: Int,
+    previousBestScore: Int,
+    syncedBestScore: Int,
+    recordCelebrated: Boolean,
+    isNewRecord: Boolean,
+    newMedalThisRun: Boolean
+): SyncedRecordReconciliation = when (phase) {
+    GamePhase.RUNNING -> SyncedRecordReconciliation(
+        recordCelebrated = if (syncedBestScore >= runScore) false else recordCelebrated,
+        isNewRecord = isNewRecord,
+        newMedalThisRun = newMedalThisRun,
+        recomputeTaunt = false
+    )
+    GamePhase.DYING, GamePhase.OVER -> {
+        val superseded = syncedBestScore > runScore
+        SyncedRecordReconciliation(
+            recordCelebrated = recordCelebrated,
+            isNewRecord = if (superseded) false else isNewRecord,
+            newMedalThisRun = if (superseded) false else newMedalThisRun,
+            recomputeTaunt = superseded && (isNewRecord || syncedBestScore > previousBestScore)
+        )
+    }
+    GamePhase.READY -> SyncedRecordReconciliation(
+        recordCelebrated = false,
+        isNewRecord = false,
+        newMedalThisRun = false,
+        recomputeTaunt = false
+    )
 }

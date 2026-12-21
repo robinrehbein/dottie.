@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.Season
 import de.robinrehbein.punkt.game.SoundSetId
@@ -242,5 +243,98 @@ class WearSyncMergeTest {
             SoundSetId.ROBOTER,
             WearSyncMerge.soundToAdopt(before, newer, patronOwned = false, localChangedAt = 5_000L)
         )
+    }
+
+    @Test
+    fun `reconcileRecordState verhindert Doppeljubel und veralteten Rekordstatus`() {
+        val runningLower = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.RUNNING,
+            runScore = 15,
+            previousBestScore = 10,
+            syncedBestScore = 12,
+            recordCelebrated = true,
+            isNewRecord = false
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(true, false, false), runningLower)
+
+        val runningHigher = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.RUNNING,
+            runScore = 15,
+            previousBestScore = 10,
+            syncedBestScore = 15,
+            recordCelebrated = true,
+            isNewRecord = false
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(false, false, false), runningHigher)
+
+        val dyingSameScore = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.DYING,
+            runScore = 15,
+            previousBestScore = 15,
+            syncedBestScore = 15,
+            recordCelebrated = true,
+            isNewRecord = true
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(true, true, false), dyingSameScore)
+
+        val dyingFirstRun = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.DYING,
+            runScore = 15,
+            previousBestScore = 15,
+            syncedBestScore = 15,
+            recordCelebrated = false,
+            isNewRecord = true
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(false, true, false), dyingFirstRun)
+
+        val dyingSuperseded = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.DYING,
+            runScore = 15,
+            previousBestScore = 15,
+            syncedBestScore = 20,
+            recordCelebrated = true,
+            isNewRecord = true
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(true, false, true), dyingSuperseded)
+
+        val overSupersededRecord = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.OVER,
+            runScore = 15,
+            previousBestScore = 15,
+            syncedBestScore = 20,
+            recordCelebrated = true,
+            isNewRecord = true
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(true, false, true), overSupersededRecord)
+
+        val overSupersededTaunt = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.OVER,
+            runScore = 15,
+            previousBestScore = 18,
+            syncedBestScore = 25,
+            recordCelebrated = false,
+            isNewRecord = false
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(false, false, true), overSupersededTaunt)
+
+        val overUnchangedBest = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.OVER,
+            runScore = 15,
+            previousBestScore = 18,
+            syncedBestScore = 18,
+            recordCelebrated = false,
+            isNewRecord = false
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(false, false, false), overUnchangedBest)
+
+        val ready = WearSyncMerge.reconcileRecordState(
+            phase = GamePhase.READY,
+            runScore = 15,
+            previousBestScore = 15,
+            syncedBestScore = 20,
+            recordCelebrated = true,
+            isNewRecord = true
+        )
+        assertEquals(WearSyncMerge.RecordReconciliation(false, false, false), ready)
     }
 }

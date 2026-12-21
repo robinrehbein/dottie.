@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.SoundBank
@@ -131,4 +132,38 @@ internal object WearSyncMerge {
 
     fun shareableSound(sound: SoundSetId, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
         if (SoundBank.isUnlocked(sound, stats.toSkinStats())) sound.name to changedAt.coerceAtLeast(0L) else "" to 0L
+
+    data class RecordReconciliation(
+        val recordCelebrated: Boolean,
+        val isNewRecord: Boolean,
+        val recomputeTaunt: Boolean
+    )
+
+    fun reconcileRecordState(
+        phase: GamePhase,
+        runScore: Int,
+        previousBestScore: Int,
+        syncedBestScore: Int,
+        recordCelebrated: Boolean,
+        isNewRecord: Boolean
+    ): RecordReconciliation = when (phase) {
+        GamePhase.RUNNING -> RecordReconciliation(
+            recordCelebrated = if (syncedBestScore >= runScore) false else recordCelebrated,
+            isNewRecord = isNewRecord,
+            recomputeTaunt = false
+        )
+        GamePhase.DYING, GamePhase.OVER -> {
+            val superseded = syncedBestScore > runScore
+            RecordReconciliation(
+                recordCelebrated = recordCelebrated,
+                isNewRecord = if (superseded) false else isNewRecord,
+                recomputeTaunt = superseded && (isNewRecord || syncedBestScore > previousBestScore)
+            )
+        }
+        GamePhase.READY -> RecordReconciliation(
+            recordCelebrated = false,
+            isNewRecord = false,
+            recomputeTaunt = false
+        )
+    }
 }
