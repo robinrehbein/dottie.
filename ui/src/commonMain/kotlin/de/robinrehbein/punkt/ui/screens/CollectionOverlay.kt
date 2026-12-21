@@ -736,6 +736,19 @@ private fun showcaseFrameDepth(frame: CardFrame?): androidx.compose.ui.unit.Dp =
 /** Kantenlänge einer Rahmenzelle im Schaufenster. */
 private val FRAME_CELL = 2.dp
 
+internal inline fun DrawScope.withDrawContextSize(
+    virtualSize: Size,
+    block: DrawScope.() -> Unit
+) {
+    val previousSize = drawContext.size
+    drawContext.size = virtualSize
+    try {
+        block()
+    } finally {
+        drawContext.size = previousSize
+    }
+}
+
 private fun DrawScope.drawShowcase(
     game: TimingGame,
     fx: FxState,
@@ -769,13 +782,12 @@ private fun DrawScope.drawShowcase(
     val groundShare = ScenePaint.groundY(1f)
     val virtualHeight = h * (1f - SHOWCASE_GROUND_SHARE) / (1f - groundShare)
     val shift = h - virtualHeight
-    val boxSize = drawContext.size
     translate(top = shift) {
-        drawContext.size = Size(w, virtualHeight)
-        drawBackdrop(kulisse.backdrop, kulisse.backdrop?.colors.orEmpty(), game.elapsed, cell)
-        drawScenery(game, cell, kulisse.props)
-        kulisse.ground?.let { drawGroundStrip(cell, it) }
-        drawContext.size = boxSize
+        withDrawContextSize(Size(w, virtualHeight)) {
+            drawBackdrop(kulisse.backdrop, kulisse.backdrop?.colors.orEmpty(), game.elapsed, cell)
+            drawScenery(game, cell, kulisse.props)
+            kulisse.ground?.let { drawGroundStrip(cell, it) }
+        }
     }
     val groundLine = ScenePaint.groundY(virtualHeight) + shift
 

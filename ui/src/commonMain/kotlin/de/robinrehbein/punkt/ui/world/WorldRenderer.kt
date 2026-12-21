@@ -1,8 +1,10 @@
 package de.robinrehbein.punkt.ui.world
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -67,6 +69,24 @@ fun ringGeometry(size: Size): RingGeometry = RingGeometry(
     cy = size.height * 0.44f,
     radius = min(size.width * 0.36f, size.height * 0.28f)
 )
+
+internal inline fun DrawScope.withOptionalSaveLayer(
+    enabled: Boolean,
+    bounds: () -> Rect,
+    paint: () -> Paint,
+    block: DrawScope.() -> Unit
+) {
+    if (!enabled) {
+        block()
+        return
+    }
+    drawContext.canvas.saveLayer(bounds(), paint())
+    try {
+        block()
+    } finally {
+        drawContext.canvas.restore()
+    }
+}
 
 fun DrawScope.drawTimingWorld(
     game: TimingGame,
@@ -134,23 +154,24 @@ fun DrawScope.drawTimingWorld(
         // Ebene, damit nur Gezeichnetes dunkler wird und nicht der Himmel
         // zwischen den Bäumen. Am Tag (Schleier 0) gibt es keine Ebene.
         val veil = DayCycle.veil(phase)
-        if (veil > 0f) {
-            val tint = Color(DayCycle.veilColor(scene, phase))
-            val mod = Color(
-                red = 1f - veil * (1f - tint.red),
-                green = 1f - veil * (1f - tint.green),
-                blue = 1f - veil * (1f - tint.blue)
-            )
-            drawContext.canvas.saveLayer(
-                fx.veilBoundsFor(-40f, frame.bandTop - h * 0.2f, w + 40f, h + 40f),
+        withOptionalSaveLayer(
+            enabled = veil > 0f,
+            bounds = { fx.veilBoundsFor(-40f, frame.bandTop - h * 0.2f, w + 40f, h + 40f) },
+            paint = {
+                val tint = Color(DayCycle.veilColor(scene, phase))
+                val mod = Color(
+                    red = 1f - veil * (1f - tint.red),
+                    green = 1f - veil * (1f - tint.green),
+                    blue = 1f - veil * (1f - tint.blue)
+                )
                 fx.veilPaintFor(mod)
-            )
+            }
+        ) {
+            drawScenery(game, cell, kulisse.props, night)
+            drawLife(kulisse.life, LifeLayer.VOR_BODEN, frame)
+            kulisse.ground?.let { drawGroundStrip(cell, it) }
+            drawLife(kulisse.life, LifeLayer.BODEN, frame)
         }
-        drawScenery(game, cell, kulisse.props, night)
-        drawLife(kulisse.life, LifeLayer.VOR_BODEN, frame)
-        kulisse.ground?.let { drawGroundStrip(cell, it) }
-        drawLife(kulisse.life, LifeLayer.BODEN, frame)
-        if (veil > 0f) drawContext.canvas.restore()
         drawSceneryLights(game, cell, kulisse.props, night)
         drawLife(kulisse.life, LifeLayer.LICHT, frame)
 
