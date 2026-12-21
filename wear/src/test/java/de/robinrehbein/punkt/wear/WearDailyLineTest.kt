@@ -174,4 +174,40 @@ class WearDailyLineTest {
         )
         assertTrue("Expected TOO EARLY >= 11sp visual: $causeNarrow", causeNarrow * 1.5f >= 11f)
     }
+
+    @Test
+    fun wearOverPanelAndLineHeightStayCompactOnSmallWatches() {
+        assertEquals(13.8f, wearLineHeightSp(12f), 0.01f)
+        assertEquals(110.24f, wearOverPanelInnerWidthDp(192f), 0.01f)
+        assertEquals(135.44f, wearOverPanelInnerWidthDp(227f), 0.01f)
+        assertEquals(72f, wearOverPanelInnerWidthDp(100f), 0.01f)
+
+        val fontScale = 1.35f
+        val inner = wearOverPanelInnerWidthDp(192f)
+        val scoreSp = clampedWearFontSp(34f, fontScale, maxScale = 1.1f)
+        val causeSp = wearFitFontSp(inner, "VERPASST", fontScale, baseSp = 12f, minSp = 9.5f)
+        val medalSp = wearFitFontSp((inner - 19f).coerceAtLeast(54f), "PLATINUM", fontScale, baseSp = 12f, minSp = 9.5f)
+        val bestSp = wearFitFontSp(inner, "REKORD: 12345", fontScale, baseSp = 15f, minSp = 10f)
+        val lesson = wearSubtitleLayout(192f - 40f, "NEU: SPIEGEL - KEINE WENDE", fontScale)
+        val dailySp = wearFitFontSp(192f - 40f, "TODAY: 99  ·  STREAK: 14", fontScale, baseSp = 12f, minSp = 9f)
+        val tapSp = clampedWearFontSp(16f, fontScale, maxScale = 1.15f)
+
+        assertTrue("cause visual >= 9.5sp: ${causeSp * fontScale}", causeSp * fontScale >= 9.5f)
+        assertTrue("medal visual >= 9.5sp: ${medalSp * fontScale}", medalSp * fontScale >= 9.5f)
+        assertTrue("best visual >= 10sp: ${bestSp * fontScale}", bestSp * fontScale >= 10f)
+
+        val totalLineHeightDp = (
+            wearLineHeightSp(scoreSp) +
+                wearLineHeightSp(causeSp) +
+                wearLineHeightSp(medalSp) +
+                wearLineHeightSp(bestSp) +
+                2f * wearLineHeightSp(lesson.fontSizeSp) +
+                wearLineHeightSp(dailySp) +
+                wearLineHeightSp(tapSp)
+            ) * fontScale
+        assertTrue(
+            "Expected stacked WearOverOverlay text height < 162dp at 1.35x (down from ~230dp), got $totalLineHeightDp",
+            totalLineHeightDp < 162f
+        )
+    }
 }

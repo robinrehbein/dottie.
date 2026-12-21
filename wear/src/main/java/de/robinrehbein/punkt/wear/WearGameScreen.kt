@@ -117,6 +117,17 @@ internal fun clampedWearFontSp(base: Float, fontScale: Float, maxScale: Float = 
     return base * fontScale.coerceAtMost(maxScale) / fontScale
 }
 
+internal const val WEAR_LINE_HEIGHT_FACTOR = 1.15f
+
+internal fun wearLineHeightSp(fontSizeSp: Float): Float =
+    fontSizeSp * WEAR_LINE_HEIGHT_FACTOR
+
+private fun wearLineHeight(fontSize: TextUnit): TextUnit =
+    wearLineHeightSp(fontSize.value).sp
+
+internal fun wearOverPanelInnerWidthDp(overlayWidthDp: Float): Float =
+    (wearRingChordWidthDp(overlayWidthDp, 0.72f) - 28f).coerceAtLeast(72f)
+
 internal fun wearTopBannerHorizontalInsetDp(screenWidthDp: Float): Float =
     maxOf(20f, screenWidthDp * 0.15f)
 
@@ -427,10 +438,12 @@ internal fun WearGameScreen(controller: WearGameController) {
                                 .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                         ) {
+                            val soundToggleSize = wearSp(14f)
                             Text(
                                 text = stringResource(if (controller.soundOn) R.string.sound_on else R.string.sound_off),
                                 color = WearTextDark,
-                                fontSize = wearSp(14f),
+                                fontSize = soundToggleSize,
+                                lineHeight = wearLineHeight(soundToggleSize),
                                 fontFamily = WearBytesized,
                                 modifier = Modifier.offset(x = sink, y = sink)
                             )
@@ -503,10 +516,12 @@ private fun <T> WearPickerList(
     ) {
         ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             item {
+                val headerSize = wearSp(13f)
                 Text(
                     text = header,
                     color = Color.White.copy(alpha = 0.55f),
-                    fontSize = wearSp(13f),
+                    fontSize = headerSize,
+                    lineHeight = wearLineHeight(headerSize),
                     fontFamily = WearBytesized
                 )
             }
@@ -516,10 +531,12 @@ private fun <T> WearPickerList(
                 row(entry, entry == selected)
             }
             item {
+                val backSize = wearSp(13f)
                 Text(
                     text = stringResource(R.string.back),
                     color = Color.White.copy(alpha = 0.55f),
-                    fontSize = wearSp(13f),
+                    fontSize = backSize,
+                    lineHeight = wearLineHeight(backSize),
                     fontFamily = WearBytesized,
                     modifier = Modifier
                         .pointerInput(Unit) {
@@ -776,26 +793,30 @@ private fun WearReadyOverlay(
             Box(modifier = Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.Center) {
                 if (notYet) {
                     val notYetText = stringResource(R.string.not_yet)
+                    val notYetSize = wearFitFontSp(
+                        availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.60f),
+                        text = notYetText,
+                        fontScale = fontScale,
+                        baseSp = 20f,
+                        minSp = 13f
+                    ).sp
                     Text(
                         text = notYetText,
                         color = WearBannerOrange,
-                        fontSize = wearFitFontSp(
-                            availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.60f),
-                            text = notYetText,
-                            fontScale = fontScale,
-                            baseSp = 20f,
-                            minSp = 13f
-                        ).sp,
+                        fontSize = notYetSize,
+                        lineHeight = wearLineHeight(notYetSize),
                         fontFamily = WearBytesized,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 } else {
+                    val tapSize = wearSp(26f)
                     Text(
                         text = stringResource(R.string.tap),
                         color = Color.White,
-                        fontSize = wearSp(26f),
+                        fontSize = tapSize,
+                        lineHeight = wearLineHeight(tapSize),
                         fontFamily = WearBytesized
                     )
                 }
@@ -818,16 +839,18 @@ private fun WearReadyOverlay(
                         }
                     )
                     Spacer(modifier = Modifier.height(4.dp))
+                    val dailyLineSize = wearFitFontSp(
+                        availableWidthDp = (overlayWidth - 32.dp).value,
+                        text = dailyLineText,
+                        fontScale = LocalDensity.current.fontScale,
+                        baseSp = 14f,
+                        minSp = 9.5f
+                    ).sp
                     Text(
                         text = dailyLineText,
                         color = WearDotBody,
-                        fontSize = wearFitFontSp(
-                            availableWidthDp = (overlayWidth - 32.dp).value,
-                            text = dailyLineText,
-                            fontScale = LocalDensity.current.fontScale,
-                            baseSp = 14f,
-                            minSp = 9.5f
-                        ).sp,
+                        fontSize = dailyLineSize,
+                        lineHeight = wearLineHeight(dailyLineSize),
                         fontFamily = WearBytesized,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -849,16 +872,18 @@ private fun WearReadyOverlay(
                         WearMedalCoin(tier = it, coinSize = 14.dp)
                         Spacer(modifier = Modifier.width(5.dp))
                     }
+                    val bestSize = wearFitFontSp(
+                        availableWidthDp = bestAvailableDp,
+                        text = bestText,
+                        fontScale = fontScale,
+                        baseSp = 16f,
+                        minSp = 11f
+                    ).sp
                     Text(
                         text = bestText,
                         color = Color.White,
-                        fontSize = wearFitFontSp(
-                            availableWidthDp = bestAvailableDp,
-                            text = bestText,
-                            fontScale = fontScale,
-                            baseSp = 16f,
-                            minSp = 11f
-                        ).sp,
+                        fontSize = bestSize,
+                        lineHeight = wearLineHeight(bestSize),
                         fontFamily = WearBytesized,
                         maxLines = 1,
                         softWrap = false,
@@ -1036,10 +1061,12 @@ private fun WearRunningOverlay(
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val overlayWidth = maxWidth
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val runningScoreSize = wearSp(44f, maxScale = 1.1f)
             Text(
                 text = score.toString(),
                 color = Color.White,
-                fontSize = wearSp(44f, maxScale = 1.1f),
+                fontSize = runningScoreSize,
+                lineHeight = wearLineHeight(runningScoreSize),
                 fontFamily = WearBytesized,
                 modifier = Modifier.graphicsLayer {
                     scaleX = scoreScale.value
@@ -1050,10 +1077,12 @@ private fun WearRunningOverlay(
             // Phone) — oben gehört der Platz dem Rekord-Banner, und am
             // runden Rand würde die Zeile ohnehin angeschnitten.
             if (daily) {
+                val dailyLabelSize = wearSp(12f)
                 Text(
                     text = stringResource(R.string.daily),
                     color = WearDotBody,
-                    fontSize = wearSp(12f),
+                    fontSize = dailyLabelSize,
+                    lineHeight = wearLineHeight(dailyLabelSize),
                     fontFamily = WearBytesized
                 )
             }
@@ -1068,16 +1097,18 @@ private fun WearRunningOverlay(
                 when {
                     cause != null -> {
                         val causeText = stringResource(cause)
+                        val causeSize = wearFitFontSp(
+                            availableWidthDp = feedbackWidthDp,
+                            text = causeText,
+                            fontScale = fontScale,
+                            baseSp = 16f,
+                            minSp = 11f
+                        ).sp
                         Text(
                             text = causeText,
                             color = WearBannerOrange,
-                            fontSize = wearFitFontSp(
-                                availableWidthDp = feedbackWidthDp,
-                                text = causeText,
-                                fontScale = fontScale,
-                                baseSp = 16f,
-                                minSp = 11f
-                            ).sp,
+                            fontSize = causeSize,
+                            lineHeight = wearLineHeight(causeSize),
                             fontFamily = WearBytesized,
                             maxLines = 1,
                             softWrap = false,
@@ -1086,16 +1117,18 @@ private fun WearRunningOverlay(
                     }
                     perfectPoints > 0 -> {
                         val perfectText = stringResource(R.string.perfect_plus, perfectPoints)
+                        val perfectSize = wearFitFontSp(
+                            availableWidthDp = feedbackWidthDp,
+                            text = perfectText,
+                            fontScale = fontScale,
+                            baseSp = 15f,
+                            minSp = 11f
+                        ).sp
                         Text(
                             text = perfectText,
                             color = WearCelebrateGold,
-                            fontSize = wearFitFontSp(
-                                availableWidthDp = feedbackWidthDp,
-                                text = perfectText,
-                                fontScale = fontScale,
-                                baseSp = 15f,
-                                minSp = 11f
-                            ).sp,
+                            fontSize = perfectSize,
+                            lineHeight = wearLineHeight(perfectSize),
                             fontFamily = WearBytesized,
                             maxLines = 1,
                             softWrap = false,
@@ -1127,17 +1160,19 @@ private fun WearRunningOverlay(
         bannerRes?.let { res ->
             val bannerText = stringResource(res)
             val bannerInset = wearTopBannerHorizontalInsetDp(overlayWidth.value).dp
+            val bannerSize = wearFitFontSp(
+                availableWidthDp = (overlayWidth - bannerInset * 2).value,
+                text = bannerText,
+                fontScale = LocalDensity.current.fontScale,
+                baseSp = 14f,
+                minSp = 9.5f,
+                maxScale = 1.1f
+            ).sp
             Text(
                 text = bannerText,
                 color = WearBannerOrange,
-                fontSize = wearFitFontSp(
-                    availableWidthDp = (overlayWidth - bannerInset * 2).value,
-                    text = bannerText,
-                    fontScale = LocalDensity.current.fontScale,
-                    baseSp = 14f,
-                    minSp = 9.5f,
-                    maxScale = 1.1f
-                ).sp,
+                fontSize = bannerSize,
+                lineHeight = wearLineHeight(bannerSize),
                 fontFamily = WearBytesized,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -1172,6 +1207,8 @@ private fun WearOverOverlay(
     val m = rememberTasterMetrics()
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val overlayWidth = maxWidth
+        val fontScale = LocalDensity.current.fontScale
+        val panelInnerWidthDp = wearOverPanelInnerWidthDp(overlayWidth.value)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // Score, Ursache, Medaille und Rekord liegen auf einem
             // Sand-Panel wie die Game-Over-Karte am Telefon; Spott, TIPP
@@ -1183,19 +1220,30 @@ private fun WearOverOverlay(
                     .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
                     .padding(horizontal = 14.dp, vertical = 3.dp)
             ) {
+                val overScoreSize = wearSp(34f, maxScale = 1.1f)
                 Text(
                     text = score.toString(),
                     color = WearTextDark,
-                    fontSize = wearSp(34f, maxScale = 1.1f),
+                    fontSize = overScoreSize,
+                    lineHeight = wearLineHeight(overScoreSize),
                     fontFamily = WearBytesized
                 )
                 // Warum es vorbei ist, klein unter dem Score — wie am Telefon
                 // unter dem Titel des Game-Overs.
                 deathCauseRes(deathCause)?.let { cause ->
+                    val causeText = stringResource(cause)
+                    val causeSize = wearFitFontSp(
+                        availableWidthDp = panelInnerWidthDp,
+                        text = causeText,
+                        fontScale = fontScale,
+                        baseSp = 12f,
+                        minSp = 9.5f
+                    ).sp
                     Text(
-                        text = stringResource(cause),
+                        text = causeText,
                         color = WearCauseOnSand,
-                        fontSize = wearSp(12f),
+                        fontSize = causeSize,
+                        lineHeight = wearLineHeight(causeSize),
                         fontFamily = WearBytesized,
                         maxLines = 1,
                         softWrap = false,
@@ -1206,13 +1254,22 @@ private fun WearOverOverlay(
                 // unter dem Score, der bleibt der Star. Der Name steht in
                 // Dunkel: Die Medaillenfarben verschwinden auf Sand.
                 WearMedalTier.forScore(score)?.let { tier ->
+                    val medalText = stringResource(tier.nameRes)
+                    val medalSize = wearFitFontSp(
+                        availableWidthDp = (panelInnerWidthDp - 19f).coerceAtLeast(54f),
+                        text = medalText,
+                        fontScale = fontScale,
+                        baseSp = 12f,
+                        minSp = 9.5f
+                    ).sp
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         WearMedalCoin(tier = tier, coinSize = 14.dp)
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = stringResource(tier.nameRes),
+                            text = medalText,
                             color = WearTextDark,
-                            fontSize = wearSp(12f),
+                            fontSize = medalSize,
+                            lineHeight = wearLineHeight(medalSize),
                             fontFamily = WearBytesized,
                             maxLines = 1,
                             softWrap = false,
@@ -1220,10 +1277,19 @@ private fun WearOverOverlay(
                         )
                     }
                 }
+                val bestText = stringResource(R.string.best, bestScore)
+                val bestSize = wearFitFontSp(
+                    availableWidthDp = panelInnerWidthDp,
+                    text = bestText,
+                    fontScale = fontScale,
+                    baseSp = 15f,
+                    minSp = 10f
+                ).sp
                 Text(
-                    text = stringResource(R.string.best, bestScore),
+                    text = bestText,
                     color = if (isNewRecord) WearRecordRed else WearTextDark,
-                    fontSize = wearSp(15f),
+                    fontSize = bestSize,
+                    lineHeight = wearLineHeight(bestSize),
                     fontFamily = WearBytesized,
                     maxLines = 1,
                     softWrap = false,
@@ -1242,8 +1308,9 @@ private fun WearOverOverlay(
                 val subtitleLayout = wearSubtitleLayout(
                     availableWidthDp = (overlayWidth - 40.dp).value,
                     text = subtitle,
-                    fontScale = LocalDensity.current.fontScale
+                    fontScale = fontScale
                 )
+                val subtitleSize = subtitleLayout.fontSizeSp.sp
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = subtitleLayout.text,
@@ -1252,7 +1319,8 @@ private fun WearOverOverlay(
                         lesson != null -> WearDotBody
                         else -> Color.White.copy(alpha = 0.8f)
                     },
-                    fontSize = subtitleLayout.fontSizeSp.sp,
+                    fontSize = subtitleSize,
+                    lineHeight = wearLineHeight(subtitleSize),
                     fontFamily = WearBytesized,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -1275,17 +1343,19 @@ private fun WearOverOverlay(
                         null
                     }
                 )
+                val dailyLineSize = wearFitFontSp(
+                    availableWidthDp = (overlayWidth - 40.dp).value,
+                    text = dailyLineText,
+                    fontScale = fontScale,
+                    baseSp = 12f,
+                    minSp = 9f
+                ).sp
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = dailyLineText,
                     color = WearDotBody,
-                    fontSize = wearFitFontSp(
-                        availableWidthDp = (overlayWidth - 40.dp).value,
-                        text = dailyLineText,
-                        fontScale = LocalDensity.current.fontScale,
-                        baseSp = 12f,
-                        minSp = 9f
-                    ).sp,
+                    fontSize = dailyLineSize,
+                    lineHeight = wearLineHeight(dailyLineSize),
                     fontFamily = WearBytesized,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -1298,10 +1368,12 @@ private fun WearOverOverlay(
             // nach dem Tod wie eine funktionslose Anzeige statt wie eine
             // echte Sperre. Ohne Blinken, wie im READY.
             Spacer(modifier = Modifier.height(6.dp))
+            val overTapSize = wearSp(16f)
             Text(
                 text = stringResource(R.string.tap),
                 color = Color.White,
-                fontSize = wearSp(16f),
+                fontSize = overTapSize,
+                lineHeight = wearLineHeight(overTapSize),
                 fontFamily = WearBytesized,
                 modifier = Modifier
                     .graphicsLayer { alpha = if (tapHintVisible) 1f else 0f }
