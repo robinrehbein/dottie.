@@ -1587,7 +1587,8 @@ private fun GameScreenContent(
                                 text = stringResource(Res.string.remove_ads_nudge, nudgePrice),
                                 closeDescription = stringResource(Res.string.ctl_close),
                                 onClick = hooks.onRemoveAds,
-                                onDismiss = hooks.onDismissRemoveAdsNudge
+                                onDismiss = hooks.onDismissRemoveAdsNudge,
+                                enabled = !overBarLocked
                             )
                         }
                     }
@@ -2037,7 +2038,8 @@ internal fun RemoveAdsNudgeBanner(
     text: String,
     closeDescription: String,
     onClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    enabled: Boolean = true
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -2053,7 +2055,7 @@ internal fun RemoveAdsNudgeBanner(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .heightIn(min = 48.dp)
-                .pixelPressable(interactionSource = interactionSource, onClick = onClick)
+                .pixelPressable(enabled = enabled, interactionSource = interactionSource, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             val layout = emDashSplitLayout(
@@ -2079,7 +2081,7 @@ internal fun RemoveAdsNudgeBanner(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(48.dp)
-                .pixelPressable(interactionSource = closeInteraction, onClick = onDismiss)
+                .pixelPressable(enabled = enabled, interactionSource = closeInteraction, onClick = onDismiss)
                 .semantics { contentDescription = closeDescription }
         ) {
             Canvas(modifier = Modifier.size(18.dp)) {

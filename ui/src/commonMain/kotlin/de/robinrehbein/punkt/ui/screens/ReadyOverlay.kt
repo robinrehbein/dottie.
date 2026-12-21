@@ -41,6 +41,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -605,6 +607,7 @@ private fun TasterBar(
             onClick = onDaily,
             backgroundColor = if (dailyArmed) DailyArmedColor else PanelSand,
             bottomInset = bottomInset,
+            selected = dailyArmed,
             modifier = Modifier.weight(1f)
         ) {
             // Die laufende Serie hängt als Abzeichen am Taster, zu dem sie
@@ -688,6 +691,7 @@ internal fun Taster(
     modifier: Modifier = Modifier,
     divider: Boolean = false,
     enabled: Boolean = true,
+    selected: Boolean? = null,
     badge: @Composable BoxScope.() -> Unit = {}
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -699,6 +703,9 @@ internal fun Taster(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 onClick = onClick
+            )
+            .then(
+                if (selected != null) Modifier.semantics { this.selected = selected } else Modifier
             )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {

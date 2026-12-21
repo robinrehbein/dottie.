@@ -5523,6 +5523,111 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun dailyTasterMeldetAuswahlzustandUndNudgeTeiltLeistenSperre() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)
+        try {
+            ProbeScene(width, height, density) {
+                ReadyOverlay(
+                    bestScore = 10,
+                    hint = "TIPPE IM GRÜNEN",
+                    dailyStreak = 0,
+                    goal = null,
+                    onDaily = {},
+                    onSkins = {},
+                    onStats = {},
+                    onSettings = {},
+                    dailyArmed = false
+                )
+            }.use { s ->
+                s.step(0.1)
+                val daily = s.find("DAILY") ?: error("DAILY fehlt in ${s.labels()}")
+                assertEquals(Role.Button, daily.config.getOrNull(SemanticsProperties.Role))
+                assertEquals(false, daily.config.getOrNull(SemanticsProperties.Selected))
+                val collection = s.find("SAMMLUNG") ?: error("SAMMLUNG fehlt in ${s.labels()}")
+                val stats = s.find("STATISTIK") ?: error("STATISTIK fehlt in ${s.labels()}")
+                assertEquals(null, collection.config.getOrNull(SemanticsProperties.Selected))
+                assertEquals(null, stats.config.getOrNull(SemanticsProperties.Selected))
+            }
+
+            ProbeScene(width, height, density) {
+                ReadyOverlay(
+                    bestScore = 10,
+                    hint = "TIPPE IM GRÜNEN",
+                    dailyStreak = 0,
+                    goal = null,
+                    onDaily = {},
+                    onSkins = {},
+                    onStats = {},
+                    onSettings = {},
+                    dailyArmed = true
+                )
+            }.use { s ->
+                s.step(0.1)
+                val daily = s.find("DAILY: AN") ?: error("DAILY: AN fehlt in ${s.labels()}")
+                assertEquals(Role.Button, daily.config.getOrNull(SemanticsProperties.Role))
+                assertEquals(true, daily.config.getOrNull(SemanticsProperties.Selected))
+                val collection = s.find("SAMMLUNG") ?: error("SAMMLUNG fehlt in ${s.labels()}")
+                val stats = s.find("STATISTIK") ?: error("STATISTIK fehlt in ${s.labels()}")
+                assertEquals(null, collection.config.getOrNull(SemanticsProperties.Selected))
+                assertEquals(null, stats.config.getOrNull(SemanticsProperties.Selected))
+            }
+
+            var lockedClicks = 0
+            var lockedDismisses = 0
+            ProbeScene(width, height, density) {
+                RemoveAdsNudgeBanner(
+                    text = "WERBUNG ENTFERNEN — 1,99 €",
+                    closeDescription = "SCHLIESSEN",
+                    onClick = { lockedClicks++ },
+                    onDismiss = { lockedDismisses++ },
+                    enabled = false
+                )
+            }.use { s ->
+                s.step(0.1)
+                val offer = s.find("WERBUNG ENTFERNEN") ?: error("Nudge-Angebot fehlt in ${s.labels()}")
+                val close = s.find("SCHLIESSEN") ?: error("Nudge-Schließen fehlt in ${s.labels()}")
+                assertTrue(
+                    offer.config.getOrNull(SemanticsProperties.Disabled) != null,
+                    "Gesperrtes Nudge-Angebot muss Disabled-Semantik setzen"
+                )
+                assertTrue(
+                    close.config.getOrNull(SemanticsProperties.Disabled) != null,
+                    "Gesperrter Nudge-Schließen-Knopf muss Disabled-Semantik setzen"
+                )
+                s.tapAt(offer.boundsInRoot.center)
+                s.tapAt(close.boundsInRoot.center)
+                assertEquals(0, lockedClicks)
+                assertEquals(0, lockedDismisses)
+            }
+
+            var unlockedClicks = 0
+            var unlockedDismisses = 0
+            ProbeScene(width, height, density) {
+                RemoveAdsNudgeBanner(
+                    text = "WERBUNG ENTFERNEN — 1,99 €",
+                    closeDescription = "SCHLIESSEN",
+                    onClick = { unlockedClicks++ },
+                    onDismiss = { unlockedDismisses++ },
+                    enabled = true
+                )
+            }.use { s ->
+                s.step(0.1)
+                val offer = s.find("WERBUNG ENTFERNEN") ?: error("Nudge-Angebot fehlt in ${s.labels()}")
+                val close = s.find("SCHLIESSEN") ?: error("Nudge-Schließen fehlt in ${s.labels()}")
+                assertEquals(null, offer.config.getOrNull(SemanticsProperties.Disabled))
+                assertEquals(null, close.config.getOrNull(SemanticsProperties.Disabled))
+                s.tapAt(offer.boundsInRoot.center)
+                s.tapAt(close.boundsInRoot.center)
+                assertEquals(1, unlockedClicks)
+                assertEquals(1, unlockedDismisses)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
