@@ -1,11 +1,17 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.Twist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.round
+import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * Die Zone der Uhr wie am Telefon (WearZone.kt). Geprüft wird die
@@ -83,5 +89,50 @@ class WearZoneTest {
         }
         assertEquals(zoneSlots, slots.size)
         assertEquals(coreSlots, slots.count { it.core })
+    }
+
+    @Test
+    fun `Bahn-Trig-Tabellen stimmen mit Winkelformel cos und sin ueberein`() {
+        for (k in 0 until WEAR_TRACK_SEGMENTS) {
+            val angle = k.toFloat() / WEAR_TRACK_SEGMENTS * (2f * PI.toFloat())
+            assertEquals(angle, WEAR_TRACK_ANGLES[k], 1e-6f)
+            assertEquals(cos(angle), WEAR_TRACK_COS[k], 1e-6f)
+            assertEquals(sin(angle), WEAR_TRACK_SIN[k], 1e-6f)
+        }
+    }
+
+    @Test
+    fun `fillWearZoneSlots stimmt bitgenau mit wearZoneSlots ueberein`() {
+        val fx = WearFx()
+        val scales = floatArrayOf(0.85f, 1f, 1.06f)
+        for (twists in listOf(emptySet(), setOf(Twist.PULSE), setOf(Twist.FAKE, Twist.PULSE))) {
+            for (seed in 1L..5L) {
+                val game = TimingGame(Random(seed)).apply { twistOverride = twists }
+                game.start()
+                var frame = 0
+                while (game.phase == GamePhase.RUNNING && frame < 180) {
+                    if (frame % 15 == 0) {
+                        val coreHalf = game.perfectHalf()
+                        for (zoneScale in scales) {
+                            val expected = wearZoneSlots(game, size / 2f, size / 2f, radius, coreHalf, spacing, zoneOuter, zoneScale)
+                            val count = fillWearZoneSlots(game, size / 2f, size / 2f, radius, coreHalf, spacing, zoneOuter, zoneScale, fx)
+                            assertEquals(expected.size, count)
+                            for (i in 0 until count) {
+                                val idx = fx.zoneOrder[i]
+                                val slot = expected[i]
+                                assertEquals(slot.block.left, fx.zoneLeft[idx], 0f)
+                                assertEquals(slot.block.top, fx.zoneTop[idx], 0f)
+                                assertEquals(slot.block.outer, fx.zoneOuter[idx], 0f)
+                                assertEquals(slot.scale, fx.zoneScales[idx], 0f)
+                                assertEquals(slot.core, fx.zoneCore[idx])
+                                assertEquals(slot.mirrored, fx.zoneMirrored[idx])
+                            }
+                        }
+                    }
+                    game.update(1f / 60f)
+                    frame++
+                }
+            }
+        }
     }
 }

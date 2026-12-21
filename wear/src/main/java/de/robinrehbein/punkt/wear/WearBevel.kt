@@ -48,17 +48,20 @@ internal fun DrawScope.wearBevelRect(
     topLeft: Offset,
     size: Size,
     edge: Float,
-    light: Color = Color(BevelPaint.light(color.toArgbLong())),
-    dark: Color = Color(BevelPaint.dark(color.toArgbLong())),
+    light: Color = Color.Unspecified,
+    dark: Color = Color.Unspecified,
     alpha: Float = 1f
 ) {
     drawRect(color, topLeft, size, alpha = alpha)
     if (!wearBevelFits(size.width, size.height, edge)) return
     val e = wearBevelEdge(edge)
-    drawRect(dark, Offset(topLeft.x, topLeft.y + size.height - e), Size(size.width, e), alpha = alpha)
-    drawRect(dark, Offset(topLeft.x + size.width - e, topLeft.y), Size(e, size.height), alpha = alpha)
-    drawRect(light, topLeft, Size(size.width - e, e), alpha = alpha)
-    drawRect(light, topLeft, Size(e, size.height - e), alpha = alpha)
+    val argb = if (light == Color.Unspecified || dark == Color.Unspecified) color.toArgbLong() else 0L
+    val resolvedLight = if (light == Color.Unspecified) Color(BevelPaint.light(argb)) else light
+    val resolvedDark = if (dark == Color.Unspecified) Color(BevelPaint.dark(argb)) else dark
+    drawRect(resolvedDark, Offset(topLeft.x, topLeft.y + size.height - e), Size(size.width, e), alpha = alpha)
+    drawRect(resolvedDark, Offset(topLeft.x + size.width - e, topLeft.y), Size(e, size.height), alpha = alpha)
+    drawRect(resolvedLight, topLeft, Size(size.width - e, e), alpha = alpha)
+    drawRect(resolvedLight, topLeft, Size(e, size.height - e), alpha = alpha)
 }
 
 /**

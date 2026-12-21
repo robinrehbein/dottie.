@@ -109,6 +109,30 @@ class WearStartRuleTest {
     }
 
     @Test
+    fun `shouldPrepareRun wartet in OVER auf das Ende der Neustart-Sperre`() {
+        val game = TimingGame()
+        game.reseed(7L)
+
+        game.runUntil { !isInZone }
+        assertFalse(WearNotYet.shouldPrepareRun(game))
+
+        game.runUntil { isInZone }
+        assertTrue(WearNotYet.shouldPrepareRun(game))
+
+        game.tap()
+        game.update(frame)
+        assertEquals(GamePhase.RUNNING, game.phase)
+        assertFalse(WearNotYet.shouldPrepareRun(game))
+
+        game.runUntil { phase == GamePhase.OVER }
+        assertTrue(game.elapsed < TimingGame.RESTART_LOCK_SECONDS)
+        assertFalse(WearNotYet.shouldPrepareRun(game))
+
+        game.runUntil { elapsed >= TimingGame.RESTART_LOCK_SECONDS }
+        assertTrue(WearNotYet.shouldPrepareRun(game))
+    }
+
+    @Test
     fun `Wackeln klingt aus und bleibt klein`() {
         assertEquals(0f, WearNotYet.wobble(0f), 0f)
         var peak = 0f
@@ -121,5 +145,20 @@ class WearStartRuleTest {
         }
         assertTrue("Der Vogel wackelt sichtbar", peak > 1f)
         assertEquals(0f, WearNotYet.after(0.01f, 0.5f), 0f)
+    }
+
+    @Test
+    fun modusWechselIstImLaufUndWaehrendDerGameOverSperreGesperrt() {
+        assertTrue(WearNotYet.OVER_CONTROL_LOCK_SECONDS > TimingGame.RESTART_LOCK_SECONDS)
+        assertTrue(WearNotYet.canToggleMode(GamePhase.READY, 0f))
+        assertFalse(WearNotYet.canToggleMode(GamePhase.RUNNING, 10f))
+        assertFalse(WearNotYet.canToggleMode(GamePhase.DYING, 10f))
+        assertFalse(WearNotYet.canToggleMode(GamePhase.OVER, 0f))
+        assertFalse(WearNotYet.canToggleMode(GamePhase.OVER, TimingGame.RESTART_LOCK_SECONDS))
+        assertFalse(WearNotYet.canToggleMode(GamePhase.OVER, WearNotYet.OVER_CONTROL_LOCK_SECONDS - 0.01f))
+        assertFalse(WearNotYet.canToggleMode(GamePhase.OVER, -1f))
+        assertFalse(WearNotYet.canToggleMode(GamePhase.OVER, Float.NaN))
+        assertTrue(WearNotYet.canToggleMode(GamePhase.OVER, WearNotYet.OVER_CONTROL_LOCK_SECONDS))
+        assertTrue(WearNotYet.canToggleMode(GamePhase.OVER, WearNotYet.OVER_CONTROL_LOCK_SECONDS + 0.5f))
     }
 }

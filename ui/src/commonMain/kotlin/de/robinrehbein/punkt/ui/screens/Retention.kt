@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,10 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -29,10 +33,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.DeathCause
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.Mission
 import de.robinrehbein.punkt.game.MissionDay
 import de.robinrehbein.punkt.game.MissionType
@@ -40,6 +49,8 @@ import de.robinrehbein.punkt.ui.components.CORNER_BUTTON_PADDING
 import de.robinrehbein.punkt.ui.components.OverlayCloseButton
 import de.robinrehbein.punkt.ui.components.PIXEL_SHADOW
 import de.robinrehbein.punkt.ui.components.PixelButton
+import de.robinrehbein.punkt.ui.components.UI_BEVEL_EDGE
+import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.ctl_close
@@ -94,31 +105,39 @@ fun missionLabel(mission: Mission): String = when (mission.type) {
  * das Gold des Vogels statt Weiß.
  */
 @Composable
-fun MissionRows(day: MissionDay) {
+fun MissionRows(day: MissionDay, horizontalPadding: Dp = 48.dp) {
+    val rawFontScale = LocalDensity.current.fontScale
+    val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+    val textScale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
     val missions = day.missions
     missions.forEachIndexed { i, mission ->
         val done = day.isDone(i)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 48.dp, vertical = 6.dp)
+                .padding(horizontal = horizontalPadding, vertical = 6.dp)
         ) {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val rowFontSize = (15f * textScale).sp
                 Text(
                     text = missionLabel(mission),
                     fontFamily = Bytesized,
-                    fontSize = 15.sp,
+                    fontSize = rowFontSize,
+                    lineHeight = proportionalLineHeight(rowFontSize),
                     color = if (done) DotBody else Color.White,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
                 )
                 Text(
                     text = stringResource(Res.string.mission_progress, day.progress[i], mission.target),
                     fontFamily = Bytesized,
-                    fontSize = 15.sp,
+                    fontSize = rowFontSize,
+                    lineHeight = proportionalLineHeight(rowFontSize),
                     color = if (done) DotBody else Color.White.copy(alpha = 0.8f)
                 )
             }
@@ -148,7 +167,7 @@ const val MARGIN_SHOWN_SECONDS = 0.5f
  */
 fun marginHundredths(cause: DeathCause, missSeconds: Float): String? {
     if (cause != DeathCause.EARLY && cause != DeathCause.LATE) return null
-    if (missSeconds <= 0f || missSeconds > MARGIN_SHOWN_SECONDS) return null
+    if (!missSeconds.isFinite() || missSeconds <= 0f || missSeconds > MARGIN_SHOWN_SECONDS) return null
     val hundredths = (missSeconds * 100f).roundToInt().coerceIn(1, 99)
     return hundredths.toString().padStart(2, '0')
 }
@@ -171,27 +190,60 @@ fun deathMarginText(cause: DeathCause, missSeconds: Float, near: Boolean): Strin
 fun AttentionBanner(text: String, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    Box(
-        modifier = Modifier
-            .padding(top = 6.dp, start = 24.dp, end = 24.dp)
-            .pixelPressable(interactionSource = interactionSource, onClick = onClick)
-            .offset(y = if (pressed) PIXEL_SHADOW else 0.dp)
-            .drawBehind {
-                val s = PIXEL_SHADOW.toPx()
-                val b = 3.dp.toPx()
-                if (!pressed) drawRect(BannerEdge, topLeft = Offset(s, s), size = size)
-                drawRect(OutlineColor)
-                drawRect(RecordRed, topLeft = Offset(b, b), size = Size(size.width - 2 * b, size.height - 2 * b))
-            }
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+    BoxWithConstraints(
+        modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp)
     ) {
-        Text(
-            text = text,
-            fontFamily = Bytesized,
-            fontSize = 14.sp,
-            color = Color.White,
-            textAlign = TextAlign.Center
-        )
+        val bannerMaxWidth = maxWidth
+        Box(
+            modifier = Modifier
+                .pixelPressable(interactionSource = interactionSource, onClick = onClick)
+                .offset(
+                    x = if (pressed) PIXEL_SHADOW else 0.dp,
+                    y = if (pressed) PIXEL_SHADOW else 0.dp
+                )
+                .drawBehind {
+                    val s = PIXEL_SHADOW.toPx()
+                    val b = 3.dp.toPx()
+                    if (!pressed) drawRect(BannerEdge, topLeft = Offset(s, s), size = size)
+                    drawRect(OutlineColor)
+                    val innerW = size.width - 2 * b
+                    val innerH = size.height - 2 * b
+                    if (innerW > 0f && innerH > 0f) {
+                        val innerTopLeft = Offset(b, b)
+                        val innerSize = Size(innerW, innerH)
+                        drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
+                        drawFaceBevel(
+                            base = RecordRed,
+                            topLeft = innerTopLeft,
+                            size = innerSize,
+                            edge = UI_BEVEL_EDGE.toPx(),
+                            pressed = pressed
+                        )
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            val rawFontScale = LocalDensity.current.fontScale
+            val bannerFontSize = singleLineFitSize(
+                availableWidth = bannerMaxWidth - 24.dp,
+                text = text,
+                fontScale = rawFontScale,
+                baseSp = 13f,
+                minSp = 9f,
+                maxFontScale = 1.15f
+            )
+            Text(
+                text = text,
+                fontFamily = Bytesized,
+                fontSize = bannerFontSize,
+                lineHeight = proportionalLineHeight(bannerFontSize),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -217,70 +269,113 @@ fun PromptCard(
     onNo: () -> Unit,
     onClose: () -> Unit
 ) {
-    Box(
+    val currentOnClose by rememberUpdatedState(onClose)
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
-            .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) }
+            .pointerInput(Unit) { detectTapGestures(onTap = { currentOnClose() }) }
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-            PixelPanel {
+        val availableWidth = maxWidth
+        val metrics = modalCardMetrics(availableWidth)
+        val cardInnerWidth = metrics.contentMaxWidth
+        Box(
+            modifier = Modifier
+                .padding(
+                    top = 72.dp,
+                    bottom = 24.dp,
+                    start = metrics.outerHorizontal,
+                    end = metrics.outerHorizontal
+                )
+                .verticalScroll(rememberScrollState())
+        ) {
+            val rawFontScale = LocalDensity.current.fontScale
+            val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+            val scale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
+            PixelPanel(
+                horizontalPadding = metrics.panelHorizontal,
+                verticalPadding = metrics.panelVertical
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .widthIn(max = 300.dp)
+                        .widthIn(max = cardInnerWidth)
                         .pointerInput(Unit) { detectTapGestures { } }
-                        .padding(horizontal = 20.dp, vertical = 20.dp)
+                        .padding(
+                            horizontal = metrics.columnHorizontal,
+                            vertical = metrics.columnVertical
+                        )
                 ) {
+                    val boundTitle = bindSpacedPunctuation(title)
+                    val titleSize = overlayTitleSize(
+                        maxWidth = cardInnerWidth,
+                        text = boundTitle,
+                        fontScale = rawFontScale,
+                        baseSp = 26f,
+                        horizontalMargin = 0.dp
+                    )
                     Text(
-                        text = title,
+                        text = boundTitle,
                         fontFamily = Bytesized,
-                        fontSize = 26.sp,
+                        fontSize = titleSize,
+                        lineHeight = proportionalLineHeight(titleSize),
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(12.dp))
+                    val bodySize = (16f * scale).sp
                     Text(
-                        text = text,
+                        text = bindSpacedPunctuation(text),
                         fontFamily = Bytesized,
-                        fontSize = 16.sp,
+                        fontSize = bodySize,
+                        lineHeight = proportionalLineHeight(bodySize),
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
                     if (fine != null) {
                         Spacer(modifier = Modifier.height(10.dp))
+                        val fineSize = (12f * scale).sp
                         Text(
-                            text = fine,
+                            text = bindSpacedPunctuation(fine),
                             fontFamily = Bytesized,
-                            fontSize = 12.sp,
+                            fontSize = fineSize,
+                            lineHeight = proportionalLineHeight(fineSize),
                             color = TextDark.copy(alpha = 0.75f),
                             textAlign = TextAlign.Center
                         )
                     }
                     Spacer(modifier = Modifier.height(18.dp))
-                    PixelButton(
-                        text = yes,
-                        onClick = onYes,
-                        backgroundColor = DotBody,
-                        borderColor = TextDark,
-                        textColor = TextDark,
-                        width = 220.dp,
-                        height = 52.dp,
-                        borderWidth = 3.dp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    PixelButton(
-                        text = no,
-                        onClick = onNo,
-                        backgroundColor = PanelSand,
-                        borderColor = TextDark,
-                        textColor = TextDark,
-                        width = 220.dp,
-                        height = 44.dp,
-                        borderWidth = 3.dp
-                    )
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val buttonWidth = minOf(220.dp, (maxWidth - PIXEL_SHADOW).coerceAtLeast(120.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            PixelButton(
+                                text = yes,
+                                onClick = onYes,
+                                backgroundColor = DotBody,
+                                borderColor = TextDark,
+                                textColor = TextDark,
+                                width = buttonWidth,
+                                height = 52.dp,
+                                borderWidth = 3.dp
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            PixelButton(
+                                text = no,
+                                onClick = onNo,
+                                backgroundColor = PanelSand,
+                                borderColor = TextDark,
+                                textColor = TextDark,
+                                width = buttonWidth,
+                                height = 48.dp,
+                                borderWidth = 3.dp
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -317,6 +412,42 @@ enum class Prompt {
  * noch passt. Eine in dieser Sitzung weggeklickte Frage ([dismissed])
  * kommt erst beim nächsten Start wieder.
  */
+internal fun canPresentAutoPrompt(
+    phase: GamePhase,
+    currentPrompt: Prompt?,
+    overlayOpen: Boolean
+): Boolean = phase == GamePhase.READY && currentPrompt == null && !overlayOpen
+
+internal data class StreakRescueUiState(
+    val eligible: Boolean,
+    val bannerVisible: Boolean,
+    val shouldRequestRewarded: Boolean,
+    val shouldTrackShown: Boolean,
+    val shownTracked: Boolean,
+    val shouldDismissPrompt: Boolean
+)
+
+internal fun resolveStreakRescueUiState(
+    adsEnabled: Boolean,
+    rewardedReady: Boolean,
+    storeRescuable: Boolean,
+    shownTracked: Boolean,
+    phase: GamePhase,
+    promptIsRescue: Boolean
+): StreakRescueUiState {
+    val eligible = adsEnabled && storeRescuable
+    val bannerVisible = eligible && rewardedReady
+    val trackNow = bannerVisible && phase == GamePhase.READY && !shownTracked
+    return StreakRescueUiState(
+        eligible = eligible,
+        bannerVisible = bannerVisible,
+        shouldRequestRewarded = eligible && !rewardedReady && phase == GamePhase.READY,
+        shouldTrackShown = trackNow,
+        shownTracked = if (!bannerVisible) false else (shownTracked || trackNow),
+        shouldDismissPrompt = !bannerVisible && promptIsRescue
+    )
+}
+
 fun nextPrompt(
     reminderSupported: Boolean,
     reminderEnabled: Boolean,
@@ -386,15 +517,95 @@ fun GameOverRewardLines(
     }
 }
 
+internal data class RewardLineLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun rewardLineLayout(
+    availableWidth: Dp,
+    text: String,
+    fontScale: Float
+): RewardLineLayout {
+    val safeScale = safeFontScale(fontScale)
+    val cappedVisualSp = 16f * safeScale.coerceAtMost(1.2f)
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val chars = text.length.coerceAtLeast(1)
+    val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val singleVisualSp = usableDp / (chars * 0.52f)
+    if (singleVisualSp >= 10.5f) {
+        return RewardLineLayout(
+            text = bindSpacedPunctuation(text),
+            fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
+        )
+    }
+    val split = splitRewardLine(text)
+    if (split != null) {
+        val boundLeft = bindSpacedPunctuation(split.first)
+        val boundRight = bindSpacedPunctuation(split.second)
+        val longest = if (boundLeft.length >= boundRight.length) boundLeft else boundRight
+        return RewardLineLayout(
+            text = "$boundLeft\n$boundRight",
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = longest,
+                fontScale = fontScale,
+                baseSp = 16f,
+                minSp = 10f
+            )
+        )
+    }
+    val bound = bindSpacedPunctuation(text)
+    return RewardLineLayout(
+        text = bound,
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = bound,
+            fontScale = fontScale,
+            baseSp = 16f,
+            minSp = 10f
+        )
+    )
+}
+
+private fun splitRewardLine(text: String): Pair<String, String>? {
+    val separators = arrayOf(
+        Triple(" — ", 0, 3),
+        Triple(" : ", 0, 3),
+        Triple(": ", 0, 2),
+        Triple("! +", 1, 2)
+    )
+    for ((token, leftOffset, rightOffset) in separators) {
+        val idx = text.indexOf(token)
+        if (idx <= 0) continue
+        val left = text.substring(0, idx + leftOffset).trimEnd()
+        val right = text.substring(idx + rightOffset).trimStart()
+        if (left.isNotEmpty() && right.isNotEmpty()) return left to right
+    }
+    return null
+}
+
 @Composable
 private fun RewardLine(text: String) {
-    Spacer(modifier = Modifier.height(6.dp))
-    Text(
-        text = text,
-        style = ScoreShadowStyle,
-        fontSize = 16.sp,
-        color = Color(0xFFFFE95E),
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = 24.dp)
-    )
+    Spacer(modifier = Modifier.height(5.dp))
+    BoxWithConstraints(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        val layout = rewardLineLayout(
+            availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
+            text = text,
+            fontScale = LocalDensity.current.fontScale
+        )
+        Text(
+            text = layout.text,
+            style = ScoreShadowStyle,
+            fontSize = layout.fontSize,
+            lineHeight = proportionalLineHeight(layout.fontSize),
+            color = Color(0xFFFFE95E),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+    }
 }

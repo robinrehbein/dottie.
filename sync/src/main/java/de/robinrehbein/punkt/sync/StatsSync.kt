@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.sync
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
@@ -39,7 +41,16 @@ class StatsSync(
     private val write: (SyncState) -> Boolean
 ) {
 
-    private val dataClient: DataClient = Wearable.getDataClient(context.applicationContext)
+    private val appContext = context.applicationContext
+
+    private val dataClient: DataClient? by lazy {
+        try {
+            Wearable.getDataClient(appContext)
+        } catch (t: Throwable) {
+            Log.i(TAG, "Wearable DataClient nicht verfügbar: ${t.message}")
+            null
+        }
+    }
 
     /**
      * Zuletzt selbst veröffentlichter Stand. Der Data Layer verwirft
@@ -48,7 +59,21 @@ class StatsSync(
      * würde jede empfangene Nachricht eine Antwort auslösen, die die
      * Gegenseite wieder antworten ließe.
      */
+    @Volatile
+    private var active = false
+
     private var lastPublished: SyncState? = null
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    private fun runOnMain(block: () -> Unit) {
+        val looper = Looper.getMainLooper()
+        if (looper == null || Looper.myLooper() == looper) {
+            block()
+        } else {
+            mainHandler.post(block)
+        }
+    }
 
     private val listener = DataClient.OnDataChangedListener { events ->
         onDataChanged(events)
@@ -56,13 +81,31 @@ class StatsSync(
 
     /** Ab jetzt auf Änderungen der Gegenseite hören. */
     fun start() {
-        dataClient.addListener(listener)
+        val client = dataClient ?: return
+        if (active) {
+            pullAndPublish()
+            return
+        }
+        try {
+            client.addListener(listener)
+            active = true
+        } catch (t: Throwable) {
+            Log.i(TAG, "Listener konnte nicht registriert werden: ${t.message}")
+            return
+        }
         pullAndPublish()
     }
 
     /** Beim Pausieren der App aufräumen — sonst bleibt der Listener hängen. */
     fun stop() {
-        dataClient.removeListener(listener)
+        val client = dataClient ?: return
+        if (!active) return
+        active = false
+        try {
+            client.removeListener(listener)
+        } catch (t: Throwable) {
+            Log.i(TAG, "Listener konnte nicht entfernt werden: ${t.message}")
+        }
     }
 
     /**
@@ -71,25 +114,42 @@ class StatsSync(
      * — jetzt zusammengeführten — Stand hinterlegen.
      */
     fun pullAndPublish() {
-        dataClient.dataItems.addOnSuccessListener { buffer ->
-            try {
-                var merged = read()
-                for (item in buffer) {
-                    if (item.uri.path != PATH) continue
-                    merged = merged.mergedWith(DataMapItem.fromDataItem(item).dataMap.toState())
+        if (!shouldPullSync(active)) return
+        val client = dataClient ?: return
+        try {
+            client.dataItems.addOnSuccessListener { buffer ->
+                val incoming = ArrayList<SyncState>()
+                try {
+                    if (!active) return@addOnSuccessListener
+                    for (item in buffer) {
+                        if (item.uri.path != PATH) continue
+                        val state = try {
+                            DataMapItem.fromDataItem(item).dataMap.toState()
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Überspringe fehlerhaftes DataItem", t)
+                            continue
+                        }
+                        incoming.add(state)
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Lesen des Data Layer fehlgeschlagen", t)
+                } finally {
+                    buffer.release()
                 }
-                write(merged)
-            } catch (t: Throwable) {
-                Log.w(TAG, "Lesen des Data Layer fehlgeschlagen", t)
-            } finally {
-                buffer.release()
+                runOnMain {
+                    if (!active) return@runOnMain
+                    val merged = mergeIncomingStates(read(), incoming)
+                    write(merged)
+                    if (active) publish()
+                }
+            }.addOnFailureListener { t ->
+                // Kein Play-Dienst, keine gekoppelte Uhr, keine Berechtigung:
+                // Der Abgleich ist eine Zugabe, das Spiel läuft ohne ihn
+                // vollständig weiter.
+                Log.i(TAG, "Kein Data Layer verfügbar — Abgleich bleibt aus: ${t.message}")
             }
-            publish()
-        }.addOnFailureListener { t ->
-            // Kein Play-Dienst, keine gekoppelte Uhr, keine Berechtigung:
-            // Der Abgleich ist eine Zugabe, das Spiel läuft ohne ihn
-            // vollständig weiter.
-            Log.i(TAG, "Kein Data Layer verfügbar — Abgleich bleibt aus: ${t.message}")
+        } catch (t: Throwable) {
+            Log.i(TAG, "Data Layer nicht erreichbar — Abgleich bleibt aus: ${t.message}")
         }
     }
 
@@ -99,35 +159,54 @@ class StatsSync(
      * geändert hat.
      */
     fun publish() {
+        val client = dataClient ?: return
         val state = read()
         if (state == lastPublished) return
         lastPublished = state
-        val request = PutDataMapRequest.create(PATH).apply { dataMap.putState(state) }
-        dataClient.putDataItem(request.asPutDataRequest())
-            .addOnFailureListener { t -> Log.w(TAG, "Senden fehlgeschlagen", t) }
+        try {
+            val request = PutDataMapRequest.create(PATH).apply { dataMap.putState(state) }
+            client.putDataItem(request.asPutDataRequest())
+                .addOnFailureListener { t ->
+                    runOnMain { if (lastPublished == state) lastPublished = null }
+                    Log.w(TAG, "Senden fehlgeschlagen", t)
+                }
+                .addOnCanceledListener {
+                    runOnMain { if (lastPublished == state) lastPublished = null }
+                }
+        } catch (t: Throwable) {
+            if (lastPublished == state) lastPublished = null
+            Log.w(TAG, "Senden nicht möglich", t)
+        }
     }
 
     private fun onDataChanged(events: DataEventBuffer) {
+        val incoming = ArrayList<SyncState>()
         try {
-            var merged = read()
-            var sawSomething = false
+            if (!active) return
             for (event in events) {
                 if (event.type != DataEvent.TYPE_CHANGED) continue
                 if (event.dataItem.uri.path != PATH) continue
-                merged = merged.mergedWith(
+                val state = try {
                     DataMapItem.fromDataItem(event.dataItem).dataMap.toState()
-                )
-                sawSomething = true
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Überspringe fehlerhaftes DataEvent", t)
+                    continue
+                }
+                incoming.add(state)
             }
-            if (!sawSomething) return
-            // Nur antworten, wenn der eigene Stand dabei tatsächlich
-            // gewachsen ist. Sonst schaukeln sich zwei Geräte gegenseitig
-            // hoch, ohne dass sich je etwas ändert.
-            if (write(merged)) publish()
         } catch (t: Throwable) {
             Log.w(TAG, "Empfang fehlgeschlagen", t)
         } finally {
             events.release()
+        }
+        if (incoming.isEmpty()) return
+        runOnMain {
+            if (!active) return@runOnMain
+            val merged = mergeIncomingStates(read(), incoming)
+            // Nur antworten, wenn der eigene Stand dabei tatsächlich
+            // gewachsen ist. Sonst schaukeln sich zwei Geräte gegenseitig
+            // hoch, ohne dass sich je etwas ändert.
+            if (write(merged) && active) publish()
         }
     }
 
@@ -221,33 +300,76 @@ class StatsSync(
             putInt(KEY_MISSIONS_DONE, s.missionsDone)
         }
 
-        fun DataMap.toState() = SyncState(
-            bestScore = getInt(KEY_BEST, 0),
-            runCount = getInt(KEY_RUNS, 0),
-            bestPerfectStreak = getInt(KEY_BEST_PERFECT, 0),
-            dailyDay = getLong(KEY_DAILY_DAY, 0L),
-            dailyBest = getInt(KEY_DAILY_BEST, 0),
-            dailyStreak = getInt(KEY_DAILY_STREAK, 0),
-            // Die laufende Serie ist die Untergrenze des Bestwerts: Eine
-            // ältere App schickt den Bestwert nicht mit, hat aber
-            // offensichtlich mindestens ihre laufende Serie erreicht.
-            bestDailyStreak = maxOf(
-                getInt(KEY_BEST_DAILY_STREAK, 0),
-                getInt(KEY_DAILY_STREAK, 0)
-            ),
-            totalScore = getInt(KEY_TOTAL_SCORE, 0),
-            daysPlayed = getInt(KEY_DAYS_PLAYED, 0),
-            lastPlayedDay = getLong(KEY_LAST_PLAYED_DAY, 0L),
-            monthsPlayed = getInt(KEY_MONTHS_PLAYED, 0),
-            seasonEarned = getInt(KEY_SEASON_EARNED, 0),
-            skin = getString(KEY_SKIN, ""),
-            skinChangedAt = getLong(KEY_SKIN_CHANGED, 0L),
-            scene = getString(KEY_SCENE, ""),
-            sceneChangedAt = getLong(KEY_SCENE_CHANGED, 0L),
-            sound = getString(KEY_SOUND, ""),
-            soundChangedAt = getLong(KEY_SOUND_CHANGED, 0L),
-            ownedScenes = getStringArrayList(KEY_OWNED_SCENES)?.toSet() ?: emptySet(),
-            missionsDone = getInt(KEY_MISSIONS_DONE, 0)
+        fun DataMap.toState() = sanitizeSyncState(
+            SyncState(
+                bestScore = getInt(KEY_BEST, 0),
+                runCount = getInt(KEY_RUNS, 0),
+                bestPerfectStreak = getInt(KEY_BEST_PERFECT, 0),
+                dailyDay = getLong(KEY_DAILY_DAY, 0L),
+                dailyBest = getInt(KEY_DAILY_BEST, 0),
+                dailyStreak = getInt(KEY_DAILY_STREAK, 0),
+                // Die laufende Serie ist die Untergrenze des Bestwerts: Eine
+                // ältere App schickt den Bestwert nicht mit, hat aber
+                // offensichtlich mindestens ihre laufende Serie erreicht.
+                bestDailyStreak = maxOf(
+                    getInt(KEY_BEST_DAILY_STREAK, 0),
+                    getInt(KEY_DAILY_STREAK, 0)
+                ),
+                totalScore = getInt(KEY_TOTAL_SCORE, 0),
+                daysPlayed = getInt(KEY_DAYS_PLAYED, 0),
+                lastPlayedDay = getLong(KEY_LAST_PLAYED_DAY, 0L),
+                monthsPlayed = getInt(KEY_MONTHS_PLAYED, 0),
+                seasonEarned = getInt(KEY_SEASON_EARNED, 0),
+                skin = getString(KEY_SKIN, ""),
+                skinChangedAt = getLong(KEY_SKIN_CHANGED, 0L),
+                scene = getString(KEY_SCENE, ""),
+                sceneChangedAt = getLong(KEY_SCENE_CHANGED, 0L),
+                sound = getString(KEY_SOUND, ""),
+                soundChangedAt = getLong(KEY_SOUND_CHANGED, 0L),
+                ownedScenes = getStringArrayList(KEY_OWNED_SCENES)?.toSet() ?: emptySet(),
+                missionsDone = getInt(KEY_MISSIONS_DONE, 0)
+            )
         )
     }
+}
+
+internal fun sanitizeSyncState(state: SyncState): SyncState {
+    val safeDailyStreak = state.dailyStreak.coerceAtLeast(0)
+    val safeBestDailyStreak = maxOf(state.bestDailyStreak.coerceAtLeast(0), safeDailyStreak)
+    val safeOwnedScenes = state.ownedScenes.mapNotNullTo(LinkedHashSet()) { it.trim().takeIf(String::isNotEmpty) }
+    val safeSkin = state.skin.trim()
+    val safeScene = state.scene.trim()
+    val safeSound = state.sound.trim()
+    return state.copy(
+        bestScore = state.bestScore.coerceAtLeast(0),
+        runCount = state.runCount.coerceAtLeast(0),
+        bestPerfectStreak = state.bestPerfectStreak.coerceAtLeast(0),
+        dailyDay = state.dailyDay.coerceAtLeast(0L),
+        dailyBest = state.dailyBest.coerceAtLeast(0),
+        dailyStreak = safeDailyStreak,
+        bestDailyStreak = safeBestDailyStreak,
+        totalScore = state.totalScore.coerceAtLeast(0),
+        daysPlayed = state.daysPlayed.coerceAtLeast(0),
+        lastPlayedDay = state.lastPlayedDay.coerceAtLeast(0L),
+        monthsPlayed = state.monthsPlayed and 0xFFF,
+        seasonEarned = state.seasonEarned.coerceAtLeast(0),
+        skin = safeSkin,
+        skinChangedAt = if (safeSkin.isEmpty()) 0L else state.skinChangedAt.coerceAtLeast(0L),
+        scene = safeScene,
+        sceneChangedAt = if (safeScene.isEmpty()) 0L else state.sceneChangedAt.coerceAtLeast(0L),
+        sound = safeSound,
+        soundChangedAt = if (safeSound.isEmpty()) 0L else state.soundChangedAt.coerceAtLeast(0L),
+        ownedScenes = safeOwnedScenes,
+        missionsDone = state.missionsDone.coerceAtLeast(0)
+    )
+}
+
+internal fun shouldPullSync(active: Boolean): Boolean = active
+
+internal fun mergeIncomingStates(local: SyncState, incoming: List<SyncState>): SyncState {
+    var merged = local
+    for (i in incoming.indices) {
+        merged = merged.mergedWith(incoming[i])
+    }
+    return merged
 }

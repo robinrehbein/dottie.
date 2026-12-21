@@ -23,8 +23,8 @@ import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
 /**
@@ -76,48 +76,92 @@ object DailyReminder {
                 context, Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Darf die App derzeit Benachrichtigungen anzeigen? Bei unerwarteten
+     * Systemfehlern liefert der Check `true`, damit eine vorübergehende
+     * Störung den gespeicherten Wunsch nicht löscht.
+     */
+    fun canNotify(context: Context): Boolean {
+        if (needsPermission(context)) return false
+        return try {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
     /** Plant beide täglichen Prüfungen; idempotent (KEEP bei bestehendem Job). */
     fun schedule(context: Context) {
         enqueue(context, WORK_NAME, REMINDER_TIME, KIND_DAILY)
         enqueue(context, RISK_WORK_NAME, RISK_TIME, KIND_RISK)
     }
 
+    internal fun computeReminderDelayMinutes(now: ZonedDateTime, targetTime: LocalTime): Long {
+        var next = now.toLocalDate().atTime(targetTime).atZone(now.zone)
+        if (!next.isAfter(now)) {
+            next = now.toLocalDate().plusDays(1).atTime(targetTime).atZone(now.zone)
+        }
+        return Duration.between(now, next).toMinutes().coerceAtLeast(1L)
+    }
+
     private fun enqueue(context: Context, name: String, time: LocalTime, kind: String) {
-        val now = LocalDateTime.now()
-        var next = now.toLocalDate().atTime(time)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        val delayMinutes = Duration.between(now, next).toMinutes().coerceAtLeast(1)
+        val delayMinutes = computeReminderDelayMinutes(ZonedDateTime.now(), time)
 
         val request = PeriodicWorkRequestBuilder<DailyReminderWorker>(24, TimeUnit.HOURS)
             .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
             .setInputData(workDataOf(KEY_KIND to kind))
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            name, ExistingPeriodicWorkPolicy.KEEP, request
-        )
+        try {
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                name, ExistingPeriodicWorkPolicy.KEEP, request
+            )
+        } catch (_: Throwable) {
+            // Best-effort — seltene WorkManager-Init-/DB-Fehler dürfen Settings/Start nicht stürzen.
+        }
     }
 
     fun cancel(context: Context) {
-        val work = WorkManager.getInstance(context)
-        work.cancelUniqueWork(WORK_NAME)
-        work.cancelUniqueWork(RISK_WORK_NAME)
-        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        try {
+            val work = WorkManager.getInstance(context)
+            work.cancelUniqueWork(WORK_NAME)
+            work.cancelUniqueWork(RISK_WORK_NAME)
+        } catch (_: Throwable) {
+        }
+        dismissNotification(context)
+    }
+
+    /** Entfernt eine bereits angezeigte Erinnerung, ohne den Zeitplan zu ändern. */
+    fun dismissNotification(context: Context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        } catch (_: Throwable) {
+            // Best-effort — darf den Spielstart oder Daily-Abschluss nie stören.
+        }
     }
 
     internal fun show(context: Context, streak: Int, kind: String) {
         if (needsPermission(context)) return
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        val enabled = try {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        } catch (_: Throwable) {
+            return
+        }
+        if (!enabled) return
 
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.notif_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = context.getString(R.string.notif_channel_desc)
-            }
-        )
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        try {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.notif_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = context.getString(R.string.notif_channel_desc)
+                }
+            )
+        } catch (_: Throwable) {
+            return
+        }
 
         val openApp = PendingIntent.getActivity(
             context,
@@ -125,7 +169,7 @@ object DailyReminder {
             // zweite PendingIntent das Extra des ersten.
             if (kind == KIND_RISK) 1 else 0,
             Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = reminderLaunchFlags()
                 putExtra(EXTRA_FROM_REMINDER, kind)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -169,6 +213,11 @@ object DailyReminder {
      *   GEFAHR" ein großes Wort, und eine schon gerissene ist nicht mehr
      *   in Gefahr.
      */
+    internal fun reminderLaunchFlags(): Int =
+        Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+
     fun decide(kind: String, playedToday: Boolean, streakAlive: Int): String? = when {
         playedToday -> null
         kind == KIND_RISK -> if (streakAlive >= RISK_MIN_STREAK) KIND_RISK else null
@@ -191,7 +240,7 @@ class DailyReminderWorker(
         val streak = store.dailyStreakPreviewFor(today)
         val show = DailyReminder.decide(
             kind = kind,
-            playedToday = store.dailyDay == today,
+            playedToday = store.hasPlayedDailyOnOrAfter(today),
             streakAlive = streak
         ) ?: return Result.success()
         DailyReminder.show(applicationContext, streak, show)

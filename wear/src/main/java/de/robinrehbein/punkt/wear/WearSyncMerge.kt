@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.SoundBank
@@ -18,6 +19,9 @@ import de.robinrehbein.punkt.game.SyncState
  */
 internal object WearSyncMerge {
 
+    fun mergedDaily(before: SyncState, incoming: SyncState): SyncState =
+        before.mergedWith(incoming)
+
     /**
      * [patronOwned] kommt NICHT aus dem Austauschformat: Der Gönner-Kauf
      * hängt am Google-Konto und wird auf der Uhr über Play selbst
@@ -28,30 +32,49 @@ internal object WearSyncMerge {
         before: SyncState,
         incoming: SyncState,
         patronOwned: Boolean
-    ): WearDotSkin.Stats = WearDotSkin.Stats(
-        bestScore = maxOf(before.bestScore, incoming.bestScore),
-        bestPerfectStreak = maxOf(before.bestPerfectStreak, incoming.bestPerfectStreak),
-        // Die Daily-Serie zählt hier mit ihrem BESTWERT, nicht mit dem
-        // laufenden Stand: Der fällt nach einer Lücke auf 1 zurück und
-        // würde einen längst verdienten AURORA wieder wegnehmen. Dass der
-        // Bestwert auch bei einer Gegenseite ohne dieses Feld nie unter
-        // deren laufende Serie rutscht, stellt StatsSync beim Lesen sicher.
-        bestDailyStreak = maxOf(before.bestDailyStreak, incoming.bestDailyStreak),
-        runCount = maxOf(before.runCount, incoming.runCount),
-        totalScore = maxOf(before.totalScore, incoming.totalScore),
-        daysPlayed = maxOf(before.daysPlayed, incoming.daysPlayed),
-        // Stats will die ANZAHL verschiedener Monate, gespeichert ist die
-        // Maske — also erst verodern, dann die Bits zählen.
-        monthsPlayed = Integer.bitCount(before.monthsPlayed or incoming.monthsPlayed),
-        seasonEarned = before.seasonEarned or incoming.seasonEarned,
-        patronOwned = patronOwned,
-        // Die Besitz-Menge der Welten wird vereinigt, wie in
-        // SyncState.mergedWith: Eine STADT, die das Telefon aus dem
-        // Bestand behält, darf die Uhr nicht an der neuen Schwelle
-        // abweisen.
-        ownedScenes = before.ownedScenes + incoming.ownedScenes,
-        missionsDone = maxOf(before.missionsDone, incoming.missionsDone)
-    )
+    ): WearDotSkin.Stats {
+        val dailyMerged = mergedDaily(before, incoming)
+        return WearDotSkin.Stats(
+            bestScore = maxOf(before.bestScore, incoming.bestScore),
+            bestPerfectStreak = maxOf(before.bestPerfectStreak, incoming.bestPerfectStreak),
+            // Die Daily-Serie zählt hier mit ihrem BESTWERT, nicht mit dem
+            // laufenden Stand: Der fällt nach einer Lücke auf 1 zurück und
+            // würde einen längst verdienten AURORA wieder wegnehmen. Dass der
+            // Bestwert auch bei einer Gegenseite ohne dieses Feld nie unter
+            // deren laufende Serie rutscht, stellt StatsSync beim Lesen sicher.
+            bestDailyStreak = maxOf(
+                before.bestDailyStreak,
+                incoming.bestDailyStreak,
+                dailyMerged.bestDailyStreak
+            ),
+            runCount = maxOf(before.runCount, incoming.runCount),
+            totalScore = maxOf(before.totalScore, incoming.totalScore),
+            daysPlayed = maxOf(before.daysPlayed, incoming.daysPlayed),
+            // Stats will die ANZAHL verschiedener Monate, gespeichert ist die
+            // Maske — also erst verodern, dann die Bits zählen.
+            monthsPlayed = Integer.bitCount(before.monthsPlayed or incoming.monthsPlayed),
+            seasonEarned = before.seasonEarned or incoming.seasonEarned,
+            patronOwned = patronOwned,
+            // Die Besitz-Menge der Welten wird vereinigt, wie in
+            // SyncState.mergedWith: Eine STADT, die das Telefon aus dem
+            // Bestand behält, darf die Uhr nicht an der neuen Schwelle
+            // abweisen.
+            ownedScenes = before.ownedScenes + incoming.ownedScenes,
+            missionsDone = maxOf(before.missionsDone, incoming.missionsDone)
+        )
+    }
+
+    fun skinToAdopt(
+        before: SyncState,
+        incoming: SyncState,
+        patronOwned: Boolean,
+        localChangedAt: Long = before.skinChangedAt
+    ): WearDotSkin? {
+        if (incoming.skin.isBlank() || incoming.skinChangedAt <= localChangedAt) return null
+        val skin = WearDotSkin.entries.firstOrNull { it.name == incoming.skin } ?: return null
+        val merged = skinStats(before, incoming, patronOwned)
+        return if (skin.isUnlocked(merged)) skin else null
+    }
 
     /**
      * Welche Kulisse applySync übernehmen soll — null heißt: keine, der
@@ -68,11 +91,12 @@ internal object WearSyncMerge {
     fun sceneToAdopt(
         before: SyncState,
         incoming: SyncState,
-        patronOwned: Boolean
+        patronOwned: Boolean,
+        localChangedAt: Long = before.sceneChangedAt
     ): SceneId? {
-        if (incoming.sceneChangedAt <= before.sceneChangedAt) return null
+        if (incoming.scene.isBlank() || incoming.sceneChangedAt <= localChangedAt) return null
+        val scene = SceneId.entries.firstOrNull { it.name == incoming.scene } ?: return null
         val merged = skinStats(before, incoming, patronOwned).toSkinStats()
-        val scene = ScenePaint.fromName(incoming.scene)
         return if (ScenePaint.isUnlocked(scene, merged)) scene else null
     }
 
@@ -85,11 +109,61 @@ internal object WearSyncMerge {
     fun soundToAdopt(
         before: SyncState,
         incoming: SyncState,
-        patronOwned: Boolean
+        patronOwned: Boolean,
+        localChangedAt: Long = before.soundChangedAt
     ): SoundSetId? {
-        if (incoming.soundChangedAt <= before.soundChangedAt) return null
+        if (incoming.sound.isBlank() || incoming.soundChangedAt <= localChangedAt) return null
+        val set = SoundSetId.entries.firstOrNull { it.name == incoming.sound } ?: return null
         val merged = skinStats(before, incoming, patronOwned).toSkinStats()
-        val set = SoundBank.fromName(incoming.sound)
         return if (SoundBank.isUnlocked(set, merged)) set else null
+    }
+
+    fun nextSelectionTimestamp(nowMillis: Long, previousStamp: Long): Long {
+        val floor = nowMillis.coerceAtLeast(1L)
+        val next = if (previousStamp >= Long.MAX_VALUE) Long.MAX_VALUE else previousStamp.coerceAtLeast(0L) + 1L
+        return maxOf(floor, next)
+    }
+
+    fun shareableSkin(skin: WearDotSkin, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
+        if (skin.isUnlocked(stats)) skin.name to changedAt.coerceAtLeast(0L) else "" to 0L
+
+    fun shareableScene(scene: SceneId, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
+        if (ScenePaint.isUnlocked(scene, stats.toSkinStats())) scene.name to changedAt.coerceAtLeast(0L) else "" to 0L
+
+    fun shareableSound(sound: SoundSetId, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
+        if (SoundBank.isUnlocked(sound, stats.toSkinStats())) sound.name to changedAt.coerceAtLeast(0L) else "" to 0L
+
+    data class RecordReconciliation(
+        val recordCelebrated: Boolean,
+        val isNewRecord: Boolean,
+        val recomputeTaunt: Boolean
+    )
+
+    fun reconcileRecordState(
+        phase: GamePhase,
+        runScore: Int,
+        previousBestScore: Int,
+        syncedBestScore: Int,
+        recordCelebrated: Boolean,
+        isNewRecord: Boolean
+    ): RecordReconciliation = when (phase) {
+        GamePhase.RUNNING -> RecordReconciliation(
+            recordCelebrated = if (syncedBestScore >= runScore) false else recordCelebrated,
+            isNewRecord = isNewRecord,
+            recomputeTaunt = false
+        )
+        GamePhase.DYING, GamePhase.OVER -> {
+            val superseded = syncedBestScore > runScore
+            RecordReconciliation(
+                recordCelebrated = recordCelebrated,
+                isNewRecord = if (superseded) false else isNewRecord,
+                recomputeTaunt = superseded && (isNewRecord || syncedBestScore > previousBestScore)
+            )
+        }
+        GamePhase.READY -> RecordReconciliation(
+            recordCelebrated = false,
+            isNewRecord = false,
+            recomputeTaunt = false
+        )
     }
 }

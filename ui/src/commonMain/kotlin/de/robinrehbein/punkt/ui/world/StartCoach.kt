@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -16,6 +17,7 @@ import de.robinrehbein.punkt.game.TimingGame
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Der Startbildschirm als Tutorial (Plan 3.1, 8.5 AP-22).
@@ -72,15 +74,18 @@ fun FxState.addTapEcho(position: Offset) {
  * Fingerspitze.
  */
 fun advanceStartCoach(fx: FxState, game: TimingGame, dt: Float) {
-    fx.notYetTime = (fx.notYetTime - dt).coerceAtLeast(0f)
-    val iterator = fx.tapEchoes.iterator()
-    while (iterator.hasNext()) {
-        val echo = iterator.next()
-        echo.age += dt
-        if (echo.age > TAP_ECHO_SECONDS) iterator.remove()
+    val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
+    fx.notYetTime = (fx.notYetTime - safeDt).coerceAtLeast(0f)
+    if (fx.tapEchoes.isNotEmpty()) {
+        val iterator = fx.tapEchoes.iterator()
+        while (iterator.hasNext()) {
+            val echo = iterator.next()
+            echo.age += safeDt
+            if (echo.age > TAP_ECHO_SECONDS) iterator.remove()
+        }
     }
     if (fx.handEchoTime >= 0f) {
-        fx.handEchoTime += dt
+        fx.handEchoTime += safeDt
         if (fx.handEchoTime > HAND_ECHO_SECONDS) fx.handEchoTime = -1f
     }
     val pressed = game.phase == GamePhase.READY && game.isInZone
@@ -90,7 +95,16 @@ fun advanceStartCoach(fx: FxState, game: TimingGame, dt: Float) {
 
 /** Die waagrechte Auslenkung beim Wackeln, in Vielfachen von [unit] (Mockup :605). */
 fun notYetWobble(notYetTime: Float, unit: Float): Float =
-    if (notYetTime <= 0f) 0f else sin(notYetTime * 40f) * 4f * unit * notYetTime
+    if (!notYetTime.isFinite() || !unit.isFinite() || notYetTime <= 0f) 0f
+    else sin(notYetTime * 40f) * 4f * unit * notYetTime
+
+/**
+ * Kurzes goldenes Blinken um die gesamte grüne Zone nach einem Fehltap in READY,
+ * damit sofort klar ist, wohin getippt werden soll. Außerhalb von READY stets aus.
+ */
+fun notYetBeckonZone(phase: GamePhase, notYetTime: Float): Boolean =
+    phase == GamePhase.READY && notYetTime.isFinite() && notYetTime > 0f &&
+        ((notYetTime * 10f).toInt() % 2 == 0)
 
 // ===== Hand =====
 
@@ -217,11 +231,12 @@ fun DrawScope.drawStartHand(
     // Kein Schlagschatten mehr (Bevel-Look: keine Schlagschatten, kein
     // 2.5D) — die Tiefe trägt jetzt die Kante auf dem Handballen.
     val tones = if (pressed) HAND_TONES_PRESSED else HAND_TONES
+    val cellSize = Size(u, u)
     for (row in HAND.indices) {
         for (col in 0 until HAND_COLUMNS) {
             val tone = tones[row][col]
             if (tone == 0L) continue
-            drawRect(color = Color(tone), topLeft = Offset(ox + col * u, oy + row * u), size = Size(u, u))
+            drawRect(color = Color(tone), topLeft = Offset(ox + col * u, oy + row * u), size = cellSize)
         }
     }
     val t = fx.handEchoTime
@@ -232,7 +247,7 @@ fun DrawScope.drawStartHand(
             color = Color.White.copy(alpha = 1f - q),
             topLeft = Offset(tipX - s / 2f, tipY - s / 2f),
             size = Size(s, s),
-            style = Stroke(width = u * 0.9f)
+            style = fx.strokeFor(u * 0.9f)
         )
     }
 }
@@ -267,8 +282,9 @@ fun DrawScope.drawStartCoach(
  */
 fun DrawScope.drawTapEchoes(fx: FxState) {
     if (fx.tapEchoes.isEmpty()) return
-    val stroke = Stroke(width = 3.dp.toPx())
-    for (echo in fx.tapEchoes) {
+    val stroke = fx.strokeFor(3.dp.toPx())
+    for (i in fx.tapEchoes.indices) {
+        val echo = fx.tapEchoes[i]
         val q = (echo.age / TAP_ECHO_SECONDS).coerceIn(0f, 1f)
         val s = (8f + q * 30f).dp.toPx()
         drawRect(
@@ -286,6 +302,19 @@ fun notYetCenter(size: Size): Offset {
     return Offset(ring.cx, ring.cy - ring.radius * 0.45f)
 }
 
+private val NOT_YET_CHORD_FACTOR = sqrt(1f - 0.45f * 0.45f)
+
+/** Waagrechte Innenweite des Rings auf Höhe von „NOCH NICHT“ (abzüglich Blöcke und Wackel-Spielraum). */
+internal fun notYetChordWidth(size: Size, wobbleMargin: Float = 0f): Float {
+    if (!size.width.isFinite() || !size.height.isFinite() || size.width <= 0f || size.height <= 0f) return 0f
+    val ring = ringGeometry(size)
+    if (ring.radius <= 0f) return 0f
+    val chord = 2f * ring.radius * NOT_YET_CHORD_FACTOR
+    val blockInset = max(size.height * (5f / 220f), ring.radius * 0.12f)
+    val safeMargin = if (wobbleMargin.isFinite() && wobbleMargin > 0f) wobbleMargin else 0f
+    return (chord - blockInset - safeMargin * 2f).coerceAtLeast(0f)
+}
+
 /**
  * „NOCH NICHT“ nach einem Tap daneben in READY. Weiß mit dunklem
  * Schatten wie alle Texte über der Welt, und es wackelt, solange es steht.
@@ -294,12 +323,15 @@ fun DrawScope.drawNotYet(
     fx: FxState,
     text: String,
     measurer: TextMeasurer,
-    style: TextStyle
+    style: TextStyle,
+    premeasured: TextLayoutResult? = null
 ) {
     if (fx.notYetTime <= 0f || text.isEmpty()) return
-    val layout = measurer.measure(text, style)
+    val layout = premeasured ?: measurer.measure(text, style, softWrap = false, maxLines = 1)
     val center = notYetCenter(size)
-    val x = center.x - layout.size.width / 2f + notYetWobble(fx.notYetTime, 1.dp.toPx())
+    val pad = 8.dp.toPx()
+    val maxX = (size.width - layout.size.width - pad).coerceAtLeast(pad)
+    val x = (center.x - layout.size.width / 2f + notYetWobble(fx.notYetTime, 1.dp.toPx())).coerceIn(pad, maxX)
     val y = center.y - layout.size.height / 2f
     drawText(layout, topLeft = Offset(x, y))
 }

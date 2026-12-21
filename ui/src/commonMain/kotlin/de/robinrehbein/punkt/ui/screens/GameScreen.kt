@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -24,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,11 +38,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.CardStyle
@@ -72,6 +80,7 @@ import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.ui.data.DeviceCalendar
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.data.deviceHourAndMonth
@@ -83,6 +92,8 @@ import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.platform.GameFeedback
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import de.robinrehbein.punkt.ui.platform.PlatformBackHandler
+import de.robinrehbein.punkt.ui.platform.PlatformKeepScreenOnEffect
+import de.robinrehbein.punkt.ui.platform.PlatformPauseEffect
 import de.robinrehbein.punkt.ui.platform.PlatformSystemBarsEffect
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.ShareRequest
@@ -147,6 +158,7 @@ import de.robinrehbein.punkt.ui.world.advanceSkyPhase
 import de.robinrehbein.punkt.ui.world.advanceStartCoach
 import de.robinrehbein.punkt.ui.world.drawNotYet
 import de.robinrehbein.punkt.ui.world.drawTapEchoes
+import de.robinrehbein.punkt.ui.world.notYetChordWidth
 import de.robinrehbein.punkt.ui.world.startCoachActive
 import kotlin.math.abs
 import kotlin.math.cos
@@ -205,13 +217,66 @@ private class RunState {
      * nichts. Ein Lauf über Mitternacht behält damit sein Kleid, genau
      * wie er seinen Tag behält.
      */
-    fun readClock() {
-        val now = deviceCalendar()
+    fun applyCalendar(now: DeviceCalendar) {
         epochDay = now.epochDay
         month = now.month
         year = now.year
         hour = now.hour
     }
+
+    fun readClock(): DeviceCalendar = deviceCalendar().also(::applyCalendar)
+}
+
+internal enum class DayClockChange { NONE, CLOCK, DAY }
+
+private const val CLOCK_REFRESH_NANOS = 60_000_000_000L
+
+internal class DayClockTracker(
+    initial: DeviceCalendar,
+    private val refreshIntervalNanos: Long = CLOCK_REFRESH_NANOS
+) {
+    var calendar: DeviceCalendar = initial
+        private set
+    private var lastCheckedNanos: Long = 0L
+    private var anchored: Boolean = false
+
+    fun sync(now: DeviceCalendar) {
+        calendar = now
+        anchored = false
+    }
+
+    fun poll(nowNanos: Long, readCalendar: () -> DeviceCalendar): DayClockChange {
+        if (!anchored) {
+            lastCheckedNanos = nowNanos
+            anchored = true
+            return DayClockChange.NONE
+        }
+        val elapsed = nowNanos - lastCheckedNanos
+        if (elapsed in 0L until refreshIntervalNanos) {
+            return DayClockChange.NONE
+        }
+        lastCheckedNanos = nowNanos
+        val prev = calendar
+        val current = readCalendar()
+        calendar = current
+        return when {
+            current.epochDay != prev.epochDay -> DayClockChange.DAY
+            current.hour != prev.hour || current.month != prev.month || current.year != prev.year ->
+                DayClockChange.CLOCK
+            else -> DayClockChange.NONE
+        }
+    }
+}
+
+internal fun dailyDisplayEpochDay(
+    phase: GamePhase,
+    dailyMode: Boolean,
+    runEpochDay: Long,
+    currentEpochDay: Long
+): Long = if (phase == GamePhase.OVER && dailyMode && runEpochDay > 0L) {
+    runEpochDay
+} else {
+    currentEpochDay
 }
 
 // == AP-14 bedienung ==
@@ -263,12 +328,15 @@ private fun GameScreenContent(
         sounds.muted = store.soundMuted
         sounds.soundSet = store.selectedSound
     }
+    val currentHooks by rememberUpdatedState(hooks)
     val fx = remember { FxState() }
     val bannerState = remember { BannerState() }
     // Schon beim Aufbau die Uhr lesen: Der Vogel kreist auch im
     // Startbild, und TAGESZEIT soll dort nicht bis zum ersten Lauf im
     // Standard-Mittag stehen.
-    val runState = remember { RunState().apply { readClock() } }
+    val initialCalendar = remember { deviceCalendar() }
+    val runState = remember { RunState().apply { applyCalendar(initialCalendar) } }
+    val clockTracker = remember { DayClockTracker(initialCalendar) }
     // Der Gönner-Kauf liegt zusätzlich als Compose-Zustand vor: Er kann
     // bei offenem Skin-Menü eintreffen, und die drei neuen Skins sollen
     // dann sofort dastehen statt erst beim nächsten Öffnen.
@@ -303,6 +371,12 @@ private fun GameScreenContent(
             phase == GamePhase.OVER && game.elapsed < GAME_OVER_BAR_LOCK_SECONDS
         }
     }
+    val overRestartLocked by remember {
+        derivedStateOf {
+            frameTick
+            phase == GamePhase.OVER && game.elapsed < TimingGame.RESTART_LOCK_SECONDS
+        }
+    }
     // == /AP-14 ==
     // Der Rahmen der Score-Karte als vierte Sammlung. null heisst "nie
     // gewaehlt" und ist etwas anderes als SCHLICHT: Ohne Wahl traegt die
@@ -317,7 +391,7 @@ private fun GameScreenContent(
     var blindPoints by remember { mutableIntStateOf(1) }
     // Wo getroffen wurde (Winkel) und bei welchem Treffer: Der Pop bleibt
     // an der Trefferstelle stehen, während der Vogel weiterfliegt.
-    var blindAngle by remember { mutableStateOf(0f) }
+    var blindAngle by remember { mutableFloatStateOf(0f) }
     var blindHits by remember { mutableIntStateOf(-1) }
     // == /AP-23 ==
     var perfectPoints by remember { mutableIntStateOf(2) }
@@ -339,13 +413,11 @@ private fun GameScreenContent(
     LaunchedEffect(phase, store.syncRevision) {
         trainingWheels = startCoachActive(store.runCount)
     }
+    val density = LocalDensity.current
     val notYetText = stringResource(Res.string.start_not_yet)
     val notYetMeasurer = rememberTextMeasurer()
-    val notYetStyle = ScoreShadowStyle.copy(
-        fontFamily = Bytesized,
-        fontSize = 22.sp,
-        color = Color.White
-    )
+    val baseNotYetStyle = ScoreShadowStyle
+    val layoutDirection = LocalLayoutDirection.current
     // == /AP-22 ==
     var skin by remember { mutableStateOf(store.selectedSkin) }
     // Die Kulisse ist die zweite Sammlung: kein Tagespass, kein
@@ -371,6 +443,7 @@ private fun GameScreenContent(
         mutableStateOf(store.soundPassFor(deviceCalendar().epochDay))
     }
     var showSkins by remember { mutableStateOf(false) }
+    var collectionCalendar by remember { mutableStateOf(initialCalendar) }
     // Liegt in der Sammlung etwas Neues, das noch niemand angesehen hat?
     // Gefüllt ab AP-15, bis dahin immer false (Plan 8.3).
     var collectionHasNew by remember { mutableStateOf(false) }
@@ -429,10 +502,10 @@ private fun GameScreenContent(
     // einmal — doppelt hält hier besser als einmal zu wenig.
     var analyticsOn by remember { mutableStateOf(store.analyticsConsent == true) }
     fun track(event: AnalyticsEvent) {
-        if (hooks.analyticsSupported && store.analyticsConsent == true) hooks.onAnalytics(event)
+        if (currentHooks.analyticsSupported && store.analyticsConsent == true) currentHooks.onAnalytics(event)
     }
     fun flushEarlyFunnel() {
-        if (!hooks.analyticsSupported || store.analyticsConsent != true || store.earlyFunnelSent) return
+        if (!currentHooks.analyticsSupported || store.analyticsConsent != true || store.earlyFunnelSent) return
         store.consumeEarlyFunnelSummary()?.let { summary ->
             track(Telemetry.earlyFunnelSummary(summary.runs, summary.bestEarlyScore, summary.topCause))
         }
@@ -444,15 +517,18 @@ private fun GameScreenContent(
     var missionsAllDoneThisRun by remember { mutableStateOf(false) }
     var jokerEarnedThisRun by remember { mutableStateOf(false) }
     var jokerUsedThisRun by remember { mutableStateOf(false) }
+    var dailyStreakExtendedThisRun by remember { mutableStateOf(false) }
     var jokers by remember { mutableIntStateOf(store.streakJokers) }
     // Kann ein Spot die Daily-Serie heute noch retten? Nachgezogen bei
     // jedem Eintritt in den Startbildschirm.
     var rescuable by remember { mutableStateOf(false) }
+    var rescuableStreak by remember { mutableIntStateOf(store.dailyStreak) }
+    var rescueShownTracked by remember { mutableStateOf(false) }
     // Die offene Frage-Karte und die in dieser Sitzung weggeklickten.
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     var dismissedPrompts by remember { mutableStateOf(emptySet<Prompt>()) }
     // „Knapp daneben": wie weit der tödliche Tap danebenlag.
-    var deathMissSeconds by remember { mutableStateOf(0f) }
+    var deathMissSeconds by remember { mutableFloatStateOf(0f) }
     var deathMissNear by remember { mutableStateOf(false) }
 
     /**
@@ -461,23 +537,24 @@ private fun GameScreenContent(
      * verfallen und eine Sitzung diesen Wechsel ueberleben kann.
      */
     fun refreshDayPasses(today: Long) {
+        val currentStats = store.stats()
         val sPass = store.skinPassFor(today)
         skinPass = sPass
-        if (!SkinPaint.isUnlocked(skin, store.stats()) && skin != sPass) {
+        if (!SkinPaint.isUnlocked(skin, currentStats) && skin != sPass) {
             skin = SkinId.KLASSIK
-            store.selectedSkin = SkinId.KLASSIK
+            store.resetExpiredSkinFallback()
         }
         val scPass = store.scenePassFor(today)
         scenePass = scPass
-        if (!ScenePaint.isUnlocked(scene, store.stats()) && scene != scPass) {
+        if (!ScenePaint.isUnlocked(scene, currentStats) && scene != scPass) {
             scene = SceneId.WIESE
-            store.selectedScene = SceneId.WIESE
+            store.resetExpiredSceneFallback()
         }
         val soPass = store.soundPassFor(today)
         soundPass = soPass
-        if (!SoundBank.isUnlocked(sound, store.stats()) && sound != soPass) {
+        if (!SoundBank.isUnlocked(sound, currentStats) && sound != soPass) {
             sound = SoundSetId.KLASSIK
-            store.selectedSound = SoundSetId.KLASSIK
+            store.resetExpiredSoundFallback()
             sounds.soundSet = SoundSetId.KLASSIK
         }
     }
@@ -494,26 +571,73 @@ private fun GameScreenContent(
     // gerechnet und nicht pro Frame: Sie ändert sich nur durch einen Lauf,
     // und genau danach steht sie hier wieder an. Der Kalender wird dabei
     // frisch abgelesen — daran hängt, ob ein Saison-Ziel überhaupt gilt.
-    LaunchedEffect(phase) {
-        if (phase == GamePhase.READY) {
-            val now = deviceCalendar()
-            nextGoal = Progress.nextGoal(
+    fun refreshStreakRescue(today: Long) {
+        rescuableStreak = store.dailyStreak
+        val state = resolveStreakRescueUiState(
+            adsEnabled = currentHooks.adsEnabled,
+            rewardedReady = currentHooks.rewardedReady,
+            storeRescuable = store.streakRescuableFor(today),
+            shownTracked = rescueShownTracked,
+            phase = phase,
+            promptIsRescue = prompt == Prompt.RESCUE
+        )
+        rescuable = state.bannerVisible
+        rescueShownTracked = state.shownTracked
+        if (state.shouldRequestRewarded) {
+            currentHooks.onRewardedNeeded()
+        }
+        if (state.shouldTrackShown) {
+            track(Telemetry.streakRescue("shown", rescuableStreak))
+        }
+        if (state.shouldDismissPrompt) {
+            prompt = null
+        }
+    }
+
+    fun refreshReadyDayState() {
+        val now = runState.readClock()
+        clockTracker.sync(now)
+        val today = now.epochDay
+        refreshDayPasses(today)
+        val wheels = startCoachActive(store.runCount)
+        trainingWheels = wheels
+        dailyBestToday = store.dailyBestFor(today)
+        dailyStreak = store.dailyStreakPreviewFor(today)
+        missionDay = store.missionDayFor(today)
+        jokers = store.streakJokers
+        nextGoal = if (wheels) {
+            null
+        } else {
+            Progress.nextGoal(
                 stats = store.stats(),
-                month = now.month,
-                seasonDays = store.seasonDaysFor(now.month, now.year)
+                month = runState.month,
+                seasonDays = store.seasonDaysFor(runState.month, runState.year)
             )
         }
+        refreshStreakRescue(today)
+    }
+
+    var lastAdOfferState by remember { mutableStateOf(hooks.adsEnabled to hooks.rewardedReady) }
+    LaunchedEffect(hooks.adsEnabled, hooks.rewardedReady) {
+        val current = hooks.adsEnabled to hooks.rewardedReady
+        if (lastAdOfferState == current) return@LaunchedEffect
+        lastAdOfferState = current
+        refreshStreakRescue(deviceCalendar().epochDay)
     }
 
     LaunchedEffect(Unit) {
         refreshDayPasses(deviceCalendar().epochDay)
         flushEarlyFunnel()
+        if (currentHooks.reminderSupported) {
+            currentHooks.onSyncReminder { aktiv -> reminderOn = aktiv }
+        }
     }
 
     // Über eine Erinnerung geöffnet? Das zählt für die Messung, ob die
     // Erinnerung überhaupt jemanden zurückholt.
-    LaunchedEffect(Unit) {
-        hooks.openedFromReminder?.let { track(Telemetry.reminderOpened(it)) }
+    LaunchedEffect(hooks.openedFromReminder, hooks.openedFromReminderSeq) {
+        val kind = hooks.openedFromReminder?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        track(Telemetry.reminderOpened(kind))
     }
 
     // Beim Eintritt in den Startbildschirm: Aufgaben des Tages (Mitternacht
@@ -522,23 +646,19 @@ private fun GameScreenContent(
     // haben.
     LaunchedEffect(phase, store.syncRevision) {
         if (phase != GamePhase.READY) return@LaunchedEffect
-        val today = deviceCalendar().epochDay
-        missionDay = store.missionDayFor(today)
-        jokers = store.streakJokers
-        dailyStreak = store.dailyStreakPreviewFor(today)
-        val wasRescuable = rescuable
-        rescuable = hooks.adsEnabled && store.streakRescuableFor(today)
-        if (rescuable) {
-            hooks.onRewardedNeeded()
-            if (!wasRescuable) track(Telemetry.streakRescue("shown", store.dailyStreak))
-        }
-        if (prompt == null && !showDailyIntro) {
+        refreshReadyDayState()
+        if (canPresentAutoPrompt(
+                phase = phase,
+                currentPrompt = prompt,
+                overlayOpen = showDailyIntro || showSettings || showHelp || showStats || showSkins
+            )
+        ) {
             prompt = nextPrompt(
-                reminderSupported = hooks.reminderSupported,
+                reminderSupported = currentHooks.reminderSupported,
                 reminderEnabled = store.reminderEnabled,
                 reminderAsked = store.reminderAsked,
                 dailyPlayedEver = store.dailyDay > 0L,
-                analyticsSupported = hooks.analyticsSupported,
+                analyticsSupported = currentHooks.analyticsSupported,
                 analyticsAnswered = store.analyticsConsent != null,
                 runCount = store.runCount,
                 dismissed = dismissedPrompts
@@ -554,8 +674,23 @@ private fun GameScreenContent(
         if (store.entitlementRevision == 0) return@LaunchedEffect
         patronOwned = store.patronOwned
         adsRemoved = store.adsRemoved
-        refreshDayPasses(deviceCalendar().epochDay)
+        if (phase == GamePhase.READY) {
+            refreshReadyDayState()
+        } else {
+            val today = deviceCalendar().epochDay
+            refreshDayPasses(today)
+            refreshStreakRescue(today)
+        }
         refreshCollection()
+        if (showStats) {
+            val now = deviceCalendar()
+            statsSnapshot = store.stats()
+            statsGoals = Progress.nextGoals(
+                stats = statsSnapshot,
+                month = now.month,
+                seasonDays = store.seasonDaysFor(now.month, now.year)
+            )
+        }
     }
 
     // Ein Abgleich mit der Uhr schreibt am Bildschirm vorbei in den
@@ -569,9 +704,14 @@ private fun GameScreenContent(
         // schon frisch aus dem Speicher.
         if (store.syncRevision == 0) return@LaunchedEffect
         val now = deviceCalendar()
+        val previousBest = bestScore
         bestScore = store.bestScore
-        dailyBestToday = store.dailyBestFor(now.epochDay)
-        dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
+        val dailyDay = dailyDisplayEpochDay(phase, dailyMode, runState.epochDay, now.epochDay)
+        dailyBestToday = store.dailyBestFor(dailyDay)
+        dailyStreak = store.dailyStreakPreviewFor(dailyDay)
+        if (phase != GamePhase.READY) {
+            refreshStreakRescue(now.epochDay)
+        }
         scene = store.selectedScene
         sound = store.selectedSound
         sounds.soundSet = sound
@@ -580,16 +720,46 @@ private fun GameScreenContent(
         // abgelaufener Tagespass zum Beispiel) — refreshDayPasses holt sie
         // zurück auf KLASSIK/WIESE.
         refreshDayPasses(now.epochDay)
-        nextGoal = Progress.nextGoal(
-            stats = store.stats(),
-            month = now.month,
-            seasonDays = store.seasonDaysFor(now.month, now.year)
-        )
+        val wheels = startCoachActive(store.runCount)
+        trainingWheels = wheels
+        nextGoal = if (wheels) {
+            null
+        } else {
+            Progress.nextGoal(
+                stats = store.stats(),
+                month = now.month,
+                seasonDays = store.seasonDaysFor(now.month, now.year)
+            )
+        }
+        if (showStats) {
+            statsSnapshot = store.stats()
+            statsGoals = Progress.nextGoals(
+                stats = statsSnapshot,
+                month = now.month,
+                seasonDays = store.seasonDaysFor(now.month, now.year)
+            )
+            missionDay = store.missionDayFor(now.epochDay)
+            jokers = store.streakJokers
+        }
         // Der Rekord kann gerade gewachsen sein. Lief die Live-Feier schon
         // gegen den alten, kleineren Wert, war sie verfrüht — dann darf
         // sie noch einmal kommen, sobald der Punkt den echten Rekord
         // wirklich überholt.
-        if (bestScore >= game.score) bannerState.recordCelebrated = false
+        val reconciled = reconcileRecordStateOnSync(
+            phase = game.phase,
+            runScore = game.score,
+            previousBestScore = previousBest,
+            syncedBestScore = bestScore,
+            recordCelebrated = bannerState.recordCelebrated,
+            isNewRecord = isNewRecord,
+            newMedalThisRun = newMedalThisRun
+        )
+        bannerState.recordCelebrated = reconciled.recordCelebrated
+        isNewRecord = reconciled.isNewRecord
+        newMedalThisRun = reconciled.newMedalThisRun
+        if (reconciled.recomputeTaunt) {
+            taunt = taunter(game.score, bestScore, false)
+        }
     }
 
     // Vor jedem Lauf-Start: Tag fixieren und die Zufallsquelle passend zum
@@ -599,8 +769,9 @@ private fun GameScreenContent(
         // Tag, Monat, Jahr und Stunde kommen aus derselben Ablesung —
         // sonst könnte ein Lauf um Mitternacht seinen Tag aus dem einen
         // und seinen Monat aus dem anderen Datum bekommen.
-        runState.readClock()
-        val today = runState.epochDay
+        val now = runState.readClock()
+        clockTracker.sync(now)
+        val today = now.epochDay
         // Jeder Lauf-Start ist auch der Moment, den Tagespass nachzuziehen.
         refreshDayPasses(today)
         when {
@@ -625,16 +796,30 @@ private fun GameScreenContent(
     // Zurück-Geste im Game-Over rufen dasselbe.
     fun backToMenu() {
         dailyMode = false
+        dailyStreakExtendedThisRun = false
+        if (currentHooks.showRemoveAdsNudge) currentHooks.onDismissRemoveAdsNudge()
         game.reset()
         // Auch die Effekte zurücksetzen — sonst läuft die
         // Sturz-Animation weiter und der Vogel fehlt im
         // Startbild, obwohl er dort wieder kreisen soll.
         fx.reset()
+        phase = GamePhase.READY
+        score = 0
+        deathCause = de.robinrehbein.punkt.game.DeathCause.NONE
+        showPerfect = false
+        showBlind = false
+        hitCalloutProgress = 0f
+        blindHits = -1
         bannerState.timeLeft = 0f
         bannerText = ""
         bannerAlpha = 1f
         bannerState.lastStage = 0
         bannerState.recordCelebrated = false
+        isNewRecord = false
+        taunt = ""
+        bombLesson = false
+        deathMissSeconds = 0f
+        deathMissNear = false
     }
     // == /AP-14 ==
 
@@ -686,6 +871,7 @@ private fun GameScreenContent(
         events.forEach { event ->
             when (event) {
                 is GameEventStarted -> {
+                    if (currentHooks.showRemoveAdsNudge) currentHooks.onDismissRemoveAdsNudge()
                     // Auch beim Sofort-Neustart aus dem Game-Over:
                     // Banner, Stufen-Zähler und Rekord-Feier auf Anfang.
                     bannerState.lastStage = 0
@@ -700,13 +886,22 @@ private fun GameScreenContent(
                     missionsAllDoneThisRun = false
                     jokerEarnedThisRun = false
                     jokerUsedThisRun = false
+                    dailyStreakExtendedThisRun = false
                     runState.unlockedTwists.clear()
                     skinUnlockedThisRun = false
                     newMedalThisRun = false
+                    isNewRecord = false
+                    taunt = ""
                     twistToExplain = null
+                    bombLesson = false
+                    deathMissSeconds = 0f
+                    deathMissNear = false
                     fx.deathTime = -1f
                     fx.skyPhase = -1f
                     fx.hitBursts.clear()
+                    fx.zoneSpawnAge = -1f
+                    fx.thudPuffAge = -1f
+                    blindHits = -1
                     // == AP-22 start ==
                     // Beim READY-Treffer spielt der Treffer-Ton,
                     // nicht zusätzlich der Start (Plan 8.5 AP-22).
@@ -728,6 +923,7 @@ private fun GameScreenContent(
                 is GameEventHit -> {
                     feedback.score()
                     sounds.hit(game.score)
+                    fx.zoneSpawnAge = 0f
                     fx.addHitBurst(
                         angle = game.angle,
                         kind = if (game.lastHitBlind) HitKind.BLIND else HitKind.NORMAL
@@ -737,6 +933,7 @@ private fun GameScreenContent(
                 is GameEventPerfectHit -> {
                     feedback.perfect()
                     sounds.perfect(game.perfectStreak)
+                    fx.zoneSpawnAge = 0f
                     fx.addHitBurst(
                         angle = game.angle,
                         kind = HitKind.PERFECT,
@@ -758,13 +955,11 @@ private fun GameScreenContent(
                     // Stammspieler war es in jedem Lauf dasselbe
                     // Rauschen. Erklärt wird jetzt im Game-Over,
                     // einmal je Twist (siehe TwistLessons).
-                    // Fanfare, Haptik und Konfetti bleiben: Die
-                    // brauchen keinen Blick, sie sagen "da war
-                    // gerade was" — und genau das stimmt.
+                    // Fanfare, Haptik und Konfetti laufen gesammelt
+                    // nach der Ereignisschleife (resolveRunCelebration),
+                    // damit sie einen gleichzeitigen Live-Rekord nicht
+                    // doppelt übertönen.
                     runState.unlockedTwists.add(event.twist)
-                    fx.celebrateTime = CELEBRATE_SECONDS
-                    feedback.unlock()
-                    sounds.unlock()
                 }
                 is GameEventDied -> {
                     feedback.death()
@@ -772,11 +967,12 @@ private fun GameScreenContent(
                     fx.flashAlpha = 1f
                     fx.shakeTime = 0.4f
                     fx.celebrateTime = 0f
+                    fx.zoneSpawnAge = -1f
                     fx.deathTime = 0f
                     // == AP-11 todesursache ==
                     deathCause = game.lastDeathCause
                     bombLesson = deathCause == de.robinrehbein.punkt.game.DeathCause.TRAP &&
-                        store.takeBombLesson()
+                        !store.bombLessonSeen
                     // == /AP-11 ==
                     deathMissSeconds = game.lastMissSeconds
                     deathMissNear = game.lastMissWasNear
@@ -797,12 +993,14 @@ private fun GameScreenContent(
                     }
                     store.submitPerfectStreak(runState.maxPerfect)
                     if (dailyMode) {
-                        val firstDailyToday = store.dailyDay != runState.epochDay
+                        val dailyDayBefore = store.dailyDay
                         store.submitDailyRun(runState.epochDay, game.score)
+                        val firstDailyToday = store.dailyDay == runState.epochDay && dailyDayBefore != runState.epochDay
+                        dailyStreakExtendedThisRun = firstDailyToday
                         dailyBestToday = store.dailyBestFor(runState.epochDay)
-                        dailyStreak = store.dailyStreak
+                        dailyStreak = store.dailyStreakPreviewFor(runState.epochDay)
                         jokerUsedThisRun = store.lastDailyJokersUsed > 0
-                        hooks.onSubmitDaily(game.score)
+                        currentHooks.onSubmitDaily(game.score)
                         if (firstDailyToday) {
                             track(
                                 Telemetry.dailyEnd(
@@ -812,8 +1010,10 @@ private fun GameScreenContent(
                                 )
                             )
                         }
+                    } else {
+                        dailyStreakExtendedThisRun = false
                     }
-                    hooks.onSubmitBest(game.score)
+                    currentHooks.onSubmitBest(game.score)
                     // Tagesaufgaben vor der Skin-Prüfung: Die letzte
                     // Aufgabe kann STERNCHEN, ORDEN oder POKAL
                     // freischalten, und das soll dieses Game-Over feiern.
@@ -864,11 +1064,16 @@ private fun GameScreenContent(
                     if (skinUnlockedThisRun) track(Telemetry.skinUnlocked(store.runCount))
                     // Erst zählen, dann zielen: Der Balken im
                     // Game-Over zeigt den Stand NACH diesem Lauf.
-                    nextGoal = Progress.nextGoal(
-                        stats = store.stats(),
-                        month = runState.month,
-                        seasonDays = store.seasonDaysFor(runState.month, runState.year)
-                    )
+                    trainingWheels = startCoachActive(store.runCount)
+                    nextGoal = if (trainingWheels) {
+                        null
+                    } else {
+                        Progress.nextGoal(
+                            stats = store.stats(),
+                            month = runState.month,
+                            seasonDays = store.seasonDaysFor(runState.month, runState.year)
+                        )
+                    }
                     taunt = taunter(game.score, previousBest, isNewRecord)
                     bestScore = store.bestScore
                     // Einer je Tod, einmal je Twist: der erste in
@@ -881,22 +1086,30 @@ private fun GameScreenContent(
                         runState.unlockedTwists,
                         diedInTrap = game.lastDeathCause == de.robinrehbein.punkt.game.DeathCause.TRAP
                     )
-                    twistToExplain?.let { store.markTwistExplained(it) }
                     // Jeder beendete Lauf ist ein moeglicher neuer
                     // Stand fuer die Uhr. Ohne Aenderung ist der
                     // Aufruf ein No-op.
-                    hooks.onPublishSync()
-                    if (isNewRecord && !bannerState.recordCelebrated) {
-                        feedback.newRecord()
-                    }
+                    currentHooks.onPublishSync()
                 }
                 is GameEventSettled -> {
-                    feedback.thud()
+                    twistToExplain?.let { store.markTwistExplained(it) }
+                    if (bombLesson) store.takeBombLesson()
+                    if (game.lastDeathCause != de.robinrehbein.punkt.game.DeathCause.TRAP &&
+                        scene != SceneId.WELTRAUM
+                    ) {
+                        fx.thudPuffAge = 0f
+                        fx.thudPuffAngle = game.angle
+                    }
                     // Der Rekord-Jingle lief meist schon live im Lauf;
-                    // sonst (z. B. allererster Lauf) kommt er jetzt.
+                    // sonst (z. B. allererster Lauf) kommt er jetzt —
+                    // samt passender Haptik, damit er die Todes-Vibration
+                    // nicht schon beim Aufprall abschneidet.
                     if (isNewRecord && !bannerState.recordCelebrated) {
+                        bannerState.recordCelebrated = true
+                        feedback.newRecord()
                         sounds.newRecord()
                     } else {
+                        feedback.thud()
                         sounds.thud()
                     }
                     // Tot ist tot: Jedes Game-Over ist endgültig, also
@@ -904,9 +1117,14 @@ private fun GameScreenContent(
                     // entscheidet allein das Gate. Die Daily bleibt
                     // ausgenommen, sie ist der ruhige Tageslauf.
                     if (!dailyMode) {
-                        hooks.onRunEnded()
+                        currentHooks.onRunEnded()
                     }
-                    hooks.onRunMilestone(game.score, isNewRecord, dailyStreak, store.runCount)
+                    currentHooks.onRunMilestone(
+                        game.score,
+                        isNewRecord,
+                        if (dailyStreakExtendedThisRun) dailyStreak else 0,
+                        store.runCount
+                    )
                 }
                 else -> Unit
             }
@@ -914,37 +1132,35 @@ private fun GameScreenContent(
 
         advanceSkyPhase(fx, game, dt)
 
-        // Rekord live feiern: In dem Moment, in dem der Lauf den
-        // alten Bestwert überholt — nicht erst beim Tod.
-        if (game.phase == GamePhase.RUNNING &&
-            !bannerState.recordCelebrated &&
-            bestScore > 0 && game.score > bestScore
-        ) {
-            bannerState.recordCelebrated = true
-            showBanner(bannerRecordText, 2.2f, priority = 2)
-            fx.celebrateTime = CELEBRATE_SECONDS
-            feedback.newRecord()
-            sounds.newRecord()
-        }
-
-        // Stufen-Feedback: jede 5er-Stufe färbt den Himmel um — das
-        // wird gefeiert, sofern nicht ohnehin gerade eine
-        // Twist-Freischaltung dieselbe Fanfare gespielt hat. Die
-        // fallen zwangsläufig zusammen (Twists kommen bei 5, 10,
-        // 15, 20, 25), und zweimal Konfetti in einem Frame ist
-        // keine doppelte Feier, sondern ein Fehler.
-        val stage = game.score / 5
-        if (game.phase == GamePhase.RUNNING && stage > bannerState.lastStage) {
-            bannerState.lastStage = stage
-            if (!twistUnlockedThisFrame) {
+        val celebration = resolveRunCelebration(
+            phase = game.phase,
+            score = game.score,
+            bestScore = bestScore,
+            recordCelebrated = bannerState.recordCelebrated,
+            lastStage = bannerState.lastStage,
+            twistUnlockedThisFrame = twistUnlockedThisFrame
+        )
+        bannerState.recordCelebrated = celebration.recordCelebrated
+        bannerState.lastStage = celebration.lastStage
+        when (celebration.celebration) {
+            RunCelebration.NEW_RECORD -> {
+                showBanner(bannerRecordText, 2.2f, priority = 2)
+                fx.celebrateTime = CELEBRATE_SECONDS
+                feedback.newRecord()
+                sounds.newRecord()
+            }
+            RunCelebration.UNLOCK -> {
+                fx.celebrateTime = CELEBRATE_SECONDS
+                feedback.unlock()
+                sounds.unlock()
+            }
+            RunCelebration.STAGE -> {
                 showBanner(bannerStageText, 1.6f, priority = 1)
                 fx.celebrateTime = CELEBRATE_SECONDS
                 feedback.unlock()
                 sounds.unlock()
             }
-        }
-        if (game.phase == GamePhase.READY) {
-            bannerState.lastStage = 0
+            RunCelebration.NONE -> Unit
         }
 
         phase = game.phase
@@ -959,6 +1175,52 @@ private fun GameScreenContent(
         frameTick++
     }
 
+    fun pollClock(nowNanos: Long) {
+        if (game.phase != GamePhase.READY && game.phase != GamePhase.OVER) return
+        when (clockTracker.poll(nowNanos, ::deviceCalendar)) {
+            DayClockChange.NONE -> Unit
+            DayClockChange.CLOCK -> {
+                val now = clockTracker.calendar
+                if (phase == GamePhase.READY) {
+                    runState.applyCalendar(now)
+                }
+                if (showSkins) {
+                    collectionCalendar = now
+                }
+            }
+            DayClockChange.DAY -> {
+                val now = clockTracker.calendar
+                if (phase == GamePhase.READY) {
+                    refreshReadyDayState()
+                } else {
+                    refreshDayPasses(now.epochDay)
+                    val dailyDay = dailyDisplayEpochDay(phase, dailyMode, runState.epochDay, now.epochDay)
+                    dailyBestToday = store.dailyBestFor(dailyDay)
+                    dailyStreak = store.dailyStreakPreviewFor(dailyDay)
+                    missionDay = store.missionDayFor(now.epochDay)
+                    refreshStreakRescue(now.epochDay)
+                }
+                if (showStats) {
+                    statsSnapshot = store.stats()
+                    statsGoals = Progress.nextGoals(
+                        stats = statsSnapshot,
+                        month = now.month,
+                        seasonDays = store.seasonDaysFor(now.month, now.year)
+                    )
+                    missionDay = store.missionDayFor(now.epochDay)
+                    jokers = store.streakJokers
+                }
+                if (showSkins) {
+                    collectionCalendar = now
+                }
+            }
+        }
+    }
+
+    val currentPrepareRun by rememberUpdatedState { prepareRun() }
+    val currentStepFrame by rememberUpdatedState { dt: Float -> stepFrame(dt) }
+    val currentPollClock by rememberUpdatedState { nowNanos: Long -> pollClock(nowNanos) }
+
     // Game-Loop: ein Update pro gerendertem Frame.
     LaunchedEffect(Unit) {
         var lastFrameNanos = 0L
@@ -966,10 +1228,16 @@ private fun GameScreenContent(
             androidx.compose.runtime.withFrameNanos { now ->
                 val dt = if (lastFrameNanos == 0L) 0f else (now - lastFrameNanos) / 1_000_000_000f
                 lastFrameNanos = now
-                stepFrame(dt)
+                currentStepFrame(dt)
+                currentPollClock(now)
             }
         }
     }
+
+    val overlayOpen by rememberUpdatedState(
+        showHelp || showSettings || showStats || showSkins ||
+            showDailyIntro || (prompt != null && phase == GamePhase.READY)
+    )
 
     BoxWithConstraints(
         modifier = modifier
@@ -982,6 +1250,7 @@ private fun GameScreenContent(
                 // verbrauchen ihr Aufsetzen im Main-Pass zuerst.
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    if (overlayOpen) return@awaitEachGesture
                     // == AP-22 start ==
                     // Jeder freie Tap hinterlässt ein Echo, in allen Phasen.
                     fx.addTapEcho(down.position)
@@ -993,21 +1262,37 @@ private fun GameScreenContent(
                     if ((game.phase == GamePhase.READY && game.isInZone) ||
                         (game.phase == GamePhase.OVER && game.elapsed >= TimingGame.RESTART_LOCK_SECONDS)
                     ) {
-                        prepareRun()
+                        currentPrepareRun()
                     }
                     game.tap()
-                    stepFrame(0f)
+                    currentStepFrame(0f)
                     down.consume()
                 }
             }
     ) {
+        val notYetFontSize = notYetFontSizeSp(maxWidth, maxHeight, notYetText, density.fontScale).sp
+        val notYetStyle = remember(baseNotYetStyle, notYetFontSize) {
+            baseNotYetStyle.copy(
+                fontSize = notYetFontSize,
+                color = Color.White
+            )
+        }
+        val notYetLayout = remember(notYetText, notYetStyle, density, layoutDirection) {
+            if (notYetText.isEmpty()) null
+            else notYetMeasurer.measure(
+                text = notYetText,
+                style = notYetStyle,
+                softWrap = false,
+                maxLines = 1
+            )
+        }
         Canvas(modifier = Modifier.fillMaxSize()) {
             frameTick // Frame-Abhängigkeit: erzwingt Neuzeichnen pro Tick.
             // Stunde und Monat kommen aus dem Lauf-Zustand, nicht frisch
             // von der Uhr — sie werden je Lauf einmal abgelesen.
             drawTimingWorld(game, fx, skin, scene, runState.hour, runState.month)
             // == AP-22 start ==
-            drawNotYet(fx, notYetText, notYetMeasurer, notYetStyle)
+            drawNotYet(fx, notYetText, notYetMeasurer, notYetStyle, premeasured = notYetLayout)
             drawTapEchoes(fx)
             // == /AP-22 ==
         }
@@ -1015,7 +1300,7 @@ private fun GameScreenContent(
         // == AP-23 nebel ==
         // BLIND! +1 am Ring, an der Trefferstelle (Plan 8.6 #1).
         if (showBlind) {
-            BlindPop(bonus = blindPoints, angle = blindAngle, progress = hitCalloutProgress)
+            BlindPop(bonus = blindPoints, angle = blindAngle, progress = { hitCalloutProgress })
         }
         // == /AP-23 ==
 
@@ -1023,16 +1308,24 @@ private fun GameScreenContent(
         // 72% der Höhe, der Perfekt-Text sitzt knapp darunter — auf jedem
         // Display, statt auf festen dp-Werten.
         if (showPerfect) {
-            val motion = calloutMotion(hitCalloutProgress)
+            val perfectText = bindSpacedPunctuation(stringResource(Res.string.perfect_plus, perfectPoints))
+            val perfectSize = perfectCalloutSize(maxWidth, perfectText, density.fontScale)
             Text(
-                text = stringResource(Res.string.perfect_plus, perfectPoints),
+                text = perfectText,
                 style = ScoreShadowStyle,
-                fontSize = 28.sp,
+                fontSize = perfectSize,
+                lineHeight = proportionalLineHeight(perfectSize, factor = 1.1f),
                 color = Color(0xFFFFE95E),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = maxHeight * 0.74f)
+                    .padding(horizontal = 16.dp)
                     .graphicsLayer {
+                        val motion = calloutMotion(hitCalloutProgress)
                         scaleX = motion.scale
                         scaleY = motion.scale
                         alpha = motion.alpha
@@ -1078,7 +1371,9 @@ private fun GameScreenContent(
                     track(Telemetry.openScreen("collection"))
                     // Vor dem Öffnen nachziehen: Der Startscreen kann seit
                     // dem letzten Lauf einen Tageswechsel gesehen haben.
-                    refreshDayPasses(deviceCalendar().epochDay)
+                    val now = deviceCalendar()
+                    collectionCalendar = now
+                    refreshDayPasses(now.epochDay)
                     // Und der Plattform sagen, dass jetzt der Moment für
                     // das Tagespass-Angebot ist — sie kann nachladen, was
                     // beim Start nicht geklappt hat.
@@ -1105,6 +1400,10 @@ private fun GameScreenContent(
                 },
                 onSettings = {
                     track(Telemetry.openScreen("settings"))
+                    reminderOn = store.reminderEnabled
+                    if (hooks.reminderSupported) {
+                        hooks.onSyncReminder { aktiv -> reminderOn = aktiv }
+                    }
                     showSettings = true
                 },
                 diagnostics = if (showDiagnostics) hooks.diagnostics else null,
@@ -1116,26 +1415,31 @@ private fun GameScreenContent(
                     // nur heute gilt.
                     if (rescuable) {
                         AttentionBanner(
-                            stringResource(Res.string.rescue_banner, store.dailyStreak)
+                            stringResource(Res.string.rescue_banner, rescuableStreak)
                         ) {
-                            track(Telemetry.streakRescue("opened", store.dailyStreak))
+                            track(Telemetry.streakRescue("opened", rescuableStreak))
                             prompt = Prompt.RESCUE
                         }
+                    } else {
+                        // == AP-15 sammlung ==
+                        // Neue Welten bekommen ein Banner unter dem Rekord:
+                        // Eine Welt ändert das ganze Bild, sie soll nicht nur
+                        // als roter Punkt am Taster warten. Tippen öffnet die
+                        // Sammlung im Reiter WELT.
+                        NewWorldsBanner(
+                            de.robinrehbein.punkt.ui.data.CollectionSeen.newScenes(collectionNew)
+                        ) {
+                            track(Telemetry.openScreen("collection"))
+                            val now = deviceCalendar()
+                            collectionCalendar = now
+                            refreshDayPasses(now.epochDay)
+                            hooks.onSkinsOpened()
+                            refreshCollection()
+                            collectionTab = CollectionTab.WELT
+                            showSkins = true
+                        }
+                        // == /AP-15 ==
                     }
-                    // == AP-15 sammlung ==
-                    // Neue Welten bekommen ein Banner unter dem Rekord:
-                    // Eine Welt ändert das ganze Bild, sie soll nicht nur
-                    // als roter Punkt am Taster warten. Tippen öffnet die
-                    // Sammlung im Reiter WELT.
-                    NewWorldsBanner(
-                        de.robinrehbein.punkt.ui.data.CollectionSeen.newScenes(collectionNew)
-                    ) {
-                        refreshDayPasses(deviceCalendar().epochDay)
-                        hooks.onSkinsOpened()
-                        collectionTab = CollectionTab.WELT
-                        showSkins = true
-                    }
-                    // == /AP-15 ==
                 }
             )
             GamePhase.RUNNING, GamePhase.DYING ->
@@ -1143,7 +1447,7 @@ private fun GameScreenContent(
                     score = score,
                     daily = dailyMode,
                     banner = if (phase == GamePhase.RUNNING) bannerText else "",
-                    bannerAlpha = bannerAlpha,
+                    bannerAlpha = { bannerAlpha },
                     // Die letzten Treffer vor dem Rekord bekommen einen
                     // Zähler. Erst ab Rekord 10: Darunter ist jeder zweite
                     // Lauf ein Rekord, und die Zeile wäre Dauerrauschen.
@@ -1211,7 +1515,13 @@ private fun GameScreenContent(
                     // Derselbe Rahmen, den auch die geteilte Karte traegt —
                     // dieselbe Regel, dieselbe Tabelle. Sonst haette man von
                     // der Sammlung nur beim Teilen etwas.
-                    cardFrame = CardStyle.frame(cardFrame, store.stats()),
+                    cardFrame = CardStyle.frame(
+                        cardFrame,
+                        run {
+                            store.syncRevision
+                            store.stats()
+                        }
+                    ),
                     onShare = hooks.onShare?.let { teilen ->
                         {
                             // Beiname und Rahmen haengen am Gesamtstand, nicht
@@ -1232,6 +1542,7 @@ private fun GameScreenContent(
                                             frame = CardStyle.frame(cardFrame, stand),
                                             hour = stunde,
                                             month = monat,
+                                            perfectStreak = runState.maxPerfect,
                                             dailyLine = if (dailyMode) kartenDaily else null,
                                             epithet = CardStyle.epithet(stand)?.let {
                                                 CardStyle.label(it, deutsch)
@@ -1257,6 +1568,7 @@ private fun GameScreenContent(
                         // == /AP-11 ==
                     },
                     barLocked = overBarLocked,
+                    restartLocked = overRestartLocked,
                     extras = {
                         GameOverRewardLines(
                             missionsDone = missionsDoneThisRun,
@@ -1275,7 +1587,8 @@ private fun GameScreenContent(
                                 text = stringResource(Res.string.remove_ads_nudge, nudgePrice),
                                 closeDescription = stringResource(Res.string.ctl_close),
                                 onClick = hooks.onRemoveAds,
-                                onDismiss = hooks.onDismissRemoveAdsNudge
+                                onDismiss = hooks.onDismissRemoveAdsNudge,
+                                enabled = !overBarLocked
                             )
                         }
                     }
@@ -1347,32 +1660,36 @@ private fun GameScreenContent(
                 )
                 Prompt.RESCUE -> PromptCard(
                     title = stringResource(Res.string.rescue_title),
-                    text = stringResource(Res.string.rescue_text, store.dailyStreak),
+                    text = stringResource(Res.string.rescue_text, rescuableStreak),
                     fine = stringResource(Res.string.rescue_fine),
                     yes = stringResource(Res.string.rescue_watch),
                     onYes = {
                         prompt = null
-                        val serie = store.dailyStreak
-                        // Erst der bestätigte Spot, dann der Joker — wie
-                        // beim Tagespass. Bei Abbruch bleibt das Banner.
-                        hooks.onWatchAdForJoker {
-                            if (store.addStreakJoker()) {
-                                track(Telemetry.jokerEarned("ad", store.streakJokers))
+                        val serie = rescuableStreak
+                        if (currentHooks.adsEnabled && currentHooks.rewardedReady) {
+                            // Erst der bestätigte Spot, dann der Joker — wie
+                            // beim Tagespass. Bei Abbruch bleibt das Banner.
+                            hooks.onWatchAdForJoker {
+                                if (store.addStreakJoker()) {
+                                    track(Telemetry.jokerEarned("ad", store.streakJokers))
+                                }
+                                track(Telemetry.adRewardedCompleted("streak"))
+                                track(Telemetry.streakRescue("watched", serie))
+                                val heute = deviceCalendar().epochDay
+                                jokers = store.streakJokers
+                                dailyStreak = store.dailyStreakPreviewFor(heute)
+                                refreshStreakRescue(heute)
                             }
-                            track(Telemetry.adRewardedCompleted("streak"))
-                            track(Telemetry.streakRescue("watched", serie))
-                            val heute = deviceCalendar().epochDay
-                            jokers = store.streakJokers
-                            dailyStreak = store.dailyStreakPreviewFor(heute)
-                            rescuable = hooks.adsEnabled && store.streakRescuableFor(heute)
+                        } else {
+                            refreshStreakRescue(deviceCalendar().epochDay)
                         }
                     },
                     no = stringResource(Res.string.rescue_no),
                     onNo = {
-                        store.declineStreakRescue(deviceCalendar().epochDay)
-                        track(Telemetry.streakRescue("declined", store.dailyStreak))
-                        rescuable = false
-                        prompt = null
+                        val today = deviceCalendar().epochDay
+                        store.declineStreakRescue(today)
+                        track(Telemetry.streakRescue("declined", rescuableStreak))
+                        refreshStreakRescue(today)
                     },
                     onClose = { schliessen() }
                 )
@@ -1390,6 +1707,8 @@ private fun GameScreenContent(
                 },
                 reminderOn = reminderOn,
                 onToggleReminder = {
+                    store.reminderAsked = true
+                    if (prompt == Prompt.REMINDER) prompt = null
                     // Die Plattform sagt, was daraus geworden ist: Lehnt
                     // jemand die Berechtigung ab, bleibt der Schalter aus.
                     hooks.setReminder(!reminderOn) { aktiv ->
@@ -1406,6 +1725,7 @@ private fun GameScreenContent(
                 analyticsSupported = hooks.analyticsSupported,
                 analyticsOn = analyticsOn,
                 onToggleAnalytics = {
+                    if (prompt == Prompt.ANALYTICS) prompt = null
                     val an = !analyticsOn
                     analyticsOn = an
                     store.analyticsConsent = an
@@ -1440,16 +1760,91 @@ private fun GameScreenContent(
             phase = phase,
             showPrompt = prompt != null && phase == GamePhase.READY
         )
-        // Statusleisten-Symbole hell auf dunklen Overlays, WELTRAUM oder Nachthimmel.
-        val lightStatusIcons = showHelp ||
+        // Status- und Navigationsleisten-Symbole anhand der tatsächlichen Luminanz.
+        val darkOverlayOpen = showHelp ||
             showSettings ||
             showStats ||
             showSkins ||
             showDailyIntro ||
-            (prompt != null && phase == GamePhase.READY) ||
-            scene == SceneId.WELTRAUM ||
-            SkinPaint.skyStage(score) >= 4
-        PlatformSystemBarsEffect(lightIcons = lightStatusIcons)
+            (prompt != null && phase == GamePhase.READY)
+        val lightStatusIcons = statusBarNeedsLightIcons(scene, score, darkOverlayOpen)
+        val lightNavigationIcons = navigationBarNeedsLightIcons(scene, score, phase, darkOverlayOpen)
+        PlatformSystemBarsEffect(
+            lightIcons = lightStatusIcons,
+            lightNavigationIcons = lightNavigationIcons
+        )
+        PlatformKeepScreenOnEffect(keepOn = phase == GamePhase.RUNNING || phase == GamePhase.DYING)
+        PlatformPauseEffect(
+            onPause = {
+                sounds.pause()
+                if (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) {
+                    game.reset()
+                    fx.reset()
+                    phase = GamePhase.READY
+                    score = 0
+                    deathCause = de.robinrehbein.punkt.game.DeathCause.NONE
+                    bannerState.timeLeft = 0f
+                    bannerText = ""
+                    bannerAlpha = 1f
+                    bannerState.lastStage = 0
+                    bannerState.recordCelebrated = false
+                    showPerfect = false
+                    showBlind = false
+                    hitCalloutProgress = 0f
+                    blindHits = -1
+                    bombLesson = false
+                    deathMissSeconds = 0f
+                    deathMissNear = false
+                    isNewRecord = false
+                    taunt = ""
+                    missionsDoneThisRun = emptyList()
+                    missionsAllDoneThisRun = false
+                    jokerEarnedThisRun = false
+                    jokerUsedThisRun = false
+                    dailyStreakExtendedThisRun = false
+                    skinUnlockedThisRun = false
+                    newMedalThisRun = false
+                    twistToExplain = null
+                    runState.maxPerfect = 0
+                    runState.perfectHits = 0
+                    runState.blindHits = 0
+                    runState.unlockedTwists.clear()
+                }
+            },
+            onResume = {
+                sounds.resume()
+                reminderOn = store.reminderEnabled
+                if (currentHooks.reminderSupported) {
+                    currentHooks.onSyncReminder { aktiv -> reminderOn = aktiv }
+                }
+                if (phase == GamePhase.READY) {
+                    refreshReadyDayState()
+                } else {
+                    val now = deviceCalendar()
+                    clockTracker.sync(now)
+                    refreshDayPasses(now.epochDay)
+                    val dailyDay = dailyDisplayEpochDay(phase, dailyMode, runState.epochDay, now.epochDay)
+                    dailyBestToday = store.dailyBestFor(dailyDay)
+                    dailyStreak = store.dailyStreakPreviewFor(dailyDay)
+                    missionDay = store.missionDayFor(now.epochDay)
+                    refreshStreakRescue(now.epochDay)
+                }
+                if (showStats) {
+                    val now = deviceCalendar()
+                    statsSnapshot = store.stats()
+                    statsGoals = Progress.nextGoals(
+                        stats = statsSnapshot,
+                        month = now.month,
+                        seasonDays = store.seasonDaysFor(now.month, now.year)
+                    )
+                    missionDay = store.missionDayFor(now.epochDay)
+                    jokers = store.streakJokers
+                }
+                if (showSkins) {
+                    collectionCalendar = deviceCalendar()
+                }
+            }
+        )
 
         PlatformBackHandler(enabled = zurueck != BackAction.NOT_HANDLED) {
             when (zurueck) {
@@ -1490,15 +1885,16 @@ private fun GameScreenContent(
         }
 
         if (showSkins) {
-            // Saison-Fenster für die Balken der Saison-Skins: einmal je
-            // Öffnen abgelesen, nicht pro Frame.
-            val jetzt = remember { deviceCalendar() }
+            // Saison-Fenster für die Balken der Saison-Skins: wird beim
+            // Öffnen und bei Rückkehr (onResume) aufgefrischt, nicht pro Frame.
+            store.syncRevision
             CollectionOverlay(
                 // patronOwned wird hier bewusst noch einmal gelesen: Erst
                 // dieser Zugriff lässt die Sammlung nach dem Kauf neu zeichnen.
                 stats = store.stats().copy(patronOwned = patronOwned),
-                month = jetzt.month,
-                seasonDays = store.seasonDaysFor(jetzt.month, jetzt.year),
+                hour = collectionCalendar.hour,
+                month = collectionCalendar.month,
+                seasonDays = store.seasonDaysFor(collectionCalendar.month, collectionCalendar.year),
                 newKeys = collectionNew,
                 onSeen = { key ->
                     store.markCollectionSeen(listOf(key))
@@ -1561,7 +1957,9 @@ private fun GameScreenContent(
                     // Erst der bestätigte Spot, dann der Pass: Bei Abbruch
                     // passiert nichts, die Sammlung bleibt stehen.
                     hooks.onWatchAdFor(wanted) {
-                        store.grantSkinPass(deviceCalendar().epochDay, wanted)
+                        val now = deviceCalendar()
+                        collectionCalendar = now
+                        store.grantSkinPass(now.epochDay, wanted)
                         skinPass = wanted
                         skin = wanted
                         store.selectedSkin = wanted
@@ -1570,7 +1968,9 @@ private fun GameScreenContent(
                 },
                 onWatchAdForScene = { wanted ->
                     hooks.onWatchAdForScene(wanted) {
-                        store.grantScenePass(deviceCalendar().epochDay, wanted)
+                        val now = deviceCalendar()
+                        collectionCalendar = now
+                        store.grantScenePass(now.epochDay, wanted)
                         scenePass = wanted
                         scene = wanted
                         store.selectedScene = wanted
@@ -1579,7 +1979,9 @@ private fun GameScreenContent(
                 },
                 onWatchAdForSound = { wanted ->
                     hooks.onWatchAdForSound(wanted) {
-                        store.grantSoundPass(deviceCalendar().epochDay, wanted)
+                        val now = deviceCalendar()
+                        collectionCalendar = now
+                        store.grantSoundPass(now.epochDay, wanted)
                         soundPass = wanted
                         sound = wanted
                         store.selectedSound = wanted
@@ -1597,12 +1999,47 @@ private fun GameScreenContent(
     }
 }
 
+internal fun clampedNotYetFontSizeSp(fontScale: Float): Float {
+    val safe = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    return 22f * safe.coerceAtMost(1.2f) / safe
+}
+
+internal fun notYetFontSizeSp(
+    viewportWidth: Dp,
+    viewportHeight: Dp,
+    text: String,
+    fontScale: Float
+): Float {
+    val chordDp = notYetChordWidth(
+        size = Size(viewportWidth.value, viewportHeight.value),
+        wobbleMargin = 9f
+    ).dp
+    return singleLineFitSize(
+        availableWidth = chordDp,
+        text = text,
+        fontScale = fontScale,
+        baseSp = 22f,
+        minSp = 10f,
+        maxFontScale = 1.2f
+    ).value
+}
+
+internal fun perfectCalloutSize(maxWidth: Dp, text: String, fontScale: Float): TextUnit =
+    singleLineFitSize(
+        availableWidth = ((maxWidth - 32.dp) / CALLOUT_POP_PEAK_SCALE).coerceAtLeast(24.dp),
+        text = text,
+        fontScale = fontScale,
+        baseSp = 28f,
+        minSp = 14f
+    )
+
 @Composable
-private fun RemoveAdsNudgeBanner(
+internal fun RemoveAdsNudgeBanner(
     text: String,
     closeDescription: String,
     onClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    enabled: Boolean = true
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1611,36 +2048,135 @@ private fun RemoveAdsNudgeBanner(
             .background(OutlineColor.copy(alpha = 0.88f))
             .border(2.dp, PanelSand.copy(alpha = 0.7f))
     ) {
-        Box(
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        BoxWithConstraints(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .heightIn(min = 44.dp)
-                .pixelPressable(onClick = onClick)
+                .weight(1f, fill = false)
+                .heightIn(min = 48.dp)
+                .pixelPressable(enabled = enabled, interactionSource = interactionSource, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            Text(
+            val layout = emDashSplitLayout(
+                availableWidth = maxWidth,
                 text = text,
+                fontScale = LocalDensity.current.fontScale,
+                baseSp = 13f,
+                minSingleSp = 9.5f,
+                minSplitSp = 9f
+            )
+            Text(
+                text = layout.text,
                 style = ScoreShadowStyle,
-                fontSize = 13.sp,
-                color = PanelSand,
+                fontSize = layout.fontSize,
+                lineHeight = proportionalLineHeight(layout.fontSize),
+                color = PanelSand.copy(alpha = if (pressed) 0.65f else 1f),
                 textAlign = TextAlign.Center
             )
         }
+        val closeInteraction = remember { MutableInteractionSource() }
+        val closePressed by closeInteraction.collectIsPressedAsState()
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(44.dp)
-                .pixelPressable(onClick = onDismiss)
+                .size(48.dp)
+                .pixelPressable(enabled = enabled, interactionSource = closeInteraction, onClick = onDismiss)
                 .semantics { contentDescription = closeDescription }
         ) {
             Canvas(modifier = Modifier.size(18.dp)) {
                 drawPixelIcon(
                     icon = PixelIcon.CLOSE,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = Color.White.copy(alpha = if (closePressed) 0.45f else 0.75f),
                     strikeColor = Color.Transparent,
                     backgroundColor = Color.Transparent
                 )
             }
         }
     }
+}
+
+internal data class SyncedRecordReconciliation(
+    val recordCelebrated: Boolean,
+    val isNewRecord: Boolean,
+    val newMedalThisRun: Boolean,
+    val recomputeTaunt: Boolean
+)
+
+internal fun reconcileRecordStateOnSync(
+    phase: GamePhase,
+    runScore: Int,
+    previousBestScore: Int,
+    syncedBestScore: Int,
+    recordCelebrated: Boolean,
+    isNewRecord: Boolean,
+    newMedalThisRun: Boolean
+): SyncedRecordReconciliation = when (phase) {
+    GamePhase.RUNNING -> SyncedRecordReconciliation(
+        recordCelebrated = if (syncedBestScore >= runScore) false else recordCelebrated,
+        isNewRecord = isNewRecord,
+        newMedalThisRun = newMedalThisRun,
+        recomputeTaunt = false
+    )
+    GamePhase.DYING, GamePhase.OVER -> {
+        val superseded = syncedBestScore > runScore
+        SyncedRecordReconciliation(
+            recordCelebrated = recordCelebrated,
+            isNewRecord = if (superseded) false else isNewRecord,
+            newMedalThisRun = if (superseded) false else newMedalThisRun,
+            recomputeTaunt = superseded && (isNewRecord || syncedBestScore > previousBestScore)
+        )
+    }
+    GamePhase.READY -> SyncedRecordReconciliation(
+        recordCelebrated = false,
+        isNewRecord = false,
+        newMedalThisRun = false,
+        recomputeTaunt = false
+    )
+}
+
+internal enum class RunCelebration { NONE, STAGE, UNLOCK, NEW_RECORD }
+
+internal data class RunCelebrationResolution(
+    val celebration: RunCelebration,
+    val recordCelebrated: Boolean,
+    val lastStage: Int
+)
+
+internal fun resolveRunCelebration(
+    phase: GamePhase,
+    score: Int,
+    bestScore: Int,
+    recordCelebrated: Boolean,
+    lastStage: Int,
+    twistUnlockedThisFrame: Boolean
+): RunCelebrationResolution = when (phase) {
+    GamePhase.READY -> RunCelebrationResolution(
+        celebration = RunCelebration.NONE,
+        recordCelebrated = false,
+        lastStage = 0
+    )
+    GamePhase.RUNNING -> {
+        val stage = (score / 5).coerceAtLeast(0)
+        val stageCrossed = stage > lastStage
+        val nextStage = maxOf(lastStage, stage)
+        val recordNow = !recordCelebrated && bestScore > 0 && score > bestScore
+        val nextRecordCelebrated = recordCelebrated || recordNow
+        val celebration = when {
+            recordNow -> RunCelebration.NEW_RECORD
+            twistUnlockedThisFrame -> RunCelebration.UNLOCK
+            stageCrossed -> RunCelebration.STAGE
+            else -> RunCelebration.NONE
+        }
+        RunCelebrationResolution(
+            celebration = celebration,
+            recordCelebrated = nextRecordCelebrated,
+            lastStage = nextStage
+        )
+    }
+    GamePhase.DYING, GamePhase.OVER -> RunCelebrationResolution(
+        celebration = RunCelebration.NONE,
+        recordCelebrated = recordCelebrated,
+        lastStage = lastStage
+    )
 }

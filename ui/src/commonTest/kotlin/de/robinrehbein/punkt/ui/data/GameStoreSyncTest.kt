@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.ui.data
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,7 +77,8 @@ class GameStoreSyncTest {
         val store = store()
         val vonDerUhr = SyncState(skin = SkinId.DIAMANT.name, skinChangedAt = 9_000L)
 
-        store.applySync(vonDerUhr)
+        assertFalse(store.applySync(vonDerUhr), "Keine lokale Aenderung darf false liefern")
+        assertEquals(0, store.syncRevision, "Ohne Schreibvorgang keine Revision")
 
         // Der Kauf ist hier noch nicht bekannt — also bleibt die Wahl aus.
         assertEquals(SkinId.KLASSIK, store.selectedSkin)
@@ -90,10 +92,27 @@ class GameStoreSyncTest {
         // durchgehen. Mit fortgeschriebenem Zeitstempel waere sie fuer
         // immer verschluckt gewesen.
         store.patronOwned = true
-        store.applySync(vonDerUhr)
+        assertTrue(store.applySync(vonDerUhr))
+        assertEquals(1, store.syncRevision)
 
         assertEquals(SkinId.DIAMANT, store.selectedSkin)
         assertEquals(9_000L, store.syncState().skinChangedAt)
+    }
+
+    @Test
+    fun `ein aelterer Uhr-Skin neben einem Tagespass erzeugt kein No-op-Publish`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+        val day = 20_600L
+        store.grantSkinPass(day, SkinId.GOLD)
+        store.selectedSkin = SkinId.GOLD
+        val stamp = prefs.long("skin_changed_at", 0L)
+        assertTrue(stamp > 0L)
+
+        val vonDerUhr = SyncState(skin = SkinId.KLASSIK.name, skinChangedAt = stamp - 1L)
+        assertFalse(store.applySync(vonDerUhr))
+        assertEquals(0, store.syncRevision)
+        assertEquals(SkinId.GOLD, store.selectedSkin)
     }
 
     @Test
@@ -221,5 +240,258 @@ class GameStoreSyncTest {
 
         assertEquals(SceneId.STADT, store.selectedScene)
         assertEquals(8_000L, store.syncState().sceneChangedAt)
+    }
+
+    @Test
+    fun `Teilmengen-Bitmasken melden keine falsche Aenderung`() {
+        val store = store()
+        assertTrue(
+            store.applySync(
+                SyncState(
+                    monthsPlayed = 0b0101,
+                    seasonEarned = 0b0011
+                )
+            )
+        )
+        val revBefore = store.syncRevision
+
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    monthsPlayed = 0b0001,
+                    seasonEarned = 0b0010
+                )
+            )
+        )
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(0b0101, store.monthsPlayedMask)
+        assertEquals(0b0011, store.seasonEarned)
+    }
+
+    @Test
+    fun `abgelaufener Tagespass-Fallback erlaubt Uebernahme einer Uhr-Wahl`() {
+        val store = store()
+        val day = 20_600L
+        store.grantSkinPass(day, SkinId.GOLD)
+        store.grantScenePass(day, SceneId.STADT)
+        store.grantSoundPass(day, SoundSetId.LASER)
+        store.selectedSkin = SkinId.GOLD
+        store.selectedScene = SceneId.STADT
+        store.selectedSound = SoundSetId.LASER
+
+        store.resetExpiredSkinFallback()
+        store.resetExpiredSceneFallback()
+        store.resetExpiredSoundFallback()
+
+        assertEquals(SkinId.KLASSIK, store.selectedSkin)
+        assertEquals(SceneId.WIESE, store.selectedScene)
+        assertEquals(SoundSetId.KLASSIK, store.selectedSound)
+        assertEquals(0L, store.syncState().skinChangedAt)
+        assertEquals(0L, store.syncState().sceneChangedAt)
+        assertEquals(0L, store.syncState().soundChangedAt)
+
+        assertTrue(
+            store.applySync(
+                SyncState(
+                    bestScore = 15,
+                    runCount = 100,
+                    totalScore = 10_000,
+                    skin = SkinId.MINZE.name,
+                    skinChangedAt = 1_000L,
+                    scene = SceneId.WUESTE.name,
+                    sceneChangedAt = 1_000L,
+                    sound = SoundSetId.ROBOTER.name,
+                    soundChangedAt = 1_000L
+                )
+            )
+        )
+        assertEquals(SkinId.MINZE, store.selectedSkin)
+        assertEquals(SceneId.WUESTE, store.selectedScene)
+        assertEquals(SoundSetId.ROBOTER, store.selectedSound)
+    }
+
+    @Test
+    fun `leere Namen im Abgleich ueberschreiben keine gewaehlte Auswahl`() {
+        val store = store()
+        store.applySync(
+            SyncState(
+                bestScore = 15,
+                runCount = 100,
+                totalScore = 10_000,
+                skin = SkinId.MINZE.name,
+                skinChangedAt = 1_000L,
+                scene = SceneId.WUESTE.name,
+                sceneChangedAt = 1_000L,
+                sound = SoundSetId.ROBOTER.name,
+                soundChangedAt = 1_000L
+            )
+        )
+        val revBefore = store.syncRevision
+
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    skin = "",
+                    skinChangedAt = 9_000L,
+                    scene = "   ",
+                    sceneChangedAt = 9_000L,
+                    sound = "",
+                    soundChangedAt = 9_000L
+                )
+            )
+        )
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(SkinId.MINZE, store.selectedSkin)
+        assertEquals(SceneId.WUESTE, store.selectedScene)
+        assertEquals(SoundSetId.ROBOTER, store.selectedSound)
+        assertEquals(1_000L, store.syncState().skinChangedAt)
+        assertEquals(1_000L, store.syncState().sceneChangedAt)
+        assertEquals(1_000L, store.syncState().soundChangedAt)
+    }
+
+    @Test
+    fun `lokaleAuswahlSchlaegtVorgehendenUhrZeitstempel`() {
+        val store = store()
+        val futureStamp = epochMillis() + 60_000L
+        assertTrue(
+            store.applySync(
+                SyncState(
+                    bestScore = 15,
+                    runCount = 100,
+                    totalScore = 10_000,
+                    skin = SkinId.MINZE.name,
+                    skinChangedAt = futureStamp,
+                    scene = SceneId.WUESTE.name,
+                    sceneChangedAt = futureStamp,
+                    sound = SoundSetId.ROBOTER.name,
+                    soundChangedAt = futureStamp
+                )
+            )
+        )
+
+        store.selectedSkin = SkinId.KLASSIK
+        store.selectedScene = SceneId.WIESE
+        store.selectedSound = SoundSetId.KLASSIK
+
+        assertEquals(futureStamp + 1L, store.syncState().skinChangedAt)
+        assertEquals(futureStamp + 1L, store.syncState().sceneChangedAt)
+        assertEquals(futureStamp + 1L, store.syncState().soundChangedAt)
+
+        // Eine Wiederholung des aelteren Uhr-Stands darf die lokale Wahl nicht mehr ueberschreiben.
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    bestScore = 15,
+                    runCount = 100,
+                    totalScore = 10_000,
+                    skin = SkinId.MINZE.name,
+                    skinChangedAt = futureStamp,
+                    scene = SceneId.WUESTE.name,
+                    sceneChangedAt = futureStamp,
+                    sound = SoundSetId.ROBOTER.name,
+                    soundChangedAt = futureStamp
+                )
+            )
+        )
+        assertEquals(SkinId.KLASSIK, store.selectedSkin)
+        assertEquals(SceneId.WIESE, store.selectedScene)
+        assertEquals(SoundSetId.KLASSIK, store.selectedSound)
+    }
+
+    @Test
+    fun `leerer oder aelterer Daily-Stand ueberschreibt lokalen Stand nicht`() {
+        val store = store()
+        store.submitDailyRun(epochDay = 20_600L, score = 22)
+        store.submitDailyRun(epochDay = 20_601L, score = 15)
+        val revBefore = store.syncRevision
+
+        assertFalse(store.applySync(SyncState()))
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(20_601L, store.dailyDay)
+        assertEquals(15, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    dailyDay = 20_599L,
+                    dailyBest = 99,
+                    dailyStreak = 1,
+                    bestDailyStreak = 1
+                )
+            )
+        )
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(20_601L, store.dailyDay)
+        assertEquals(15, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+    }
+
+    @Test
+    fun `aufeinanderfolgende Daily-Tage verlaengern Serie und schalten PRISMA im selben Abgleich frei`() {
+        val store = store()
+        store.submitDailyRun(epochDay = 20_600L, score = 10)
+        store.submitDailyRun(epochDay = 20_601L, score = 12)
+        assertEquals(2, store.bestDailyStreak)
+
+        assertTrue(
+            store.applySync(
+                SyncState(
+                    dailyDay = 20_602L,
+                    dailyBest = 18,
+                    dailyStreak = 1,
+                    bestDailyStreak = 1,
+                    skin = SkinId.PRISMA.name,
+                    skinChangedAt = 9_000L
+                )
+            )
+        )
+        assertEquals(20_602L, store.dailyDay)
+        assertEquals(18, store.dailyBest)
+        assertEquals(3, store.dailyStreak)
+        assertEquals(3, store.bestDailyStreak)
+        assertEquals(SkinId.PRISMA, store.selectedSkin)
+        assertEquals(9_000L, store.syncState().skinChangedAt)
+    }
+
+    @Test
+    fun `unbekannte Namen im Abgleich ueberschreiben Auswahl und Zeitstempel nicht`() {
+        val store = store()
+        store.applySync(
+            SyncState(
+                bestScore = 15,
+                runCount = 100,
+                totalScore = 10_000,
+                skin = SkinId.MINZE.name,
+                skinChangedAt = 1_000L,
+                scene = SceneId.WUESTE.name,
+                sceneChangedAt = 1_000L,
+                sound = SoundSetId.ROBOTER.name,
+                soundChangedAt = 1_000L
+            )
+        )
+        val revBefore = store.syncRevision
+
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    skin = "AUS_NEUERER_VERSION_SKIN",
+                    skinChangedAt = 9_000L,
+                    scene = "AUS_NEUERER_VERSION_WELT",
+                    sceneChangedAt = 9_000L,
+                    sound = "AUS_NEUERER_VERSION_TON",
+                    soundChangedAt = 9_000L
+                )
+            )
+        )
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(SkinId.MINZE, store.selectedSkin)
+        assertEquals(SceneId.WUESTE, store.selectedScene)
+        assertEquals(SoundSetId.ROBOTER, store.selectedSound)
+        assertEquals(1_000L, store.syncState().skinChangedAt)
+        assertEquals(1_000L, store.syncState().sceneChangedAt)
+        assertEquals(1_000L, store.syncState().soundChangedAt)
     }
 }

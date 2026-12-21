@@ -317,7 +317,7 @@
     <string name="rescue_banner">¿SALVAR TU RACHA DE %1$d DÍAS?</string>
     <string name="rescue_title">RACHA EN PELIGRO</string>
     <string name="rescue_text">TE SALTASTE EL DIARIO. UN SALVARRACHA CUBRE EL DÍA Y TU RACHA DE %1$d DÍAS SIGUE VIVA.</string>
-    <string name="rescue_fine">EL COMODÍN SE USA EN TU PRÓXIMO DIARIO. TAMBIÉN GANAS UNO AL COMPLETAR LAS 3 MISIONES.</string>
+    <string name="rescue_fine">EL SALVARRACHA SE USA EN TU PRÓXIMO DIARIO. TAMBIÉN GANAS UNO AL COMPLETAR LAS 3 MISIONES.</string>
     <string name="rescue_watch">VER ANUNCIO</string>
     <string name="rescue_no">NO, GRACIAS</string>
     <string name="death_near">¡POR POCO!</string>

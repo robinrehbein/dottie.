@@ -2,11 +2,15 @@ package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,10 +20,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,28 +90,36 @@ internal fun SettingsOverlay(
     analyticsOn: Boolean = false,
     onToggleAnalytics: () -> Unit = {}
 ) {
-    Box(
+    val currentOnClose by rememberUpdatedState(onClose)
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClose() })
+                detectTapGestures(onTap = { currentOnClose() })
             }
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
+        val availableWidth = maxWidth
+        val rowWidth = minOf(SETTINGS_ROW_WIDTH, (availableWidth - 32.dp).coerceAtLeast(200.dp))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 32.dp)
+                .padding(top = 72.dp, bottom = 32.dp)
         ) {
+            val fontScale = LocalDensity.current.fontScale
+            val title = stringResource(Res.string.settings)
+            val titleSize = overlayTitleSize(availableWidth, title, fontScale)
             Text(
-                text = stringResource(Res.string.settings),
+                text = title,
                 style = ScoreShadowStyle,
-                fontSize = 32.sp,
+                fontSize = titleSize,
+                lineHeight = proportionalLineHeight(titleSize),
                 color = Color.White,
-                modifier = Modifier.padding(bottom = 16.dp)
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
             )
 
             // Schalter statt Zustands-Knöpfe (Plan 7.2): Die Beschriftung
@@ -113,7 +129,8 @@ internal fun SettingsOverlay(
                 label = stringResource(Res.string.ctl_sound),
                 checked = soundOn,
                 icon = if (soundOn) PixelIcon.SPEAKER_ON else PixelIcon.SPEAKER_OFF,
-                onCheckedChange = { onToggleSound() }
+                onCheckedChange = { onToggleSound() },
+                width = rowWidth
             )
             if (reminderSupported) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -124,7 +141,8 @@ internal fun SettingsOverlay(
                     label = stringResource(Res.string.ctl_reminder),
                     checked = reminderOn,
                     icon = if (reminderOn) PixelIcon.BELL_ON else PixelIcon.BELL_OFF,
-                    onCheckedChange = { onToggleReminder() }
+                    onCheckedChange = { onToggleReminder() },
+                    width = rowWidth
                 )
             }
             if (analyticsSupported) {
@@ -132,8 +150,9 @@ internal fun SettingsOverlay(
                 PixelSwitchRow(
                     label = stringResource(Res.string.ctl_analytics),
                     checked = analyticsOn,
-                    icon = null,
-                    onCheckedChange = { onToggleAnalytics() }
+                    icon = if (analyticsOn) PixelIcon.STATS_ON else PixelIcon.STATS_OFF,
+                    onCheckedChange = { onToggleAnalytics() },
+                    width = rowWidth
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -143,7 +162,7 @@ internal fun SettingsOverlay(
                 backgroundColor = PanelSand,
                 borderColor = TextDark,
                 textColor = TextDark,
-                width = 244.dp,
+                width = rowWidth,
                 height = 48.dp,
                 borderWidth = 3.dp
             )
@@ -192,22 +211,41 @@ internal fun SettingsOverlay(
  */
 @Composable
 private fun SettingsLink(text: String, fontSize: Int, alpha: Float, onClick: () -> Unit) {
-    Box(
+    BoxWithConstraints(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .pixelPressable(onClick = onClick)
-            .padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Text(
+        val rawFontScale = LocalDensity.current.fontScale
+        val layout = emDashSplitLayout(
+            availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
             text = text,
-            style = ScoreShadowStyle,
-            fontSize = fontSize.sp,
-            color = Color.White.copy(alpha = alpha),
-            textAlign = TextAlign.Center
+            fontScale = rawFontScale,
+            baseSp = fontSize.toFloat(),
+            minSingleSp = 9.5f,
+            minSplitSp = 9f
         )
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .pixelPressable(interactionSource = interactionSource, onClick = onClick)
+                .padding(horizontal = 16.dp)
+        ) {
+            Text(
+                text = layout.text,
+                style = ScoreShadowStyle,
+                fontSize = layout.fontSize,
+                lineHeight = proportionalLineHeight(layout.fontSize),
+                color = Color.White.copy(alpha = if (pressed) alpha * 0.65f else alpha),
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
+
+private val SETTINGS_ROW_WIDTH = 276.dp
 
 /** "SERIE: n TAG/TAGE" bzw. "STREAK: n DAY/DAYS", sprachrichtig. */
 @Composable

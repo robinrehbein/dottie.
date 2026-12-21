@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.billing
 
 import android.app.Activity
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +20,7 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
+import java.lang.ref.WeakReference
 
 /**
  * Play Billing für die beiden einmaligen Käufe: "Werbung entfernen"
@@ -49,17 +52,32 @@ import de.robinrehbein.punkt.ui.data.GameStore
  * das Gönner-Paket, bleibt der Rest unverändert kaufbar.
  */
 class BillingManager(
-    private val activity: Activity?,
+    activity: Activity?,
     private val store: GameStore,
     private val onAdsRemoved: () -> Unit,
     private val onPatronOwned: () -> Unit = {},
     private val onAdsRestored: () -> Unit = {},
-    private val onPurchaseCompleted: (productId: String) -> Unit = {}
+    private val onPurchaseCompleted: (productId: String) -> Unit = {},
+    private val runOnMain: (() -> Unit) -> Unit = ::defaultMainRunner
 ) {
+
+    private val activityRef: WeakReference<Activity>? = activity?.let(::WeakReference)
+    private val appContext = activity?.applicationContext
 
     private var client: BillingClient? = null
     private var productDetails: ProductDetails? = null
     private var patronDetails: ProductDetails? = null
+    private val connection = BillingConnectionTracker()
+
+    @Volatile
+    private var released = false
+
+    internal fun dispatchMain(block: () -> Unit) {
+        if (released) return
+        runOnMain {
+            if (!released) block()
+        }
+    }
 
     /**
      * Der von Google formatierte Preis ("0,99 €"), sobald das Produkt
@@ -81,19 +99,34 @@ class BillingManager(
         private set
 
     private val purchasesUpdated = PurchasesUpdatedListener { result, purchases ->
-        if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
-            purchases.forEach { handlePurchase(it, fromPurchaseUpdate = true) }
-        } else {
-            // Abbruch durch die Nutzerin ist der Normalfall, kein Fehler.
-            Log.i(TAG, "Kauf nicht abgeschlossen: ${result.responseCode}")
+        dispatchMain {
+            if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
+                purchases.forEach { handlePurchase(it, fromPurchaseUpdate = true) }
+            } else {
+                // Abbruch durch die Nutzerin ist der Normalfall, kein Fehler.
+                Log.i(TAG, "Kauf nicht abgeschlossen: ${result.responseCode}")
+            }
         }
     }
 
-    /** Einmal beim Start aufrufen; ohne Activity ein No-op. */
+    /** Einmal beim Start und bei Rückkehr (ON_START) aufrufen; ohne Activity ein No-op. */
     fun connect() {
-        if (activity == null || client != null) return
+        released = false
+        val act = activityRef?.get()
+        val ctx = appContext
+        if (act == null || ctx == null || act.isFinishing || act.isDestroyed) return
+        when (connection.requestConnect(clientReady = client?.isReady == true)) {
+            ConnectAction.QUERY_EXISTING -> {
+                if (productDetails == null || patronDetails == null) queryProduct()
+                queryPurchases()
+                return
+            }
+            ConnectAction.NOOP -> return
+            ConnectAction.START_NEW -> Unit
+        }
+        closeClient()
         try {
-            val billing = BillingClient.newBuilder(activity)
+            val billing = BillingClient.newBuilder(ctx)
                 .setListener(purchasesUpdated)
                 .enablePendingPurchases(
                     PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
@@ -102,26 +135,38 @@ class BillingManager(
             client = billing
             billing.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) {
-                    if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                        Log.i(TAG, "Billing-Verbindung: ${result.responseCode}")
-                        // Code 3 (BILLING_UNAVAILABLE) heisst fast immer:
-                        // App nicht ueber Play installiert.
-                        status = "keine Play-Verbindung (Code ${result.responseCode})"
-                        return
+                    dispatchMain {
+                        if (client !== billing) return@dispatchMain
+                        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                            connection.onSetupFinished(false)
+                            closeClient()
+                            Log.i(TAG, "Billing-Verbindung: ${result.responseCode}")
+                            // Code 3 (BILLING_UNAVAILABLE) heisst fast immer:
+                            // App nicht ueber Play installiert.
+                            status = "keine Play-Verbindung (Code ${result.responseCode})"
+                            return@dispatchMain
+                        }
+                        connection.onSetupFinished(true)
+                        queryProduct()
+                        queryPurchases()
                     }
-                    queryProduct()
-                    queryPurchases()
                 }
 
                 override fun onBillingServiceDisconnected() {
-                    // Kein Reconnect-Karussell: Der nächste App-Start
-                    // versucht es ohnehin neu, und ohne Verbindung ist
-                    // der Kauf-Button eben wirkungslos.
-                    Log.i(TAG, "Billing-Verbindung getrennt")
-                    status = "Verbindung getrennt"
+                    dispatchMain {
+                        if (client !== billing) return@dispatchMain
+                        // Kein Reconnect-Karussell: Der nächste ON_START
+                        // baut eine frische Verbindung auf.
+                        connection.onDisconnected()
+                        closeClient()
+                        Log.i(TAG, "Billing-Verbindung getrennt")
+                        status = "Verbindung getrennt"
+                    }
                 }
             })
         } catch (t: Throwable) {
+            connection.onSetupFinished(false)
+            closeClient()
             Log.w(TAG, "Billing-Start fehlgeschlagen", t)
         }
     }
@@ -145,34 +190,45 @@ class BillingManager(
             .build()
         try {
             billing.queryProductDetailsAsync(params) { result, queryResult ->
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    val details = queryResult.productDetailsList
-                    val found = details.firstOrNull { it.productId == PRODUCT_ID }
-                    val offer = found?.oneTimePurchaseOfferDetailsList?.firstOrNull()
-                    productDetails = if (offer != null) found else null
-                    priceLabel = offer?.formattedPrice
-                    val patron = details.firstOrNull { it.productId == PATRON_ID }
-                    val patronOffer = patron?.oneTimePurchaseOfferDetailsList?.firstOrNull()
-                    patronDetails = if (patronOffer != null) patron else null
-                    patronPriceLabel = patronOffer?.formattedPrice
-                    status = when {
-                        found == null -> "Produkt $PRODUCT_ID nicht in der Antwort"
-                        priceLabel == null -> "Produkt da, aber ohne Preis"
-                        else -> "kaufbar für $priceLabel" +
-                            (patronPriceLabel?.let { ", Gönner $it" } ?: ", ohne Gönner-Paket")
+                dispatchMain {
+                    if (client !== billing) return@dispatchMain
+                    if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                        val details = queryResult.productDetailsList
+                        val found = details.firstOrNull { it.productId == PRODUCT_ID }
+                        val offerPrice = normalizedFormattedPrice(
+                            found?.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
+                        )
+                        productDetails = if (offerPrice != null) found else null
+                        priceLabel = offerPrice
+                        val patron = details.firstOrNull { it.productId == PATRON_ID }
+                        val patronPrice = normalizedFormattedPrice(
+                            patron?.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
+                        )
+                        patronDetails = if (patronPrice != null) patron else null
+                        patronPriceLabel = patronPrice
+                        status = formatProductStatus(
+                            hasRemoveAds = found != null,
+                            removeAdsPrice = priceLabel,
+                            hasPatron = patron != null,
+                            patronPrice = patronPriceLabel
+                        )
+                    } else {
+                        if (result.responseCode == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) {
+                            connection.onDisconnected()
+                            closeClient()
+                        }
+                        // Produkt in der Play Console nicht angelegt, App nicht
+                        // über Play installiert, kein Play-Dienst: In allen drei
+                        // Fällen bleibt das Angebot unsichtbar statt tot.
+                        Log.i(TAG, "Produkt nicht gefunden: ${result.responseCode}")
+                        // Frisch angelegte Produkte brauchen Stunden, bis sie
+                        // ueber diese Abfrage auffindbar sind.
+                        status = "Produkt nicht gefunden (Code ${result.responseCode})"
+                        productDetails = null
+                        priceLabel = null
+                        patronDetails = null
+                        patronPriceLabel = null
                     }
-                } else {
-                    // Produkt in der Play Console nicht angelegt, App nicht
-                    // über Play installiert, kein Play-Dienst: In allen drei
-                    // Fällen bleibt das Angebot unsichtbar statt tot.
-                    Log.i(TAG, "Produkt nicht gefunden: ${result.responseCode}")
-                    // Frisch angelegte Produkte brauchen Stunden, bis sie
-                    // ueber diese Abfrage auffindbar sind.
-                    status = "Produkt nicht gefunden (Code ${result.responseCode})"
-                    productDetails = null
-                    priceLabel = null
-                    patronDetails = null
-                    patronPriceLabel = null
                 }
             }
         } catch (t: Throwable) {
@@ -197,9 +253,15 @@ class BillingManager(
             .build()
         try {
             billing.queryPurchasesAsync(params) { result, purchases ->
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    purchases.forEach { handlePurchase(it, fromPurchaseUpdate = false) }
-                    revokeMissing(purchases)
+                dispatchMain {
+                    if (client !== billing) return@dispatchMain
+                    if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                        purchases.forEach { handlePurchase(it, fromPurchaseUpdate = false) }
+                        revokeMissing(purchases)
+                    } else if (result.responseCode == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) {
+                        connection.onDisconnected()
+                        closeClient()
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -237,22 +299,35 @@ class BillingManager(
     /** Startet den Kaufdialog für das Gönner-Paket. */
     fun purchasePatron(activity: Activity) = launchFlow(activity, patronDetails)
 
+    internal fun canLaunchFlow(hasDetails: Boolean, activityAlive: Boolean): Boolean =
+        !released && hasDetails && activityAlive
+
     private fun launchFlow(activity: Activity, details: ProductDetails?) {
-        val billing = client ?: return
-        if (details == null) return
-        val offer = details.oneTimePurchaseOfferDetailsList?.firstOrNull() ?: return
+        if (!canLaunchFlow(hasDetails = details != null, activityAlive = !activity.isFinishing && !activity.isDestroyed)) return
+        val product = details ?: return
+        val billing = client
+        if (billing == null || !connection.isConnected || !billing.isReady) {
+            connect()
+            return
+        }
+        val offer = product.oneTimePurchaseOfferDetailsList?.firstOrNull() ?: return
         try {
             val flowParams = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(
                     listOf(
                         BillingFlowParams.ProductDetailsParams.newBuilder()
-                            .setProductDetails(details)
+                            .setProductDetails(product)
                             .apply { offer.offerToken?.let { setOfferToken(it) } }
                             .build()
                     )
                 )
                 .build()
-            billing.launchBillingFlow(activity, flowParams)
+            val flowResult = billing.launchBillingFlow(activity, flowParams)
+            if (flowResult.responseCode == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) {
+                connection.onDisconnected()
+                closeClient()
+                connect()
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "Kaufdialog fehlgeschlagen", t)
         }
@@ -313,14 +388,23 @@ class BillingManager(
         }
     }
 
+    private fun closeClient() {
+        val current = client
+        client = null
+        if (current != null) {
+            try {
+                current.endConnection()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Billing-Ende fehlgeschlagen", t)
+            }
+        }
+    }
+
     /** Verbindung schließen, wenn der Screen verschwindet. */
     fun release() {
-        try {
-            client?.endConnection()
-        } catch (t: Throwable) {
-            Log.w(TAG, "Billing-Ende fehlgeschlagen", t)
-        }
-        client = null
+        released = true
+        connection.onRelease()
+        closeClient()
         productDetails = null
         patronDetails = null
     }
@@ -330,5 +414,67 @@ class BillingManager(
         const val PRODUCT_ID = "remove_ads"
         const val PATRON_ID = "patron_pack"
         private const val TAG = "BillingManager"
+    }
+}
+
+internal fun normalizedFormattedPrice(raw: String?): String? =
+    raw?.trim()?.takeIf { it.isNotEmpty() }
+
+internal fun formatProductStatus(
+    hasRemoveAds: Boolean,
+    removeAdsPrice: String?,
+    hasPatron: Boolean,
+    patronPrice: String?
+): String = when {
+    !hasRemoveAds && !hasPatron -> "Produkt ${BillingManager.PRODUCT_ID} nicht in der Antwort"
+    !hasRemoveAds -> "ohne ${BillingManager.PRODUCT_ID}, Gönner ${patronPrice ?: "ohne Preis"}"
+    removeAdsPrice == null -> "Produkt da, aber ohne Preis" +
+        (patronPrice?.let { ", Gönner $it" } ?: "")
+    else -> "kaufbar für $removeAdsPrice" +
+        (patronPrice?.let { ", Gönner $it" } ?: ", ohne Gönner-Paket")
+}
+
+internal enum class ConnectAction { START_NEW, QUERY_EXISTING, NOOP }
+
+internal class BillingConnectionTracker {
+    private enum class State { DISCONNECTED, CONNECTING, CONNECTED }
+
+    private var state: State = State.DISCONNECTED
+
+    val isConnected: Boolean get() = state == State.CONNECTED
+
+    fun requestConnect(clientReady: Boolean = true): ConnectAction = when (state) {
+        State.DISCONNECTED -> {
+            state = State.CONNECTING
+            ConnectAction.START_NEW
+        }
+        State.CONNECTING -> ConnectAction.NOOP
+        State.CONNECTED -> if (clientReady) {
+            ConnectAction.QUERY_EXISTING
+        } else {
+            state = State.CONNECTING
+            ConnectAction.START_NEW
+        }
+    }
+
+    fun onSetupFinished(ok: Boolean) {
+        state = if (ok) State.CONNECTED else State.DISCONNECTED
+    }
+
+    fun onDisconnected() {
+        state = State.DISCONNECTED
+    }
+
+    fun onRelease() {
+        state = State.DISCONNECTED
+    }
+}
+
+private fun defaultMainRunner(block: () -> Unit) {
+    val looper = Looper.getMainLooper()
+    if (looper == null || Looper.myLooper() == looper) {
+        block()
+    } else {
+        Handler(looper).post(block)
     }
 }

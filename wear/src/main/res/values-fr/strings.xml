@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tap">TOUCHE</string>
+    <string name="not_yet">PAS ENCORE</string>
+    <string name="best">RECORD : %1$d</string>
+    <string name="sound_on">SON : OUI</string>
+    <string name="sound_off">SON : NON</string>
+    <string name="new_record">NOUVEAU RECORD !</string>
+    <string name="banner_record">RECORD BATTU !</string>
+
+    <string name="classic">CLASSIQUE</string>
+    <string name="daily">DÉFI</string>
+    <string name="today_score">JOUR : %1$d</string>
+    <string name="streak">SÉRIE : %1$d</string>
+
+    <string name="skins">SKINS %1$d/%2$d</string>
+    <string name="back">RETOUR</string>
+
+    <string name="medal_bronze">BRONZE</string>
+    <string name="medal_silver">ARGENT</string>
+    <string name="medal_gold">OR</string>
+    <string name="medal_platinum">PLATINE</string>
+
+    <string-array name="taunts_zero">
+        <item>SÉRIEUX ?</item>
+        <item>C\'ÉTAIT RAPIDE.</item>
+    </string-array>
+    <string-array name="taunts_close">
+        <item>MANQUÉ DE %1$d !</item>
+        <item>SI PRÈS !</item>
+    </string-array>
+    <string-array name="taunts_low">
+        <item>CE N\'ÉTAIT RIEN.</item>
+        <item>TU PEUX FAIRE MIEUX.</item>
+    </string-array>
+    <string-array name="taunts_default">
+        <item>ENCORE !</item>
+        <item>N\'ABANDONNE PAS !</item>
+    </string-array>
+
+    <string name="perfect_plus">PARFAIT ! +%1$d</string>
+    <string name="blind_plus">AVEUGLE ! +%1$d</string>
+    <string name="banner_chain">ENCORE !</string>
+    <string name="death_early">TROP TÔT</string>
+    <string name="death_late">TROP TARD</string>
+    <string name="death_missed">RATÉ</string>
+    <string name="death_trap">BOOM !</string>
+
+    <string name="lesson_pulse">NOUVEAU : POULS - ZONE RESPIRE</string>
+    <string name="lesson_drift">NOUVEAU : DÉRIVE - ZONE GLISSE</string>
+    <string name="lesson_ghost">NOUVEAU : BRUME - AVEUGLE +1</string>
+    <string name="lesson_fake">BOMBE = NE TOUCHE PAS</string>
+    <string name="lesson_chain">NOUVEAU : CHAÎNE - 2 ZONES</string>
+    <string name="lesson_mirror">NOUVEAU : MIROIR - SANS DEMI-TOUR</string>
+    <string name="lesson_tempo">NOUVEAU : TEMPO - VITE OU LENT</string>
+
+    <string name="worlds">MONDES %1$d/%2$d</string>
+    <string name="sounds">SONS %1$d/%2$d</string>
+    <string name="scene_wiese">PRAIRIE</string>
+    <string name="scene_wueste">DÉSERT</string>
+    <string name="scene_meer">MER</string>
+    <string name="scene_berg">MONTAGNE</string>
+    <string name="scene_stadt">VILLE</string>
+    <string name="scene_weltraum">ESPACE</string>
+    <string name="sound_klassik">CLASSIQUE</string>
+    <string name="sound_glocke">CLOCHE</string>
+    <string name="sound_amboss">ENCLUME</string>
+    <string name="sound_trommel">TAMBOUR</string>
+    <string name="sound_orgel">ORGUE</string>
+    <string name="sound_pfeife">SIFFLET</string>
+    <string name="sound_laser">LASER</string>
+    <string name="sound_roboter">ROBOT</string>
+    <string name="cd_skins">Skins</string>
+    <string name="cd_worlds">Mondes</string>
+    <string name="cd_sounds">Sons</string>
+</resources>

@@ -1,5 +1,10 @@
 package de.robinrehbein.punkt.wear
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SkinPaint
+import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.TimingGame
 
 /**
@@ -48,6 +53,10 @@ internal class WearFx {
     /** Laufende Treffer-Impulse auf der Bahn, aeltestes zuerst. */
     val hitBursts = ArrayList<WearHitBurst>()
 
+    /** Alter des Zonen-Einploppens in Sekunden, negativ = inaktiv. */
+    var zoneSpawnAge = -1f
+        private set
+
     /** Weich animierte Himmelsphase (0..6); negativ = beim Zeichnen direkt auf Zielstufe. */
     var skyPhase = -1f
         private set
@@ -55,13 +64,89 @@ internal class WearFx {
     private var skyTarget = 0f
     private var skyElapsed = SKY_TRANSITION_SECONDS
 
+    private var sceneryClipPath: Path? = null
+
+    /** Wiederverwendbarer Clip-Pfad fuer WearScenery (lazy, damit JVM-Tests ohne Android-Path laufen). */
+    internal fun obtainSceneryClipPath(): Path =
+        sceneryClipPath ?: Path().also { sceneryClipPath = it }
+
+    private var cachedStrokeWidth = -1f
+    private var cachedStroke: Stroke? = null
+
+    internal fun strokeFor(width: Float): Stroke {
+        val current = cachedStroke
+        if (current != null && cachedStrokeWidth == width) return current
+        return Stroke(width = width).also {
+            cachedStrokeWidth = width
+            cachedStroke = it
+        }
+    }
+
+    private var fogXs = FloatArray(0)
+    private var fogYs = FloatArray(0)
+    private var fogAngles = FloatArray(0)
+
+    internal fun ensureFogBuffers(size: Int) {
+        if (fogXs.size < size) {
+            fogXs = FloatArray(size)
+            fogYs = FloatArray(size)
+            fogAngles = FloatArray(size)
+        }
+    }
+
+    internal fun fogXBuffer(): FloatArray = fogXs
+    internal fun fogYBuffer(): FloatArray = fogYs
+    internal fun fogAngleBuffer(): FloatArray = fogAngles
+
+    private var mineXs = FloatArray(0)
+    private var mineYs = FloatArray(0)
+    private var mineReds = BooleanArray(0)
+
+    internal fun ensureMineBuffers(size: Int) {
+        if (mineXs.size < size) {
+            mineXs = FloatArray(size)
+            mineYs = FloatArray(size)
+            mineReds = BooleanArray(size)
+        }
+    }
+
+    internal fun mineXBuffer(): FloatArray = mineXs
+    internal fun mineYBuffer(): FloatArray = mineYs
+    internal fun mineRedBuffer(): BooleanArray = mineReds
+
+    internal val zoneLeft = FloatArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneTop = FloatArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneOuter = FloatArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneScales = FloatArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneCore = BooleanArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneMirrored = BooleanArray(WEAR_TRACK_SEGMENTS)
+    internal val zoneOrder = IntArray(WEAR_TRACK_SEGMENTS)
+
+    private var cachedBirdSkin: SkinId? = null
+    private var cachedBirdFrameKey: Int = Int.MIN_VALUE
+    private var cachedBirdShine: Long = 0L
+    private val birdCells = LongArray(169)
+
+    /** Gecachtes 13×13-Kugel-Raster des Vogels, geschlüsselt über [SkinPaint.frameKey]. */
+    internal fun birdCellsFor(skin: SkinId, state: SkinState, shineArgb: Long): LongArray {
+        val frameKey = SkinPaint.frameKey(skin, state)
+        if (cachedBirdSkin != skin || cachedBirdFrameKey != frameKey || cachedBirdShine != shineArgb) {
+            fillWearKugelBirdCells(birdCells, skin, state, shineArgb)
+            cachedBirdSkin = skin
+            cachedBirdFrameKey = frameKey
+            cachedBirdShine = shineArgb
+        }
+        return birdCells
+    }
+
     /** Ein Frame von [dt] Sekunden. */
     fun step(dt: Float) {
+        if (!dt.isFinite() || dt <= 0f) return
         flashAlpha = (flashAlpha - dt * FLASH_FADE_PER_SECOND).coerceAtLeast(0f)
         shakeTime = (shakeTime - dt).coerceAtLeast(0f)
         celebrateTime = (celebrateTime - dt).coerceAtLeast(0f)
         if (deathTime >= 0f) deathTime += dt
-        if (dt.isFinite() && dt > 0f) {
+        if (hitBursts.isNotEmpty()) {
             val iterator = hitBursts.iterator()
             while (iterator.hasNext()) {
                 val burst = iterator.next()
@@ -69,12 +154,17 @@ internal class WearFx {
                 if (burst.age >= burst.duration()) iterator.remove()
             }
         }
+        if (zoneSpawnAge >= 0f) {
+            zoneSpawnAge += dt
+            if (zoneSpawnAge >= ZONE_SPAWN_SECONDS) zoneSpawnAge = -1f
+        }
     }
 
     /** Treffer-Impuls an [angle] auf der Bahn (normal, PERFEKT oder BLIND). */
     fun hit(angle: Float, kind: WearHitKind, streak: Int = 0) {
         if (hitBursts.size >= MAX_HIT_BURSTS) hitBursts.removeAt(0)
         hitBursts.add(WearHitBurst(angle = angle, kind = kind, streak = streak.coerceIn(0, 5)))
+        zoneSpawnAge = 0f
     }
 
     /** Tod: Blitz, Wackeln, Feier aus, Todesuhr läuft. */
@@ -82,6 +172,7 @@ internal class WearFx {
         flashAlpha = 1f
         shakeTime = SHAKE_SECONDS
         celebrateTime = 0f
+        zoneSpawnAge = -1f
         deathTime = 0f
     }
 
@@ -121,10 +212,12 @@ internal class WearFx {
         celebrateTime = 0f
         deathTime = -1f
         hitBursts.clear()
+        zoneSpawnAge = -1f
         skyPhase = -1f
         skyStart = 0f
         skyTarget = 0f
         skyElapsed = SKY_TRANSITION_SECONDS
+        cachedBirdSkin = null
     }
 
     companion object {
@@ -161,5 +254,19 @@ internal class WearFx {
         const val BLIND_BURST_SECONDS = 0.34f
         const val MAX_HIT_BURSTS = 4
         const val DOT_HIT_PULSE_SECONDS = 0.14f
+        const val ZONE_SPAWN_SECONDS = 0.12f
+
+        /** Einplopp-Faktor einer neuen Zielzone (0,78 -> 1,06 -> 1,0) wie am Telefon. */
+        fun zoneSpawnScale(age: Float): Float {
+            if (!age.isFinite() || age < 0f || age >= ZONE_SPAWN_SECONDS) return 1f
+            val q = age / ZONE_SPAWN_SECONDS
+            return if (q <= 0.55f) {
+                val t = q / 0.55f
+                0.78f + (1.06f - 0.78f) * (1f - (1f - t) * (1f - t))
+            } else {
+                val t = (q - 0.55f) / 0.45f
+                1.06f + (1.0f - 1.06f) * t
+            }
+        }
     }
 }

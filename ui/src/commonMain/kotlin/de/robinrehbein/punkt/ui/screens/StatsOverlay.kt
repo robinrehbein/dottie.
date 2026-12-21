@@ -4,7 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,12 +19,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -129,68 +133,81 @@ fun StatsOverlay(
     // Serien-Joker auf Vorrat (0..2), null = keine Zeile.
     jokers: Int? = null
 ) {
-    Box(
+    val currentOnClose by rememberUpdatedState(onClose)
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClose() })
+                detectTapGestures(onTap = { currentOnClose() })
             }
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
+        val availableWidth = maxWidth
+        val rowHorizontalPadding = if (availableWidth < 340.dp) 24.dp else 48.dp
+        val buttonWidth = minOf(244.dp, (availableWidth - 32.dp).coerceAtLeast(180.dp))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 32.dp)
+                .padding(top = 72.dp, bottom = 32.dp)
         ) {
+            val fontScale = LocalDensity.current.fontScale
+            val title = stringResource(Res.string.stats)
+            val titleSize = overlayTitleSize(availableWidth, title, fontScale)
             Text(
-                text = stringResource(Res.string.stats),
+                text = title,
                 style = ScoreShadowStyle,
-                fontSize = 32.sp,
+                fontSize = titleSize,
+                lineHeight = proportionalLineHeight(titleSize),
                 color = Color.White,
-                modifier = Modifier.padding(bottom = 8.dp)
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
             )
 
             if (missionDay != null) {
                 SkinFamilyHeading(stringResource(Res.string.missions_title))
-                MissionRows(missionDay)
+                MissionRows(missionDay, horizontalPadding = rowHorizontalPadding)
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            StatRow(stringResource(Res.string.record_label), stats.bestScore.toString())
-            StatRow(stringResource(Res.string.stats_runs), stats.runCount.toString())
-            StatRow(stringResource(Res.string.stats_total_score), stats.totalScore.toString())
-            StatRow(stringResource(Res.string.stats_days), stats.daysPlayed.toString())
-            StatRow(stringResource(Res.string.stats_months), stats.monthsPlayed.toString())
-            StatRow(stringResource(Res.string.stats_perfect), stats.bestPerfectStreak.toString())
-            StatRow(stringResource(Res.string.stats_daily_streak), stats.bestDailyStreak.toString())
+            StatRow(stringResource(Res.string.record_label), stats.bestScore.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_runs), stats.runCount.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_total_score), stats.totalScore.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_days), stats.daysPlayed.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_months), stats.monthsPlayed.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_perfect), stats.bestPerfectStreak.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_daily_streak), stats.bestDailyStreak.toString(), horizontalPadding = rowHorizontalPadding)
             if (jokers != null) {
                 StatRow(
                     stringResource(Res.string.stats_jokers),
-                    "$jokers/${DailyChallenge.MAX_JOKERS}"
+                    "$jokers/${DailyChallenge.MAX_JOKERS}",
+                    horizontalPadding = rowHorizontalPadding
                 )
             }
-            StatRow(stringResource(Res.string.stats_missions), stats.missionsDone.toString())
+            StatRow(stringResource(Res.string.stats_missions), stats.missionsDone.toString(), horizontalPadding = rowHorizontalPadding)
             // Alle drei Sammlungen als Stand "12/35": Die Zahl allein
             // sagt nichts, erst das Verhältnis zeigt, wie weit es noch ist.
             StatRow(
                 stringResource(Res.string.skins),
-                "${SkinPaint.unlockedCount(stats)}/${SkinPaint.collectableCount()}"
+                "${SkinPaint.unlockedCount(stats)}/${SkinPaint.collectableCount()}",
+                horizontalPadding = rowHorizontalPadding
             )
             StatRow(
                 stringResource(Res.string.scenes),
-                "${ScenePaint.unlockedCount(stats)}/${ScenePaint.ORDER.size}"
+                "${ScenePaint.unlockedCount(stats)}/${ScenePaint.ORDER.size}",
+                horizontalPadding = rowHorizontalPadding
             )
             StatRow(
                 stringResource(Res.string.sounds),
-                "${SoundBank.unlockedCount(stats)}/${SoundBank.ORDER.size}"
+                "${SoundBank.unlockedCount(stats)}/${SoundBank.ORDER.size}",
+                horizontalPadding = rowHorizontalPadding
             )
 
             if (goals.isNotEmpty()) {
                 SkinFamilyHeading(stringResource(Res.string.stats_goals))
-                goals.forEach { goal -> GoalRow(goal) }
+                goals.forEach { goal -> GoalRow(goal, horizontalPadding = rowHorizontalPadding) }
             }
 
             if (leaderboardAvailable) {
@@ -201,7 +218,7 @@ fun StatsOverlay(
                     backgroundColor = PanelSand,
                     borderColor = TextDark,
                     textColor = TextDark,
-                    width = 244.dp,
+                    width = buttonWidth,
                     height = 48.dp,
                     borderWidth = 3.dp
                 )
@@ -223,41 +240,56 @@ fun StatsOverlay(
 
 /** Eine Zeile "LAEUFE ........ 218" — Beschriftung links, Zahl rechts. */
 @Composable
-private fun StatRow(label: String, value: String) {
+private fun StatRow(label: String, value: String, horizontalPadding: Dp = 48.dp) {
+    val fontScale = safeFontScale(LocalDensity.current.fontScale)
+    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 48.dp, vertical = 5.dp)
+            .padding(horizontal = horizontalPadding, vertical = 5.dp)
     ) {
+        val labelSize = (16f * textScale).sp
         Text(
             text = label,
             fontFamily = Bytesized,
-            fontSize = 16.sp,
-            color = Color.White.copy(alpha = 0.8f)
+            fontSize = labelSize,
+            lineHeight = proportionalLineHeight(labelSize),
+            color = Color.White.copy(alpha = 0.8f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
         )
+        val valueSize = (18f * textScale).sp
         Text(
             text = value,
             fontFamily = Bytesized,
-            fontSize = 18.sp,
-            color = DotBody
+            fontSize = valueSize,
+            lineHeight = proportionalLineHeight(valueSize),
+            color = DotBody,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
 
 /** Ein Ziel mit Balken: "FUSSBALL 218/300" und darunter der Fortschritt. */
 @Composable
-fun GoalRow(goal: Goal) {
+fun GoalRow(goal: Goal, horizontalPadding: Dp = 48.dp) {
+    val fontScale = safeFontScale(LocalDensity.current.fontScale)
+    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 48.dp, vertical = 6.dp)
+            .padding(horizontal = horizontalPadding, vertical = 6.dp)
     ) {
+        val goalSize = (16f * textScale).sp
         Text(
             text = goalLabel(goal),
             fontFamily = Bytesized,
-            fontSize = 16.sp,
+            fontSize = goalSize,
+            lineHeight = proportionalLineHeight(goalSize),
             color = Color.White
         )
         Spacer(modifier = Modifier.height(4.dp))

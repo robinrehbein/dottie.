@@ -2,6 +2,8 @@ package de.robinrehbein.punkt.ui.screens
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +31,7 @@ import de.robinrehbein.punkt.share.ScoreCard
 import de.robinrehbein.punkt.sync.StatsSync
 import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.Telemetry
 import de.robinrehbein.punkt.ui.resources.Res
@@ -48,22 +51,31 @@ import org.jetbrains.compose.resources.stringResource
  * `LocalLifecycleOwner` kennt. Genau das war der Sinn der Uebung.
  */
 @Composable
-fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? = null) {
+fun TimingGameScreen(
+    modifier: Modifier = Modifier,
+    openedFromReminder: String? = null,
+    reminderLaunchSeq: Int = 0
+) {
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
     val keyValueStore = remember { AndroidKeyValueStore(context) }
     val store = remember { GameStore(keyValueStore) }
     // Der Titel des Share-Dialogs steht seit v2.26 bei den anderen
     // Karten-Texten in :ui — gelesen wird er hier, weil nur Android
     // ueberhaupt einen Chooser hat.
     val chooserTitle = stringResource(Res.string.share_chooser)
-    val sounds = remember { GameAudio(context) }
+    val sounds = remember { GameAudio(context, initialSet = store.selectedSound) }
     val feedback = remember { GameHaptics(context) }
 
     // Nutzungsstatistik: ohne Firebase-Projekt komplett inaktiv, mit
     // Projekt erst nach der Einwilligung im Spiel (siehe GameAnalytics).
     val analytics = remember { GameAnalytics(context, store) }
     LaunchedEffect(Unit) { analytics.applyStoredConsent() }
+    LaunchedEffect(store.syncRevision) {
+        if (shouldDismissReminderOnSync(store.syncRevision, store.dailyDay, deviceCalendar().epochDay)) {
+            DailyReminder.dismissNotification(context)
+        }
+    }
 
     val leaderboards = remember { Leaderboards(activity) }
     // Werbung, Remote Config, In-App-Review und Kauf haengen an der
@@ -82,12 +94,19 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             ads.applyRemoteConfig(minDeaths, minIntervalMillis)
         }
     }
+    val statsSync = remember {
+        StatsSync(
+            context = context,
+            read = { store.syncState() },
+            write = { store.applySync(it) }
+        )
+    }
     val billing = remember {
         BillingManager(
             activity = activity,
             store = store,
             onAdsRemoved = { ads.disableAfterPurchase() },
-            onPatronOwned = {},
+            onPatronOwned = { statsSync.pullAndPublish() },
             onAdsRestored = { ads.enableAfterRevocation() },
             onPurchaseCompleted = { productId ->
                 analytics.log(Telemetry.iapPurchased(productId))
@@ -105,38 +124,37 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             gate = reviewGate
         )
     }
-    val statsSync = remember {
-        StatsSync(
-            context = context,
-            read = { store.syncState() },
-            write = { store.applySync(it) }
-        )
-    }
 
     // Ab Android 13 braucht die Erinnerung die Notification-Permission.
     // Der Rueckruf traegt das Ergebnis zurueck in den Bildschirm: Ein
     // aktivierter Schalter ohne Zustellung waere eine Luege.
-    var reminderResult: ((Boolean) -> Unit)? = remember { null }
+    val pendingReminder = remember { PendingReminderCallback() }
     val notifPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) DailyReminder.schedule(context)
-        reminderResult?.invoke(granted)
+        val active = resolveReminderPermissionResult(
+            granted = granted,
+            canNotify = DailyReminder.canNotify(context),
+            onSchedule = { DailyReminder.schedule(context) },
+            onCancel = { DailyReminder.cancel(context) }
+        )
+        pendingReminder.complete(active)
     }
 
     LaunchedEffect(Unit) { leaderboards.connect() }
     LaunchedEffect(Unit) {
         remoteAdConfig.fetch()
         ads.start()
-        billing.connect()
-    }
-    // Falls die Erinnerung aktiv ist: Planung idempotent auffrischen
-    // (uebersteht App-Updates und geloeschte WorkManager-Jobs).
-    LaunchedEffect(Unit) {
-        if (store.reminderEnabled) DailyReminder.schedule(context)
     }
     DisposableEffect(Unit) {
-        onDispose { billing.release() }
+        onDispose {
+            pendingReminder.clear()
+            leaderboards.release()
+            remoteAdConfig.release()
+            ads.release()
+            reviewManager.release()
+            billing.release()
+        }
     }
 
     // Der Abgleich haengt am Lebenszyklus statt an der Composition: Beim
@@ -146,7 +164,22 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> statsSync.start()
+                Lifecycle.Event.ON_START -> {
+                    statsSync.start()
+                    billing.connect()
+                    reconcileReminderPreference(
+                        enabled = store.reminderEnabled,
+                        canNotify = DailyReminder.canNotify(context),
+                        onSchedule = { DailyReminder.schedule(context) },
+                        onRevoke = {
+                            DailyReminder.cancel(context)
+                            store.reminderEnabled = false
+                        }
+                    )
+                    if (shouldDismissReminderOnStart(store.dailyDay, deviceCalendar().epochDay)) {
+                        DailyReminder.dismissNotification(context)
+                    }
+                }
                 Lifecycle.Event.ON_STOP -> statsSync.stop()
                 else -> Unit
             }
@@ -194,24 +227,49 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             leaderboardAvailable = leaderboards.available,
             onShowLeaderboard = { leaderboards.show() },
             onSubmitBest = { leaderboards.submitBest(it) },
-            onSubmitDaily = { leaderboards.submitDaily(it) },
+            onSubmitDaily = {
+                DailyReminder.dismissNotification(context)
+                leaderboards.submitDaily(it)
+            },
             onPublishSync = { statsSync.publish() },
             reminderSupported = true,
             setReminder = { wanted, onResult ->
                 when {
                     !wanted -> {
+                        pendingReminder.clear()
                         DailyReminder.cancel(context)
                         onResult(false)
                     }
                     Build.VERSION.SDK_INT >= 33 && DailyReminder.needsPermission(context) -> {
-                        reminderResult = onResult
-                        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        pendingReminder.set(onResult)
+                        try {
+                            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } catch (_: Throwable) {
+                            DailyReminder.cancel(context)
+                            pendingReminder.complete(false)
+                        }
+                    }
+                    !DailyReminder.canNotify(context) -> {
+                        DailyReminder.cancel(context)
+                        onResult(false)
                     }
                     else -> {
                         DailyReminder.schedule(context)
                         onResult(true)
                     }
                 }
+            },
+            onSyncReminder = { onResult ->
+                reconcileReminderPreference(
+                    enabled = store.reminderEnabled,
+                    canNotify = DailyReminder.canNotify(context),
+                    onSchedule = {},
+                    onRevoke = {
+                        DailyReminder.cancel(context)
+                        store.reminderEnabled = false
+                    }
+                )
+                onResult(store.reminderEnabled)
             },
             // Gezeichnet ist die Karte da schon (in :ui, fuer beide
             // Plattformen) — hier bleibt nur, was wirklich nur Android
@@ -220,8 +278,11 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
             setAnalyticsConsent = { analytics.setConsent(it) },
             onAnalytics = { analytics.log(it) },
             openedFromReminder = openedFromReminder,
+            openedFromReminderSeq = reminderLaunchSeq,
             onRunMilestone = { score, newRecord, dailyStreak, runCount ->
-                reviewManager.onRunMilestone(score, newRecord, dailyStreak, runCount)
+                if (shouldRequestReviewAfterRun(ads.interstitialShowing)) {
+                    reviewManager.onRunMilestone(score, newRecord, dailyStreak, runCount)
+                }
             },
             onShare = { anfrage ->
                 ScoreCard.share(context, anfrage.image, anfrage.text, chooserTitle)
@@ -234,4 +295,67 @@ fun TimingGameScreen(modifier: Modifier = Modifier, openedFromReminder: String? 
                 "STATISTIK: ${if (!analytics.available) "aus (kein Projekt)" else if (store.analyticsConsent == true) "an" else "ohne Einwilligung"}"
         )
     )
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    var steps = 0
+    while (current is ContextWrapper && current !is Activity && steps++ < MAX_CONTEXT_UNWRAP_DEPTH) {
+        val next = current.baseContext
+        if (next == null || next === current) return null
+        current = next
+    }
+    return current as? Activity
+}
+
+private const val MAX_CONTEXT_UNWRAP_DEPTH = 32
+
+internal fun shouldDismissReminderOnStart(dailyDay: Long, today: Long): Boolean =
+    dailyDay >= today
+
+internal fun shouldDismissReminderOnSync(syncRevision: Int, dailyDay: Long, today: Long): Boolean =
+    syncRevision > 0 && shouldDismissReminderOnStart(dailyDay, today)
+
+internal fun shouldRequestReviewAfterRun(interstitialShowing: Boolean): Boolean =
+    !interstitialShowing
+
+internal fun reconcileReminderPreference(
+    enabled: Boolean,
+    canNotify: Boolean,
+    onSchedule: () -> Unit,
+    onRevoke: () -> Unit
+) {
+    if (!enabled) return
+    if (canNotify) onSchedule() else onRevoke()
+}
+
+internal fun resolveReminderPermissionResult(
+    granted: Boolean,
+    canNotify: Boolean,
+    onSchedule: () -> Unit,
+    onCancel: () -> Unit
+): Boolean = if (granted && canNotify) {
+    onSchedule()
+    true
+} else {
+    onCancel()
+    false
+}
+
+internal class PendingReminderCallback {
+    private var pending: ((Boolean) -> Unit)? = null
+
+    fun set(onResult: (Boolean) -> Unit) {
+        pending = onResult
+    }
+
+    fun complete(granted: Boolean) {
+        val callback = pending
+        pending = null
+        callback?.invoke(granted)
+    }
+
+    fun clear() {
+        pending = null
+    }
 }

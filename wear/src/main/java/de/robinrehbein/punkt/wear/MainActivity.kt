@@ -11,8 +11,6 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import de.robinrehbein.punkt.sync.StatsSync
-import kotlin.math.abs
-import kotlin.math.sign
 
 /**
  * Einzige Activity des Wear-Prototyps. FLAG_KEEP_SCREEN_ON bleibt für die
@@ -31,14 +29,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var statsSync: StatsSync
     private lateinit var patron: WearPatron
 
-    /** Aufsummierte Rotary-Einheiten seit dem letzten ausgelösten Tap. */
-    private var rotaryAccumulated = 0f
+    private val rotary = WearRotaryAccumulator()
 
-    /** Zeitstempel (elapsedRealtime) des letzten Rotary-Taps, für die Entprellung. */
-    private var lastRotaryTapMs = 0L
-
-    /** Taste, deren Drücken verbraucht wurde — ihr Loslassen gehört dann auch uns. */
-    private var consumedKey = KeyEvent.KEYCODE_UNKNOWN
+    /** Tasten, deren Drücken verbraucht wurde — ihr Loslassen gehört dann auch uns. */
+    private val consumedKeys = HashSet<Int>(2)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,7 +53,10 @@ class MainActivity : ComponentActivity() {
         // bei Treffer und Tod. Kommt für Touch, Taste und Drehring
         // gleichermaßen, weil alle drei über controller.tap() laufen.
         controller.onNotYetTick = {
-            window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            try {
+                window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            } catch (_: Throwable) {
+            }
         }
         // Gönner-Kauf: Die Uhr fragt Play selbst, statt sich ein Flag vom
         // Telefon schicken zu lassen — der Kauf hängt am Google-Konto.
@@ -87,14 +84,25 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onResume() {
+        super.onResume()
+        controller.onAppResumed()
+    }
+
     override fun onPause() {
         super.onPause()
+        rotary.reset()
+        consumedKeys.clear()
         controller.onAppPaused()
     }
 
     override fun onDestroy() {
         // SoundPool freigeben (WearAudio) — Ein-Activity-App, Destroy = Ende.
-        if (::controller.isInitialized) controller.release()
+        if (::controller.isInitialized) {
+            controller.onStateChanged = null
+            controller.onNotYetTick = null
+            controller.release()
+        }
         if (::patron.isInitialized) patron.release()
         super.onDestroy()
     }
@@ -132,6 +140,7 @@ class MainActivity : ComponentActivity() {
      *    [WearKeys]).
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!::controller.isInitialized) return super.onKeyDown(keyCode, event)
         val action = WearKeys.onDown(
             keyCode = keyCode,
             repeatCount = event.repeatCount,
@@ -146,13 +155,12 @@ class MainActivity : ComponentActivity() {
             WearKeyAction.CONFIRM_PICKER -> controller.closePicker()
             WearKeyAction.SWALLOW -> Unit
         }
-        consumedKey = keyCode
+        consumedKeys.add(keyCode)
         return true
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == consumedKey) {
-            consumedKey = KeyEvent.KEYCODE_UNKNOWN
+        if (consumedKeys.remove(keyCode)) {
             return true
         }
         return super.onKeyUp(keyCode, event)
@@ -188,46 +196,24 @@ class MainActivity : ComponentActivity() {
      * Fehl-Tap nach dem gewollten.
      */
     override fun dispatchGenericMotionEvent(ev: MotionEvent?): Boolean {
+        if (!::controller.isInitialized) return super.dispatchGenericMotionEvent(ev)
         if (ev != null &&
             ev.action == MotionEvent.ACTION_SCROLL &&
             ev.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)
         ) {
-            // Vorzeichen egal — beide Drehrichtungen sollen tappen, gezählt
-            // wird nur der Betrag seit dem letzten Richtungswechsel.
-            val delta = ev.getAxisValue(MotionEvent.AXIS_SCROLL)
-            if (delta != 0f) {
-                // Richtungswechsel verwirft den alten Rest — sonst könnten
-                // sich gegenläufige Wackler zu einem Phantom-Tap addieren.
-                if (sign(delta) != sign(rotaryAccumulated)) rotaryAccumulated = 0f
-                rotaryAccumulated += delta
-                if (abs(rotaryAccumulated) >= ROTARY_UNITS_PER_TAP) {
-                    val steps = sign(rotaryAccumulated).toInt()
-                    rotaryAccumulated = 0f
-                    if (controller.pickerOpen) {
-                        // Im Wähler ist die Krone kein Tap, sondern der
-                        // Cursor: eine Raste = ein Eintrag weiter. Ohne
-                        // Entprellung — hier ist ein Schritt zu viel
-                        // folgenlos, im Lauf wäre er ein Fehl-Tap.
-                        controller.movePickerCursor(steps)
-                    } else {
-                        val now = SystemClock.elapsedRealtime()
-                        if (now - lastRotaryTapMs >= ROTARY_TAP_DEBOUNCE_MS) {
-                            lastRotaryTapMs = now
-                            controller.tap()
-                        }
-                    }
-                }
+            when (
+                val action = rotary.onScroll(
+                    delta = ev.getAxisValue(MotionEvent.AXIS_SCROLL),
+                    pickerOpen = controller.pickerOpen,
+                    nowMs = SystemClock.elapsedRealtime()
+                )
+            ) {
+                WearRotaryAction.None -> Unit
+                WearRotaryAction.Tap -> controller.tap()
+                is WearRotaryAction.MovePicker -> controller.movePickerCursor(action.steps)
             }
             return true
         }
         return super.dispatchGenericMotionEvent(ev)
-    }
-
-    private companion object {
-        /** Eine volle Raste (in AXIS_SCROLL-Einheiten) löst genau einen Tap aus. */
-        const val ROTARY_UNITS_PER_TAP = 1f
-
-        /** Mindestabstand zwischen zwei Rotary-Taps — Schwungdreher entprellen. */
-        const val ROTARY_TAP_DEBOUNCE_MS = 250L
     }
 }

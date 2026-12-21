@@ -504,6 +504,46 @@ class FogRendererTest {
         return count
     }
 
+    @Test
+    fun `wiederverwendete FxState-Nebelpuffer liefern pixelgenau dasselbe Bild`() {
+        val format = Format(720, 1280)
+        val largeFog = fogGame(hits = 40)
+        val smallFog = fogGame(hits = 0)
+        val sharedFx = FxState()
+        // Großer Nebel füllt alle Puffer; danach kleiner Nebel auf demselben FxState.
+        renderWithFx(largeFog, SkinId.KLASSIK, format, SceneId.BERG, sharedFx)
+        val reused = renderWithFx(smallFog, SkinId.KLASSIK, format, SceneId.BERG, sharedFx).readPixels()!!
+        val fresh = renderWithFx(smallFog, SkinId.KLASSIK, format, SceneId.BERG, FxState()).readPixels()!!
+        assertTrue(reused.contentEquals(fresh), "Wiederverwendete Nebelpuffer weichen von frischem FxState ab")
+    }
+
+    @Test
+    fun `trackFog ignoriert nicht-endliche und negative dt-Werte`() {
+        val game = fogGame(hits = 0)
+        val fx = FxState()
+        fx.fogInTime = 0.1f
+        fx.fogOutTime = 0.2f
+
+        for (badDt in listOf(Float.NaN, -0.2f, Float.POSITIVE_INFINITY)) {
+            trackFog(fx, game, badDt)
+            assertEquals(0.1f, fx.fogInTime)
+            assertEquals(0.2f, fx.fogOutTime)
+        }
+    }
+
+    private fun renderWithFx(
+        game: TimingGame,
+        skin: SkinId,
+        format: Format,
+        scene: SceneId,
+        fx: FxState
+    ): Bitmap =
+        ImageComposeScene(width = format.width, height = format.height, density = Density(2f)) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawTimingWorld(game, fx, skin, scene, hour = 12, month = 6)
+            }
+        }.use { s -> Bitmap.makeFromImage(s.render(0L)) }
+
     private companion object {
         const val SEED = 20260925L
     }

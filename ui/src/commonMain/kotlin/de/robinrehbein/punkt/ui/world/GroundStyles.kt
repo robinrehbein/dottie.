@@ -4,11 +4,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.Ground
 import de.robinrehbein.punkt.game.GroundPaint
 import de.robinrehbein.punkt.game.GroundStyle
 import de.robinrehbein.punkt.game.PropSprites
+import de.robinrehbein.punkt.game.SceneId
+import de.robinrehbein.punkt.game.ScenePaint
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -37,6 +38,21 @@ internal fun DrawScope.drawGroundStyle(cell: Float, top: Float, ground: Ground) 
 /** Auf das Raster der Zelle abrunden, damit Muster nie zwischen Pixeln liegen. */
 private fun snap(v: Float, c: Float): Float = floor(v / c) * c
 
+/** Höhe eines Bodenstreifens ab [bandTop], nie negativ und sicher bei NaN/Infinity. */
+internal fun groundBandHeight(canvasHeight: Float, bandTop: Float): Float {
+    if (!canvasHeight.isFinite() || !bandTop.isFinite()) return 0f
+    return (canvasHeight - bandTop).coerceAtLeast(0f)
+}
+
+/** Y-Lage eines Kiesels im Wiesenboden; `null`, wenn unter der Narbe kein Platz bleibt. */
+internal fun turfPebbleY(top: Float, canvasHeight: Float, cell: Float, index: Int): Float? {
+    if (!top.isFinite() || !canvasHeight.isFinite() || !cell.isFinite() || cell <= 0f) return null
+    val minY = top + cell * 11f
+    if (canvasHeight <= minY) return null
+    val span = (canvasHeight - top - cell * 14f).coerceAtLeast(0f)
+    return snap(minY + ((index * 0.37f) % 1f) * span, cell)
+}
+
 /**
  * WIESE: Grasnarbe als Bevel-Kacheln im Wechsel hell/dunkel, darunter
  * Sand mit Schattenband und ein paar Kieseln. Die Kacheln bekommen nur
@@ -46,29 +62,31 @@ private fun snap(v: Float, c: Float): Float = floor(v / c) * c
 private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
     val w = size.width
     val h = size.height
-    drawRect(Color(ground.sand), Offset(0f, top), Size(w, h - top))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
     drawRect(Color(ground.sandShade), Offset(0f, top + c * 8), Size(w, c * 2))
 
     // Kiesel: ein Lichtpixel über einem flachen Zweierstein. Die Plätze
     // folgen dem goldenen Schnitt, damit sie nicht in Reihe stehen.
     val pebbleLight = Color(GroundPaint.PEBBLE_LIGHT)
     val pebbleDark = Color(GroundPaint.PEBBLE_DARK)
+    val cellSize = Size(c, c)
+    val pebbleDarkSize = Size(c * 2f, c)
     for (i in 0 until 14) {
         val x = snap(((i * 0.618f) % 1f) * w, c)
-        val y = snap(top + c * 11 + ((i * 0.37f) % 1f) * (h - top - c * 14), c)
-        drawRect(pebbleLight, Offset(x, y - c), Size(c, c))
-        drawRect(pebbleDark, Offset(x, y), Size(c * 2, c))
+        val y = turfPebbleY(top, h, c, i) ?: break
+        drawRect(pebbleLight, Offset(x, y - c), cellSize)
+        drawRect(pebbleDark, Offset(x, y), pebbleDarkSize)
     }
 
     val toothW = c * 5f
+    val toothSize = Size(toothW, c * 4f)
     val turfLight = Color(ground.turfLight)
     val turfDark = Color(ground.turfDark)
-    // Vier einzelne Farben statt zweier Paare: Der Boden läuft in jedem
-    // Frame, und ein Pair wäre jedes Mal ein Objekt.
-    val lightEdgeLight = Color(BevelPaint.light(ground.turfLight))
-    val lightEdgeDark = Color(GroundPaint.turfShade(ground.turfLight))
-    val darkEdgeLight = Color(BevelPaint.light(ground.turfDark))
-    val darkEdgeDark = Color(GroundPaint.turfShade(ground.turfDark))
+    val lightEdgeLight = bevelLight(ground.turfLight)
+    val lightEdgeDark = turfShadeColor(ground.turfLight)
+    val darkEdgeLight = bevelLight(ground.turfDark)
+    val darkEdgeDark = turfShadeColor(ground.turfDark)
     var x = 0f
     var k = 0
     while (x < w) {
@@ -78,7 +96,7 @@ private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
         bevelRect(
             if (even) turfLight else turfDark,
             Offset(x, top),
-            Size(toothW, c * 4),
+            toothSize,
             c * 0.5f,
             edgeLight,
             edgeDark
@@ -92,13 +110,60 @@ private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
 }
 
-/** Palette der halb eingesunkenen Wüstenkiesel; fest, also einmal angelegt. */
-private val DunePebblePalette: Map<Char, Color> = mapOf(
-    'O' to OutlineColor,
-    'L' to Color(GroundPaint.DUNE_PEBBLE_LIGHT),
-    'B' to Color(GroundPaint.DUNE_PEBBLE_BODY),
-    'D' to Color(GroundPaint.DUNE_PEBBLE_DARK)
-)
+private object TurfShadePalette {
+    val keys: LongArray
+    val shades: LongArray
+
+    init {
+        val unique = HashSet<Long>(16)
+        for (sceneId in SceneId.entries) {
+            ScenePaint.of(sceneId).ground?.let { ground ->
+                unique.add(ground.turfLight)
+                unique.add(ground.turfDark)
+            }
+        }
+        keys = unique.toLongArray().also { it.sort() }
+        shades = LongArray(keys.size) { GroundPaint.turfShade(keys[it]) }
+    }
+}
+
+private fun turfShadeColor(argb: Long): Color {
+    val keys = TurfShadePalette.keys
+    var lo = 0
+    var hi = keys.size - 1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val v = keys[mid]
+        when {
+            v < argb -> lo = mid + 1
+            v > argb -> hi = mid - 1
+            else -> return Color(TurfShadePalette.shades[mid])
+        }
+    }
+    return Color(GroundPaint.turfShade(argb))
+}
+
+private val DunePebbleLight = Color(GroundPaint.DUNE_PEBBLE_LIGHT)
+private val DunePebbleBody = Color(GroundPaint.DUNE_PEBBLE_BODY)
+private val DunePebbleDark = Color(GroundPaint.DUNE_PEBBLE_DARK)
+
+private fun DrawScope.drawDunePebble(x: Float, y: Float, u: Float) {
+    val rows = PropSprites.DUNE_PEBBLE
+    val cellSize = Size(u, u)
+    for (r in rows.indices) {
+        val row = rows[r]
+        for (k in row.indices) {
+            val col = when (row[k]) {
+                'O' -> OutlineColor
+                'L' -> DunePebbleLight
+                'B' -> DunePebbleBody
+                'D' -> DunePebbleDark
+                else -> continue
+            }
+            drawRect(col, Offset(x + k * u, y + r * u), cellSize)
+        }
+    }
+}
 
 /**
  * Plätze der Wüstenkiesel: Anteil der Breite ([DunePebbleX]) und Zellen
@@ -118,16 +183,20 @@ private val DunePebbleY = intArrayOf(6, 7, 6, 7)
 private fun DrawScope.drawDuneGround(c: Float, top: Float, ground: Ground) {
     val w = size.width
     val h = size.height
-    drawRect(Color(ground.sand), Offset(0f, top), Size(w, h - top))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
     val joint = Color(GroundPaint.SANDSTONE_JOINT)
+    val bandSize = Size(w, c * 4f)
+    val bandLightSize = Size(w, c)
+    val jointSize = Size(c, c * 3f)
     for (i in GroundPaint.SANDSTONE_BANDS.indices) {
         val y = top + c * (8 + i * 8)
-        drawRect(Color(GroundPaint.SANDSTONE_BANDS[i]), Offset(0f, y), Size(w, c * 4))
-        drawRect(Color(GroundPaint.SANDSTONE_BAND_LIGHTS[i]), Offset(0f, y), Size(w, c))
+        drawRect(Color(GroundPaint.SANDSTONE_BANDS[i]), Offset(0f, y), bandSize)
+        drawRect(Color(GroundPaint.SANDSTONE_BAND_LIGHTS[i]), Offset(0f, y), bandLightSize)
         // Fugen je Schicht versetzt, sonst stünden sie als Säulen übereinander.
         var fx = (i * 7 % 11) * c
         while (fx < w) {
-            drawRect(joint, Offset(fx, y + c), Size(c, c * 3))
+            drawRect(joint, Offset(fx, y + c), jointSize)
             fx += c * 23
         }
     }
@@ -135,22 +204,35 @@ private fun DrawScope.drawDuneGround(c: Float, top: Float, ground: Ground) {
     // Dünenkante: Spalte für Spalte eine Sinuswelle, auf Zellen gerundet.
     val crest = Color(GroundPaint.DUNE_CREST)
     val dune = Color(ground.turfLight)
+    val cellSize = Size(c, c)
     var x = 0f
     while (x < w) {
         val hh = snap(c * (2.2f + 2f * sin(x / (c * 9f))), c)
-        drawRect(OutlineColor, Offset(x, top - hh - c), Size(c, c))
-        drawRect(crest, Offset(x, top - hh), Size(c, c))
+        drawRect(OutlineColor, Offset(x, top - hh - c), cellSize)
+        drawRect(crest, Offset(x, top - hh), cellSize)
         drawRect(dune, Offset(x, top - hh + c), Size(c, hh + c * 3))
         x += c
     }
     drawRect(Color(ground.sandShade), Offset(0f, top + c * 4), Size(w, c))
 
     for (i in DunePebbleX.indices) {
-        pixelMap(snap(DunePebbleX[i] * w, c), top + c * DunePebbleY[i], c, PropSprites.DUNE_PEBBLE, DunePebblePalette)
+        drawDunePebble(snap(DunePebbleX[i] * w, c), top + c * DunePebbleY[i], c)
     }
 }
 
 /** Luftblasen im MEER: Anteil der Breite und Zellen unter der Bodenkante, wie [DunePebbleX]. */
+internal val WAVE_BUBBLE_OFFSETS: IntArray = buildList {
+    for (yy in -2..2) {
+        for (xx in -2..2) {
+            val d = hypot(xx.toFloat(), yy.toFloat())
+            if (d in 1.5f..2.4f) {
+                add(xx)
+                add(yy)
+            }
+        }
+    }
+}.toIntArray()
+
 private val BubbleX = floatArrayOf(0.13f, 0.33f, 0.57f, 0.78f)
 private val BubbleY = intArrayOf(25, 13, 28, 16)
 
@@ -167,19 +249,31 @@ private fun DrawScope.drawWaveGround(c: Float, top: Float, ground: Ground) {
     val crest = Color(ground.turfDark)
     val spray = Color(ground.turfLight)
     val foam = Color(GroundPaint.FOAM)
-    drawRect(Color(ground.sand), Offset(0f, top), Size(w, h - top))
-    drawRect(waterMid, Offset(0f, top + c * 12), Size(w, c * 9))
-    drawRect(Color(ground.sandShade), Offset(0f, top + c * 21), Size(w, h - top - c * 21))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
+    val midTop = top + c * 12f
+    val midH = minOf(c * 9f, groundBandHeight(h, midTop))
+    if (midH > 0f) drawRect(waterMid, Offset(0f, midTop), Size(w, midH))
+    val deepTop = top + c * 21f
+    val deepH = groundBandHeight(h, deepTop)
+    if (deepH > 0f) drawRect(Color(ground.sandShade), Offset(0f, deepTop), Size(w, deepH))
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
+    val crestBodySize = Size(c * 12f, c * 4f)
+    val outlineTopSize = Size(c * 6f, c)
+    val cellSize = Size(c, c)
+    val crestTopSize = Size(c * 6f, c * 2f)
+    val foamSize = Size(c * 4f, c)
+    val spraySize = Size(c * 2f, c)
+    val bubbleCompanionSize = Size(c * 2f, c * 2f)
     var x = 0f
     while (x < w) {
-        drawRect(crest, Offset(x, top), Size(c * 12, c * 4))
-        drawRect(OutlineColor, Offset(x + c * 2, top - c * 3), Size(c * 6, c))
-        drawRect(OutlineColor, Offset(x + c, top - c * 2), Size(c, c))
-        drawRect(OutlineColor, Offset(x + c * 8, top - c * 2), Size(c, c))
-        drawRect(crest, Offset(x + c * 2, top - c * 2), Size(c * 6, c * 2))
-        drawRect(foam, Offset(x + c * 3, top - c * 2), Size(c * 4, c))
-        drawRect(spray, Offset(x + c * 2, top), Size(c * 2, c))
+        drawRect(crest, Offset(x, top), crestBodySize)
+        drawRect(OutlineColor, Offset(x + c * 2, top - c * 3), outlineTopSize)
+        drawRect(OutlineColor, Offset(x + c, top - c * 2), cellSize)
+        drawRect(OutlineColor, Offset(x + c * 8, top - c * 2), cellSize)
+        drawRect(crest, Offset(x + c * 2, top - c * 2), crestTopSize)
+        drawRect(foam, Offset(x + c * 3, top - c * 2), foamSize)
+        drawRect(spray, Offset(x + c * 2, top), spraySize)
         x += c * 12
     }
     drawRect(waterMid, Offset(0f, top + c * 4), Size(w, c))
@@ -187,12 +281,15 @@ private fun DrawScope.drawWaveGround(c: Float, top: Float, ground: Ground) {
     for (i in BubbleX.indices) {
         val bx = snap(BubbleX[i] * w, c)
         val by = top + c * BubbleY[i]
-        for (yy in -2..2) for (xx in -2..2) {
-            val d = hypot(xx.toFloat(), yy.toFloat())
-            if (d in 1.5f..2.4f) drawRect(spray, Offset(bx + xx * c, by + yy * c), Size(c, c))
+        var idx = 0
+        while (idx < WAVE_BUBBLE_OFFSETS.size) {
+            val xx = WAVE_BUBBLE_OFFSETS[idx]
+            val yy = WAVE_BUBBLE_OFFSETS[idx + 1]
+            drawRect(spray, Offset(bx + xx * c, by + yy * c), cellSize)
+            idx += 2
         }
-        drawRect(foam, Offset(bx - c, by - c), Size(c, c))
-        drawRect(spray, Offset(bx + c * 4, by - c * 6), Size(c * 2, c * 2))
+        drawRect(foam, Offset(bx - c, by - c), cellSize)
+        drawRect(spray, Offset(bx + c * 4, by - c * 6), bubbleCompanionSize)
     }
 }
 
@@ -207,7 +304,8 @@ private fun DrawScope.drawSnowGround(c: Float, top: Float, ground: Ground) {
     val rock = Color(GroundPaint.ROCK)
     val rockLight = Color(GroundPaint.ROCK_LIGHT)
     val rockDark = Color(GroundPaint.ROCK_DARK)
-    drawRect(Color(GroundPaint.ROCK_JOINT), Offset(0f, top), Size(w, h - top))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(GroundPaint.ROCK_JOINT), Offset(0f, top), Size(w, groundH))
     var y = top + c * 6
     var row = 0
     while (y < h) {
@@ -229,11 +327,12 @@ private fun DrawScope.drawSnowGround(c: Float, top: Float, ground: Ground) {
     drawRect(snowShade, Offset(0f, top + c * 4), Size(w, c))
     // Eiszapfen: zwei Zellen breit, zwei bis vier lang, mit dunkler Spitze.
     val tip = Color(ground.turfDark)
+    val cellSize = Size(c, c)
     var x = c * 3
     while (x < w) {
         val ln = 2 + ((x / c).toInt() * 7) % 3
         drawRect(snowShade, Offset(x, top + c * 5), Size(c * 2, c * ln))
-        drawRect(tip, Offset(x, top + c * (5 + ln)), Size(c, c))
+        drawRect(tip, Offset(x, top + c * (5 + ln)), cellSize)
         x += c * 9
     }
 }
@@ -249,30 +348,36 @@ private fun DrawScope.drawCurbGround(c: Float, top: Float, ground: Ground) {
     val curb = Color(ground.turfLight)
     val curbLight = Color(GroundPaint.CURB_LIGHT)
     val curbDark = Color(ground.turfDark)
-    drawRect(Color(ground.sand), Offset(0f, top), Size(w, h - top))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
+    val curbSize = Size(c * 14f, c * 5f)
+    val jointSize = Size(c, c * 5f)
     var x = 0f
     while (x < w) {
-        bevelRect(curb, Offset(x, top), Size(c * 14, c * 5), c, curbLight, curbDark)
-        drawRect(OutlineColor, Offset(x + c * 14, top), Size(c, c * 5))
+        bevelRect(curb, Offset(x, top), curbSize, c, curbLight, curbDark)
+        drawRect(OutlineColor, Offset(x + c * 14, top), jointSize)
         x += c * 15
     }
     drawRect(shade, Offset(0f, top + c * 5), Size(w, c))
     val line = Color(GroundPaint.CENTER_LINE)
     val lineLight = Color(GroundPaint.CENTER_LINE_LIGHT)
+    val lineSize = Size(c * 10f, c * 2f)
+    val lineLightSize = Size(c * 10f, c)
     x = c * 4
     while (x < w) {
-        drawRect(line, Offset(x, top + c * 16), Size(c * 10, c * 2))
-        drawRect(lineLight, Offset(x, top + c * 16), Size(c * 10, c))
+        drawRect(line, Offset(x, top + c * 16), lineSize)
+        drawRect(lineLight, Offset(x, top + c * 16), lineLightSize)
         x += c * 20
     }
     drawRect(shade, Offset(0f, top + c * 26), Size(w, c * 2))
     // Gully: Kontur mit vier Schlitzen, bei zwei Dritteln der Breite.
     val gx = snap(w * 0.66f, c)
+    val slitSize = Size(c, c * 2f)
     drawRect(OutlineColor, Offset(gx, top + c * 7), Size(c * 10, c * 4))
     var k = 1
     while (k < 9) {
-        drawRect(curbDark, Offset(gx + k * c, top + c * 8), Size(c, c * 2))
+        drawRect(curbDark, Offset(gx + k * c, top + c * 8), slitSize)
         k += 2
     }
 }

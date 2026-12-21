@@ -150,12 +150,12 @@ internal class WearGameController(context: Context) {
 
     val game = TimingGame()
 
-    private val haptics = WearHaptics(context)
-    private val audio = WearAudio(context)
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    /** Für die Spott-Text-Ressourcen; ApplicationContext leakt nicht. */
+    /** Für Prefs, Haptik, Audio und Spott-Text-Ressourcen; ApplicationContext leakt nicht. */
     private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val initialSoundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
+    private val haptics = WearHaptics(appContext)
+    private val audio = WearAudio(appContext, initialSet = initialSoundSet)
 
     var phase by mutableStateOf(GamePhase.READY)
         private set
@@ -199,7 +199,7 @@ internal class WearGameController(context: Context) {
         private set
 
     /** Das gewählte Ton-Set (siehe [KEY_SOUND]). */
-    var soundSet by mutableStateOf(SoundBank.fromName(prefs.getString(KEY_SOUND, null)))
+    var soundSet by mutableStateOf(initialSoundSet)
         private set
 
     /** Welcher Wähler offen ist, null = keiner. Nur aus dem READY-Overlay erreichbar. */
@@ -267,6 +267,8 @@ internal class WearGameController(context: Context) {
     /** Effekte der Spielwelt (Blitz, Wackeln, Goldring, Funken). */
     val fx = WearFx()
 
+    private val blindTracker = WearBlindTracker()
+
     /** In diesem Lauf freigeschaltete Twists, für die Erklärung im Game-Over. */
     private val unlockedThisRun = mutableListOf<Twist>()
 
@@ -280,7 +282,7 @@ internal class WearGameController(context: Context) {
         private set
     var clockMonth = 6
         private set
-    private var clockCheckedAt = 0L
+    private val clock = WearClockTracker(CLOCK_REFRESH_MS)
 
     /** Beste jemals erreichte Perfekt-Serie (für Skin-Freischaltungen). */
     private var bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
@@ -324,18 +326,24 @@ internal class WearGameController(context: Context) {
     init {
         audio.muted = !soundOn
         audio.soundSet = soundSet
-        refreshDailyDisplay()
         refreshClock(force = true)
+        refreshDailyDisplay(clock.epochDay)
     }
 
-    /** Stunde und Monat nachziehen, höchstens einmal je CLOCK_REFRESH_MS. */
+    /** Stunde, Monat und Tag nachziehen, höchstens einmal je CLOCK_REFRESH_MS. */
     private fun refreshClock(force: Boolean = false) {
-        val now = SystemClock.elapsedRealtime()
-        if (!force && now - clockCheckedAt < CLOCK_REFRESH_MS) return
-        clockCheckedAt = now
-        val stamp = LocalDateTime.now()
-        clockHour = stamp.hour
-        clockMonth = stamp.monthValue
+        val dayChanged = clock.refreshIfNeeded(
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+            force = force,
+            readStamp = LocalDateTime::now
+        )
+        clockHour = clock.hour
+        clockMonth = clock.month
+        if (dayChanged) {
+            refreshDailyDisplay(
+                WearDailyDisplay.displayEpochDay(game.phase, dailyMode, runEpochDay, clock.epochDay)
+            )
+        }
     }
 
     /**
@@ -346,11 +354,12 @@ internal class WearGameController(context: Context) {
      * Event doppelt verarbeitet wird.
      */
     fun tap() {
+        if (pickerOpen) return
         // Ein Tap, der gleich einen Lauf startet, braucht vorher Tag und
         // Seed für den aktuellen Modus (wie prepareRun am Phone). In READY
         // startet nur ein Tap im Grün; daneben kommt GameEventNotYet und
         // der Lauf beginnt nicht.
-        if (WearNotYet.startsRun(game)) prepareRun()
+        if (WearNotYet.shouldPrepareRun(game)) prepareRun()
         game.tap()
         // Feedback sofort statt erst im nächsten Frame: update(0f) leert
         // nur den Event-Puffer (Haptik, Ton, Score, Phase) und lässt Winkel
@@ -367,12 +376,14 @@ internal class WearGameController(context: Context) {
      * wie jeder Daily-Versuch des Tages, auch auf dem Phone.
      */
     private fun prepareRun() {
-        runEpochDay = LocalDate.now().toEpochDay()
+        refreshClock(force = true)
+        runEpochDay = clock.epochDay
         if (dailyMode) game.reseed(DailyChallenge.seedFor(runEpochDay)) else game.reseedSystem()
     }
 
     /** Schaltet zwischen CLASSIC und DAILY um (READY-/OVER-Overlay). */
     fun toggleDailyMode() {
+        if (!WearNotYet.canToggleMode(game.phase, game.elapsed)) return
         dailyMode = !dailyMode
         refreshDailyDisplay()
     }
@@ -390,6 +401,7 @@ internal class WearGameController(context: Context) {
         if (!owned || patronOwned) return false
         patronOwned = true
         prefs.edit().putBoolean(KEY_PATRON, true).apply()
+        refreshOpenPicker()
         return true
     }
 
@@ -442,7 +454,7 @@ internal class WearGameController(context: Context) {
      * Ton-Sets gelten nach denselben Regeln wie am Telefon als offen
      * (ScenePaint/SoundBank in :core, samt Besitz-Menge der Welten).
      */
-    fun openPicker(kind: WearPickerKind) {
+    private fun populatePicker(kind: WearPickerKind) {
         val stats = skinStats()
         val core = stats.toSkinStats()
         when (kind) {
@@ -455,6 +467,16 @@ internal class WearGameController(context: Context) {
             WearPickerKind.SOUND ->
                 unlockedSounds = SoundSetId.entries.filter { SoundBank.isUnlocked(it, core) }
         }
+    }
+
+    private fun refreshOpenPicker() {
+        val current = picker ?: return
+        populatePicker(current)
+    }
+
+    fun openPicker(kind: WearPickerKind) {
+        if (!WearPickerCursor.canOpenPicker(game.phase)) return
+        populatePicker(kind)
         openedWith = Triple(skin, scene, soundSet)
         picker = kind
     }
@@ -538,19 +560,22 @@ internal class WearGameController(context: Context) {
         // Alles andere folgt den Prefs — dort kann inzwischen eine neuere
         // Wahl des Telefons stehen (applySync lässt die Vorschau in Ruhe).
         if (skin != skinBefore) {
-            editor.putString(KEY_SKIN, skin.name).putLong(KEY_SKIN_CHANGED, now)
+            val stamp = WearSyncMerge.nextSelectionTimestamp(now, prefs.getLong(KEY_SKIN_CHANGED, 0L))
+            editor.putString(KEY_SKIN, skin.name).putLong(KEY_SKIN_CHANGED, stamp)
             changed = true
         } else {
             skin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null))
         }
         if (scene != sceneBefore) {
-            editor.putString(KEY_SCENE, scene.name).putLong(KEY_SCENE_CHANGED, now)
+            val stamp = WearSyncMerge.nextSelectionTimestamp(now, prefs.getLong(KEY_SCENE_CHANGED, 0L))
+            editor.putString(KEY_SCENE, scene.name).putLong(KEY_SCENE_CHANGED, stamp)
             changed = true
         } else {
             scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null))
         }
         if (soundSet != soundBefore) {
-            editor.putString(KEY_SOUND, soundSet.name).putLong(KEY_SOUND_CHANGED, now)
+            val stamp = WearSyncMerge.nextSelectionTimestamp(now, prefs.getLong(KEY_SOUND_CHANGED, 0L))
+            editor.putString(KEY_SOUND, soundSet.name).putLong(KEY_SOUND_CHANGED, stamp)
             changed = true
         } else {
             soundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
@@ -584,41 +609,55 @@ internal class WearGameController(context: Context) {
     var onStateChanged: (() -> Unit)? = null
 
     /** Der lokale Stand als Austauschformat für den Data Layer. */
-    fun syncState(): SyncState = SyncState(
-        bestScore = bestScore,
-        runCount = prefs.getInt(KEY_RUNS, 0),
-        bestPerfectStreak = bestPerfectStreak,
-        dailyDay = prefs.getLong(KEY_DAILY_DAY, 0L),
-        dailyBest = prefs.getInt(KEY_DAILY_BEST, 0),
-        dailyStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
-        bestDailyStreak = bestDailyStreak(),
-        totalScore = prefs.getInt(KEY_TOTAL_SCORE, 0),
-        daysPlayed = prefs.getInt(KEY_DAYS_PLAYED, 0),
-        lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, 0L),
-        // Hier die MASKE, nicht der Zähler: SyncState verodert sie mit der
-        // des Telefons, damit kein Monat verlorengeht (siehe SyncState).
-        monthsPlayed = prefs.getInt(KEY_MONTHS_PLAYED, 0),
-        seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
-        // Gemeldet wird die GESPEICHERTE Wahl, nicht die angezeigte: In
-        // einem offenen Wähler zeigt die Uhr eine Vorschau, die erst beim
-        // Schließen gilt (closePicker) — ein Abgleich mittendrin darf sie
-        // nicht mit dem alten Zeitstempel hinausschicken.
-        skin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null)).name,
-        skinChangedAt = prefs.getLong(KEY_SKIN_CHANGED, 0L),
-        // Welt und Ton-Set: die gespeicherte Wahl samt Zeitstempel, egal
-        // ob sie auf der Uhr oder am Telefon getroffen wurde. Die neuere
-        // gewinnt auf beiden Seiten (SyncState.mergedWith).
-        scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null)).name,
-        sceneChangedAt = prefs.getLong(KEY_SCENE_CHANGED, 0L),
-        sound = SoundBank.fromName(prefs.getString(KEY_SOUND, null)).name,
-        soundChangedAt = prefs.getLong(KEY_SOUND_CHANGED, 0L),
-        // Die Besitz-Menge der Welten geht so zurück, wie sie gekommen
-        // ist: SyncState.mergedWith vereinigt, verloren geht nichts.
-        ownedScenes = ownedScenes(),
-        // Die Uhr erledigt selbst keine Aufgaben, sie spiegelt die Zahl
-        // des Telefons zurück — sonst hielte sie sie jedes Mal für neu.
-        missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0)
-    )
+    fun syncState(): SyncState {
+        val stats = skinStats()
+        val (shareSkin, shareSkinChangedAt) = WearSyncMerge.shareableSkin(
+            skin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null)),
+            stats = stats,
+            changedAt = prefs.getLong(KEY_SKIN_CHANGED, 0L)
+        )
+        val (shareScene, shareSceneChangedAt) = WearSyncMerge.shareableScene(
+            scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null)),
+            stats = stats,
+            changedAt = prefs.getLong(KEY_SCENE_CHANGED, 0L)
+        )
+        val (shareSound, shareSoundChangedAt) = WearSyncMerge.shareableSound(
+            sound = SoundBank.fromName(prefs.getString(KEY_SOUND, null)),
+            stats = stats,
+            changedAt = prefs.getLong(KEY_SOUND_CHANGED, 0L)
+        )
+        return SyncState(
+            bestScore = bestScore,
+            runCount = prefs.getInt(KEY_RUNS, 0),
+            bestPerfectStreak = bestPerfectStreak,
+            dailyDay = prefs.getLong(KEY_DAILY_DAY, 0L),
+            dailyBest = prefs.getInt(KEY_DAILY_BEST, 0),
+            dailyStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            bestDailyStreak = bestDailyStreak(),
+            totalScore = prefs.getInt(KEY_TOTAL_SCORE, 0),
+            daysPlayed = prefs.getInt(KEY_DAYS_PLAYED, 0),
+            lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, 0L),
+            // Hier die MASKE, nicht der Zähler: SyncState verodert sie mit der
+            // des Telefons, damit kein Monat verlorengeht (siehe SyncState).
+            monthsPlayed = prefs.getInt(KEY_MONTHS_PLAYED, 0),
+            seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
+            // Gemeldet wird die GESPEICHERTE und lokal gedeckte Wahl, nicht die
+            // angezeigte Vorschau eines offenen Wählers.
+            skin = shareSkin,
+            skinChangedAt = shareSkinChangedAt,
+            // Welt und Ton-Set: dieselbe Deckungsprüfung wie am Telefon.
+            scene = shareScene,
+            sceneChangedAt = shareSceneChangedAt,
+            sound = shareSound,
+            soundChangedAt = shareSoundChangedAt,
+            // Die Besitz-Menge der Welten geht so zurück, wie sie gekommen
+            // ist: SyncState.mergedWith vereinigt, verloren geht nichts.
+            ownedScenes = ownedScenes(),
+            // Die Uhr erledigt selbst keine Aufgaben, sie spiegelt die Zahl
+            // des Telefons zurück — sonst hielte sie sie jedes Mal für neu.
+            missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0)
+        )
+    }
 
     /**
      * Übernimmt einen zusammengeführten Stand und meldet, ob sich dabei
@@ -629,19 +668,29 @@ internal class WearGameController(context: Context) {
     fun applySync(state: SyncState): Boolean {
         val before = syncState()
         if (before == state) return false
+        var changed = false
+        val mergedDaily = WearSyncMerge.mergedDaily(before, state)
         val editor = prefs.edit()
-        if (state.bestScore > before.bestScore) editor.putInt(KEY_BEST, state.bestScore)
-        if (state.runCount > before.runCount) editor.putInt(KEY_RUNS, state.runCount)
+        if (state.bestScore > before.bestScore) {
+            editor.putInt(KEY_BEST, state.bestScore)
+            changed = true
+        }
+        if (state.runCount > before.runCount) {
+            editor.putInt(KEY_RUNS, state.runCount)
+            changed = true
+        }
         if (state.bestPerfectStreak > before.bestPerfectStreak) {
             editor.putInt(KEY_BEST_PERFECT, state.bestPerfectStreak)
+            changed = true
         }
-        if (state.dailyDay != before.dailyDay ||
-            state.dailyBest != before.dailyBest ||
-            state.dailyStreak != before.dailyStreak
+        if (mergedDaily.dailyDay != before.dailyDay ||
+            mergedDaily.dailyBest != before.dailyBest ||
+            mergedDaily.dailyStreak != before.dailyStreak
         ) {
-            editor.putLong(KEY_DAILY_DAY, state.dailyDay)
-            editor.putInt(KEY_DAILY_BEST, state.dailyBest)
-            editor.putInt(KEY_DAILY_STREAK, state.dailyStreak)
+            editor.putLong(KEY_DAILY_DAY, mergedDaily.dailyDay)
+            editor.putInt(KEY_DAILY_BEST, mergedDaily.dailyBest)
+            editor.putInt(KEY_DAILY_STREAK, mergedDaily.dailyStreak)
+            changed = true
         }
         // Getrennt vom Block darüber: Die laufende Serie darf beim
         // Abgleich auch kleiner werden (eine Lücke reißt sie), der
@@ -649,69 +698,113 @@ internal class WearGameController(context: Context) {
         // Ein Bestand ohne den Schlüssel leiht sich seinen Bestwert von
         // der laufenden Serie — genau die wird hier gerade womöglich
         // kleiner geschrieben.
-        val bestDaily = maxOf(state.bestDailyStreak, before.bestDailyStreak)
+        val bestDaily = maxOf(mergedDaily.bestDailyStreak, before.bestDailyStreak)
         if (bestDaily > prefs.getInt(KEY_BEST_DAILY_STREAK, 0)) {
             editor.putInt(KEY_BEST_DAILY_STREAK, bestDaily)
+            changed = true
         }
         if (state.totalScore > before.totalScore) {
             editor.putInt(KEY_TOTAL_SCORE, state.totalScore)
+            changed = true
         }
-        if (state.daysPlayed > before.daysPlayed) editor.putInt(KEY_DAYS_PLAYED, state.daysPlayed)
+        if (state.daysPlayed > before.daysPlayed) {
+            editor.putInt(KEY_DAYS_PLAYED, state.daysPlayed)
+            changed = true
+        }
         if (state.lastPlayedDay > before.lastPlayedDay) {
             editor.putLong(KEY_LAST_PLAYED_DAY, state.lastPlayedDay)
+            changed = true
         }
         // Masken werden verodert statt maximiert — jede Seite kennt
         // Monate und Saison-Erfolge, die die andere nie gesehen hat.
         val months = before.monthsPlayed or state.monthsPlayed
-        if (months != before.monthsPlayed) editor.putInt(KEY_MONTHS_PLAYED, months)
+        if (months != before.monthsPlayed) {
+            editor.putInt(KEY_MONTHS_PLAYED, months)
+            changed = true
+        }
         val seasons = before.seasonEarned or state.seasonEarned
-        if (seasons != before.seasonEarned) editor.putInt(KEY_SEASON_EARNED, seasons)
+        if (seasons != before.seasonEarned) {
+            editor.putInt(KEY_SEASON_EARNED, seasons)
+            changed = true
+        }
         // Die Besitz-Menge der Welten wird vereinigt wie in
         // SyncState.mergedWith: Eine Welt, die eine Seite besitzt, bleibt.
         val owned = before.ownedScenes + state.ownedScenes
-        if (owned != before.ownedScenes) editor.putStringSet(KEY_OWNED_SCENES, owned)
+        if (owned != before.ownedScenes) {
+            editor.putStringSet(KEY_OWNED_SCENES, owned)
+            changed = true
+        }
         if (state.missionsDone > before.missionsDone) {
             editor.putInt(KEY_MISSIONS_DONE, state.missionsDone)
+            changed = true
         }
-        if (state.skinChangedAt > before.skinChangedAt) {
-            // Freischaltungen leitet die Uhr aus den Ständen ab — mit den
-            // zusammengeführten Zahlen, nicht mit den alten (siehe
-            // WearSyncMerge). Für die Gönner-Skins zählt der lokale
-            // Spiegel des Play-Kaufs.
-            val merged = WearSyncMerge.skinStats(before, state, patronOwned)
-            val incoming = WearDotSkin.fromName(state.skin)
-            if (incoming.isUnlocked(merged)) {
-                editor.putString(KEY_SKIN, incoming.name)
-                editor.putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
-            }
-            // Sonst bleibt der Zeitstempel bewusst stehen: Ein Gönner-Skin,
-            // von dessen Kauf die Uhr noch nichts weiß, soll beim nächsten
-            // Abgleich erneut ankommen — sobald Play den Kauf bestätigt hat,
-            // geht die Wahl dann durch und beide Geräte zeigen wieder
-            // dasselbe. Mit fortgeschriebenem Zeitstempel bliebe die Uhr
-            // für immer auf ihrem alten Skin sitzen.
+        // Freischaltungen leitet die Uhr aus den Ständen ab — mit den
+        // zusammengeführten Zahlen, nicht mit den alten (siehe
+        // WearSyncMerge). Für die Gönner-Skins zählt der lokale
+        // Spiegel des Play-Kaufs; ohne Übernahme bleibt der Zeitstempel
+        // stehen, damit die Wahl nach dem Kauf erneut ankommt.
+        WearSyncMerge.skinToAdopt(
+            before,
+            state,
+            patronOwned,
+            localChangedAt = prefs.getLong(KEY_SKIN_CHANGED, 0L)
+        )?.let { adopted ->
+            editor.putString(KEY_SKIN, adopted.name)
+            editor.putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
+            changed = true
         }
         // Kulisse nach derselben Neuer-gewinnt-Regel wie der Skin — die
         // Rechnung steckt in WearSyncMerge, damit sie ohne Prefs testbar
         // bleibt. null heißt: nichts übernehmen, Zeitstempel bleibt stehen
         // (siehe WearSyncMerge.sceneToAdopt).
-        WearSyncMerge.sceneToAdopt(before, state, patronOwned)?.let { adopted ->
+        WearSyncMerge.sceneToAdopt(
+            before,
+            state,
+            patronOwned,
+            localChangedAt = prefs.getLong(KEY_SCENE_CHANGED, 0L)
+        )?.let { adopted ->
             editor.putString(KEY_SCENE, adopted.name)
             editor.putLong(KEY_SCENE_CHANGED, state.sceneChangedAt)
+            changed = true
         }
         // Das Ton-Set nach derselben Regel wie der Skin: Die neuere Wahl
         // gewinnt, aber nur, wenn sie hier auch verdient ist. Die Uhr
         // leitet das aus den zusammengeführten Zahlen ab und nicht aus
         // dem, was das Telefon behauptet.
-        WearSyncMerge.soundToAdopt(before, state, patronOwned)?.let { adopted ->
+        WearSyncMerge.soundToAdopt(
+            before,
+            state,
+            patronOwned,
+            localChangedAt = prefs.getLong(KEY_SOUND_CHANGED, 0L)
+        )?.let { adopted ->
             editor.putString(KEY_SOUND, adopted.name)
             editor.putLong(KEY_SOUND_CHANGED, state.soundChangedAt)
+            changed = true
         }
+        if (!changed) return false
         editor.apply()
 
         // Angezeigte Werte nachziehen — die Compose-Felder lesen die Prefs
         // nur beim Erzeugen.
+        val previousBest = bestScore
         bestScore = prefs.getInt(KEY_BEST, 0)
+        val reconciled = WearSyncMerge.reconcileRecordState(
+            phase = game.phase,
+            runScore = game.score,
+            previousBestScore = previousBest,
+            syncedBestScore = bestScore,
+            recordCelebrated = recordCelebrated,
+            isNewRecord = isNewRecord
+        )
+        recordCelebrated = reconciled.recordCelebrated
+        val wasNewRecord = isNewRecord
+        isNewRecord = reconciled.isNewRecord
+        if (WearLessons.shouldPersistOnSync(game.phase, wasNewRecord, isNewRecord, lesson)) {
+            persistSettledLesson(lesson, isNewRecord = false)
+        }
+        if (reconciled.recomputeTaunt) {
+            taunt = pickTaunt(game.score, bestScore)
+        }
         bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
         // Ein offener Wähler behält seine Vorschau: Was dort gerade
         // angezeigt wird, schreibt closePicker gleich mit frischem
@@ -722,8 +815,12 @@ internal class WearGameController(context: Context) {
             scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null))
             soundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
             audio.soundSet = soundSet
+        } else {
+            refreshOpenPicker()
         }
-        refreshDailyDisplay()
+        refreshDailyDisplay(
+            WearDailyDisplay.displayEpochDay(game.phase, dailyMode, runEpochDay, LocalDate.now().toEpochDay())
+        )
         return true
     }
 
@@ -731,7 +828,9 @@ internal class WearGameController(context: Context) {
     fun update(rawDt: Float) {
         val dt = if (rawDt.isFinite()) rawDt.coerceIn(0f, TimingGame.MAX_DELTA) else 0f
         notYetTimeLeft = WearNotYet.after(notYetTimeLeft, dt)
-        refreshClock()
+        if (WearClockTracker.shouldPoll(game.phase)) {
+            refreshClock()
+        }
         recordBannerTimeLeft = (recordBannerTimeLeft - dt).coerceAtLeast(0f)
         chainBannerTimeLeft = (chainBannerTimeLeft - dt).coerceAtLeast(0f)
         fx.step(dt)
@@ -749,6 +848,8 @@ internal class WearGameController(context: Context) {
                     notYetTimeLeft = 0f
                     lastStage = 0
                     recordCelebrated = false
+                    isNewRecord = false
+                    taunt = ""
                     recordBannerTimeLeft = 0f
                     chainBannerTimeLeft = 0f
                     runMaxPerfect = 0
@@ -756,6 +857,7 @@ internal class WearGameController(context: Context) {
                     lesson = null
                     deathCause = DeathCause.NONE
                     fx.reset()
+                    blindTracker.reset()
                     // Wie am Telefon: Startet ein Treffer im Grün den Lauf,
                     // spielt der Treffer-Ton, nicht zusätzlich der Start.
                     // Der Sofort-Neustart aus dem Game-Over hat keinen
@@ -790,48 +892,58 @@ internal class WearGameController(context: Context) {
                 }
                 is GameEventTwistUnlocked -> {
                     // Ohne Text im Lauf (wie am Telefon): Fanfare, Haptik
-                    // und Goldring sagen „da war was“, erklärt wird im
-                    // Game-Over (siehe lesson).
+                    // und Goldring laufen gesammelt nach der Ereignisschleife
+                    // (resolveWearRunCelebration), damit ein gleichzeitiger
+                    // Live-Rekord nicht doppelt gefeiert wird. Erklärt wird
+                    // im Game-Over (siehe lesson).
                     twistUnlockedThisFrame = true
                     unlockedThisRun.add(event.twist)
-                    fx.celebrate()
-                    haptics.unlock()
-                    audio.unlock()
                 }
                 GameEventDied -> {
                     haptics.died()
                     audio.death()
                     fx.died()
                     deathCause = game.lastDeathCause
-                    lesson = takeLesson(game.lastDeathCause == DeathCause.TRAP)
                     val previousBest = bestScore
                     val newBest = game.score > previousBest
                     isNewRecord = newBest
                     // Spott-Text vor dem Rekord-Update wählen — die Pools
                     // hängen am Abstand zum ALTEN Bestwert (wie am Phone).
                     taunt = pickTaunt(game.score, previousBest)
+                    val editor = prefs.edit()
+                    var prefsChanged = false
+                    lesson = selectPendingLesson(game.lastDeathCause == DeathCause.TRAP)
                     if (newBest) {
                         bestScore = game.score
-                        prefs.edit().putInt(KEY_BEST, bestScore).apply()
+                        editor.putInt(KEY_BEST, bestScore)
+                        prefsChanged = true
                     }
                     // Beste Perfekt-Serie fortschreiben (Skin-Freischaltung
                     // SCHATTEN), wie submitPerfectStreak im Phone-Store.
                     if (runMaxPerfect > bestPerfectStreak) {
                         bestPerfectStreak = runMaxPerfect
-                        prefs.edit().putInt(KEY_BEST_PERFECT, bestPerfectStreak).apply()
+                        editor.putInt(KEY_BEST_PERFECT, bestPerfectStreak)
+                        prefsChanged = true
                     }
                     // Ausdauer-Zähler fortschreiben (Läufe, Punktesumme,
                     // Tage, Monate, Saison) — sie tragen die Skins, die
                     // nicht am Rekord hängen.
-                    recordRun(game.score)
-                    if (dailyMode) {
-                        submitDailyRun(runEpochDay, game.score)
+                    val beforeProgress = readProgress()
+                    val afterProgress = beforeProgress.afterRun(game.score, LocalDate.ofEpochDay(runEpochDay))
+                    if (appendProgress(editor, beforeProgress, afterProgress)) {
+                        prefsChanged = true
                     }
+                    if (dailyMode && appendDailyRun(editor, runEpochDay, game.score)) {
+                        prefsChanged = true
+                    }
+                    if (prefsChanged) editor.apply()
+                    if (dailyMode) refreshDailyDisplay(runEpochDay)
                     // Jeder beendete Lauf ist ein moeglicher neuer Stand
                     // fuers Telefon. Ohne Aenderung ist das ein No-op.
                     onStateChanged?.invoke()
                 }
                 GameEventSettled -> {
+                    persistSettledLesson(lesson, isNewRecord)
                     // Der Rekord-Jingle lief meist schon live im Lauf; sonst
                     // (z. B. allererster Lauf) kommt er jetzt — wie am Phone.
                     if (isNewRecord && !recordCelebrated) {
@@ -848,32 +960,29 @@ internal class WearGameController(context: Context) {
         }
         fx.stepSky(SkinPaint.skyStage(game.score), dt)
 
-        // Rekord live feiern: In dem Moment, in dem der Lauf den alten
-        // Bestwert überholt — nicht erst beim Tod (wie am Phone).
-        if (game.phase == GamePhase.RUNNING &&
-            !recordCelebrated && bestScore > 0 && game.score > bestScore
-        ) {
-            recordCelebrated = true
-            recordBannerTimeLeft = RECORD_BANNER_SECONDS
-            fx.celebrate()
-            haptics.newRecord()
-            audio.newRecord()
-        }
-
-        // Stufen-Fanfare: jede 5er-Stufe färbt den Himmel um — hörbar
-        // gefeiert, sofern nicht gerade ohnehin ein Twist freigeschaltet
-        // wurde (dann lief die Fanfare schon).
-        val stage = game.score / 5
-        if (game.phase == GamePhase.RUNNING && stage > lastStage) {
-            lastStage = stage
-            if (!twistUnlockedThisFrame) {
+        val celebration = resolveWearRunCelebration(
+            phase = game.phase,
+            score = game.score,
+            bestScore = bestScore,
+            recordCelebrated = recordCelebrated,
+            lastStage = lastStage,
+            twistUnlockedThisFrame = twistUnlockedThisFrame
+        )
+        recordCelebrated = celebration.recordCelebrated
+        lastStage = celebration.lastStage
+        when (celebration.celebration) {
+            WearRunCelebration.NEW_RECORD -> {
+                recordBannerTimeLeft = RECORD_BANNER_SECONDS
+                fx.celebrate()
+                haptics.newRecord()
+                audio.newRecord()
+            }
+            WearRunCelebration.UNLOCK -> {
                 fx.celebrate()
                 haptics.unlock()
                 audio.unlock()
             }
-        }
-        if (game.phase == GamePhase.READY) {
-            lastStage = 0
+            WearRunCelebration.NONE -> Unit
         }
 
         phase = game.phase
@@ -884,20 +993,27 @@ internal class WearGameController(context: Context) {
         val fresh = game.phase == GamePhase.RUNNING && game.timeSinceHit < POP_SECONDS
         perfectPoints = if (fresh && game.lastHitPerfect) game.lastHitPoints else 0
         val blind = if (fresh && game.lastHitBlind) (game.lastHitPoints - 1).coerceAtLeast(0) else 0
-        if (blind > 0 && blindPoints == 0) blindAngle = game.angle
+        blindAngle = blindTracker.update(blindPoints = blind, hits = game.hits, currentAngle = game.angle)
         blindPoints = blind
         frameTick++
     }
 
     /**
      * Welcher Twist in diesem Game-Over erklärt wird (einer je Tod,
-     * siehe [WearLessons]) — und merkt ihn sich gleich als erklärt.
+     * siehe [WearLessons]); gespeichert wird erst bei [GameEventSettled],
+     * damit ein Abbruch während DYING keine Lektion verbraucht.
      */
-    private fun takeLesson(diedInTrap: Boolean): Twist? {
+    private fun selectPendingLesson(diedInTrap: Boolean): Twist? {
         val known = WearLessons.decode(prefs.getString(KEY_TWISTS_EXPLAINED, null))
-        val next = WearLessons.next(unlockedThisRun, known, diedInTrap) ?: return null
-        prefs.edit().putString(KEY_TWISTS_EXPLAINED, WearLessons.encode(known + next.name)).apply()
-        return next
+        return WearLessons.next(unlockedThisRun, known, diedInTrap)
+    }
+
+    private fun persistSettledLesson(pending: Twist?, isNewRecord: Boolean) {
+        val known = WearLessons.decode(prefs.getString(KEY_TWISTS_EXPLAINED, null))
+        val updated = WearLessons.markSettled(pending, known, isNewRecord = isNewRecord)
+        if (updated != known) {
+            prefs.edit().putString(KEY_TWISTS_EXPLAINED, WearLessons.encode(updated)).apply()
+        }
     }
 
     /**
@@ -906,6 +1022,7 @@ internal class WearGameController(context: Context) {
      * Bahn blind weiter und man stirbt unsichtbar, bis man zurückkommt.
      */
     fun onAppPaused() {
+        audio.pause()
         // Offener Wähler: Die Wahl jetzt festschreiben, sonst ginge sie
         // mit der Composition verloren (sie wird erst beim Schließen
         // gespeichert).
@@ -914,24 +1031,31 @@ internal class WearGameController(context: Context) {
             game.reset()
             phase = GamePhase.READY
             score = 0
+            phaseElapsed = 0f
+            lastStage = 0
+            recordCelebrated = false
+            isNewRecord = false
+            taunt = ""
+            runMaxPerfect = 0
+            unlockedThisRun.clear()
+            deathCause = DeathCause.NONE
+            lesson = null
             recordBannerTimeLeft = 0f
             chainBannerTimeLeft = 0f
             perfectPoints = 0
             blindPoints = 0
+            blindTracker.reset()
             fx.reset()
         }
         notYetTimeLeft = 0f
     }
 
-    /**
-     * Ausdauer-Buchhaltung eines beendeten Laufs. Gerechnet wird mit dem
-     * Tag, dem der Lauf zugerechnet ist (fixiert beim Start), nicht mit
-     * "jetzt" — ein Lauf über Mitternacht darf nicht in zwei Töpfe fallen.
-     */
-    private fun recordRun(score: Int) {
-        val before = readProgress()
-        // Gerechnet wird in WearProgress — ohne Prefs und damit prüfbar.
-        writeProgress(before, before.afterRun(score, LocalDate.ofEpochDay(runEpochDay)))
+    fun onAppResumed() {
+        audio.resume()
+        refreshClock(force = true)
+        refreshDailyDisplay(
+            WearDailyDisplay.displayEpochDay(game.phase, dailyMode, runEpochDay, clock.epochDay)
+        )
     }
 
     /** Der gespeicherte Ausdauer-Stand als reine Zahlen. */
@@ -948,9 +1072,12 @@ internal class WearGameController(context: Context) {
     )
 
     /** Nur schreiben, was sich geändert hat — der Rest ist schon da. */
-    private fun writeProgress(before: WearProgress, after: WearProgress) {
-        if (after == before) return
-        val editor = prefs.edit()
+    private fun appendProgress(
+        editor: android.content.SharedPreferences.Editor,
+        before: WearProgress,
+        after: WearProgress
+    ): Boolean {
+        if (after == before) return false
         if (after.runCount != before.runCount) editor.putInt(KEY_RUNS, after.runCount)
         if (after.totalScore != before.totalScore) {
             editor.putInt(KEY_TOTAL_SCORE, after.totalScore)
@@ -976,7 +1103,7 @@ internal class WearGameController(context: Context) {
         if (after.seasonLastDay != before.seasonLastDay) {
             editor.putLong(KEY_SEASON_LAST_DAY, after.seasonLastDay)
         }
-        editor.apply()
+        return true
     }
 
     /**
@@ -986,27 +1113,26 @@ internal class WearGameController(context: Context) {
      * und setzt den Tagesbest neu; danach zählt für den Tag nur noch ein
      * besserer Tagesbest.
      */
-    private fun submitDailyRun(epochDay: Long, score: Int) {
-        val storedDay = prefs.getLong(KEY_DAILY_DAY, 0L)
-        if (storedDay != epochDay) {
-            val streak = DailyChallenge.nextStreak(
-                lastPlayedEpochDay = storedDay,
-                currentStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
-                todayEpochDay = epochDay
-            )
-            prefs.edit()
-                .putInt(KEY_DAILY_STREAK, streak)
-                // Der Bestwert wandert bei jedem Schreiben der Serie mit —
-                // fällt sie gleich hier auf 1 zurück, bleibt oben stehen,
-                // was einmal erreicht war.
-                .putInt(KEY_BEST_DAILY_STREAK, maxOf(bestDailyStreak(), streak))
-                .putLong(KEY_DAILY_DAY, epochDay)
-                .putInt(KEY_DAILY_BEST, score)
-                .apply()
-        } else if (score > prefs.getInt(KEY_DAILY_BEST, 0)) {
-            prefs.edit().putInt(KEY_DAILY_BEST, score).apply()
+    private fun appendDailyRun(
+        editor: android.content.SharedPreferences.Editor,
+        epochDay: Long,
+        score: Int
+    ): Boolean {
+        val update = WearDailyRun.compute(
+            storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
+            storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
+            storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            storedBestStreak = bestDailyStreak(),
+            epochDay = epochDay,
+            score = score
+        ) ?: return false
+        if (update.writeDay) {
+            editor.putInt(KEY_DAILY_STREAK, update.streak)
+            editor.putInt(KEY_BEST_DAILY_STREAK, update.bestStreak)
+            editor.putLong(KEY_DAILY_DAY, update.day)
         }
-        refreshDailyDisplay()
+        editor.putInt(KEY_DAILY_BEST, update.best)
+        return true
     }
 
     /**
@@ -1016,15 +1142,15 @@ internal class WearGameController(context: Context) {
      * wenn der letzte Daily-Lauf heute oder gestern war, sonst als
      * gerissen (angezeigt wird dann 0).
      */
-    private fun refreshDailyDisplay() {
-        val today = LocalDate.now().toEpochDay()
-        val storedDay = prefs.getLong(KEY_DAILY_DAY, 0L)
-        dailyBestToday = if (storedDay == today) prefs.getInt(KEY_DAILY_BEST, 0) else 0
-        dailyStreak = if (storedDay == today || storedDay == today - 1) {
-            prefs.getInt(KEY_DAILY_STREAK, 0)
-        } else {
-            0
-        }
+    private fun refreshDailyDisplay(today: Long = LocalDate.now().toEpochDay()) {
+        val state = WearDailyDisplay.resolve(
+            storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
+            storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
+            storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            today = today
+        )
+        dailyBestToday = state.bestToday
+        dailyStreak = state.streak
     }
 
     /**
@@ -1044,9 +1170,7 @@ internal class WearGameController(context: Context) {
                 else -> R.array.taunts_default
             }
         )
-        val line = pool[(score + previousBest) % pool.size]
-        // Nur die "knapp daneben"-Zeilen tragen einen %1$d-Platzhalter.
-        return if (line.contains("%1\$d")) line.format(gap) else line
+        return selectWearTaunt(pool, score, previousBest)
     }
 
     private companion object {
@@ -1075,6 +1199,16 @@ internal object WearNotYet {
     /** Wie lange „NOCH NICHT“ steht und wackelt, wie am Telefon. */
     const val SECONDS = 0.7f
 
+    /** Sperrzeit der Game-Over-Steuerung nach dem Tod (analog zu GAME_OVER_BAR_LOCK_SECONDS am Telefon). */
+    const val OVER_CONTROL_LOCK_SECONDS = 0.8f
+
+    /** Darf der Modus-Schalter (CLASSIC/DAILY) jetzt umgeschaltet werden? */
+    fun canToggleMode(phase: GamePhase, phaseElapsed: Float): Boolean = when (phase) {
+        GamePhase.READY -> true
+        GamePhase.OVER -> phaseElapsed.isFinite() && phaseElapsed >= OVER_CONTROL_LOCK_SECONDS
+        GamePhase.RUNNING, GamePhase.DYING -> false
+    }
+
     /** Ausschlag des Wackelns je Sekunde Restzeit, in Vogel-Pixeln (Mockup: 4). */
     const val WOBBLE_PER_SECOND = 4f
 
@@ -1086,6 +1220,18 @@ internal object WearNotYet {
     fun startsRun(game: TimingGame): Boolean = when (game.phase) {
         GamePhase.READY -> game.isInZone
         GamePhase.OVER -> true
+        else -> false
+    }
+
+    /**
+     * Muss vor diesem Tap ein neuer Tag/Seed vorbereitet werden?
+     * In READY nur im Grün; in OVER erst, wenn die Neustart-Sperre
+     * ([TimingGame.RESTART_LOCK_SECONDS]) abgelaufen ist — blockierte
+     * Wut-Taps direkt nach dem Tod ziehen sonst umsonst Datum und Seed neu.
+     */
+    fun shouldPrepareRun(game: TimingGame): Boolean = when (game.phase) {
+        GamePhase.READY -> game.isInZone
+        GamePhase.OVER -> game.elapsed >= TimingGame.RESTART_LOCK_SECONDS
         else -> false
     }
 
@@ -1102,4 +1248,187 @@ internal object WearNotYet {
         val t = timeLeft.coerceIn(0f, SECONDS)
         return kotlin.math.sin(t * 40f) * WOBBLE_PER_SECOND * t
     }
+
+    /** Kurzes goldenes Blinken um die gesamte grüne Zone nach einem Fehltap in READY. */
+    fun beckonZone(phase: GamePhase, remaining: Float): Boolean =
+        phase == GamePhase.READY && remaining.isFinite() && remaining > 0f &&
+            ((remaining * 10f).toInt() % 2 == 0)
+}
+
+internal class WearClockTracker(private val refreshIntervalMs: Long = 60_000L) {
+    var hour: Int = 12
+        private set
+    var month: Int = 6
+        private set
+    var epochDay: Long = Long.MIN_VALUE
+        private set
+    private var checkedAtMs: Long = 0L
+    private var initialized: Boolean = false
+
+    fun refreshIfNeeded(
+        nowElapsedMs: Long,
+        force: Boolean,
+        readStamp: () -> LocalDateTime
+    ): Boolean {
+        val elapsed = nowElapsedMs - checkedAtMs
+        if (initialized && !force && elapsed in 0L until refreshIntervalMs) {
+            return false
+        }
+        checkedAtMs = nowElapsedMs
+        val stamp = readStamp()
+        hour = stamp.hour
+        month = stamp.monthValue
+        val newDay = stamp.toLocalDate().toEpochDay()
+        val dayChanged = initialized && newDay != epochDay
+        epochDay = newDay
+        initialized = true
+        return dayChanged
+    }
+
+    companion object {
+        /** Uhr/Tageswechsel nur in Ruhephasen prüfen — ein Lauf behält Stunde, Monat und Tag vom Start. */
+        fun shouldPoll(phase: GamePhase): Boolean =
+            phase == GamePhase.READY || phase == GamePhase.OVER
+    }
+}
+
+internal object WearDailyDisplay {
+    data class State(val bestToday: Int, val streak: Int)
+
+    fun displayEpochDay(
+        phase: GamePhase,
+        dailyMode: Boolean,
+        runEpochDay: Long,
+        currentEpochDay: Long
+    ): Long = if (phase == GamePhase.OVER && dailyMode && runEpochDay > 0L) {
+        runEpochDay
+    } else {
+        currentEpochDay
+    }
+
+    fun resolve(storedDay: Long, storedBest: Int, storedStreak: Int, today: Long): State {
+        val bestToday = if (storedDay == today) storedBest.coerceAtLeast(0) else 0
+        val streak = if (storedDay == today || storedDay == today - 1) storedStreak.coerceAtLeast(0) else 0
+        return State(bestToday = bestToday, streak = streak)
+    }
+}
+
+internal object WearDailyRun {
+    data class Update(
+        val writeDay: Boolean,
+        val day: Long,
+        val best: Int,
+        val streak: Int,
+        val bestStreak: Int
+    )
+
+    fun compute(
+        storedDay: Long,
+        storedBest: Int,
+        storedStreak: Int,
+        storedBestStreak: Int,
+        epochDay: Long,
+        score: Int
+    ): Update? {
+        val safeScore = score.coerceAtLeast(0)
+        if (storedDay > 0L && epochDay < storedDay) return null
+        if (storedDay != epochDay) {
+            val streak = DailyChallenge.nextStreak(
+                lastPlayedEpochDay = storedDay,
+                currentStreak = storedStreak,
+                todayEpochDay = epochDay
+            )
+            val bestStreak = maxOf(storedBestStreak, storedStreak, streak)
+            return Update(
+                writeDay = true,
+                day = epochDay,
+                best = safeScore,
+                streak = streak,
+                bestStreak = bestStreak
+            )
+        }
+        if (safeScore > storedBest) {
+            return Update(
+                writeDay = false,
+                day = epochDay,
+                best = safeScore,
+                streak = storedStreak,
+                bestStreak = maxOf(storedBestStreak, storedStreak)
+            )
+        }
+        return null
+    }
+}
+
+internal fun selectWearTaunt(pool: Array<String>, score: Int, previousBest: Int): String {
+    if (pool.isEmpty()) return ""
+    val idx = ((score + previousBest) % pool.size + pool.size) % pool.size
+    val line = pool[idx]
+    val gap = previousBest - score
+    // Nur die "knapp daneben"-Zeilen tragen einen %1$d-Platzhalter.
+    // Ersetzen statt format(), damit arabische/persische Locales ASCII-Ziffern behalten.
+    return if (line.contains("%1\$d")) line.replace("%1\$d", gap.toString()) else line
+}
+
+internal class WearBlindTracker {
+    private var lastBlindHits = -1
+    var angle: Float = 0f
+        private set
+
+    fun reset() {
+        lastBlindHits = -1
+    }
+
+    fun update(blindPoints: Int, hits: Int, currentAngle: Float): Float {
+        if (blindPoints > 0 && hits != lastBlindHits) {
+            lastBlindHits = hits
+            angle = currentAngle
+        }
+        return angle
+    }
+}
+
+internal enum class WearRunCelebration { NONE, UNLOCK, NEW_RECORD }
+
+internal data class WearCelebrationResolution(
+    val celebration: WearRunCelebration,
+    val recordCelebrated: Boolean,
+    val lastStage: Int
+)
+
+internal fun resolveWearRunCelebration(
+    phase: GamePhase,
+    score: Int,
+    bestScore: Int,
+    recordCelebrated: Boolean,
+    lastStage: Int,
+    twistUnlockedThisFrame: Boolean
+): WearCelebrationResolution = when (phase) {
+    GamePhase.READY -> WearCelebrationResolution(
+        celebration = WearRunCelebration.NONE,
+        recordCelebrated = false,
+        lastStage = 0
+    )
+    GamePhase.RUNNING -> {
+        val stage = (score / 5).coerceAtLeast(0)
+        val stageCrossed = stage > lastStage
+        val nextStage = maxOf(lastStage, stage)
+        val recordNow = !recordCelebrated && bestScore > 0 && score > bestScore
+        val nextRecordCelebrated = recordCelebrated || recordNow
+        val celebration = when {
+            recordNow -> WearRunCelebration.NEW_RECORD
+            twistUnlockedThisFrame || stageCrossed -> WearRunCelebration.UNLOCK
+            else -> WearRunCelebration.NONE
+        }
+        WearCelebrationResolution(
+            celebration = celebration,
+            recordCelebrated = nextRecordCelebrated,
+            lastStage = nextStage
+        )
+    }
+    GamePhase.DYING, GamePhase.OVER -> WearCelebrationResolution(
+        celebration = WearRunCelebration.NONE,
+        recordCelebrated = recordCelebrated,
+        lastStage = lastStage
+    )
 }

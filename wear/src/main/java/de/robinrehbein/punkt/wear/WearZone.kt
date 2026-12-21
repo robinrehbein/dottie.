@@ -85,6 +85,8 @@ internal fun wearZoneBlock(x: Float, y: Float, unit: Int, fullUnits: Int, scale:
  * [spacing] ist der Segmentabstand ([wearTrackSpacing]), die volle
  * Blockgröße [zoneOuter] dieselbe wie bisher, nur ins Raster gelegt.
  */
+private val WEAR_ZONE_SLOT_ORDER = Comparator<WearZoneSlot> { a, b -> a.scale.compareTo(b.scale) }
+
 internal fun wearZoneSlots(
     game: TimingGame,
     cx: Float,
@@ -92,7 +94,8 @@ internal fun wearZoneSlots(
     radius: Float,
     coreHalf: Float,
     spacing: Float,
-    zoneOuter: Float
+    zoneOuter: Float,
+    zoneScale: Float = 1f
 ): List<WearZoneSlot> {
     val segments = WEAR_TRACK_SEGMENTS
     val unit = wearZoneUnit(spacing)
@@ -103,19 +106,80 @@ internal fun wearZoneSlots(
     val taper = zoneHalf + PI.toFloat() / segments
     val slots = ArrayList<WearZoneSlot>()
     for (k in 0 until segments) {
-        val a = k.toFloat() / segments * (2f * PI.toFloat())
+        val a = WEAR_TRACK_ANGLES[k]
         val rel = abs(TimingGame.wrapToPi(a - game.zoneCenter))
         if (rel > zoneHalf) continue
         val scale = wearZoneBlockScale(rel / taper)
         slots += WearZoneSlot(
-            block = wearZoneBlock(cx + cos(a) * radius, cy + sin(a) * radius, unit, fullUnits, scale),
+            block = wearZoneBlock(cx + WEAR_TRACK_COS[k] * radius, cy + WEAR_TRACK_SIN[k] * radius, unit, fullUnits, scale * zoneScale),
             scale = scale,
             core = rel <= coreHalf,
             mirrored = k % 2 == 1
         )
     }
-    slots.sortBy { it.scale }
+    slots.sortWith(WEAR_ZONE_SLOT_ORDER)
     return slots
+}
+
+/**
+ * Befüllt die wiederverwendbaren Zonenpuffer in [fx] ohne Listen- oder
+ * Objektallokation pro Frame und liefert die Anzahl der aktiven Blöcke.
+ */
+internal fun fillWearZoneSlots(
+    game: TimingGame,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    coreHalf: Float,
+    spacing: Float,
+    zoneOuter: Float,
+    zoneScale: Float,
+    fx: WearFx
+): Int {
+    val segments = WEAR_TRACK_SEGMENTS
+    val unit = wearZoneUnit(spacing)
+    val fullUnits = (zoneOuter / unit).roundToInt().coerceAtLeast(4)
+    val zoneHalf = game.effectiveZoneHalf()
+    val taper = zoneHalf + PI.toFloat() / segments
+    val zLeft = fx.zoneLeft
+    val zTop = fx.zoneTop
+    val zOuter = fx.zoneOuter
+    val zScales = fx.zoneScales
+    val zCore = fx.zoneCore
+    val zMirrored = fx.zoneMirrored
+    val order = fx.zoneOrder
+    var count = 0
+    for (k in 0 until segments) {
+        val a = WEAR_TRACK_ANGLES[k]
+        val rel = abs(TimingGame.wrapToPi(a - game.zoneCenter))
+        if (rel > zoneHalf) continue
+        val scale = wearZoneBlockScale(rel / taper)
+        val x = cx + WEAR_TRACK_COS[k] * radius
+        val y = cy + WEAR_TRACK_SIN[k] * radius
+        val units = (fullUnits * scale * zoneScale).roundToInt().coerceAtLeast(4)
+        val outer = units * unit
+        val left = ((x - outer / 2f) / unit).roundToInt() * unit
+        val top = ((y - outer / 2f) / unit).roundToInt() * unit
+        zLeft[count] = left.toFloat()
+        zTop[count] = top.toFloat()
+        zOuter[count] = outer.toFloat()
+        zScales[count] = scale
+        zCore[count] = rel <= coreHalf
+        zMirrored[count] = k % 2 == 1
+        order[count] = count
+        count++
+    }
+    for (i in 1 until count) {
+        val key = order[i]
+        val keyScale = zScales[key]
+        var j = i - 1
+        while (j >= 0 && zScales[order[j]] > keyScale) {
+            order[j + 1] = order[j]
+            j--
+        }
+        order[j + 1] = key
+    }
+    return count
 }
 
 /**
@@ -123,9 +187,10 @@ internal fun wearZoneSlots(
  * überdecken ihn, sichtbar bleibt er außen um den Kern), dann alle
  * Blöcke.
  */
-internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif) {
-    for (z in slots) {
-        if (!z.core) continue
+internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif, beckonZone: Boolean = false) {
+    for (i in slots.indices) {
+        val z = slots[i]
+        if (!z.core && !beckonZone) continue
         val b = z.block
         drawRect(
             WearZoneCoreHalo,
@@ -133,7 +198,39 @@ internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif)
             Size(b.outer + 2f * b.unit, b.outer + 2f * b.unit)
         )
     }
-    for (z in slots) drawWearZoneBlock(z.block, z.core, z.mirrored, motif)
+    for (i in slots.indices) {
+        val z = slots[i]
+        drawWearZoneBlock(z.block, z.core, z.mirrored, motif)
+    }
+}
+
+internal fun DrawScope.drawWearZone(
+    fx: WearFx,
+    count: Int,
+    unit: Float,
+    motif: ZoneMotif,
+    beckonZone: Boolean = false
+) {
+    val order = fx.zoneOrder
+    val zLeft = fx.zoneLeft
+    val zTop = fx.zoneTop
+    val zOuter = fx.zoneOuter
+    val zCore = fx.zoneCore
+    val zMirrored = fx.zoneMirrored
+    for (i in 0 until count) {
+        val idx = order[i]
+        if (!zCore[idx] && !beckonZone) continue
+        val outer = zOuter[idx]
+        drawRect(
+            WearZoneCoreHalo,
+            Offset(zLeft[idx] - unit, zTop[idx] - unit),
+            Size(outer + 2f * unit, outer + 2f * unit)
+        )
+    }
+    for (i in 0 until count) {
+        val idx = order[i]
+        drawWearZoneBlock(zLeft[idx], zTop[idx], zOuter[idx], unit, zCore[idx], zMirrored[idx], motif)
+    }
 }
 
 /**
@@ -143,31 +240,45 @@ internal fun DrawScope.drawWearZone(slots: List<WearZoneSlot>, motif: ZoneMotif)
  * um die Mitte der Grasfläche.
  */
 internal fun DrawScope.drawWearZoneBlock(block: WearZoneBlock, core: Boolean, mirrored: Boolean, motif: ZoneMotif) {
-    val unit = block.unit
-    val inner = block.inner
-    val left = block.faceLeft
-    val top = block.faceTop
+    drawWearZoneBlock(block.left, block.top, block.outer, block.unit, core, mirrored, motif)
+}
+
+private fun DrawScope.drawWearZoneBlock(
+    blockLeft: Float,
+    blockTop: Float,
+    blockOuter: Float,
+    unit: Float,
+    core: Boolean,
+    mirrored: Boolean,
+    motif: ZoneMotif
+) {
+    val inner = blockOuter - 2f * unit
+    val left = blockLeft + unit
+    val top = blockTop + unit
     val n = (inner / unit).roundToInt()
-    drawRect(WearOutlineColor, Offset(block.left, block.top), Size(block.outer, block.outer))
+    val unitSize = Size(unit, unit)
+    drawRect(WearOutlineColor, Offset(blockLeft, blockTop), Size(blockOuter, blockOuter))
     drawRect(if (core) WearGrassLight else WearGrassDark, Offset(left, top), Size(inner, inner))
 
-    fun pixel(col: Int, row: Int, color: Color) {
-        if (col !in 0 until n || row !in 0 until n) return
-        val c = if (mirrored) n - 1 - col else col
-        drawRect(color, Offset(left + c * unit, top + row * unit), Size(unit, unit))
-    }
     if (motif == ZoneMotif.WIESE) {
         val f = n / 8f
         val leaf = if (core) WearGrassLeafCore else WearGrassLight
-        for ((a, b) in WEAR_ZONE_LEAVES) {
-            val col = (a * f).roundToInt()
-            val row = (b * f).roundToInt()
-            pixel(col, row, leaf)
-            pixel(col + 1, row, leaf)
-            pixel(col, row - 1, leaf)
+        for (i in WEAR_ZONE_LEAVES.indices step 2) {
+            val col = (WEAR_ZONE_LEAVES[i] * f).roundToInt()
+            val row = (WEAR_ZONE_LEAVES[i + 1] * f).roundToInt()
+            drawWearZonePixel(left, top, unit, unitSize, n, mirrored, col, row, leaf)
+            drawWearZonePixel(left, top, unit, unitSize, n, mirrored, col + 1, row, leaf)
+            drawWearZonePixel(left, top, unit, unitSize, n, mirrored, col, row - 1, leaf)
         }
         val deep = if (core) WearGrassDark else WearGrassDeep
-        for ((a, b) in WEAR_ZONE_SPECKS) pixel((a * f).roundToInt(), (b * f).roundToInt(), deep)
+        for (i in WEAR_ZONE_SPECKS.indices step 2) {
+            drawWearZonePixel(
+                left, top, unit, unitSize, n, mirrored,
+                (WEAR_ZONE_SPECKS[i] * f).roundToInt(),
+                (WEAR_ZONE_SPECKS[i + 1] * f).roundToInt(),
+                deep
+            )
+        }
     }
     val shade = if (core) WearGrassEdgeCore else WearGrassEdge
     val shine = if (core) WearGrassShineCore else WearGrassShine
@@ -180,12 +291,28 @@ internal fun DrawScope.drawWearZoneBlock(block: WearZoneBlock, core: Boolean, mi
     val px = ScenePaint.motif(motif, core)
     for (i in px.indices) {
         val p = px[i]
-        drawRect(Color(p.color), Offset(mx + p.dx * unit, my + p.dy * unit), Size(unit, unit))
+        drawRect(Color(p.color), Offset(mx + p.dx * unit, my + p.dy * unit), unitSize)
     }
 }
 
+private fun DrawScope.drawWearZonePixel(
+    left: Float,
+    top: Float,
+    unit: Float,
+    unitSize: Size,
+    n: Int,
+    mirrored: Boolean,
+    col: Int,
+    row: Int,
+    color: Color
+) {
+    if (col !in 0 until n || row !in 0 until n) return
+    val c = if (mirrored) n - 1 - col else col
+    drawRect(color, Offset(left + c * unit, top + row * unit), unitSize)
+}
+
 /** Lage der Blätterbüschel auf der Grasfläche, in Achteln — wie ZONE_LEAVES am Telefon. */
-private val WEAR_ZONE_LEAVES = listOf(1 to 2, 4 to 1, 2 to 4)
+private val WEAR_ZONE_LEAVES = intArrayOf(1, 2, 4, 1, 2, 4)
 
 /** Lage der dunklen Tupfer, in Achteln — wie ZONE_SPECKS am Telefon. */
-private val WEAR_ZONE_SPECKS = listOf(4 to 4, 2 to 6, 5 to 2)
+private val WEAR_ZONE_SPECKS = intArrayOf(4, 4, 2, 6, 5, 2)

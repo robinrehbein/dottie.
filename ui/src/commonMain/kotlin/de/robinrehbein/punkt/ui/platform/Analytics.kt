@@ -53,8 +53,8 @@ object Telemetry {
             put("hits", hits.toLong())
             put("cause", cause.name.lowercase())
             // In Millisekunden: Analytics rechnet mit ganzen Zahlen besser.
-            if (cause == DeathCause.EARLY || cause == DeathCause.LATE) {
-                put("miss_ms", (missSeconds * 1000f).roundToLong())
+            if ((cause == DeathCause.EARLY || cause == DeathCause.LATE) && missSeconds.isFinite()) {
+                put("miss_ms", (missSeconds.coerceAtLeast(0f) * 1000f).roundToLong())
             }
             put("daily", flag(daily))
             put("run_no", runNumber.toLong())

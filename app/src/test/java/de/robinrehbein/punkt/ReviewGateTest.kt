@@ -1,10 +1,14 @@
 package de.robinrehbein.punkt
 
 import de.robinrehbein.punkt.review.ReviewGate
+import de.robinrehbein.punkt.review.ReviewManager
 import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
+import de.robinrehbein.punkt.ui.screens.shouldRequestReviewAfterRun
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReviewGateTest {
@@ -149,5 +153,75 @@ class ReviewGateTest {
             gate.evaluate(score = 99, newRecord = true, dailyStreak = 10, runCount = 100)
         )
         assertEquals(3, gate.requestCount)
+    }
+
+    @Test
+    fun `reviewManager without activity is safe no-op`() {
+        val store = MemoryStore()
+        val gate = ReviewGate(store) { 1_000_000L }
+        var called = false
+        val manager = ReviewManager(
+            activity = null,
+            prefs = store,
+            onReviewRequested = { called = true },
+            gate = gate
+        )
+
+        manager.onRunMilestone(score = 40, newRecord = true, dailyStreak = 5, runCount = 10)
+
+        assertFalse(called)
+        assertEquals(0, gate.requestCount)
+    }
+
+    @Test
+    fun `small backward clock adjustment keeps cooldown while far-future timestamp recovers`() {
+        val clock = Clock(now = 100L * 24L * 60L * 60L * 1000L)
+        val gate = ReviewGate(MemoryStore()) { clock.now }
+
+        assertEquals(
+            ReviewGate.TRIGGER_RECORD,
+            gate.evaluate(score = 20, newRecord = true, dailyStreak = 0, runCount = 5)
+        )
+        gate.markRequested()
+
+        // 2 Stunden zurück (DST/NTP): Cooldown greift weiterhin.
+        clock.now -= 2L * 60L * 60L * 1000L
+        assertNull(gate.evaluate(score = 30, newRecord = true, dailyStreak = 3, runCount = 10))
+
+        // Mehr als 30 Tage vor dem gespeicherten Zeitstempel: kein dauerhaftes Aussperren.
+        clock.now -= 30L * 24L * 60L * 60L * 1000L
+        assertEquals(
+            ReviewGate.TRIGGER_RECORD,
+            gate.evaluate(score = 30, newRecord = true, dailyStreak = 3, runCount = 10)
+        )
+    }
+
+    @Test
+    fun `reviewManager release blocks future attempts`() {
+        val store = MemoryStore()
+        val gate = ReviewGate(store) { 1_000_000L }
+        var called = false
+        val manager = ReviewManager(
+            activity = null,
+            prefs = store,
+            onReviewRequested = { called = true },
+            gate = gate
+        )
+
+        assertTrue(manager.canAttempt(hasLiveActivity = true))
+        assertFalse(manager.canAttempt(hasLiveActivity = false))
+
+        manager.release()
+
+        assertFalse(manager.canAttempt(hasLiveActivity = true))
+        manager.onRunMilestone(score = 40, newRecord = true, dailyStreak = 5, runCount = 10)
+        assertFalse(called)
+        assertEquals(0, gate.requestCount)
+    }
+
+    @Test
+    fun `review request is skipped while interstitial ad is showing`() {
+        assertTrue(shouldRequestReviewAfterRun(interstitialShowing = false))
+        assertFalse(shouldRequestReviewAfterRun(interstitialShowing = true))
     }
 }

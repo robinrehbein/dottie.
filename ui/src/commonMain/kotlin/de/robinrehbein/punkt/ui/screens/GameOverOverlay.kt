@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,11 +39,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.CardFrame
@@ -122,6 +128,7 @@ fun GameOverOverlay(
      * setzt das, solange `game.elapsed < GAME_OVER_BAR_LOCK_SECONDS` in OVER.
      */
     barLocked: Boolean = false,
+    restartLocked: Boolean = false,
     /**
      * Zeilen unter den Feiern (ab v2.36): erledigte Tagesaufgaben und ein
      * eingesetzter Serien-Joker. Belohnung wie Medaille und Skin, deshalb
@@ -134,9 +141,9 @@ fun GameOverOverlay(
      */
     removeAdsNudge: @Composable () -> Unit = {}
 ) {
-    val blink by rememberInfiniteTransition(label = "overBlink").animateFloat(
+    val blinkAlpha = rememberInfiniteTransition(label = "overBlink").animateFloat(
         initialValue = 1f,
-        targetValue = 0.3f,
+        targetValue = 0.45f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 500, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
@@ -155,6 +162,8 @@ fun GameOverOverlay(
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         ) {
             val compact = maxHeight < GAME_OVER_COMPACT_HEIGHT
+            val availableWidth = maxWidth
+            val narrow = availableWidth < 320.dp
             // Oben verankert statt zentriert: Jede Zusatzzeile (Medaille, Skin,
             // Twist, Ziel) wächst nach unten und schiebt nichts mehr, was man
             // sich merken muss. Alles hier oben heißt „nochmal“.
@@ -164,21 +173,64 @@ fun GameOverOverlay(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = if (compact) 20.dp else GAME_OVER_TOP, bottom = 12.dp)
+                    .padding(top = if (compact) 10.dp else GAME_OVER_TOP, bottom = if (compact) 6.dp else 12.dp)
             ) {
+                val rawFontScale = LocalDensity.current.fontScale
+                val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+                val textScale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
+                val gameOverText = stringResource(Res.string.game_over)
+                val titleSize = singleLineFitSize(
+                    availableWidth = availableWidth - 32.dp,
+                    text = gameOverText,
+                    fontScale = rawFontScale,
+                    baseSp = if (compact) 34f else 48f,
+                    minSp = 22f
+                )
                 Text(
-                    text = stringResource(Res.string.game_over),
+                    text = gameOverText,
                     style = ScoreShadowStyle,
-                    fontSize = if (compact) 40.sp else 48.sp,
-                    color = Color(0xFFFF8A3C)
+                    fontSize = titleSize,
+                    lineHeight = proportionalLineHeight(titleSize, factor = 1.08f),
+                    color = Color(0xFFFF8A3C),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 cause()
 
-                Spacer(modifier = Modifier.height(if (compact) 10.dp else 16.dp))
+                Spacer(modifier = Modifier.height(if (compact) 6.dp else 16.dp))
 
-                PixelPanel(frame = cardFrame) {
+                val tier = MedalPaint.forScore(score)
+                val medalLabelText = tier?.let { medalName(it) } ?: stringResource(Res.string.medal)
+                val pointsLabelText = stringResource(Res.string.points_label)
+                val recordLabelText = stringResource(Res.string.record_label)
+                val scoreText = score.toString()
+                val bestText = bestScore.toString()
+                val panelMetrics = gameOverPanelMetrics(
+                    availableWidth = availableWidth,
+                    compact = compact,
+                    cardFrame = cardFrame,
+                    medalLabel = medalLabelText,
+                    pointsLabel = pointsLabelText,
+                    recordLabel = recordLabelText,
+                    scoreText = scoreText,
+                    bestText = bestText,
+                    fontScale = rawFontScale
+                )
+
+                PixelPanel(
+                    frame = cardFrame,
+                    horizontalPadding = panelMetrics.horizontalPadding,
+                    verticalPadding = if (compact) 12.dp else 24.dp,
+                    modifier = Modifier.padding(horizontal = panelMetrics.outerMargin)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.widthIn(max = panelMetrics.leftMaxWidth)
+                        ) {
                             // Medaille ploppt mit kleinem Überschwinger ein.
                             val pop = remember { Animatable(0f) }
                             LaunchedEffect(Unit) {
@@ -190,15 +242,25 @@ fun GameOverOverlay(
                                     )
                                 )
                             }
-                            MedalBadge(score = score, modifier = Modifier.scale(pop.value))
+                            MedalBadge(
+                                score = score,
+                                badgeSize = panelMetrics.badgeSize,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = pop.value
+                                    scaleY = pop.value
+                                }
+                            )
                             Spacer(modifier = Modifier.height(4.dp))
-                            val tier = MedalPaint.forScore(score)
                             Text(
-                                text = tier?.let { medalName(it) }
-                                    ?: stringResource(Res.string.medal),
+                                text = medalLabelText,
                                 fontFamily = Bytesized,
-                                fontSize = 12.sp,
-                                color = TextDark
+                                fontSize = panelMetrics.medalLabelSize,
+                                lineHeight = proportionalLineHeight(panelMetrics.medalLabelSize),
+                                color = TextDark,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             // Nahziel: "NOCH 4 BIS GOLD" — gibt jedem Run ein Ziel.
                             MedalPaint.next(score)?.let { next ->
@@ -209,84 +271,151 @@ fun GameOverOverlay(
                                         medalName(next)
                                     ),
                                     fontFamily = Bytesized,
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF6E6342)
+                                    fontSize = panelMetrics.medalNextSize,
+                                    lineHeight = proportionalLineHeight(panelMetrics.medalNextSize),
+                                    color = Color(0xFF6E6342),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(20.dp))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(modifier = Modifier.width(panelMetrics.columnGap))
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.widthIn(max = panelMetrics.rightMaxWidth)
+                        ) {
                             Text(
-                                text = stringResource(Res.string.points_label),
+                                text = pointsLabelText,
                                 fontFamily = Bytesized,
-                                fontSize = 16.sp,
-                                color = TextDark
+                                fontSize = panelMetrics.metricLabelSize,
+                                lineHeight = proportionalLineHeight(panelMetrics.metricLabelSize),
+                                color = TextDark,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = score.toString(),
+                                text = scoreText,
                                 fontFamily = Bytesized,
-                                fontSize = 40.sp,
-                                color = TextDark
+                                fontSize = panelMetrics.metricScoreSize,
+                                lineHeight = proportionalLineHeight(panelMetrics.metricScoreSize, factor = 1.08f),
+                                color = TextDark,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = stringResource(Res.string.record_label),
+                                text = recordLabelText,
                                 fontFamily = Bytesized,
-                                fontSize = 16.sp,
-                                color = if (isNewRecord) RecordRed else TextDark
+                                fontSize = panelMetrics.metricLabelSize,
+                                lineHeight = proportionalLineHeight(panelMetrics.metricLabelSize),
+                                color = if (isNewRecord) RecordRed else TextDark,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = bestScore.toString(),
+                                text = bestText,
                                 fontFamily = Bytesized,
-                                fontSize = 40.sp,
-                                color = if (isNewRecord) RecordRed else TextDark
+                                fontSize = panelMetrics.metricScoreSize,
+                                lineHeight = proportionalLineHeight(panelMetrics.metricScoreSize, factor = 1.08f),
+                                color = if (isNewRecord) RecordRed else TextDark,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
 
-                Text(
+                val headlineLayout = gameOverHeadlineLayout(
+                    availableWidth = (availableWidth - 48.dp).coerceAtLeast(24.dp),
                     text = if (isNewRecord) stringResource(Res.string.new_record) else taunt,
+                    isNewRecord = isNewRecord,
+                    fontScale = rawFontScale
+                )
+                Text(
+                    text = headlineLayout.text,
                     style = ScoreShadowStyle,
-                    fontSize = 24.sp,
+                    fontSize = headlineLayout.fontSize,
+                    lineHeight = proportionalLineHeight(headlineLayout.fontSize),
                     color = if (isNewRecord) Color(0xFFFFE95E) else Color.White,
                     textAlign = TextAlign.Center,
+                    maxLines = if (isNewRecord) 1 else 2,
+                    softWrap = !isNewRecord,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 24.dp)
                 )
 
                 if (daily) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+                    val dailyLayout = gameOverDailyLayout(
+                        availableWidth = (availableWidth - 48.dp).coerceAtLeast(24.dp),
+                        daily = stringResource(Res.string.daily),
+                        todayScore = stringResource(Res.string.today_score, dailyBest),
+                        streak = if (dailyStreak > 0) streakLabel(dailyStreak) else null,
+                        fontScale = rawFontScale
+                    )
                     Text(
-                        text = listOfNotNull(
-                            stringResource(Res.string.daily),
-                            stringResource(Res.string.today_score, dailyBest),
-                            if (dailyStreak > 0) streakLabel(dailyStreak) else null
-                        ).joinToString("  ·  "),
+                        text = dailyLayout.text,
                         style = ScoreShadowStyle,
-                        fontSize = 16.sp,
-                        color = DotBody
+                        fontSize = dailyLayout.fontSize,
+                        lineHeight = proportionalLineHeight(dailyLayout.fontSize),
+                        color = DotBody,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
 
                 if (newMedal) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+                    val newMedalText = bindSpacedPunctuation(stringResource(Res.string.new_medal))
+                    val newMedalSize = singleLineFitSize(
+                        availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                        text = newMedalText,
+                        fontScale = rawFontScale,
+                        baseSp = 18f,
+                        minSp = 12f
+                    )
                     Text(
-                        text = stringResource(Res.string.new_medal),
+                        text = newMedalText,
                         style = ScoreShadowStyle,
-                        fontSize = 18.sp,
-                        color = Color(0xFFFFE95E)
+                        fontSize = newMedalSize,
+                        lineHeight = proportionalLineHeight(newMedalSize),
+                        color = Color(0xFFFFE95E),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
                 if (skinUnlocked) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+                    val newSkinText = bindSpacedPunctuation(stringResource(Res.string.new_skin_unlocked))
+                    val newSkinSize = singleLineFitSize(
+                        availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                        text = newSkinText,
+                        fontScale = rawFontScale,
+                        baseSp = 18f,
+                        minSp = 11f
+                    )
                     Text(
-                        text = stringResource(Res.string.new_skin_unlocked),
+                        text = newSkinText,
                         style = ScoreShadowStyle,
-                        fontSize = 18.sp,
-                        color = Color(0xFFFFE95E)
+                        fontSize = newSkinSize,
+                        lineHeight = proportionalLineHeight(newSkinSize),
+                        color = Color(0xFFFFE95E),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
@@ -303,7 +432,7 @@ fun GameOverOverlay(
                 // dorthin gehört auch der neue Twist, denn er ist keine
                 // Belohnung, sondern eine Ansage für den nächsten Versuch.
                 if (newTwist != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
                     TwistLessonShield(newTwist)
                 }
 
@@ -311,30 +440,66 @@ fun GameOverOverlay(
                 // stirbt gerade jemand und will neu starten — der Fortschritt
                 // soll ihn dabei anschieben, nicht aufhalten.
                 if (goal != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    val goalText = bindSpacedPunctuation(goalLabel(goal))
+                    Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
+                    val goalSize = singleLineFitSize(
+                        availableWidth = (availableWidth - 60.dp).coerceAtLeast(120.dp),
+                        text = goalText,
+                        fontScale = rawFontScale,
+                        baseSp = 16f,
+                        minSp = 10.5f
+                    )
                     Text(
-                        text = goalLabel(goal),
+                        text = goalText,
                         style = ScoreShadowStyle,
-                        fontSize = 16.sp,
+                        fontSize = goalSize,
+                        lineHeight = proportionalLineHeight(goalSize),
                         color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
+                            .padding(horizontal = 20.dp)
                             .background(OutlineColor.copy(alpha = 0.72f))
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                     Spacer(modifier = Modifier.height(5.dp))
-                    GoalBar(fraction = goal.fraction, modifier = Modifier.width(220.dp))
+                    GoalBar(
+                        fraction = goal.fraction,
+                        modifier = Modifier.width(minOf(220.dp, (availableWidth - 32.dp).coerceAtLeast(160.dp)))
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(if (compact) 14.dp else 24.dp))
+                Spacer(modifier = Modifier.height(if (compact) 8.dp else 24.dp))
 
                 // Kein NOCHMAL-Button: Tap irgendwo startet sofort neu (nach
                 // kurzer Wut-Tap-Sperre) — der blinkende Hinweis ist die
                 // einzige Restart-Affordanz und darf deshalb auffallen.
+                val tapRetryText = stringResource(Res.string.tap_retry)
+                val tapRetrySize = singleLineFitSize(
+                    availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                    text = tapRetryText,
+                    fontScale = rawFontScale,
+                    baseSp = if (compact) 22f else 26f,
+                    minSp = 14f
+                )
                 Text(
-                    text = stringResource(Res.string.tap_retry),
+                    text = tapRetryText,
                     style = ScoreShadowStyle,
-                    fontSize = if (compact) 22.sp else 26.sp,
-                    color = Color.White.copy(alpha = blink)
+                    fontSize = tapRetrySize,
+                    lineHeight = proportionalLineHeight(tapRetrySize),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .graphicsLayer {
+                            alpha = if (restartLocked) 0f else blinkAlpha.value
+                        }
+                        .then(if (restartLocked) Modifier.clearAndSetSemantics {} else Modifier)
                 )
             }
         }
@@ -363,6 +528,183 @@ fun GameOverOverlay(
             )
         }
     }
+}
+
+internal data class GameOverPanelMetrics(
+    val outerMargin: Dp,
+    val horizontalPadding: Dp,
+    val effectiveHorizontalPadding: Dp,
+    val badgeSize: Dp,
+    val columnGap: Dp,
+    val leftMaxWidth: Dp,
+    val rightMaxWidth: Dp,
+    val medalLabelSize: TextUnit,
+    val medalNextSize: TextUnit,
+    val metricLabelSize: TextUnit,
+    val metricScoreSize: TextUnit
+)
+
+internal fun gameOverPanelMetrics(
+    availableWidth: Dp,
+    compact: Boolean,
+    cardFrame: CardFrame,
+    medalLabel: String,
+    pointsLabel: String,
+    recordLabel: String,
+    scoreText: String,
+    bestText: String,
+    fontScale: Float
+): GameOverPanelMetrics {
+    val narrow = availableWidth < 320.dp
+    val safeScale = safeFontScale(fontScale)
+    val textScale = safeScale.coerceAtMost(1.2f) / safeScale
+    val outerMargin = if (narrow) 12.dp else 16.dp
+    val basePadH = if (narrow) 18.dp else 32.dp
+    val effectivePadH = maxOf(panelFrameBorderWidth(cardFrame) + 6.dp, basePadH)
+    val innerWidth = (availableWidth - outerMargin * 2 - effectivePadH * 2).coerceAtLeast(140.dp)
+    val columnGap = when {
+        innerWidth < 210.dp -> 10.dp
+        innerWidth < 250.dp -> 14.dp
+        else -> 20.dp
+    }
+    val badgeSize = when {
+        innerWidth < 190.dp -> 54.dp
+        innerWidth < 220.dp -> 62.dp
+        else -> 72.dp
+    }
+    val leftMaxWidth = minOf(
+        if (narrow) 116.dp else 160.dp,
+        ((innerWidth - columnGap) * 0.56f).coerceAtLeast(badgeSize + 8.dp)
+    )
+    val rightMaxWidth = (innerWidth - columnGap - leftMaxWidth).coerceAtLeast(64.dp)
+    val medalLabelSize = singleLineFitSize(leftMaxWidth, medalLabel, fontScale, baseSp = 12f, minSp = 8.5f)
+    val medalNextSize = ((if (leftMaxWidth < 105.dp) 10f else 11f) * textScale).sp
+    val longestLabel = if (pointsLabel.length >= recordLabel.length) pointsLabel else recordLabel
+    val metricLabelSize = singleLineFitSize(
+        availableWidth = rightMaxWidth,
+        text = longestLabel,
+        fontScale = fontScale,
+        baseSp = if (narrow) 14f else 16f,
+        minSp = 9.5f
+    )
+    val longestScore = if (scoreText.length >= bestText.length) scoreText else bestText
+    val metricScoreSize = singleLineFitSize(
+        availableWidth = rightMaxWidth,
+        text = longestScore,
+        fontScale = fontScale,
+        baseSp = if (compact && narrow) 28f else if (compact) 32f else 40f,
+        minSp = 16f
+    )
+    return GameOverPanelMetrics(
+        outerMargin = outerMargin,
+        horizontalPadding = basePadH,
+        effectiveHorizontalPadding = effectivePadH,
+        badgeSize = badgeSize,
+        columnGap = columnGap,
+        leftMaxWidth = leftMaxWidth,
+        rightMaxWidth = rightMaxWidth,
+        medalLabelSize = medalLabelSize,
+        medalNextSize = medalNextSize,
+        metricLabelSize = metricLabelSize,
+        metricScoreSize = metricScoreSize
+    )
+}
+
+internal data class GameOverHeadlineLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun gameOverHeadlineLayout(
+    availableWidth: Dp,
+    text: String,
+    isNewRecord: Boolean,
+    fontScale: Float
+): GameOverHeadlineLayout {
+    val bound = bindSpacedPunctuation(text)
+    if (isNewRecord) {
+        return GameOverHeadlineLayout(
+            text = bound,
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = bound,
+                fontScale = fontScale,
+                baseSp = 24f,
+                minSp = 14f
+            )
+        )
+    }
+    val safeScale = safeFontScale(fontScale)
+    val cappedVisualSp = 24f * safeScale.coerceAtMost(1.2f)
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val longestToken = bound.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val tokenUsableDp = (availableDp - longestToken * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val tokenVisualSp = tokenUsableDp / (longestToken * 0.52f)
+    val chars = bound.length.coerceAtLeast(1)
+    val twoLineUsableDp = (availableDp * 1.75f - chars * letterSpacingDp).coerceAtLeast(availableDp)
+    val twoLineVisualSp = twoLineUsableDp / (chars * 0.52f)
+    val fittedVisualSp = minOf(cappedVisualSp, tokenVisualSp, twoLineVisualSp).coerceAtLeast(14f)
+    return GameOverHeadlineLayout(
+        text = bound,
+        fontSize = (fittedVisualSp / safeScale).sp
+    )
+}
+
+internal data class GameOverDailyLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun gameOverDailyLayout(
+    availableWidth: Dp,
+    daily: String,
+    todayScore: String,
+    streak: String?,
+    fontScale: Float
+): GameOverDailyLayout {
+    val safeScale = safeFontScale(fontScale)
+    val boundDaily = bindSpacedPunctuation(daily)
+    val boundToday = bindSpacedPunctuation(todayScore)
+    val boundStreak = streak?.let(::bindSpacedPunctuation)
+    val prefix = "$boundDaily  ·  $boundToday"
+    if (boundStreak == null) {
+        return GameOverDailyLayout(
+            text = prefix,
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = prefix,
+                fontScale = fontScale,
+                baseSp = 16f,
+                minSp = 12f
+            )
+        )
+    }
+    val singleLine = "$prefix  ·  $boundStreak"
+    val singleLineSize = singleLineFitSize(
+        availableWidth = availableWidth,
+        text = singleLine,
+        fontScale = fontScale,
+        baseSp = 16f,
+        minSp = 1f
+    )
+    if (singleLineSize.value * safeScale >= 13f) {
+        return GameOverDailyLayout(
+            text = singleLine,
+            fontSize = singleLineSize
+        )
+    }
+    val longestLine = if (prefix.length >= boundStreak.length) prefix else boundStreak
+    return GameOverDailyLayout(
+        text = "$prefix\n$boundStreak",
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = longestLine,
+            fontScale = fontScale,
+            baseSp = 16f,
+            minSp = 12f
+        )
+    )
 }
 
 /**
@@ -474,7 +816,9 @@ fun rememberTaunter(): (score: Int, previousBest: Int, isNewRecord: Boolean) -> 
                     score < previousBest / 2 -> low
                     else -> default
                 }
-                val line = pool[(score + previousBest) % pool.size]
+                if (pool.isEmpty()) return@remember ""
+                val idx = ((score + previousBest) % pool.size + pool.size) % pool.size
+                val line = pool[idx]
                 // Nur die "knapp daneben"-Zeilen tragen einen
                 // %1$d-Platzhalter. `String.format` gibt es nur auf der
                 // JVM — hier reicht Ersetzen.

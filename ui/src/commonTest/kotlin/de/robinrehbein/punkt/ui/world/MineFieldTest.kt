@@ -524,4 +524,54 @@ class MineFieldTest {
         assertEquals(b.zoneCenter, a.zoneCenter, 0f)
         assertEquals(b.score, a.score)
     }
+
+    @Test
+    fun `fillTrapMines stimmt bitgenau mit trapLayout ueberein`() {
+        val fx = FxState()
+        val formats = listOf(1080f to 2340f, 720f to 1280f)
+        for ((w, h) in formats) {
+            val (cx, cy, radius) = ringGeometry(Size(w, h))
+            val cellSize = floor(h / 220f).coerceAtLeast(2f)
+            for (twists in listOf(setOf(Twist.FAKE), setOf(Twist.FAKE, Twist.PULSE))) {
+                for (seed in 1L..20L) {
+                    val game = TimingGame(Random(seed)).apply { twistOverride = twists }
+                    game.start()
+                    var frame = 0
+                    while (game.phase == GamePhase.RUNNING && frame < 240) {
+                        if (frame % 10 == 0) {
+                            val zoneHalf = game.effectiveZoneHalf()
+                            val expectedCount: Int
+                            val expectedPx: Int
+                            val expectedRedPx: Int
+                            val expectedMines: List<TrapMine>
+                            if (game.hasFakeZone) {
+                                val layout = trapLayout(game, segments, zoneHalf, radius, cellSize)
+                                expectedCount = layout.mines.size
+                                expectedPx = layout.px
+                                expectedRedPx = layout.redPx
+                                expectedMines = layout.mines
+                            } else {
+                                expectedCount = 0
+                                expectedPx = 0
+                                expectedRedPx = 0
+                                expectedMines = emptyList()
+                            }
+                            val actualCount = fillTrapMines(game, segments, zoneHalf, cx, cy, radius, cellSize, fx)
+                            assertEquals(expectedCount, actualCount, "count w=$w seed=$seed frame=$frame twists=$twists")
+                            assertEquals(expectedPx, fx.trapMinePx)
+                            assertEquals(expectedRedPx, fx.trapMineRedPx)
+                            for (i in 0 until actualCount) {
+                                val mine = expectedMines[i]
+                                assertEquals(cx + cos(mine.angle) * radius, fx.mineXBuffer()[i], 0f)
+                                assertEquals(cy + sin(mine.angle) * radius, fx.mineYBuffer()[i], 0f)
+                                assertEquals(mine.red, fx.mineRedBuffer()[i])
+                            }
+                        }
+                        game.update(1f / 60f)
+                        frame++
+                    }
+                }
+            }
+        }
+    }
 }

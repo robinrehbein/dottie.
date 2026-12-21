@@ -127,4 +127,31 @@ class InterstitialGateTest {
         assertEquals(20, gate.minDeaths)
         assertEquals(600_000L, gate.minIntervalMillis)
     }
+
+    @Test
+    fun `negative monotonic clock crossing zero enforces interval accurately`() {
+        val clock = Clock(now = -100_000L)
+        val gate = gateWith(clock)
+        repeat(5) { gate.onDeathShouldShow() }
+        assertTrue(gate.onDeathShouldShow())
+        gate.markShown()
+
+        clock.advanceSeconds(179)
+        assertFalse(gate.onDeathShouldShow())
+
+        clock.advanceSeconds(1)
+        assertTrue(gate.onDeathShouldShow())
+    }
+
+    @Test
+    fun `backward clock jump does not permanently suppress interstitials`() {
+        val clock = Clock(now = 300_000L)
+        val gate = gateWith(clock)
+        repeat(5) { gate.onDeathShouldShow() }
+        assertTrue(gate.onDeathShouldShow())
+        gate.markShown()
+
+        clock.now = 100_000L
+        assertTrue(gate.onDeathShouldShow())
+    }
 }

@@ -119,17 +119,82 @@ internal class TrapChain(val at: FloatArray, val before: Int?, val after: Int?)
  * unter 0 und über [segments] hinaus reichen. Null, wenn kein Block darin
  * liegt.
  */
+private fun isSlotInside(k: Int, center: Float, half: Float, segments: Int): Boolean =
+    abs(TimingGame.wrapToPi(trackSlotAngle(k.mod(segments), segments) - center)) <= half
+
 internal fun trapSlotRun(center: Float, half: Float, segments: Int): IntRange? {
     val slot = 2f * PI.toFloat() / segments
-    fun inside(k: Int): Boolean =
-        abs(TimingGame.wrapToPi(trackSlotAngle(k.mod(segments), segments) - center)) <= half
     val mid = (center / slot).roundToInt()
-    if (!inside(mid)) return null
+    if (!isSlotInside(mid, center, half, segments)) return null
     var first = mid
     var last = mid
-    while (last - first + 1 < segments && inside(first - 1)) first--
-    while (last - first + 1 < segments && inside(last + 1)) last++
+    while (last - first + 1 < segments && isSlotInside(first - 1, center, half, segments)) first--
+    while (last - first + 1 < segments && isSlotInside(last + 1, center, half, segments)) last++
     return first..last
+}
+
+/**
+ * Berechnet dieselben Minen-Slots wie [trapChain] direkt in [out], ohne
+ * `IntRange`, `TrapChain` oder `FloatArray` pro Frame zu allozieren.
+ */
+internal fun fillTrapChainSlots(
+    center: Float,
+    half: Float,
+    count: Int,
+    segments: Int,
+    endGap: Float,
+    minPitch: Float,
+    out: FloatArray
+) {
+    val slot = 2f * PI.toFloat() / segments
+    val mid = (center / slot).roundToInt()
+    if (!isSlotInside(mid, center, half, segments)) {
+        for (i in 0 until count) {
+            out[i] = (center - half + (i + 0.5f) * 2f * half / count) / slot
+        }
+        return
+    }
+    var first = mid
+    var last = mid
+    while (last - first + 1 < segments && isSlotInside(first - 1, center, half, segments)) first--
+    while (last - first + 1 < segments && isSlotInside(last + 1, center, half, segments)) last++
+    if (count == 1) {
+        out[0] = (first + last) / 2f
+        return
+    }
+    val c = center / slot
+    val h = half / slot
+    val k = last - first + 1
+    var lo: Float
+    var hi: Float
+    if (k >= count) {
+        val gap = max(1f, (k + 1f) / (count + 1f))
+        lo = first - 1 + gap
+        hi = last + 1 - gap
+    } else {
+        val gap = min(1f, max(endGap, (k + 1f) / (count + 1f)))
+        lo = max(c - h, first - 1 + gap)
+        hi = min(c + h, last + 1 - gap)
+    }
+    val need = minPitch * (count - 1)
+    if (hi - lo < need) {
+        val m = (lo + hi) / 2f
+        lo = m - need / 2f
+        hi = m + need / 2f
+        if (lo < c - h) {
+            hi += c - h - lo
+            lo = c - h
+        }
+        if (hi > c + h) {
+            lo -= hi - (c + h)
+            hi = c + h
+        }
+        lo = max(lo, c - h)
+    }
+    val step = (hi - lo) / (count - 1)
+    for (i in 0 until count) {
+        out[i] = lo + i * step
+    }
 }
 
 /**
@@ -266,10 +331,12 @@ internal fun trapLayout(
     radius: Float,
     cell: Float
 ): TrapLayout {
-    val (px, fits) = trapMineFit(segments, radius, cell)
-    val minPitch = if (fits) 0f else chordToSlots(mineMineDistance(px) + 0.25f, radius, segments)
-    val endGap = trapEndGap(px, radius, cell, segments)
-    return TrapLayout(trapMines(game, segments, zoneHalf, endGap, minPitch), px, px + 1)
+    ensureTrapMineFit(segments, radius, cell)
+    return TrapLayout(
+        trapMines(game, segments, zoneHalf, cachedFitEndGap, cachedFitMinPitch),
+        cachedFitPx,
+        cachedFitPx + 1
+    )
 }
 
 /**
@@ -286,13 +353,14 @@ internal fun trapLayout(
  * wechselte sie von Runde zu Runde, und unter PULS schrumpfte sie auf
  * wenige Pixel. Die Falle atmet heute nicht mehr ([TimingGame.fakeZoneHalf]).
  */
-internal fun trapMinePixel(segments: Int, radius: Float, cell: Float): Int =
-    trapMineFit(segments, radius, cell).first
+internal fun trapMinePixel(segments: Int, radius: Float, cell: Float): Int {
+    ensureTrapMineFit(segments, radius, cell)
+    return cachedFitPx
+}
 
-/** [trapMinePixel] und ob die Minen dieser Größe überall hineinpassen. */
-private fun trapMineFit(segments: Int, radius: Float, cell: Float): Pair<Int, Boolean> {
-    val key = Triple(segments, radius, cell)
-    fixedPxCache?.let { (k, v) -> if (k == key) return v }
+/** Berechnet [trapMinePixel] samt Randabständen und legt sie in primitiven Feldern ab. */
+private fun ensureTrapMineFit(segments: Int, radius: Float, cell: Float) {
+    if (segments == cachedFitSegments && radius == cachedFitRadius && cell == cachedFitCell) return
     val slot = 2f * PI.toFloat() / segments
     fun chord(slots: Float): Float = 2f * radius * sin(abs(slots) * slot / 2f)
     val faceHalf = sandBlock(0f, 0f, cell).inner / 2f
@@ -322,13 +390,22 @@ private fun trapMineFit(segments: Int, radius: Float, cell: Float): Pair<Int, Bo
     }
     var px = minePixel(cell)
     while (px > 1 && !fits(px)) px--
-    val result = px to (px > 1 || fits(1))
-    fixedPxCache = key to result
-    return result
+    val fitsEverywhere = px > 1 || fits(1)
+    cachedFitSegments = segments
+    cachedFitRadius = radius
+    cachedFitCell = cell
+    cachedFitPx = px
+    cachedFitEndGap = trapEndGap(px, radius, cell, segments)
+    cachedFitMinPitch = if (fitsEverywhere) 0f else chordToSlots(mineMineDistance(px) + 0.25f, radius, segments)
 }
 
-/** Letztes Ergebnis von [trapMineFit]: Die Bahn ändert sich nur mit der Bildgröße. */
-private var fixedPxCache: Pair<Triple<Int, Float, Float>, Pair<Int, Boolean>>? = null
+/** Letztes Ergebnis von [ensureTrapMineFit]: Die Bahn ändert sich nur mit der Bildgröße. */
+private var cachedFitSegments = -1
+private var cachedFitRadius = Float.NaN
+private var cachedFitCell = Float.NaN
+private var cachedFitPx = 1
+private var cachedFitEndGap = 0f
+private var cachedFitMinPitch = 0f
 
 /** Lagen der Falle zwischen zwei Blöcken, die [trapMinePixel] prüft. */
 private const val FIXED_PX_OFFSETS = 12
@@ -364,6 +441,7 @@ internal fun DrawScope.drawMineRim(cx: Float, cy: Float, px: Int) {
     val oy = mineOrigin(cy, u)
     val rim = mineRim(px).toFloat()
     val rimColor = Color(TrapPaint.RIM)
+    val rimSize = Size(u + 2f * rim, u + 2f * rim)
     for (r in 0 until size) {
         val row = TrapPaint.MINE[r]
         for (k in 0 until size) {
@@ -371,7 +449,7 @@ internal fun DrawScope.drawMineRim(cx: Float, cy: Float, px: Int) {
             drawRect(
                 color = rimColor,
                 topLeft = Offset(ox + k * u - rim, oy + r * u - rim),
-                size = Size(u + 2f * rim, u + 2f * rim)
+                size = rimSize
             )
         }
     }
@@ -389,6 +467,7 @@ internal fun DrawScope.drawMineBody(cx: Float, cy: Float, px: Int, red: Boolean)
     val ox = mineOrigin(cx, u)
     val oy = mineOrigin(cy, u)
     val gloss = Color(TrapPaint.GLOSS)
+    val cellSize = Size(u, u)
     for (r in 0 until size) {
         val row = TrapPaint.MINE[r]
         for (k in 0 until size) {
@@ -397,7 +476,7 @@ internal fun DrawScope.drawMineBody(cx: Float, cy: Float, px: Int, red: Boolean)
             drawRect(
                 color = if (ch == 'W') gloss else Color(BevelPaint.mineEdge(r, k, red)),
                 topLeft = Offset(ox + k * u, oy + r * u),
-                size = Size(u, u)
+                size = cellSize
             )
         }
     }
@@ -456,6 +535,63 @@ internal fun trapMines(
 }
 
 /**
+ * Befüllt die wiederverwendbaren Minenpuffer in [fx] ohne Listen- oder
+ * [TrapMine]-Allokation pro Frame und liefert die Anzahl sichtbarer Minen.
+ */
+internal fun fillTrapMines(
+    game: TimingGame,
+    segments: Int,
+    zoneHalf: Float,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    cell: Float,
+    fx: FxState
+): Int {
+    if (!game.hasFakeZone) {
+        fx.trapMinePx = 0
+        fx.trapMineRedPx = 0
+        return 0
+    }
+    ensureTrapMineFit(segments, radius, cell)
+    fx.trapMinePx = cachedFitPx
+    fx.trapMineRedPx = cachedFitPx + 1
+    val slotAngle = 2f * PI.toFloat() / segments
+    val count = TrapPaint.count(game.zoneHalfWidth, slotAngle)
+    val mask = TrapPaint.redMask(
+        count,
+        floor(game.zoneAge / TrapPaint.LIGHT_STEP_SECONDS).toInt()
+    )
+    val direction = TrapPaint.direction(game.fakeZoneCenter)
+    fx.ensureTrapChainBuffer(count)
+    val slots = fx.trapChainSlotBuffer()
+    fillTrapChainSlots(
+        game.fakeZoneCenter,
+        game.fakeZoneHalf(),
+        count,
+        segments,
+        cachedFitEndGap,
+        cachedFitMinPitch,
+        slots
+    )
+    fx.ensureMineBuffers(count)
+    val mineX = fx.mineXBuffer()
+    val mineY = fx.mineYBuffer()
+    val mineRed = fx.mineRedBuffer()
+    var outCount = 0
+    for (i in 0 until count) {
+        val slot = if (direction > 0) slots[i] else slots[count - 1 - i]
+        val angle = TimingGame.wrapTwoPi(slot * slotAngle)
+        if (abs(TimingGame.wrapToPi(angle - game.zoneCenter)) <= zoneHalf) continue
+        mineX[outCount] = cx + cos(angle) * radius
+        mineY[outCount] = cy + sin(angle) * radius
+        mineRed[outCount] = mask[i]
+        outCount++
+    }
+    return outCount
+}
+
+/**
  * Die Explosion beim Hineintippen in die Falle: 20 Pixel-Funken, erst
  * gelb/orange, dann rot/grau, über [TRAP_BOOM_SECONDS], dazu ein kleiner
  * heller Kern, der schrumpft.
@@ -479,23 +615,23 @@ internal fun DrawScope.drawTrapBoom(
     val x = cx + cos(game.angle) * radius
     val y = cy + sin(game.angle) * radius
     val q = (t / TRAP_BOOM_SECONDS).coerceIn(0f, 1f)
+    val s = max(1f, (cell * (4.5f - q * 2.5f)).roundToInt().toFloat())
+    val halfS = s / 2f
+    val sparkSize = Size(s, s)
+    val dEven = cell * (3f + q * 15f)
+    val dOdd = cell * (3f + q * 11f)
+    val cOdd = if (q < 0.5f) BoomYellow else BoomRed
+    val cEven = if (q < 0.5f) BoomOrange else BoomSmoke
     for (i in 0 until TRAP_BOOM_SPARKS) {
         val odd = i % 2 == 1
-        val a = i.toFloat() / TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (odd) 0.2f else 0f)
-        val d = cell * (3f + q * (if (odd) 11f else 15f))
-        val s = max(1f, (cell * (4.5f - q * 2.5f)).roundToInt().toFloat())
-        val color = if (q < 0.5f) {
-            if (odd) BoomYellow else BoomOrange
-        } else {
-            if (odd) BoomRed else BoomSmoke
-        }
+        val d = if (odd) dOdd else dEven
         drawRect(
-            color = color,
+            color = if (odd) cOdd else cEven,
             topLeft = Offset(
-                (x + cos(a) * d - s / 2f).roundToInt().toFloat(),
-                (y + sin(a) * d - s / 2f).roundToInt().toFloat()
+                (x + TRAP_BOOM_COS[i] * d - halfS).roundToInt().toFloat(),
+                (y + TRAP_BOOM_SIN[i] * d - halfS).roundToInt().toFloat()
             ),
-            size = Size(s, s)
+            size = sparkSize
         )
     }
     val core = (cell * 6f * (1f - q)).roundToInt().toFloat()
@@ -506,6 +642,14 @@ internal fun DrawScope.drawTrapBoom(
             size = Size(core, core)
         )
     }
+}
+
+internal val TRAP_BOOM_COS = FloatArray(TRAP_BOOM_SPARKS) { i ->
+    cos(i.toFloat() / TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (i % 2 == 1) 0.2f else 0f))
+}
+
+internal val TRAP_BOOM_SIN = FloatArray(TRAP_BOOM_SPARKS) { i ->
+    sin(i.toFloat() / TRAP_BOOM_SPARKS * (2f * PI.toFloat()) + (if (i % 2 == 1) 0.2f else 0f))
 }
 
 private val BoomYellow = DotBody

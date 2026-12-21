@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalNativeApi::class)
+
 package de.robinrehbein.punkt.ui
 
 import androidx.compose.ui.window.ComposeUIViewController
@@ -10,6 +12,8 @@ import de.robinrehbein.punkt.ui.platform.IosSounds
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.screens.GameScreen
 import de.robinrehbein.punkt.ui.theme.PunktTheme
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
 import platform.UIKit.UIViewController
 
 /**
@@ -34,7 +38,7 @@ import platform.UIKit.UIViewController
  */
 fun MainViewController(): UIViewController {
     val store = GameStore(IosKeyValueStore())
-    val sounds = IosSounds()
+    val sounds = IosSounds(initialMuted = store.soundMuted, initialSet = store.selectedSound)
     val feedback = IosFeedback()
     val reminder = IosReminder(store)
     // Wie die Android-Schale beim Start: Wer erinnert werden will,
@@ -45,7 +49,7 @@ fun MainViewController(): UIViewController {
     // aufgeht — und das ist genau der, den wir hier bauen. Deshalb die
     // Schleife ueber sich selbst: Beim Bauen gibt es ihn noch nicht,
     // beim Tippen auf TEILEN laengst.
-    var wurzel: UIViewController? = null
+    var wurzel: WeakReference<UIViewController>? = null
     val controller = ComposeUIViewController {
         PunktTheme {
             GameScreen(
@@ -55,13 +59,15 @@ fun MainViewController(): UIViewController {
                 hooks = PlatformHooks(
                     reminderSupported = true,
                     setReminder = reminder::set,
+                    onSubmitDaily = { reminder.dismissDelivered() },
                     onShare = { anfrage ->
-                        wurzel?.let { IosShare.present(it, anfrage.image, anfrage.text) }
-                    }
+                        wurzel?.get()?.let { IosShare.present(it, anfrage.image, anfrage.text) }
+                    },
+                    onSyncReminder = { onResult -> reminder.refresh(onResult) }
                 )
             )
         }
     }
-    wurzel = controller
+    wurzel = WeakReference(controller)
     return controller
 }

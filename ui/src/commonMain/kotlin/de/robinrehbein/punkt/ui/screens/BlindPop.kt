@@ -11,12 +11,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.fog_blind_plus
 import de.robinrehbein.punkt.ui.world.ringGeometry
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -51,6 +55,9 @@ fun calloutMotion(progress: Float): CalloutMotion {
 /** Sichtbarkeitsdauer der Treffer-Rufe in Sekunden. */
 internal const val HIT_CALLOUT_SECONDS = 0.6f
 
+/** Groesste Pop-Skalierung der Treffer-Rufe (`calloutMotion`). */
+internal const val CALLOUT_POP_PEAK_SCALE = 1.14f
+
 /**
  * BLIND! +1 nach einem Treffer, solange der Punkt noch im Nebel steckte
  * (Plan 3.3, 8.6 #1). Der Pop nennt nur den Bonus, nicht den ganzen
@@ -68,35 +75,86 @@ internal const val HIT_CALLOUT_SECONDS = 0.6f
  * @param bonus die Extrapunkte des Blindtreffers ([blindBonusPoints])
  * @param angle der Winkel des Vogels beim Treffer, wie `TimingGame.angle`
  */
+internal fun blindPopFontSize(
+    maxWidth: Dp,
+    maxHeight: Dp,
+    text: String,
+    fontScale: Float
+): TextUnit {
+    val ringDiameter = minOf(maxWidth.value * 0.72f, maxHeight.value * 0.56f).dp
+    val availableWidth = (minOf(maxWidth - 16.dp, ringDiameter) / CALLOUT_POP_PEAK_SCALE)
+        .coerceAtLeast(24.dp)
+    return singleLineFitSize(
+        availableWidth = availableWidth,
+        text = text,
+        fontScale = fontScale,
+        baseSp = 28f,
+        minSp = 14f,
+        maxFontScale = 1.2f
+    )
+}
+
+internal fun clampPopOrigin(
+    anchor: Float,
+    size: Int,
+    container: Int,
+    pad: Int,
+    peakScale: Float = CALLOUT_POP_PEAK_SCALE
+): Int {
+    val scale = if (peakScale.isFinite() && peakScale > 1f) peakScale else 1f
+    val overhang = ceil(size * (scale - 1f) / 2f).toInt()
+    val minPos = pad + overhang
+    val maxPos = container - size - pad - overhang
+    return if (minPos <= maxPos) {
+        (anchor - size / 2f).roundToInt().coerceIn(minPos, maxPos)
+    } else {
+        ((container - size) / 2f).roundToInt()
+    }
+}
+
 @Composable
 fun BlindPop(
     bonus: Int,
     angle: Float,
     modifier: Modifier = Modifier,
-    progress: Float = 0f
+    progress: () -> Float = { 0f }
 ) {
-    val motion = calloutMotion(progress)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val anchor = with(LocalDensity.current) {
+        val density = LocalDensity.current
+        val label = bindSpacedPunctuation(stringResource(Res.string.fog_blind_plus, bonus))
+        val popFontSize = blindPopFontSize(maxWidth, maxHeight, label, density.fontScale)
+        val anchor = with(density) {
             blindPopAnchor(Size(maxWidth.toPx(), maxHeight.toPx()), angle)
         }
         Text(
-            text = stringResource(Res.string.fog_blind_plus, bonus),
+            text = label,
             style = ScoreShadowStyle,
-            fontSize = 28.sp,
+            fontSize = popFontSize,
+            lineHeight = proportionalLineHeight(popFontSize, factor = 1.1f),
             color = BlindPopColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             // Mittig auf den Ankerpunkt setzen, ohne die Breite zu kennen.
             modifier = Modifier
                 .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.place(
-                            (anchor.x - placeable.width / 2f).roundToInt(),
-                            (anchor.y - placeable.height / 2f).roundToInt()
+                    val pad = 8.dp.roundToPx()
+                    val placeable = measurable.measure(
+                        constraints.copy(
+                            minWidth = 0,
+                            minHeight = 0,
+                            maxWidth = (constraints.maxWidth - 2 * pad).coerceAtLeast(0)
                         )
+                    )
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val placeX = clampPopOrigin(anchor.x, placeable.width, constraints.maxWidth, pad)
+                        val placeY = clampPopOrigin(anchor.y, placeable.height, constraints.maxHeight, pad)
+                        placeable.place(placeX, placeY)
                     }
                 }
                 .graphicsLayer {
+                    val motion = calloutMotion(progress())
                     scaleX = motion.scale
                     scaleY = motion.scale
                     alpha = motion.alpha

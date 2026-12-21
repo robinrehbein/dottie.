@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -9,12 +10,14 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +28,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -34,10 +38,26 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -51,9 +71,13 @@ import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.TimingGame
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.coroutines.isActive
 
 /** Rot fürs "neuer Rekord"-Feedback, wie RecordRed in ui/.../world/Palette.kt. */
@@ -90,6 +114,364 @@ private val MODE_HALF = 56.dp
 
 /** Die Todesursache auf Sand: das Banner-Orange wäre dort zu hell. */
 private val WearCauseOnSand = Color(0xFFC0572E)
+
+internal fun clampedWearFontSp(base: Float, fontScale: Float, maxScale: Float = 1.15f): Float {
+    if (!fontScale.isFinite() || fontScale <= 0f) return base
+    return base * fontScale.coerceAtMost(maxScale) / fontScale
+}
+
+internal const val WEAR_LINE_HEIGHT_FACTOR = 1.15f
+
+internal fun wearLineHeightSp(fontSizeSp: Float): Float =
+    fontSizeSp * WEAR_LINE_HEIGHT_FACTOR
+
+private fun wearLineHeight(fontSize: TextUnit): TextUnit =
+    wearLineHeightSp(fontSize.value).sp
+
+internal fun wearOverPanelInnerWidthDp(overlayWidthDp: Float, horizontalPadDp: Float = 14f): Float =
+    (wearRingChordWidthDp(overlayWidthDp, 0.72f) - horizontalPadDp * 2f).coerceAtLeast(72f)
+
+internal fun wearTopBannerHorizontalInsetDp(screenWidthDp: Float): Float =
+    maxOf(20f, screenWidthDp * 0.15f)
+
+internal fun wearRingChordWidthDp(overlayWidthDp: Float, fraction: Float = 0.60f): Float =
+    (overlayWidthDp * fraction).coerceAtLeast(80f)
+
+internal fun wearFitFontSp(
+    availableWidthDp: Float,
+    text: String,
+    fontScale: Float,
+    baseSp: Float,
+    minSp: Float,
+    maxScale: Float = 1.15f
+): Float {
+    val safeScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val cappedVisualSp = baseSp * safeScale.coerceAtMost(maxScale)
+    val chars = text.length.coerceAtLeast(1)
+    val usableDp = availableWidthDp.coerceAtLeast(48f)
+    val letterSpacingDp = 0.5f * safeScale
+    val netDp = (usableDp - chars * letterSpacingDp).coerceAtLeast(usableDp * 0.5f)
+    val fittedVisualSp = (netDp / (chars * 0.52f)).coerceAtLeast(minSp)
+    return minOf(cappedVisualSp, fittedVisualSp) / safeScale
+}
+
+internal fun wearModeHalfFontSp(label: String, fontScale: Float, halfWidthDp: Float = MODE_HALF.value): Float =
+    wearFitFontSp(
+        availableWidthDp = (halfWidthDp - 6f).coerceAtLeast(36f),
+        text = label,
+        fontScale = fontScale,
+        baseSp = 12f,
+        minSp = 8.5f,
+        maxScale = 1.1f
+    )
+
+internal fun wearRoundChordMaxHeightDp(
+    diameterDp: Float,
+    elementWidthDp: Float,
+    bezelMarginDp: Float = 2f
+): Float {
+    if (!diameterDp.isFinite() || diameterDp <= 0f || !elementWidthDp.isFinite() || !bezelMarginDp.isFinite()) {
+        return 0f
+    }
+    val radius = (diameterDp / 2f - bezelMarginDp.coerceAtLeast(0f)).coerceAtLeast(0f)
+    val halfWidth = (elementWidthDp / 2f).coerceAtLeast(0f)
+    return if (halfWidth >= radius) 0f else 2f * sqrt(radius * radius - halfWidth * halfWidth)
+}
+
+internal data class WearOverLayoutMetrics(
+    val scoreBaseSp: Float,
+    val causeBaseSp: Float,
+    val medalBaseSp: Float,
+    val bestBaseSp: Float,
+    val subtitleBaseSp: Float,
+    val dailyBaseSp: Float,
+    val tapBaseSp: Float,
+    val medalCoinDp: Float,
+    val panelPadHDp: Float,
+    val panelPadVDp: Float,
+    val subtitleGapDp: Float,
+    val dailyGapDp: Float,
+    val tapGapDp: Float,
+    val modeGapDp: Float,
+    val modeHalfDp: Float,
+    val modeHalfPadVDp: Float,
+    val modeOuterPadVDp: Float,
+    val estimatedHeightDp: Float,
+    val maxChordHeightDp: Float
+)
+
+private data class WearOverTierSpec(
+    val scoreBaseSp: Float,
+    val causeBaseSp: Float,
+    val medalBaseSp: Float,
+    val bestBaseSp: Float,
+    val subtitleBaseSp: Float,
+    val dailyBaseSp: Float,
+    val tapBaseSp: Float,
+    val medalCoinDp: Float,
+    val panelPadHDp: Float,
+    val panelPadVDp: Float,
+    val subtitleGapDp: Float,
+    val dailyGapDp: Float,
+    val tapGapDp: Float,
+    val modeGapDp: Float,
+    val modeHalfDp: Float,
+    val modeHalfPadVDp: Float,
+    val modeOuterPadVDp: Float
+)
+
+private val WEAR_OVER_TIERS = listOf(
+    WearOverTierSpec(
+        scoreBaseSp = 34f, causeBaseSp = 12f, medalBaseSp = 12f, bestBaseSp = 15f,
+        subtitleBaseSp = 12f, dailyBaseSp = 12f, tapBaseSp = 16f, medalCoinDp = 14f,
+        panelPadHDp = 14f, panelPadVDp = 3f, subtitleGapDp = 3f, dailyGapDp = 2f,
+        tapGapDp = 6f, modeGapDp = 2f, modeHalfDp = 56f, modeHalfPadVDp = 4f, modeOuterPadVDp = 2f
+    ),
+    WearOverTierSpec(
+        scoreBaseSp = 28f, causeBaseSp = 11f, medalBaseSp = 11f, bestBaseSp = 13.5f,
+        subtitleBaseSp = 11f, dailyBaseSp = 11f, tapBaseSp = 14f, medalCoinDp = 12f,
+        panelPadHDp = 12f, panelPadVDp = 2f, subtitleGapDp = 2f, dailyGapDp = 1.5f,
+        tapGapDp = 4f, modeGapDp = 1.5f, modeHalfDp = 50f, modeHalfPadVDp = 3f, modeOuterPadVDp = 1.5f
+    ),
+    WearOverTierSpec(
+        scoreBaseSp = 21f, causeBaseSp = 10f, medalBaseSp = 10f, bestBaseSp = 12f,
+        subtitleBaseSp = 10f, dailyBaseSp = 10f, tapBaseSp = 11.5f, medalCoinDp = 11f,
+        panelPadHDp = 10f, panelPadVDp = 1f, subtitleGapDp = 1f, dailyGapDp = 1f,
+        tapGapDp = 2f, modeGapDp = 1f, modeHalfDp = 46f, modeHalfPadVDp = 2f, modeOuterPadVDp = 1f
+    )
+)
+
+internal data class ResolvedWearOverLayout(
+    val metrics: WearOverLayoutMetrics,
+    val subtitleLayout: WearSubtitleLayout?
+)
+
+private fun evaluateWearOverTier(
+    tier: WearOverTierSpec,
+    diameter: Float,
+    safeScale: Float,
+    modeTextH: Float,
+    shadowDp: Float,
+    hasCause: Boolean,
+    hasMedal: Boolean,
+    hasSubtitle: Boolean,
+    subtitleLines: Int,
+    hasDailyLine: Boolean
+): WearOverLayoutMetrics {
+    val lines = subtitleLines.coerceIn(1, 2)
+    val scoreH = wearLineHeightSp(clampedWearFontSp(tier.scoreBaseSp, safeScale, maxScale = 1.1f)) * safeScale
+    val causeH = if (hasCause) wearLineHeightSp(clampedWearFontSp(tier.causeBaseSp, safeScale)) * safeScale else 0f
+    val medalH = if (hasMedal) {
+        maxOf(tier.medalCoinDp, wearLineHeightSp(clampedWearFontSp(tier.medalBaseSp, safeScale)) * safeScale)
+    } else {
+        0f
+    }
+    val bestH = wearLineHeightSp(clampedWearFontSp(tier.bestBaseSp, safeScale)) * safeScale
+    val panelH = shadowDp + 2f * tier.panelPadVDp + scoreH + causeH + medalH + bestH
+    val subH = if (hasSubtitle) {
+        tier.subtitleGapDp + lines * wearLineHeightSp(clampedWearFontSp(tier.subtitleBaseSp, safeScale)) * safeScale
+    } else {
+        0f
+    }
+    val dailyH = if (hasDailyLine) {
+        tier.dailyGapDp + wearLineHeightSp(clampedWearFontSp(tier.dailyBaseSp, safeScale)) * safeScale
+    } else {
+        0f
+    }
+    val tapH = tier.tapGapDp + wearLineHeightSp(clampedWearFontSp(tier.tapBaseSp, safeScale)) * safeScale
+    val modeH = tier.modeGapDp + 2f * tier.modeOuterPadVDp + shadowDp + 2f * tier.modeHalfPadVDp + modeTextH
+    val estimatedH = panelH + subH + dailyH + tapH + modeH
+    val maxChordH = wearRoundChordMaxHeightDp(
+        diameterDp = diameter,
+        elementWidthDp = 2f * tier.modeHalfDp + 8f + shadowDp
+    )
+    return WearOverLayoutMetrics(
+        scoreBaseSp = tier.scoreBaseSp,
+        causeBaseSp = tier.causeBaseSp,
+        medalBaseSp = tier.medalBaseSp,
+        bestBaseSp = tier.bestBaseSp,
+        subtitleBaseSp = tier.subtitleBaseSp,
+        dailyBaseSp = tier.dailyBaseSp,
+        tapBaseSp = tier.tapBaseSp,
+        medalCoinDp = tier.medalCoinDp,
+        panelPadHDp = tier.panelPadHDp,
+        panelPadVDp = tier.panelPadVDp,
+        subtitleGapDp = tier.subtitleGapDp,
+        dailyGapDp = tier.dailyGapDp,
+        tapGapDp = tier.tapGapDp,
+        modeGapDp = tier.modeGapDp,
+        modeHalfDp = tier.modeHalfDp,
+        modeHalfPadVDp = tier.modeHalfPadVDp,
+        modeOuterPadVDp = tier.modeOuterPadVDp,
+        estimatedHeightDp = estimatedH,
+        maxChordHeightDp = maxChordH
+    )
+}
+
+internal fun wearOverLayoutMetrics(
+    overlayWidthDp: Float,
+    overlayHeightDp: Float,
+    fontScale: Float,
+    hasCause: Boolean,
+    hasMedal: Boolean,
+    hasSubtitle: Boolean,
+    subtitleLines: Int,
+    hasDailyLine: Boolean
+): WearOverLayoutMetrics {
+    val safeScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val diameter = if (overlayWidthDp.isFinite() && overlayHeightDp.isFinite()) {
+        minOf(overlayWidthDp, overlayHeightDp).takeIf { it > 0f } ?: 192f
+    } else {
+        192f
+    }
+    val modeTextH = wearLineHeightSp(clampedWearFontSp(12f, safeScale, maxScale = 1.1f)) * safeScale
+    val shadowDp = TASTER_SHADOW.value
+
+    var fallback: WearOverLayoutMetrics? = null
+    for (tier in WEAR_OVER_TIERS) {
+        val candidate = evaluateWearOverTier(
+            tier = tier,
+            diameter = diameter,
+            safeScale = safeScale,
+            modeTextH = modeTextH,
+            shadowDp = shadowDp,
+            hasCause = hasCause,
+            hasMedal = hasMedal,
+            hasSubtitle = hasSubtitle,
+            subtitleLines = subtitleLines,
+            hasDailyLine = hasDailyLine
+        )
+        if (candidate.estimatedHeightDp <= candidate.maxChordHeightDp) return candidate
+        fallback = candidate
+    }
+    return fallback ?: evaluateWearOverTier(
+        tier = WEAR_OVER_TIERS.last(),
+        diameter = diameter,
+        safeScale = safeScale,
+        modeTextH = modeTextH,
+        shadowDp = shadowDp,
+        hasCause = hasCause,
+        hasMedal = hasMedal,
+        hasSubtitle = hasSubtitle,
+        subtitleLines = subtitleLines,
+        hasDailyLine = hasDailyLine
+    )
+}
+
+internal fun resolveWearOverLayout(
+    overlayWidthDp: Float,
+    overlayHeightDp: Float,
+    fontScale: Float,
+    hasCause: Boolean,
+    hasMedal: Boolean,
+    subtitle: String,
+    subtitleWidthDp: Float,
+    hasDailyLine: Boolean
+): ResolvedWearOverLayout {
+    val safeScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val diameter = if (overlayWidthDp.isFinite() && overlayHeightDp.isFinite()) {
+        minOf(overlayWidthDp, overlayHeightDp).takeIf { it > 0f } ?: 192f
+    } else {
+        192f
+    }
+    val safeSubtitleWidth = if (subtitleWidthDp.isFinite() && subtitleWidthDp > 0f) subtitleWidthDp else 152f
+    val modeTextH = wearLineHeightSp(clampedWearFontSp(12f, safeScale, maxScale = 1.1f)) * safeScale
+    val shadowDp = TASTER_SHADOW.value
+    val hasSubtitle = subtitle.isNotEmpty()
+
+    var fallback: ResolvedWearOverLayout? = null
+    for (tier in WEAR_OVER_TIERS) {
+        val sub = if (hasSubtitle) {
+            wearSubtitleLayout(
+                availableWidthDp = safeSubtitleWidth,
+                text = subtitle,
+                fontScale = safeScale,
+                baseSp = tier.subtitleBaseSp,
+                minSingleSp = minOf(11f, tier.subtitleBaseSp),
+                minSp = minOf(9f, tier.subtitleBaseSp)
+            )
+        } else {
+            null
+        }
+        val lines = if (sub != null && '\n' in sub.text) 2 else 1
+        val candidate = evaluateWearOverTier(
+            tier = tier,
+            diameter = diameter,
+            safeScale = safeScale,
+            modeTextH = modeTextH,
+            shadowDp = shadowDp,
+            hasCause = hasCause,
+            hasMedal = hasMedal,
+            hasSubtitle = hasSubtitle,
+            subtitleLines = lines,
+            hasDailyLine = hasDailyLine
+        )
+        val resolved = ResolvedWearOverLayout(metrics = candidate, subtitleLayout = sub)
+        if (candidate.estimatedHeightDp <= candidate.maxChordHeightDp) return resolved
+        fallback = resolved
+    }
+    return checkNotNull(fallback)
+}
+
+internal fun wearPickerRowFontSp(availableWidthDp: Float, label: String, fontScale: Float): Float =
+    wearFitFontSp(
+        availableWidthDp = availableWidthDp,
+        text = label,
+        fontScale = fontScale,
+        baseSp = 14f,
+        minSp = 9.5f
+    )
+
+internal data class WearSubtitleLayout(
+    val text: String,
+    val fontSizeSp: Float
+)
+
+internal fun wearSubtitleLayout(
+    availableWidthDp: Float,
+    text: String,
+    fontScale: Float,
+    baseSp: Float = 12f,
+    minSingleSp: Float = 11f,
+    minSp: Float = 9f,
+    maxScale: Float = 1.15f
+): WearSubtitleLayout {
+    val safeScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val singleSp = wearFitFontSp(
+        availableWidthDp = availableWidthDp,
+        text = text,
+        fontScale = safeScale,
+        baseSp = baseSp,
+        minSp = minSp,
+        maxScale = maxScale
+    )
+    val sep = text.indexOf(" - ")
+    if (sep > 0) {
+        val singleVisual = singleSp * safeScale
+        if (singleVisual >= minSingleSp) {
+            return WearSubtitleLayout(text = text, fontSizeSp = singleSp)
+        }
+        val head = text.substring(0, sep).trimEnd()
+        val body = text.substring(sep + 3).trimStart()
+        if (head.isNotEmpty() && body.isNotEmpty()) {
+            val longest = if (head.length >= body.length) head else body
+            val splitSp = wearFitFontSp(
+                availableWidthDp = availableWidthDp,
+                text = longest,
+                fontScale = safeScale,
+                baseSp = baseSp,
+                minSp = minSp,
+                maxScale = maxScale
+            )
+            return WearSubtitleLayout(text = "$head\n$body", fontSizeSp = splitSp)
+        }
+    }
+    return WearSubtitleLayout(text = text, fontSizeSp = singleSp)
+}
+
+@Composable
+private fun wearSp(base: Float, maxScale: Float = 1.15f): TextUnit =
+    clampedWearFontSp(base, LocalDensity.current.fontScale, maxScale).sp
 
 @Composable
 private fun rememberTasterMetrics(): WearTasterMetrics {
@@ -134,12 +516,25 @@ internal fun WearGameScreen(controller: WearGameController) {
         }
     }
 
+    // System-Zurück (Geste, Predictive Back, TalkBack) schließt den offenen
+    // Wähler und schreibt die Wahl fest, statt die gesamte App zu beenden.
+    // Physisches KEYCODE_BACK verbraucht MainActivity.onKeyDown bereits vorab.
+    BackHandler(enabled = WearKeys.shouldInterceptSystemBack(controller.pickerOpen)) {
+        controller.closePicker()
+    }
+
     // Schwellen statt Rohwerte: phaseElapsed und notYetTimeLeft ändern
     // sich in jedem Frame. Direkt im Body gelesen, setzte das den ganzen
     // Screen 60-mal pro Sekunde neu zusammen; derivedStateOf meldet nur
     // den Wechsel der Schwelle.
     val tapHintVisible by remember(controller) {
         derivedStateOf { controller.phaseElapsed >= TimingGame.RESTART_LOCK_SECONDS }
+    }
+    val modeSwitchLocked by remember(controller) {
+        derivedStateOf {
+            controller.phase == GamePhase.OVER &&
+                !WearNotYet.canToggleMode(controller.phase, controller.phaseElapsed)
+        }
     }
     val notYetVisible by remember(controller) {
         derivedStateOf { controller.notYetTimeLeft > 0f }
@@ -171,7 +566,7 @@ internal fun WearGameScreen(controller: WearGameController) {
                     // weiterhin kein Lauf mit.
                     awaitEachGesture {
                         val down = awaitFirstDown()
-                        controller.tap()
+                        if (!controller.pickerOpen) controller.tap()
                         down.consume()
                     }
                 }
@@ -185,63 +580,69 @@ internal fun WearGameScreen(controller: WearGameController) {
                     month = controller.clockMonth,
                     scene = controller.scene,
                     dotWobble = WearNotYet.wobble(controller.notYetTimeLeft),
-                    fx = controller.fx
+                    fx = controller.fx,
+                    notYetBeckonZone = WearNotYet.beckonZone(controller.game.phase, controller.notYetTimeLeft)
                 )
             }
 
-            when (controller.phase) {
-                GamePhase.READY -> WearReadyOverlay(
-                    notYet = notYetVisible,
-                    bestScore = controller.bestScore,
-                    soundOn = controller.soundOn,
-                    dailyMode = controller.dailyMode,
-                    dailyBestToday = controller.dailyBestToday,
-                    dailyStreak = controller.dailyStreak,
-                    onToggleMode = { controller.toggleDailyMode() },
-                    skin = controller.skin,
-                    scene = controller.scene,
-                    hour = controller.clockHour,
-                    month = controller.clockMonth,
-                    onOpen = { controller.openPicker(it) }
-                )
-                GamePhase.RUNNING, GamePhase.DYING ->
-                    WearRunningOverlay(
-                        score = controller.score,
-                        daily = controller.dailyMode,
-                        // Banner nur im Lauf — während der Todes-Animation
-                        // gehört die Bühne dem fallenden Vogel. Als Lambdas
-                        // übergeben: Die Restzeiten laufen jeden Frame ab und
-                        // werden erst dort gelesen, wo sie gebraucht werden
-                        // (siehe WearRunningOverlay).
-                        recordBannerTimeLeft = {
-                            if (controller.phase == GamePhase.RUNNING) controller.recordBannerTimeLeft else 0f
-                        },
-                        chainBannerTimeLeft = {
-                            if (controller.phase == GamePhase.RUNNING) controller.chainBannerTimeLeft else 0f
-                        },
-                        perfectPoints = controller.perfectPoints,
-                        deathCause = if (controller.phase == GamePhase.DYING)
-                            controller.deathCause else DeathCause.NONE
+            val recordBannerLeft = remember(controller) {
+                { if (controller.phase == GamePhase.RUNNING) controller.recordBannerTimeLeft else 0f }
+            }
+            val chainBannerLeft = remember(controller) {
+                { if (controller.phase == GamePhase.RUNNING) controller.chainBannerTimeLeft else 0f }
+            }
+            if (!controller.pickerOpen) {
+                when (controller.phase) {
+                    GamePhase.READY -> WearReadyOverlay(
+                        notYet = notYetVisible,
+                        bestScore = controller.bestScore,
+                        soundOn = controller.soundOn,
+                        dailyMode = controller.dailyMode,
+                        dailyBestToday = controller.dailyBestToday,
+                        dailyStreak = controller.dailyStreak,
+                        onToggleMode = { controller.toggleDailyMode() },
+                        skin = controller.skin,
+                        scene = controller.scene,
+                        hour = controller.clockHour,
+                        month = controller.clockMonth,
+                        onOpen = { controller.openPicker(it) }
                     )
-                GamePhase.OVER -> WearOverOverlay(
-                    score = controller.score,
-                    bestScore = controller.bestScore,
-                    isNewRecord = controller.isNewRecord,
-                    taunt = controller.taunt,
-                    deathCause = controller.deathCause,
-                    lesson = controller.lesson,
-                    tapHintVisible = tapHintVisible,
-                    dailyMode = controller.dailyMode,
-                    dailyBestToday = controller.dailyBestToday,
-                    dailyStreak = controller.dailyStreak,
-                    onToggleMode = { controller.toggleDailyMode() }
-                )
-            }
+                    GamePhase.RUNNING, GamePhase.DYING ->
+                        WearRunningOverlay(
+                            score = controller.score,
+                            daily = controller.dailyMode,
+                            // Banner nur im Lauf — während der Todes-Animation
+                            // gehört die Bühne dem fallenden Vogel. Als Lambdas
+                            // übergeben: Die Restzeiten laufen jeden Frame ab und
+                            // werden erst dort gelesen, wo sie gebraucht werden
+                            // (siehe WearRunningOverlay).
+                            recordBannerTimeLeft = recordBannerLeft,
+                            chainBannerTimeLeft = chainBannerLeft,
+                            perfectPoints = controller.perfectPoints,
+                            deathCause = if (controller.phase == GamePhase.DYING)
+                                controller.deathCause else DeathCause.NONE
+                        )
+                    GamePhase.OVER -> WearOverOverlay(
+                        score = controller.score,
+                        bestScore = controller.bestScore,
+                        isNewRecord = controller.isNewRecord,
+                        taunt = controller.taunt,
+                        deathCause = controller.deathCause,
+                        lesson = controller.lesson,
+                        tapHintVisible = tapHintVisible,
+                        modeSwitchLocked = modeSwitchLocked,
+                        dailyMode = controller.dailyMode,
+                        dailyBestToday = controller.dailyBestToday,
+                        dailyStreak = controller.dailyStreak,
+                        onToggleMode = { controller.toggleDailyMode() }
+                    )
+                }
 
-            // BLIND! +n am Ring, an der Stelle des Treffers ein Stück zur
-            // Mitte hin — wie BlindPop am Telefon.
-            if (controller.blindPoints > 0 && controller.phase == GamePhase.RUNNING) {
-                WearBlindPop(points = controller.blindPoints, angle = controller.blindAngle)
+                // BLIND! +n am Ring, an der Stelle des Treffers ein Stück zur
+                // Mitte hin — wie BlindPop am Telefon.
+                if (controller.blindPoints > 0 && controller.phase == GamePhase.RUNNING) {
+                    WearBlindPop(points = controller.blindPoints, angle = controller.blindAngle)
+                }
             }
 
             // Der Wähler liegt über allem: Sein eigener Tap-Handler
@@ -288,21 +689,47 @@ internal fun WearGameScreen(controller: WearGameController) {
                         // Rahmen, Schatten — die Zeilen darunter sind Wahl,
                         // dieser eine ist ein Schalter.
                         val m = rememberTasterMetrics()
+                        val currentToggleSound by rememberUpdatedState { controller.toggleSound() }
+                        var pressed by remember { mutableStateOf(false) }
+                        val sink = if (pressed) TASTER_SHADOW else 0.dp
                         Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .pointerInput(Unit) {
-                                    detectTapGestures(onTap = { controller.toggleSound() })
+                                    detectTapGestures(
+                                        onPress = {
+                                            pressed = true
+                                            try {
+                                                tryAwaitRelease()
+                                            } finally {
+                                                pressed = false
+                                            }
+                                        },
+                                        onTap = { currentToggleSound() }
+                                    )
                                 }
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Switch
+                                    toggleableState = ToggleableState(controller.soundOn)
+                                    onClick {
+                                        currentToggleSound()
+                                        true
+                                    }
+                                }
+                                .heightIn(min = 38.dp)
                                 .padding(vertical = 4.dp)
-                                .drawBehind { drawWearTaster(m, pressed = false) }
+                                .drawBehind { drawWearTaster(m, pressed = pressed) }
                                 .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                         ) {
+                            val soundToggleSize = wearSp(14f)
                             Text(
                                 text = stringResource(if (controller.soundOn) R.string.sound_on else R.string.sound_off),
                                 color = WearTextDark,
-                                fontSize = 14.sp,
-                                fontFamily = WearBytesized
+                                fontSize = soundToggleSize,
+                                lineHeight = wearLineHeight(soundToggleSize),
+                                fontFamily = WearBytesized,
+                                modifier = Modifier.offset(x = sink, y = sink)
                             )
                         }
                     },
@@ -349,43 +776,62 @@ private fun <T> WearPickerList(
     top: (@Composable () -> Unit)? = null,
     row: @Composable (entry: T, selected: Boolean) -> Unit
 ) {
-    val listState = rememberScalingLazyListState()
-    val cursor = entries.indexOf(selected).coerceAtLeast(0)
-    // Die Liste zieht dem Cursor nach, damit die Auswahl bei Krone und
-    // beim Öffnen nie außerhalb des Bildes steht (+1 für die Kopfzeile).
-    LaunchedEffect(cursor) { listState.animateScrollToItem(cursor + 1 + extraTop) }
+    val targetIndex = WearPickerCursor.listIndex(entries, selected, extraTop)
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = targetIndex)
+    val currentOnClose by rememberUpdatedState(onClose)
+    // Die Liste startet sofort beim gewählten Eintrag und zieht danach dem
+    // Cursor bei Krone oder Live-Updates sanft nach.
+    var initialCentered by remember { mutableStateOf(false) }
+    LaunchedEffect(targetIndex) {
+        if (initialCentered) {
+            listState.animateScrollToItem(targetIndex)
+        } else {
+            initialCentered = true
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(WearScrim)
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClose() })
+                detectTapGestures(onTap = { currentOnClose() })
             }
     ) {
         ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             item {
+                val headerSize = wearSp(13f)
                 Text(
                     text = header,
                     color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 13.sp,
+                    fontSize = headerSize,
+                    lineHeight = wearLineHeight(headerSize),
                     fontFamily = WearBytesized
                 )
             }
             if (top != null) item { top() }
-            items(entries.size) { index ->
+            items(entries.size, key = { index -> entries[index].toString() }) { index ->
                 val entry = entries[index]
                 row(entry, entry == selected)
             }
             item {
+                val backSize = wearSp(13f)
                 Text(
                     text = stringResource(R.string.back),
                     color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 13.sp,
+                    fontSize = backSize,
+                    lineHeight = wearLineHeight(backSize),
                     fontFamily = WearBytesized,
                     modifier = Modifier
                         .pointerInput(Unit) {
-                            detectTapGestures(onTap = { onClose() })
+                            detectTapGestures(onTap = { currentOnClose() })
+                        }
+                        .semantics {
+                            role = Role.Button
+                            onClick {
+                                currentOnClose()
+                                true
+                            }
                         }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
@@ -408,14 +854,24 @@ private fun WearPickerRow(
     preview: DrawScope.() -> Unit
 ) {
     val m = rememberTasterMetrics()
+    val currentOnPick by rememberUpdatedState(onPick)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 38.dp)
             // Tap-Fläche über die ganze Zeilenbreite inkl. Polster — auf
             // dem kleinen Display zählt jedes zusätzliche Pixel Ziel.
             .pointerInput(label) {
-                detectTapGestures(onTap = { onPick() })
+                detectTapGestures(onTap = { currentOnPick() })
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                this.selected = selected
+                onClick {
+                    currentOnPick()
+                    true
+                }
             }
             .padding(horizontal = 6.dp, vertical = 2.dp)
             .then(if (selected) Modifier.drawBehind { drawWearPanel(m) } else Modifier)
@@ -424,12 +880,19 @@ private fun WearPickerRow(
     ) {
         Canvas(modifier = Modifier.size(18.dp)) { preview() }
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = label,
-            color = if (selected) WearTextDark else Color.White,
-            fontSize = 14.sp,
-            fontFamily = WearBytesized
-        )
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            val rowSize = wearPickerRowFontSp(maxWidth.value, label, LocalDensity.current.fontScale).sp
+            Text(
+                text = label,
+                color = if (selected) WearTextDark else Color.White,
+                fontSize = rowSize,
+                lineHeight = wearLineHeight(rowSize),
+                fontFamily = WearBytesized,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -439,34 +902,111 @@ private fun WearPickerRow(
  * Wolkenweiß mit Blaustich, damit es nicht mit dem gelben PERFEKT
  * verwechselt wird.
  */
+internal fun wearBlindPopOffset(
+    viewportWidth: Int,
+    viewportHeight: Int,
+    textWidth: Int,
+    textHeight: Int,
+    angle: Float,
+    marginPx: Int
+): IntOffset {
+    val centerX = viewportWidth / 2f
+    val centerY = viewportHeight / 2f
+    val safeRadius = minOf(viewportWidth, viewportHeight) / 2f - marginPx
+    val reach = minOf(viewportWidth, viewportHeight) * 0.38f * 0.62f
+    val cx = centerX + cos(angle) * reach
+    val cy = centerY + sin(angle) * reach
+    val top = if (textHeight + 2 * marginPx >= viewportHeight || safeRadius <= 0f) {
+        ((viewportHeight - textHeight) / 2f).roundToInt()
+    } else {
+        val maxHalfY = sqrt((safeRadius * safeRadius - (textWidth / 2f) * (textWidth / 2f)).coerceAtLeast(0f))
+        val minTop = maxOf(marginPx, ceil(centerY - maxHalfY).toInt())
+        val maxTop = minOf(viewportHeight - marginPx - textHeight, floor(centerY + maxHalfY - textHeight).toInt())
+        if (minTop > maxTop) {
+            ((viewportHeight - textHeight) / 2f).roundToInt()
+        } else {
+            (cy - textHeight / 2f).roundToInt().coerceIn(minTop, maxTop)
+        }
+    }
+    val left = if (textWidth + 2 * marginPx >= viewportWidth || safeRadius <= 0f) {
+        ((viewportWidth - textWidth) / 2f).roundToInt()
+    } else {
+        val farthestDy = maxOf(abs(top - centerY), abs(top + textHeight - centerY))
+        val halfChord = sqrt((safeRadius * safeRadius - farthestDy * farthestDy).coerceAtLeast(0f))
+        val minLeft = maxOf(marginPx, ceil(centerX - halfChord).toInt())
+        val maxLeft = minOf(viewportWidth - marginPx - textWidth, floor(centerX + halfChord - textWidth).toInt())
+        if (minLeft > maxLeft) {
+            ((viewportWidth - textWidth) / 2f).roundToInt()
+        } else {
+            (cx - textWidth / 2f).roundToInt().coerceIn(minLeft, maxLeft)
+        }
+    }
+    return IntOffset(left, top)
+}
+
+internal fun wearBlindPopFontSp(
+    overlayWidthDp: Float,
+    text: String,
+    fontScale: Float
+): Float = wearFitFontSp(
+    availableWidthDp = wearRingChordWidthDp(overlayWidthDp, 0.56f),
+    text = text,
+    fontScale = fontScale,
+    baseSp = 14f,
+    minSp = 10f,
+    maxScale = 1.15f
+)
+
 @Composable
 private fun WearBlindPop(points: Int, angle: Float) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                val w = constraints.maxWidth
-                val h = constraints.maxHeight
-                // Etwas weiter außen als am Telefon (0,5): Auf der Uhr
-                // steht der Score groß in der Ringmitte.
-                val reach = minOf(w, h) * 0.38f * 0.62f
-                val x = w / 2f + cos(angle) * reach
-                val y = h / 2f + sin(angle) * reach
-                layout(w, h) {
-                    placeable.place(
-                        (x - placeable.width / 2f).roundToInt(),
-                        (y - placeable.height / 2f).roundToInt()
+    val density = LocalDensity.current
+    val blindText = stringResource(R.string.blind_plus, points)
+    val marginPx = with(density) { 12.dp.roundToPx() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val popSize = wearBlindPopFontSp(
+            overlayWidthDp = maxWidth.value,
+            text = blindText,
+            fontScale = density.fontScale
+        ).sp
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layout { measurable, constraints ->
+                    val maxTextWidth = (constraints.maxWidth - 2 * marginPx).coerceAtLeast(0)
+                    val placeable = measurable.measure(
+                        constraints.copy(
+                            minWidth = 0,
+                            maxWidth = maxTextWidth,
+                            minHeight = 0
+                        )
                     )
+                    val w = constraints.maxWidth
+                    val h = constraints.maxHeight
+                    val offset = wearBlindPopOffset(
+                        viewportWidth = w,
+                        viewportHeight = h,
+                        textWidth = placeable.width,
+                        textHeight = placeable.height,
+                        angle = angle,
+                        marginPx = marginPx
+                    )
+                    layout(w, h) {
+                        placeable.place(offset.x, offset.y)
+                    }
                 }
-            }
-    ) {
-        Text(
-            text = stringResource(R.string.blind_plus, points),
-            color = WearBlindColor,
-            fontSize = 14.sp,
-            fontFamily = WearBytesized
-        )
+        ) {
+            Text(
+                text = blindText,
+                color = WearBlindColor,
+                fontSize = popSize,
+                lineHeight = wearLineHeight(popSize),
+                fontFamily = WearBytesized,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -530,26 +1070,42 @@ private fun WearReadyOverlay(
     month: Int,
     onOpen: (WearPickerKind) -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val overlayWidth = maxWidth
+        val fontScale = LocalDensity.current.fontScale
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // TIPP steht ruhig (Plan 8.5 AP-24): Der Lauf startet erst mit
             // einem Tap im Grün, ein blinkendes TIPP lockte zum Tap zur
             // falschen Zeit. Ein Tap daneben ersetzt es 0,7 s lang durch
             // NOCH NICHT, auf jedem Eingabeweg. Feste Zeilenhöhe, damit
             // der Wechsel die Zeilen darunter nicht verschiebt.
-            Box(modifier = Modifier.height(34.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.Center) {
                 if (notYet) {
+                    val notYetText = stringResource(R.string.not_yet)
+                    val notYetSize = wearFitFontSp(
+                        availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.60f),
+                        text = notYetText,
+                        fontScale = fontScale,
+                        baseSp = 20f,
+                        minSp = 13f
+                    ).sp
                     Text(
-                        text = stringResource(R.string.not_yet),
+                        text = notYetText,
                         color = WearBannerOrange,
-                        fontSize = 20.sp,
-                        fontFamily = WearBytesized
+                        fontSize = notYetSize,
+                        lineHeight = wearLineHeight(notYetSize),
+                        fontFamily = WearBytesized,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 } else {
+                    val tapSize = wearSp(26f)
                     Text(
                         text = stringResource(R.string.tap),
                         color = Color.White,
-                        fontSize = 26.sp,
+                        fontSize = tapSize,
+                        lineHeight = wearLineHeight(tapSize),
                         fontFamily = WearBytesized
                     )
                 }
@@ -559,39 +1115,68 @@ private fun WearReadyOverlay(
                 // Classic-Rekords: Tagesbest und Serie in einer Zeile —
                 // sie fehlt, solange beides bei 0 steht (wie am Phone).
                 if (dailyBestToday > 0 || dailyStreak > 0) {
+                    val dailyLineText = formatWearDailyLine(
+                        todayText = if (dailyBestToday > 0) {
+                            stringResource(R.string.today_score, dailyBestToday)
+                        } else {
+                            null
+                        },
+                        streakText = if (dailyStreak > 0) {
+                            stringResource(R.string.streak, dailyStreak)
+                        } else {
+                            null
+                        }
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
+                    val dailyLineSize = wearFitFontSp(
+                        availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.70f),
+                        text = dailyLineText,
+                        fontScale = LocalDensity.current.fontScale,
+                        baseSp = 14f,
+                        minSp = 9.5f
+                    ).sp
                     Text(
-                        text = listOfNotNull(
-                            if (dailyBestToday > 0) {
-                                stringResource(R.string.today_score, dailyBestToday)
-                            } else {
-                                null
-                            },
-                            if (dailyStreak > 0) {
-                                stringResource(R.string.streak, dailyStreak)
-                            } else {
-                                null
-                            }
-                        ).joinToString("  ·  "),
+                        text = dailyLineText,
                         color = WearDotBody,
-                        fontSize = 14.sp,
-                        fontFamily = WearBytesized
+                        fontSize = dailyLineSize,
+                        lineHeight = wearLineHeight(dailyLineSize),
+                        fontFamily = WearBytesized,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
             } else if (bestScore > 0) {
                 // Wie am Phone: BEST nur zeigen, wenn schon ein Lauf gezählt
                 // hat — ab Bronze mit der aktuellen Medaillen-Münze daneben.
                 Spacer(modifier = Modifier.height(4.dp))
+                val tier = WearMedalTier.forScore(bestScore)
+                val bestText = stringResource(R.string.best, bestScore)
+                val bestAvailableDp = (wearRingChordWidthDp(overlayWidth.value, 0.68f) - if (tier != null) 19f else 0f)
+                    .coerceAtLeast(64f)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    WearMedalTier.forScore(bestScore)?.let { tier ->
-                        WearMedalCoin(tier = tier, coinSize = 14.dp)
+                    tier?.let {
+                        WearMedalCoin(tier = it, coinSize = 14.dp)
                         Spacer(modifier = Modifier.width(5.dp))
                     }
+                    val bestSize = wearFitFontSp(
+                        availableWidthDp = bestAvailableDp,
+                        text = bestText,
+                        fontScale = fontScale,
+                        baseSp = 16f,
+                        minSp = 11f
+                    ).sp
                     Text(
-                        text = stringResource(R.string.best, bestScore),
+                        text = bestText,
                         color = Color.White,
-                        fontSize = 16.sp,
-                        fontFamily = WearBytesized
+                        fontSize = bestSize,
+                        lineHeight = wearLineHeight(bestSize),
+                        fontFamily = WearBytesized,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -607,13 +1192,22 @@ private fun WearReadyOverlay(
             // (in READY weiter kreisende) Vogel: Ein bewegtes Ziel wäre
             // auf dem kleinen Display kaum zu treffen.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                WearIconButton(onTap = { onOpen(WearPickerKind.SKIN) }) {
+                WearIconButton(
+                    contentDescription = stringResource(R.string.cd_skins),
+                    onTap = { onOpen(WearPickerKind.SKIN) }
+                ) {
                     drawWearSkinCoin(skin, hour, month)
                 }
-                WearIconButton(onTap = { onOpen(WearPickerKind.SCENE) }) {
+                WearIconButton(
+                    contentDescription = stringResource(R.string.cd_worlds),
+                    onTap = { onOpen(WearPickerKind.SCENE) }
+                ) {
                     drawWearSceneCoin(scene)
                 }
-                WearIconButton(onTap = { onOpen(WearPickerKind.SOUND) }) {
+                WearIconButton(
+                    contentDescription = stringResource(R.string.cd_sounds),
+                    onTap = { onOpen(WearPickerKind.SOUND) }
+                ) {
                     drawWearSpeaker(muted = !soundOn, color = WearTextDark)
                 }
             }
@@ -628,8 +1222,13 @@ private fun WearReadyOverlay(
  * pointerInput-Knoten und zählt mit.
  */
 @Composable
-private fun WearIconButton(onTap: () -> Unit, icon: DrawScope.() -> Unit) {
+private fun WearIconButton(
+    contentDescription: String,
+    onTap: () -> Unit,
+    icon: DrawScope.() -> Unit
+) {
     val m = rememberTasterMetrics()
+    val currentOnTap by rememberUpdatedState(onTap)
     var pressed by remember { mutableStateOf(false) }
     val sink = if (pressed) TASTER_SHADOW else 0.dp
     Box(
@@ -638,11 +1237,22 @@ private fun WearIconButton(onTap: () -> Unit, icon: DrawScope.() -> Unit) {
                 detectTapGestures(
                     onPress = {
                         pressed = true
-                        tryAwaitRelease()
-                        pressed = false
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            pressed = false
+                        }
                     },
-                    onTap = { onTap() }
+                    onTap = { currentOnTap() }
                 )
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                this.contentDescription = contentDescription
+                onClick {
+                    currentOnTap()
+                    true
+                }
             }
             .padding(3.dp)
     ) {
@@ -668,35 +1278,79 @@ private fun WearIconButton(onTap: () -> Unit, icon: DrawScope.() -> Unit) {
  * (größer und damit treffsicherer als zwei einzelne Wörter).
  */
 @Composable
-private fun WearModeSwitch(dailyMode: Boolean, onToggle: () -> Unit) {
+private fun WearModeSwitch(
+    dailyMode: Boolean,
+    onToggle: () -> Unit,
+    halfWidth: Dp = MODE_HALF,
+    halfVerticalPad: Dp = 4.dp,
+    outerVerticalPad: Dp = 2.dp,
+    locked: Boolean = false
+) {
     val m = rememberTasterMetrics()
+    val currentOnToggle by rememberUpdatedState(onToggle)
+    val isLocked by rememberUpdatedState(locked)
+    val classicLabel = stringResource(R.string.classic)
+    val dailyLabel = stringResource(R.string.daily)
     Row(
         modifier = Modifier
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onToggle() })
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (isLocked) event.changes.forEach { it.consume() }
+                    }
+                }
             }
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { if (!isLocked) currentOnToggle() })
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Switch
+                toggleableState = ToggleableState(dailyMode)
+                stateDescription = if (dailyMode) dailyLabel else classicLabel
+                if (locked) disabled()
+                onClick {
+                    if (!isLocked) {
+                        currentOnToggle()
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+            .padding(horizontal = 4.dp, vertical = outerVerticalPad)
             .drawBehind { drawWearModeSwitch(m, activeRight = dailyMode) }
             .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
     ) {
-        listOf(
-            stringResource(R.string.classic) to !dailyMode,
-            stringResource(R.string.daily) to dailyMode
-        ).forEach { (label, active) ->
-            Box(
-                modifier = Modifier
-                    .width(MODE_HALF)
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    color = WearTextDark.copy(alpha = if (active) 1f else 0.5f),
-                    fontSize = 12.sp,
-                    fontFamily = WearBytesized
-                )
-            }
-        }
+        WearModeHalf(label = classicLabel, active = !dailyMode, halfWidth = halfWidth, verticalPad = halfVerticalPad)
+        WearModeHalf(label = dailyLabel, active = dailyMode, halfWidth = halfWidth, verticalPad = halfVerticalPad)
+    }
+}
+
+@Composable
+private fun WearModeHalf(
+    label: String,
+    active: Boolean,
+    halfWidth: Dp = MODE_HALF,
+    verticalPad: Dp = 4.dp
+) {
+    Box(
+        modifier = Modifier
+            .width(halfWidth)
+            .padding(vertical = verticalPad),
+        contentAlignment = Alignment.Center
+    ) {
+        val modeSize = wearModeHalfFontSp(label, LocalDensity.current.fontScale, halfWidth.value).sp
+        Text(
+            text = label,
+            color = WearTextDark.copy(alpha = if (active) 1f else 0.5f),
+            fontSize = modeSize,
+            lineHeight = wearLineHeight(modeSize),
+            fontFamily = WearBytesized,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -721,12 +1375,15 @@ private fun WearRunningOverlay(
             )
         }
     }
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val overlayWidth = maxWidth
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val runningScoreSize = wearSp(44f, maxScale = 1.1f)
             Text(
                 text = score.toString(),
                 color = Color.White,
-                fontSize = 44.sp,
+                fontSize = runningScoreSize,
+                lineHeight = wearLineHeight(runningScoreSize),
                 fontFamily = WearBytesized,
                 modifier = Modifier.graphicsLayer {
                     scaleX = scoreScale.value
@@ -737,10 +1394,12 @@ private fun WearRunningOverlay(
             // Phone) — oben gehört der Platz dem Rekord-Banner, und am
             // runden Rand würde die Zeile ohnehin angeschnitten.
             if (daily) {
+                val dailyLabelSize = wearSp(12f)
                 Text(
                     text = stringResource(R.string.daily),
                     color = WearDotBody,
-                    fontSize = 12.sp,
+                    fontSize = dailyLabelSize,
+                    lineHeight = wearLineHeight(dailyLabelSize),
                     fontFamily = WearBytesized
                 )
             }
@@ -748,21 +1407,51 @@ private fun WearRunningOverlay(
             // der Score nicht bei jedem Perfekt-Treffer hüpft. Am Telefon
             // stehen beide unter dem Ring; auf der Uhr ist unter dem Ring
             // kein Platz, dafür liegt der Blick ohnehin in der Mitte.
-            Box(modifier = Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
+                val fontScale = LocalDensity.current.fontScale
+                val feedbackWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.62f)
                 val cause = deathCauseRes(deathCause)
                 when {
-                    cause != null -> Text(
-                        text = stringResource(cause),
-                        color = WearBannerOrange,
-                        fontSize = 16.sp,
-                        fontFamily = WearBytesized
-                    )
-                    perfectPoints > 0 -> Text(
-                        text = stringResource(R.string.perfect_plus, perfectPoints),
-                        color = WearCelebrateGold,
-                        fontSize = 15.sp,
-                        fontFamily = WearBytesized
-                    )
+                    cause != null -> {
+                        val causeText = stringResource(cause)
+                        val causeSize = wearFitFontSp(
+                            availableWidthDp = feedbackWidthDp,
+                            text = causeText,
+                            fontScale = fontScale,
+                            baseSp = 16f,
+                            minSp = 11f
+                        ).sp
+                        Text(
+                            text = causeText,
+                            color = WearBannerOrange,
+                            fontSize = causeSize,
+                            lineHeight = wearLineHeight(causeSize),
+                            fontFamily = WearBytesized,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    perfectPoints > 0 -> {
+                        val perfectText = stringResource(R.string.perfect_plus, perfectPoints)
+                        val perfectSize = wearFitFontSp(
+                            availableWidthDp = feedbackWidthDp,
+                            text = perfectText,
+                            fontScale = fontScale,
+                            baseSp = 15f,
+                            minSp = 11f
+                        ).sp
+                        Text(
+                            text = perfectText,
+                            color = WearCelebrateGold,
+                            fontSize = perfectSize,
+                            lineHeight = wearLineHeight(perfectSize),
+                            fontFamily = WearBytesized,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -776,7 +1465,7 @@ private fun WearRunningOverlay(
         // sich nur beim Ein- und Ausblenden. Die Restzeit selbst liest
         // erst graphicsLayer: Das Ausblenden kostet so je Frame nur eine
         // Layer-Eigenschaft statt Recomposition plus Text-Neuzeichnen.
-        val bannerRes by remember {
+        val bannerRes by remember(recordBannerTimeLeft, chainBannerTimeLeft) {
             derivedStateOf {
                 when {
                     recordBannerTimeLeft() > 0f -> R.string.banner_record
@@ -786,14 +1475,29 @@ private fun WearRunningOverlay(
             }
         }
         bannerRes?.let { res ->
+            val bannerText = stringResource(res)
+            val bannerInset = wearTopBannerHorizontalInsetDp(overlayWidth.value).dp
+            val bannerSize = wearFitFontSp(
+                availableWidthDp = (overlayWidth - bannerInset * 2).value,
+                text = bannerText,
+                fontScale = LocalDensity.current.fontScale,
+                baseSp = 14f,
+                minSp = 9.5f,
+                maxScale = 1.1f
+            ).sp
             Text(
-                text = stringResource(res),
+                text = bannerText,
                 color = WearBannerOrange,
-                fontSize = 14.sp,
+                fontSize = bannerSize,
+                lineHeight = wearLineHeight(bannerSize),
                 fontFamily = WearBytesized,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 28.dp)
+                    .padding(top = 28.dp, start = bannerInset, end = bannerInset)
                     .graphicsLayer {
                         val left = if (res == R.string.banner_record) recordBannerTimeLeft() else chainBannerTimeLeft()
                         alpha = (left / BANNER_FADE_SECONDS).coerceIn(0f, 1f)
@@ -815,10 +1519,39 @@ private fun WearOverOverlay(
     dailyMode: Boolean,
     dailyBestToday: Int,
     dailyStreak: Int,
-    onToggleMode: () -> Unit
+    onToggleMode: () -> Unit,
+    modeSwitchLocked: Boolean = false
 ) {
     val m = rememberTasterMetrics()
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val overlayWidth = maxWidth
+        val overlayHeight = maxHeight
+        val fontScale = LocalDensity.current.fontScale
+        val cause = deathCauseRes(deathCause)
+        val tier = WearMedalTier.forScore(score)
+        // Bei neuem Rekord gewinnt die Feier, danach die Erklärung
+        // eines neuen Twists (einmal je Twist, siehe WearLessons), sonst
+        // der Spott — höchstens zwei Zeilen, mehr trägt das runde Display nicht.
+        val displayedLesson = WearLessons.displayedLesson(lesson, isNewRecord)
+        val subtitle = when {
+            isNewRecord -> stringResource(R.string.new_record)
+            displayedLesson != null -> stringResource(lessonRes(displayedLesson))
+            else -> taunt
+        }
+        val showDailyLine = dailyMode && (dailyBestToday > 0 || dailyStreak > 0)
+        val subtitleWidthDp = (overlayWidth - 40.dp).value
+        val resolved = resolveWearOverLayout(
+            overlayWidthDp = overlayWidth.value,
+            overlayHeightDp = overlayHeight.value,
+            fontScale = fontScale,
+            hasCause = cause != null,
+            hasMedal = tier != null,
+            subtitle = subtitle,
+            subtitleWidthDp = subtitleWidthDp,
+            hasDailyLine = showDailyLine
+        )
+        val layout = resolved.metrics
+        val panelInnerWidthDp = wearOverPanelInnerWidthDp(overlayWidth.value, layout.panelPadHDp)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // Score, Ursache, Medaille und Rekord liegen auf einem
             // Sand-Panel wie die Game-Over-Karte am Telefon; Spott, TIPP
@@ -828,106 +1561,176 @@ private fun WearOverOverlay(
                 modifier = Modifier
                     .drawBehind { drawWearPanel(m) }
                     .padding(end = TASTER_SHADOW, bottom = TASTER_SHADOW)
-                    .padding(horizontal = 14.dp, vertical = 3.dp)
+                    .padding(horizontal = layout.panelPadHDp.dp, vertical = layout.panelPadVDp.dp)
             ) {
+                val overScoreSize = wearSp(layout.scoreBaseSp, maxScale = 1.1f)
                 Text(
                     text = score.toString(),
                     color = WearTextDark,
-                    fontSize = 34.sp,
+                    fontSize = overScoreSize,
+                    lineHeight = wearLineHeight(overScoreSize),
                     fontFamily = WearBytesized
                 )
                 // Warum es vorbei ist, klein unter dem Score — wie am Telefon
                 // unter dem Titel des Game-Overs.
-                deathCauseRes(deathCause)?.let { cause ->
+                cause?.let { causeRes ->
+                    val causeText = stringResource(causeRes)
+                    val causeSize = wearFitFontSp(
+                        availableWidthDp = panelInnerWidthDp,
+                        text = causeText,
+                        fontScale = fontScale,
+                        baseSp = layout.causeBaseSp,
+                        minSp = minOf(9.5f, layout.causeBaseSp)
+                    ).sp
                     Text(
-                        text = stringResource(cause),
+                        text = causeText,
                         color = WearCauseOnSand,
-                        fontSize = 12.sp,
-                        fontFamily = WearBytesized
+                        fontSize = causeSize,
+                        lineHeight = wearLineHeight(causeSize),
+                        fontFamily = WearBytesized,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 // Medaillen-Zeile ab Bronze: Münze plus Stufen-Name — klein
                 // unter dem Score, der bleibt der Star. Der Name steht in
                 // Dunkel: Die Medaillenfarben verschwinden auf Sand.
-                WearMedalTier.forScore(score)?.let { tier ->
+                tier?.let { medalTier ->
+                    val medalText = stringResource(medalTier.nameRes)
+                    val medalSize = wearFitFontSp(
+                        availableWidthDp = (panelInnerWidthDp - layout.medalCoinDp - 5f).coerceAtLeast(54f),
+                        text = medalText,
+                        fontScale = fontScale,
+                        baseSp = layout.medalBaseSp,
+                        minSp = minOf(9.5f, layout.medalBaseSp)
+                    ).sp
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        WearMedalCoin(tier = tier, coinSize = 14.dp)
+                        WearMedalCoin(tier = medalTier, coinSize = layout.medalCoinDp.dp)
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = stringResource(tier.nameRes),
+                            text = medalText,
                             color = WearTextDark,
-                            fontSize = 12.sp,
-                            fontFamily = WearBytesized
+                            fontSize = medalSize,
+                            lineHeight = wearLineHeight(medalSize),
+                            fontFamily = WearBytesized,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+                val bestText = stringResource(R.string.best, bestScore)
+                val bestSize = wearFitFontSp(
+                    availableWidthDp = panelInnerWidthDp,
+                    text = bestText,
+                    fontScale = fontScale,
+                    baseSp = layout.bestBaseSp,
+                    minSp = minOf(10f, layout.bestBaseSp)
+                ).sp
                 Text(
-                    text = stringResource(R.string.best, bestScore),
+                    text = bestText,
                     color = if (isNewRecord) WearRecordRed else WearTextDark,
-                    fontSize = 15.sp,
-                    fontFamily = WearBytesized
+                    fontSize = bestSize,
+                    lineHeight = wearLineHeight(bestSize),
+                    fontFamily = WearBytesized,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            // Bei neuem Rekord gewinnt die Feier, danach die Erklärung
-            // eines neuen Twists (einmal je Twist, siehe WearLessons), sonst
-            // der Spott — eine Zeile, mehr trägt das runde Display nicht.
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = when {
-                    isNewRecord -> stringResource(R.string.new_record)
-                    lesson != null -> stringResource(lessonRes(lesson))
-                    else -> taunt
-                },
-                color = when {
-                    isNewRecord -> WearCelebrateGold
-                    lesson != null -> WearDotBody
-                    else -> Color.White.copy(alpha = 0.8f)
-                },
-                fontSize = 12.sp,
-                fontFamily = WearBytesized
-            )
+            resolved.subtitleLayout?.let { subtitleLayout ->
+                val subtitleSize = subtitleLayout.fontSizeSp.sp
+                Spacer(modifier = Modifier.height(layout.subtitleGapDp.dp))
+                Text(
+                    text = subtitleLayout.text,
+                    color = when {
+                        isNewRecord -> WearCelebrateGold
+                        displayedLesson != null -> WearDotBody
+                        else -> Color.White.copy(alpha = 0.8f)
+                    },
+                    fontSize = subtitleSize,
+                    lineHeight = wearLineHeight(subtitleSize),
+                    fontFamily = WearBytesized,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+            }
             // Nach einem Daily-Lauf: Tagesbest und Serie kompakt in einer
             // Zeile (wie die Daily-Zeile im GameOverOverlay am Phone).
-            if (dailyMode && (dailyBestToday > 0 || dailyStreak > 0)) {
-                Spacer(modifier = Modifier.height(2.dp))
+            if (showDailyLine) {
+                val dailyLineText = formatWearDailyLine(
+                    todayText = if (dailyBestToday > 0) {
+                        stringResource(R.string.today_score, dailyBestToday)
+                    } else {
+                        null
+                    },
+                    streakText = if (dailyStreak > 0) {
+                        stringResource(R.string.streak, dailyStreak)
+                    } else {
+                        null
+                    }
+                )
+                val dailyLineSize = wearFitFontSp(
+                    availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.72f),
+                    text = dailyLineText,
+                    fontScale = fontScale,
+                    baseSp = layout.dailyBaseSp,
+                    minSp = minOf(9f, layout.dailyBaseSp)
+                ).sp
+                Spacer(modifier = Modifier.height(layout.dailyGapDp.dp))
                 Text(
-                    text = listOfNotNull(
-                        if (dailyBestToday > 0) {
-                            stringResource(R.string.today_score, dailyBestToday)
-                        } else {
-                            null
-                        },
-                        if (dailyStreak > 0) {
-                            stringResource(R.string.streak, dailyStreak)
-                        } else {
-                            null
-                        }
-                    ).joinToString("  ·  "),
+                    text = dailyLineText,
                     color = WearDotBody,
-                    fontSize = 12.sp,
-                    fontFamily = WearBytesized
+                    fontSize = dailyLineSize,
+                    lineHeight = wearLineHeight(dailyLineSize),
+                    fontFamily = WearBytesized,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
             }
             // Erst nach RESTART_LOCK zeigen, sonst wirkt ein Wut-Tap direkt
             // nach dem Tod wie eine funktionslose Anzeige statt wie eine
             // echte Sperre. Ohne Blinken, wie im READY.
-            if (tapHintVisible) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.tap),
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontFamily = WearBytesized
-                )
-            }
+            Spacer(modifier = Modifier.height(layout.tapGapDp.dp))
+            val overTapSize = wearSp(layout.tapBaseSp)
+            Text(
+                text = stringResource(R.string.tap),
+                color = Color.White,
+                fontSize = overTapSize,
+                lineHeight = wearLineHeight(overTapSize),
+                fontFamily = WearBytesized,
+                modifier = Modifier
+                    .graphicsLayer { alpha = if (tapHintVisible) 1f else 0f }
+                    .then(if (!tapHintVisible) Modifier.clearAndSetSemantics {} else Modifier)
+            )
             // Der Umschalter auch hier: Ein Tap in OVER startet sofort den
             // nächsten Lauf, zurück ins READY-Overlay führt sonst kein Weg —
             // ohne diese Zeile käme man aus der Daily nie zurück zu CLASSIC
             // (und umgekehrt), ohne die App zu verlassen.
-            Spacer(modifier = Modifier.height(2.dp))
-            WearModeSwitch(dailyMode = dailyMode, onToggle = onToggleMode)
+            Spacer(modifier = Modifier.height(layout.modeGapDp.dp))
+            WearModeSwitch(
+                dailyMode = dailyMode,
+                onToggle = onToggleMode,
+                halfWidth = layout.modeHalfDp.dp,
+                halfVerticalPad = layout.modeHalfPadVDp.dp,
+                outerVerticalPad = layout.modeOuterPadVDp.dp,
+                locked = modeSwitchLocked
+            )
         }
     }
+}
+
+internal fun formatWearDailyLine(todayText: String?, streakText: String?): String = when {
+    todayText != null && streakText != null -> "$todayText  ·  $streakText"
+    todayText != null -> todayText
+    streakText != null -> streakText
+    else -> ""
 }
 
 /** Medaillen-Münze als kleines Canvas — Zeichnung liegt im WearRenderer. */

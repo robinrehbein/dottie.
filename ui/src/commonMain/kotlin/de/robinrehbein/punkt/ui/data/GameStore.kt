@@ -184,7 +184,7 @@ class GameStore(private val prefs: KeyValueStore) {
         set(value) {
             prefs.edit {
                 putString(KEY_SKIN, value.name)
-                putLong(KEY_SKIN_CHANGED, epochMillis())
+                putLong(KEY_SKIN_CHANGED, monotonicSelectionTimestamp(epochMillis(), prefs.long(KEY_SKIN_CHANGED, 0L)))
             }
         }
 
@@ -200,7 +200,7 @@ class GameStore(private val prefs: KeyValueStore) {
         set(value) {
             prefs.edit {
                 putString(KEY_SCENE, value.name)
-                putLong(KEY_SCENE_CHANGED, epochMillis())
+                putLong(KEY_SCENE_CHANGED, monotonicSelectionTimestamp(epochMillis(), prefs.long(KEY_SCENE_CHANGED, 0L)))
             }
         }
 
@@ -214,7 +214,7 @@ class GameStore(private val prefs: KeyValueStore) {
         set(value) {
             prefs.edit {
                 putString(KEY_SOUND, value.name)
-                putLong(KEY_SOUND_CHANGED, epochMillis())
+                putLong(KEY_SOUND_CHANGED, monotonicSelectionTimestamp(epochMillis(), prefs.long(KEY_SOUND_CHANGED, 0L)))
             }
         }
 
@@ -238,6 +238,30 @@ class GameStore(private val prefs: KeyValueStore) {
                 if (value == null) remove(KEY_CARD_FRAME) else putString(KEY_CARD_FRAME, value.name)
             }
         }
+
+    /** Setzt eine abgelaufene Tagespass-Skin-Wahl zurück, ohne eine neuere Uhr-Wahl zu überschreiben. */
+    fun resetExpiredSkinFallback() {
+        prefs.edit {
+            putString(KEY_SKIN, SkinId.KLASSIK.name)
+            putLong(KEY_SKIN_CHANGED, 0L)
+        }
+    }
+
+    /** Setzt eine abgelaufene Tagespass-Welt-Wahl zurück, ohne eine neuere Uhr-Wahl zu überschreiben. */
+    fun resetExpiredSceneFallback() {
+        prefs.edit {
+            putString(KEY_SCENE, SceneId.WIESE.name)
+            putLong(KEY_SCENE_CHANGED, 0L)
+        }
+    }
+
+    /** Setzt eine abgelaufene Tagespass-Ton-Wahl zurück, ohne eine neuere Uhr-Wahl zu überschreiben. */
+    fun resetExpiredSoundFallback() {
+        prefs.edit {
+            putString(KEY_SOUND, SoundSetId.KLASSIK.name)
+            putLong(KEY_SOUND_CHANGED, 0L)
+        }
+    }
 
     // ===== Skin-Tagespass (Rewarded) =====
 
@@ -470,6 +494,13 @@ class GameStore(private val prefs: KeyValueStore) {
     fun dailyBestFor(epochDay: Long): Int =
         if (dailyDay == epochDay) dailyBest else 0
 
+    /**
+     * Hat der Spieler die heutige (oder bei rückwärts gestellter Uhr eine
+     * spätere) Daily schon gespielt? Einheitlicher Schutz für Erinnerungen
+     * gegen Uhrsprünge.
+     */
+    fun hasPlayedDailyOnOrAfter(epochDay: Long): Boolean = dailyDay >= epochDay
+
     // == AP-22 start ==
     /**
      * Hat dieses Gerät die DAILY-Karte schon gezeigt (Plan 7.2, 8.6 #4)?
@@ -550,22 +581,25 @@ class GameStore(private val prefs: KeyValueStore) {
      * genau dieser Tag entscheidet schon über den Daily-Seed.
      */
     fun submitRun(score: Int, epochDay: Long, month: Int, year: Int): Boolean {
-        val record = score > bestScore
+        val safeScore = score.coerceAtLeast(0)
+        val record = safeScore > bestScore
         prefs.edit {
-                putInt(KEY_RUNS, runCount + 1)
-                putInt(KEY_TOTAL_SCORE, totalScore + score)
+                putInt(KEY_RUNS, (runCount.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                putInt(KEY_TOTAL_SCORE, (totalScore.toLong() + safeScore).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
 
                 // Ein neuer Kalendertag zählt genau einmal — gespeichert wird
                 // deshalb der Zähler UND der Tag, an dem er zuletzt stieg.
-                if (prefs.long(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE) != epochDay) {
-                    putInt(KEY_DAYS_PLAYED, daysPlayed + 1)
+                if (epochDay > prefs.long(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE)) {
+                    putInt(KEY_DAYS_PLAYED, (daysPlayed.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                     putLong(KEY_LAST_PLAYED_DAY, epochDay)
                 }
-                putInt(KEY_MONTHS_PLAYED, monthsPlayedMask or (1 shl (month - 1)))
+                if (month in 1..12) {
+                    putInt(KEY_MONTHS_PLAYED, monthsPlayedMask or (1 shl (month - 1)))
+                }
 
                 writeSeasonProgress(epochDay, month, year)
 
-                if (record) putInt(KEY_BEST, score)
+                if (record) putInt(KEY_BEST, safeScore)
         }
         return record
     }
@@ -585,15 +619,19 @@ class GameStore(private val prefs: KeyValueStore) {
         year: Int
     ) {
         val season = Season.forMonth(month) ?: return
+        if (seasonEarned and season.bit != 0) return
         val window = year * 100 + month
-        val sameWindow = prefs.int(KEY_SEASON_WINDOW, 0) == window
+        val storedWindow = prefs.int(KEY_SEASON_WINDOW, 0)
+        if (window < storedWindow) return
+        val sameWindow = storedWindow == window
         val daysSoFar = if (sameWindow) prefs.int(KEY_SEASON_DAYS, 0) else 0
         val lastDay = if (sameWindow) {
             prefs.long(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
         } else {
             Long.MIN_VALUE
         }
-        val days = if (lastDay == epochDay) daysSoFar else daysSoFar + 1
+        if (sameWindow && epochDay <= lastDay) return
+        val days = daysSoFar + 1
 
         putInt(KEY_SEASON_WINDOW, window)
         putInt(KEY_SEASON_DAYS, days)
@@ -616,8 +654,11 @@ class GameStore(private val prefs: KeyValueStore) {
      * Tagesbest-Score. Liefert true bei neuem Tagesbest.
      */
     fun submitDailyRun(epochDay: Long, score: Int): Boolean {
-        val firstRunToday = dailyDay != epochDay
+        val safeScore = score.coerceAtLeast(0)
         lastDailyJokersUsed = 0
+        val storedDay = dailyDay
+        if (storedDay > 0L && epochDay < storedDay) return false
+        val firstRunToday = storedDay != epochDay
         if (firstRunToday) {
             val jokers = streakJokers
             val step = DailyChallenge.nextStreak(
@@ -636,12 +677,12 @@ class GameStore(private val prefs: KeyValueStore) {
                 // was einmal erreicht war.
                 putInt(KEY_BEST_DAILY_STREAK, maxOf(bestDailyStreak, streak))
                 putLong(KEY_DAILY_DAY, epochDay)
-                putInt(KEY_DAILY_BEST, score)
+                putInt(KEY_DAILY_BEST, safeScore)
             }
-            return score > 0
+            return safeScore > 0
         }
-        if (score > dailyBest) {
-            prefs.edit { putInt(KEY_DAILY_BEST, score) }
+        if (safeScore > dailyBest) {
+            prefs.edit { putInt(KEY_DAILY_BEST, safeScore) }
             return true
         }
         return false
@@ -672,14 +713,19 @@ class GameStore(private val prefs: KeyValueStore) {
      * festgeschrieben: Wer mittags den Rekord hebt, behält seine drei
      * Aufgaben bis Mitternacht (siehe DailyMissions).
      */
-    fun missionDayFor(epochDay: Long): MissionDay {
-        if (prefs.long(KEY_MISSION_DAY, Long.MIN_VALUE) == epochDay) {
+    private fun readOrCreateMissionDay(epochDay: Long): Pair<MissionDay, Boolean> {
+        val storedDay = prefs.long(KEY_MISSION_DAY, Long.MIN_VALUE)
+        if (storedDay == epochDay || (storedDay != Long.MIN_VALUE && epochDay < storedDay)) {
             val progress = decodeProgress(prefs.string(KEY_MISSION_PROGRESS))
-            return MissionDay(epochDay, prefs.int(KEY_MISSION_TIER, 0), progress)
+            return MissionDay(storedDay, prefs.int(KEY_MISSION_TIER, 0), progress) to false
         }
-        val fresh = DailyMissions.emptyDay(epochDay, DailyMissions.tierFor(bestScore))
-        writeMissionDay(fresh)
-        return fresh
+        return DailyMissions.emptyDay(epochDay, DailyMissions.tierFor(bestScore)) to true
+    }
+
+    fun missionDayFor(epochDay: Long): MissionDay {
+        val (day, needsWrite) = readOrCreateMissionDay(epochDay)
+        if (needsWrite) writeMissionDay(day)
+        return day
     }
 
     /** Was ein Lauf an den Aufgaben bewegt hat. */
@@ -701,15 +747,34 @@ class GameStore(private val prefs: KeyValueStore) {
      * gegen einen verpassten Tag abzusichern, ohne Werbung anzusehen.
      */
     fun submitMissionRun(epochDay: Long, facts: RunFacts): MissionUpdate {
-        val before = missionDayFor(epochDay)
+        val (before, needsWrite) = readOrCreateMissionDay(epochDay)
+        if (before.epochDay > epochDay) {
+            return MissionUpdate(before, emptyList(), allDoneNow = false, jokerEarned = false)
+        }
         val after = DailyMissions.apply(before, facts)
         val completed = before.missions.indices.filter { !before.isDone(it) && after.isDone(it) }
         val allDoneNow = !before.allDone && after.allDone
-        writeMissionDay(after)
-        if (completed.isNotEmpty()) {
-            prefs.edit { putInt(KEY_MISSIONS_DONE, missionsDone + completed.size) }
+        val currentJokers = streakJokers
+        val joker = allDoneNow && currentJokers < DailyChallenge.MAX_JOKERS
+        val writeDay = needsWrite || after != before
+        if (writeDay || completed.isNotEmpty() || joker) {
+            prefs.edit {
+                if (writeDay) {
+                    putLong(KEY_MISSION_DAY, after.epochDay)
+                    putInt(KEY_MISSION_TIER, after.tier)
+                    putString(KEY_MISSION_PROGRESS, after.progress.joinToString(","))
+                }
+                if (completed.isNotEmpty()) {
+                    putInt(
+                        KEY_MISSIONS_DONE,
+                        (missionsDone.toLong() + completed.size).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    )
+                }
+                if (joker) {
+                    putInt(KEY_STREAK_JOKERS, currentJokers + 1)
+                }
+            }
         }
-        val joker = allDoneNow && addStreakJoker()
         return MissionUpdate(after, completed, allDoneNow, joker)
     }
 
@@ -857,9 +922,10 @@ class GameStore(private val prefs: KeyValueStore) {
      */
     fun syncState(): SyncState {
         val chosen = selectedSkin
-        val shareSkin = SkinPaint.isUnlocked(chosen, stats())
-        val sceneShared = ScenePaint.isUnlocked(selectedScene, stats())
-        val soundShared = SoundBank.isUnlocked(selectedSound, stats())
+        val currentStats = stats()
+        val shareSkin = SkinPaint.isUnlocked(chosen, currentStats)
+        val sceneShared = ScenePaint.isUnlocked(selectedScene, currentStats)
+        val soundShared = SoundBank.isUnlocked(selectedSound, currentStats)
         return SyncState(
             bestScore = bestScore,
             runCount = runCount,
@@ -893,7 +959,7 @@ class GameStore(private val prefs: KeyValueStore) {
             // == AP-13 welten ==
             // Die Besitz-Menge wandert mit und wird drüben vereinigt: So
             // verliert auch die Uhr oder ein zweites Gerät keine Welt.
-            ownedScenes = rememberOwnedScenes(),
+            ownedScenes = currentStats.ownedScenes,
             // == /AP-13 ==
             // Die Uhr erledigt keine Aufgaben, bekommt die Zahl aber, damit
             // sie die Aufgaben-Skins als verdient erkennt.
@@ -918,93 +984,126 @@ class GameStore(private val prefs: KeyValueStore) {
     fun applySync(state: SyncState): Boolean {
         val before = syncState()
         if (before == state) return false
+        var changed = false
+        val mergedDaily = before.mergedWith(state)
+        val merged = mergedStats(state, before, mergedDaily.bestDailyStreak)
         prefs.edit {
-            if (state.bestScore > before.bestScore) putInt(KEY_BEST, state.bestScore)
-            if (state.runCount > before.runCount) putInt(KEY_RUNS, state.runCount)
+            if (state.bestScore > before.bestScore) {
+                putInt(KEY_BEST, state.bestScore)
+                changed = true
+            }
+            if (state.runCount > before.runCount) {
+                putInt(KEY_RUNS, state.runCount)
+                changed = true
+            }
             if (state.bestPerfectStreak > before.bestPerfectStreak) {
                 putInt(KEY_BEST_PERFECT, state.bestPerfectStreak)
-        }
-        // Zahlen wachsen nur, Masken werden verodert — dieselbe Regel wie
-        // in SyncState.mergedWith. Ein Monat oder ein Saison-Skin, den nur
-        // die Uhr gesehen hat, darf hier nicht verlorengehen.
-        if (state.totalScore > before.totalScore) putInt(KEY_TOTAL_SCORE, state.totalScore)
-        if (state.daysPlayed > before.daysPlayed) putInt(KEY_DAYS_PLAYED, state.daysPlayed)
-        if (state.lastPlayedDay > before.lastPlayedDay) {
-            putLong(KEY_LAST_PLAYED_DAY, state.lastPlayedDay)
-        }
-        if (state.monthsPlayed != before.monthsPlayed) {
-            putInt(KEY_MONTHS_PLAYED, before.monthsPlayed or state.monthsPlayed)
-        }
-        if (state.seasonEarned != before.seasonEarned) {
-            putInt(KEY_SEASON_EARNED, before.seasonEarned or state.seasonEarned)
-        }
-        if (state.missionsDone > before.missionsDone) putInt(KEY_MISSIONS_DONE, state.missionsDone)
-        if (state.dailyDay != before.dailyDay ||
-            state.dailyBest != before.dailyBest ||
-            state.dailyStreak != before.dailyStreak
-        ) {
-            putLong(KEY_DAILY_DAY, state.dailyDay)
-            putInt(KEY_DAILY_BEST, state.dailyBest)
-            putInt(KEY_DAILY_STREAK, state.dailyStreak)
-        }
-        // Der Bestwert steht bewusst außerhalb dieses Blocks: Die aktuelle
-        // Serie darf beim Abgleich auch kleiner werden (eine Lücke reißt
-        // sie), der Bestwert nie. Verglichen wird mit dem ROHEN Wert, nicht
-        // mit dem aus syncState(): Ein Bestand ohne den Schlüssel leiht
-        // sich seinen Bestwert von der laufenden Serie — genau die wird
-        // hier gerade womöglich kleiner geschrieben.
-        val bestDaily = maxOf(state.bestDailyStreak, before.bestDailyStreak)
-        if (bestDaily > prefs.int(KEY_BEST_DAILY_STREAK, 0)) {
-            putInt(KEY_BEST_DAILY_STREAK, bestDaily)
-        }
-        // Bewusst gegen den ROHEN Zeitstempel geprüft, nicht gegen den aus
-        // syncState(): Wer sich gerade einen Tagespass-Skin ausgesucht
-        // hat, teilt diese Wahl zwar nicht mit, soll sie aber auch nicht
-        // von einer älteren Wahl der Uhr weggerissen bekommen.
-        if (state.skinChangedAt > prefs.long(KEY_SKIN_CHANGED, 0L)) {
-            val incoming = SkinPaint.fromName(state.skin)
-            // stats() liest die Werte, die gerade erst geschrieben werden —
-            // deshalb hier mit den zusammengeführten Zahlen prüfen.
-            if (SkinPaint.isUnlocked(incoming, mergedStats(state, before))) {
-                putString(KEY_SKIN, incoming.name)
-                putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
+                changed = true
             }
-            // Sonst bleibt der Zeitstempel bewusst stehen — dieselbe Regel
-            // wie auf der Uhr (WearGameController.applySync): Ein
-            // Gönner-Skin, von dessen Kauf dieses Gerät noch nichts weiß,
-            // soll beim nächsten Abgleich erneut ankommen. Mit
-            // fortgeschriebenem Zeitstempel wäre die Wahl der Gegenseite
-            // für immer verschluckt — nach einer Neuinstallation hat das
-            // Telefon die Uhr-Wahl genau so dauerhaft geschluckt.
-        }
-        // Dieselbe Regel für die Kulisse: Die neuere Wahl gewinnt, aber
-        // nur, wenn sie hier auch verdient ist — verdient bleibt verdient.
-        // Und wie beim Skin bleibt der Zeitstempel stehen, solange nichts
-        // übernommen wurde.
-        if (state.sceneChangedAt > prefs.long(KEY_SCENE_CHANGED, 0L)) {
-            val incoming = ScenePaint.fromName(state.scene)
-            if (ScenePaint.isUnlocked(incoming, mergedStats(state, before))) {
-                putString(KEY_SCENE, incoming.name)
-                putLong(KEY_SCENE_CHANGED, state.sceneChangedAt)
+            // Zahlen wachsen nur, Masken werden verodert — dieselbe Regel wie
+            // in SyncState.mergedWith. Ein Monat oder ein Saison-Skin, den nur
+            // die Uhr gesehen hat, darf hier nicht verlorengehen.
+            if (state.totalScore > before.totalScore) {
+                putInt(KEY_TOTAL_SCORE, state.totalScore)
+                changed = true
             }
-        }
-        // Und dieselbe für das Ton-Set.
-        if (state.soundChangedAt > prefs.long(KEY_SOUND_CHANGED, 0L)) {
-            val incoming = SoundBank.fromName(state.sound)
-            if (SoundBank.isUnlocked(incoming, mergedStats(state, before))) {
-                putString(KEY_SOUND, incoming.name)
-                putLong(KEY_SOUND_CHANGED, state.soundChangedAt)
+            if (state.daysPlayed > before.daysPlayed) {
+                putInt(KEY_DAYS_PLAYED, state.daysPlayed)
+                changed = true
             }
+            if (state.lastPlayedDay > before.lastPlayedDay) {
+                putLong(KEY_LAST_PLAYED_DAY, state.lastPlayedDay)
+                changed = true
+            }
+            val months = before.monthsPlayed or state.monthsPlayed
+            if (months != before.monthsPlayed) {
+                putInt(KEY_MONTHS_PLAYED, months)
+                changed = true
+            }
+            val seasons = before.seasonEarned or state.seasonEarned
+            if (seasons != before.seasonEarned) {
+                putInt(KEY_SEASON_EARNED, seasons)
+                changed = true
+            }
+            if (state.missionsDone > before.missionsDone) {
+                putInt(KEY_MISSIONS_DONE, state.missionsDone)
+                changed = true
+            }
+            if (mergedDaily.dailyDay != before.dailyDay ||
+                mergedDaily.dailyBest != before.dailyBest ||
+                mergedDaily.dailyStreak != before.dailyStreak
+            ) {
+                putLong(KEY_DAILY_DAY, mergedDaily.dailyDay)
+                putInt(KEY_DAILY_BEST, mergedDaily.dailyBest)
+                putInt(KEY_DAILY_STREAK, mergedDaily.dailyStreak)
+                changed = true
+            }
+            // Der Bestwert steht bewusst außerhalb dieses Blocks: Die aktuelle
+            // Serie darf beim Abgleich auch kleiner werden (eine Lücke reißt
+            // sie), der Bestwert nie. Verglichen wird mit dem ROHEN Wert, nicht
+            // mit dem aus syncState(): Ein Bestand ohne den Schlüssel leiht
+            // sich seinen Bestwert von der laufenden Serie — genau die wird
+            // hier gerade womöglich kleiner geschrieben.
+            val bestDaily = maxOf(mergedDaily.bestDailyStreak, before.bestDailyStreak)
+            if (bestDaily > prefs.int(KEY_BEST_DAILY_STREAK, 0)) {
+                putInt(KEY_BEST_DAILY_STREAK, bestDaily)
+                changed = true
+            }
+            // Bewusst gegen den ROHEN Zeitstempel geprüft, nicht gegen den aus
+            // syncState(): Wer sich gerade einen Tagespass-Skin ausgesucht
+            // hat, teilt diese Wahl zwar nicht mit, soll sie aber auch nicht
+            // von einer älteren Wahl der Uhr weggerissen bekommen.
+            if (state.skin.isNotBlank() && state.skinChangedAt > prefs.long(KEY_SKIN_CHANGED, 0L)) {
+                val incoming = SkinId.entries.firstOrNull { it.name == state.skin }
+                // stats() liest die Werte, die gerade erst geschrieben werden —
+                // deshalb hier mit den zusammengeführten Zahlen prüfen.
+                if (incoming != null && SkinPaint.isUnlocked(incoming, merged)) {
+                    putString(KEY_SKIN, incoming.name)
+                    putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
+                    changed = true
+                }
+                // Sonst bleibt der Zeitstempel bewusst stehen — dieselbe Regel
+                // wie auf der Uhr (WearGameController.applySync): Ein
+                // Gönner-Skin, von dessen Kauf dieses Gerät noch nichts weiß,
+                // soll beim nächsten Abgleich erneut ankommen. Mit
+                // fortgeschriebenem Zeitstempel wäre die Wahl der Gegenseite
+                // für immer verschluckt — nach einer Neuinstallation hat das
+                // Telefon die Uhr-Wahl genau so dauerhaft geschluckt.
+            }
+            // Dieselbe Regel für die Kulisse: Die neuere Wahl gewinnt, aber
+            // nur, wenn sie hier auch verdient ist — verdient bleibt verdient.
+            // Und wie beim Skin bleibt der Zeitstempel stehen, solange nichts
+            // übernommen wurde.
+            if (state.scene.isNotBlank() && state.sceneChangedAt > prefs.long(KEY_SCENE_CHANGED, 0L)) {
+                val incoming = SceneId.entries.firstOrNull { it.name == state.scene }
+                if (incoming != null && ScenePaint.isUnlocked(incoming, merged)) {
+                    putString(KEY_SCENE, incoming.name)
+                    putLong(KEY_SCENE_CHANGED, state.sceneChangedAt)
+                    changed = true
+                }
+            }
+            // Und dieselbe für das Ton-Set.
+            if (state.sound.isNotBlank() && state.soundChangedAt > prefs.long(KEY_SOUND_CHANGED, 0L)) {
+                val incoming = SoundSetId.entries.firstOrNull { it.name == state.sound }
+                if (incoming != null && SoundBank.isUnlocked(incoming, merged)) {
+                    putString(KEY_SOUND, incoming.name)
+                    putLong(KEY_SOUND_CHANGED, state.soundChangedAt)
+                    changed = true
+                }
+            }
+            // == AP-13 welten ==
+            // Die Besitz-Menge wird vereinigt (wie in SyncState.mergedWith),
+            // dazu kommt, was die zusammengeführten Zahlen hergeben. Gegen den
+            // ROHEN Stand geprüft: Nur wer wirklich dazulernt, schreibt.
+            val scenes = before.ownedScenes + state.ownedScenes +
+                ScenePaint.unlockedNames(merged)
+            if (scenes != ownedScenes) {
+                putString(KEY_OWNED_SCENES, encodeScenes(scenes))
+                changed = true
+            }
+            // == /AP-13 ==
         }
-        // == AP-13 welten ==
-        // Die Besitz-Menge wird vereinigt (wie in SyncState.mergedWith),
-        // dazu kommt, was die zusammengeführten Zahlen hergeben. Gegen den
-        // ROHEN Stand geprüft: Nur wer wirklich dazulernt, schreibt.
-        val scenes = before.ownedScenes + state.ownedScenes +
-            ScenePaint.unlockedNames(mergedStats(state, before))
-        if (scenes != ownedScenes) putString(KEY_OWNED_SCENES, encodeScenes(scenes))
-        // == /AP-13 ==
-        }
+        if (!changed) return false
         // Erst ganz am Ende, wenn alles geschrieben ist: Wer auf den
         // Zähler hört, liest gleich darauf die Werte — und soll dabei den
         // vollständigen Stand sehen, nicht einen halben.
@@ -1018,10 +1117,10 @@ class GameStore(private val prefs: KeyValueStore) {
      * geschrieben werden — Skin- und Kulissen-Prüfung liefen sonst gegen
      * den alten Stand und lehnten eine soeben verdiente Wahl ab.
      */
-    private fun mergedStats(state: SyncState, before: SyncState) = SkinStats(
+    private fun mergedStats(state: SyncState, before: SyncState, mergedDailyBestStreak: Int) = SkinStats(
         bestScore = maxOf(state.bestScore, before.bestScore),
         bestPerfectStreak = maxOf(state.bestPerfectStreak, before.bestPerfectStreak),
-        bestDailyStreak = maxOf(state.bestDailyStreak, before.bestDailyStreak),
+        bestDailyStreak = maxOf(state.bestDailyStreak, before.bestDailyStreak, mergedDailyBestStreak),
         runCount = maxOf(state.runCount, before.runCount),
         totalScore = maxOf(state.totalScore, before.totalScore),
         daysPlayed = maxOf(state.daysPlayed, before.daysPlayed),
@@ -1161,4 +1260,10 @@ class GameStore(private val prefs: KeyValueStore) {
         const val CONSENT_YES = 1
         const val CONSENT_NO = 2
     }
+}
+
+internal fun monotonicSelectionTimestamp(nowMillis: Long, previousStamp: Long): Long {
+    val floor = nowMillis.coerceAtLeast(1L)
+    val next = if (previousStamp >= Long.MAX_VALUE) Long.MAX_VALUE else previousStamp.coerceAtLeast(0L) + 1L
+    return maxOf(floor, next)
 }

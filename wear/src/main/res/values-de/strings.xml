@@ -87,4 +87,7 @@
     <string name="sound_pfeife">PFEIFE</string>
     <string name="sound_laser">LASER</string>
     <string name="sound_roboter">ROBOTER</string>
+    <string name="cd_skins">Skins</string>
+    <string name="cd_worlds">Welten</string>
+    <string name="cd_sounds">Töne</string>
 </resources>

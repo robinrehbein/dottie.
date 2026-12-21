@@ -29,4 +29,17 @@ class LateTwistMarksTest {
             arrowCells(o).forEach { (x, y) -> assert(x in 0..2 && y in 0..2) }
         }
     }
+
+    @Test
+    fun `gepackte Pfeilzellen stimmen mit arrowCells ueberein`() {
+        for (o in 0 until 8) {
+            val expected = arrowCells(o)
+            val packed = arrowCellsPacked(o)
+            assertEquals(expected.size * 2, packed.size)
+            for (i in expected.indices) {
+                assertEquals(expected[i].first, packed[i * 2])
+                assertEquals(expected[i].second, packed[i * 2 + 1])
+            }
+        }
+    }
 }

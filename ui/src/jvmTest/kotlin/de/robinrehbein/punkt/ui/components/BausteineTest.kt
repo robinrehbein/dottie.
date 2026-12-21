@@ -17,10 +17,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.ui.screens.ProbeScene
+import de.robinrehbein.punkt.ui.theme.PunktTheme
 import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.TextDark
 import de.robinrehbein.punkt.ui.world.toArgbLong
@@ -28,6 +32,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -226,6 +231,64 @@ class BausteineTest {
         }
     }
 
+    @Test
+    fun schalterZeileKehrtKanteBeimDrueckenUm() {
+        val zaehler = Zaehler()
+        val clicks = IntArray(2)
+        var an by mutableStateOf(false)
+        val licht = Color(BevelPaint.light(PanelSand.toArgbLong())).toArgb()
+        val schatten = Color(BevelPaint.dark(PanelSand.toArgbLong())).toArgb()
+        // Schalterzeile bei y = 120 dp, Höhe 48 dp, Rand 3 dp, Kante 1,5 dp.
+        val probeX = dp(120f)
+        val obenY = dp(120f + 3f + 0.75f)
+        val untenY = dp(120f + 48f - 3f - 0.75f)
+        scene(zaehler, clicks, { an }, { an = it }).use { s ->
+            val ruhend = s.frame()
+            assertEquals(licht, ruhend.pixel(probeX, obenY), "Oberkante ungedrückt nicht hell")
+            assertEquals(schatten, ruhend.pixel(probeX, untenY), "Unterkante ungedrückt nicht dunkel")
+
+            s.press(dp(120f), dp(120f + 24f))
+            val gedrueckt = s.frame()
+            assertEquals(schatten, gedrueckt.pixel(probeX, obenY), "Oberkante gedrückt nicht dunkel")
+            assertEquals(licht, gedrueckt.pixel(probeX, untenY), "Unterkante gedrückt nicht hell")
+
+            s.release(dp(120f), dp(120f + 24f))
+            val losgelassen = s.frame()
+            assertEquals(true, an)
+            assertEquals(licht, losgelassen.pixel(probeX, obenY), "Oberkante nach Loslassen nicht hell")
+            assertEquals(schatten, losgelassen.pixel(probeX, untenY), "Unterkante nach Loslassen nicht dunkel")
+        }
+    }
+
+    @Test
+    fun eckKnopfKehrtKanteBeimDrueckenUm() {
+        val zaehler = Zaehler()
+        val clicks = IntArray(2)
+        val licht = SandBevelLight.toArgb()
+        val schatten = SandBevelDark.toArgb()
+        // OverlayCloseButton bei (0, 60 dp), 48 × 48 dp, Rand 3 dp, Kante 1,5 dp, Schatten 4 dp.
+        val probeX = dp(24f)
+        val obenY = dp(60f + 3f + 0.75f)
+        val untenY = dp(60f + 48f - 3f - 0.75f)
+        scene(zaehler, clicks, { false }, {}).use { s ->
+            val ruhend = s.frame()
+            assertEquals(licht, ruhend.pixel(probeX, obenY), "Eckknopf oben ungedrückt nicht hell")
+            assertEquals(schatten, ruhend.pixel(probeX, untenY), "Eckknopf unten ungedrückt nicht dunkel")
+
+            s.press(dp(24f), dp(84f))
+            val gedrueckt = s.frame()
+            val p = dp(4f)
+            assertEquals(schatten, gedrueckt.pixel(probeX + p, obenY + p), "Eckknopf oben gedrückt nicht dunkel")
+            assertEquals(licht, gedrueckt.pixel(probeX + p, untenY + p), "Eckknopf unten gedrückt nicht hell")
+
+            s.release(dp(24f), dp(84f))
+            val losgelassen = s.frame()
+            assertEquals(1, clicks[1])
+            assertEquals(licht, losgelassen.pixel(probeX, obenY), "Eckknopf oben nach Loslassen nicht hell")
+            assertEquals(schatten, losgelassen.pixel(probeX, untenY), "Eckknopf unten nach Loslassen nicht dunkel")
+        }
+    }
+
     /** Werkzeug, kein Prüfstein: Bilder der Bausteine, nur mit SHOTS_DIR. */
     @Test
     fun bilder() {
@@ -277,5 +340,104 @@ class BausteineTest {
         }
         bild("bausteine.png", gedrueckt = false)
         bild("bausteine-gedrueckt.png", gedrueckt = true)
+    }
+
+    @Test
+    fun winzigeKnoepfeRendernOhneAbsturz() {
+        ImageComposeScene(width = 100, height = 100, density = Density(density)) {
+            Column {
+                PixelButton(
+                    text = "A",
+                    onClick = {},
+                    width = 0.dp,
+                    height = 0.dp,
+                    borderWidth = 4.dp,
+                    shadow = 4.dp
+                )
+                PixelButton(
+                    text = "B",
+                    onClick = {},
+                    width = 2.dp,
+                    height = 2.dp,
+                    borderWidth = 4.dp,
+                    shadow = 0.dp
+                )
+                PixelIconButton(
+                    icon = PixelIcon.SLIDERS,
+                    contentDescription = "Winzig",
+                    onClick = {},
+                    buttonSize = 2.dp,
+                    borderWidth = 4.dp,
+                    highlightColor = Color.White
+                )
+            }
+        }.use { s ->
+            s.frame()
+        }
+    }
+
+    @Test
+    fun schmaleKnoepfeBeiGrosserSchriftBleibenImRahmen() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val d = 2f
+        val shadowPx = PIXEL_SHADOW.value * d
+        val cases = listOf(
+            Triple("TESTAR MUNDO HOJE (ANÚNCIO)", 218.dp, 40.dp),
+            Triple("PROBAR SONIDO HOY (ANUNCIO)", 218.dp, 36.dp),
+            Triple("NÃO, OBRIGADO", 140.dp, 48.dp),
+            Triple("OK, D'ACCORD !", 160.dp, 52.dp)
+        )
+        ProbeScene(width = 520, height = 560, density = d, fontScale = 1.5f) {
+            PunktTheme {
+                Column(
+                    modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA)).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    cases.forEach { (label, w, h) ->
+                        PixelButton(
+                            text = label,
+                            onClick = {},
+                            backgroundColor = PanelSand,
+                            borderColor = TextDark,
+                            textColor = TextDark,
+                            width = w,
+                            height = h,
+                            borderWidth = 3.dp
+                        )
+                    }
+                }
+            }
+        }.use { s ->
+            s.step(0.05)
+            if (shotDir != null) {
+                s.save(File(shotDir, "pixel-buttons-narrow-largefont.png"))
+            }
+            cases.forEach { (label, _, h) ->
+                val expectedPrefix = label.take(10)
+                val button = s.find(expectedPrefix) ?: error("Button fehlt: $label in ${s.labels()}")
+                val textNode = s.findText(expectedPrefix) ?: error("Text fehlt: $label")
+                val btnFaceRight = button.boundsInRoot.right - shadowPx
+                val btnFaceBottom = button.boundsInRoot.bottom - shadowPx
+                val tb = textNode.boundsInRoot
+                assertTrue(
+                    tb.left >= button.boundsInRoot.left && tb.right <= btnFaceRight + 1f,
+                    "'$label' horizontal außerhalb: text=$tb, button=${button.boundsInRoot}, faceRight=$btnFaceRight"
+                )
+                assertTrue(
+                    tb.top >= button.boundsInRoot.top && tb.bottom <= btnFaceBottom + 1f,
+                    "'$label' vertikal außerhalb: text=$tb, button=${button.boundsInRoot}, faceBottom=$btnFaceBottom"
+                )
+                if (h <= 44.dp) {
+                    assertTrue(
+                        tb.height < 24f * d,
+                        "Kompakter Knopf '$label' unerwartet mehrzeilig: $tb"
+                    )
+                }
+                if (label == "OK, D'ACCORD !") {
+                    val actual = textNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                    assertTrue(actual.contains("\u00A0!"), "NBSP vor '!' fehlt: '$actual'")
+                }
+            }
+        }
     }
 }

@@ -40,6 +40,10 @@ interface GameSounds {
      */
     fun preview(set: SoundSetId)
 
+    fun pause() {}
+
+    fun resume() {}
+
     fun release()
 }
 

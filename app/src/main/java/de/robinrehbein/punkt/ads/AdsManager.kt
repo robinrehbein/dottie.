@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.ads
 
 import android.app.Activity
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,8 @@ import com.google.android.ump.UserMessagingPlatform
 import de.robinrehbein.punkt.R
 import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Alles rund um AdMob an einer Stelle: UMP-Consent, ein Rewarded-Spot
@@ -40,10 +44,18 @@ import de.robinrehbein.punkt.ui.data.GameStore
  * App abstürzen lassen. Im Zweifel erscheint einfach keine Anzeige.
  */
 class AdsManager(
-    private val activity: Activity?,
+    activity: Activity?,
     private val store: GameStore,
     private val onInterstitialShown: (deathsInSession: Int) -> Unit = {}
 ) {
+
+    private val activityRef: WeakReference<Activity>? = activity?.let(::WeakReference)
+    private val appContext = activity?.applicationContext
+
+    @Volatile
+    private var released = false
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private val appId: String = activity?.getString(R.string.admob_app_id).orEmpty()
     private val rewardedId: String = activity?.getString(R.string.admob_rewarded_id).orEmpty()
@@ -95,6 +107,7 @@ class AdsManager(
     private var rewarded: RewardedAd? = null
     private var interstitial: InterstitialAd? = null
     private var started = false
+    private var consentFlowCompleted = false
     private var consentInformation: ConsentInformation? = null
 
     /**
@@ -104,9 +117,12 @@ class AdsManager(
      * Aufrufweg sichergestellt.
      */
     private var sdkReady = false
+    private var sdkInitializing = false
+    private val consentGate = ConsentFlowGate()
+    private val privacyFormInFlight = AtomicBoolean(false)
 
     /** Frequenz-Deckel für Interstitials (siehe [InterstitialGate]). */
-    private val gate = InterstitialGate { System.currentTimeMillis() }
+    private val gate = InterstitialGate { monotonicMillis() }
 
     /** Entscheidet, wann der dezente "Werbung entfernen"-Hinweis erscheint. */
     private val nudgeGate = RemoveAdsNudgeGate()
@@ -115,30 +131,58 @@ class AdsManager(
     var showRemoveAdsNudge by mutableStateOf(false)
         private set
 
+    /** Läuft gerade ein Vollbild-Interstitial? Verhindert gleichzeitige Overlays (z. B. Play-Review). */
+    var interstitialShowing: Boolean = false
+        private set
+
     /** Aktive Gate-Schwellen als Kurztext für die versteckte Diagnose-Zeile. */
     var gateConfigSummary by mutableStateOf(formatGateConfig())
         private set
 
     /** Bremsen fürs Nachladen, eine je Anzeigenart (siehe [AdLoadRetry]). */
-    private val rewardedRetry = AdLoadRetry { System.currentTimeMillis() }
-    private val interstitialRetry = AdLoadRetry { System.currentTimeMillis() }
+    private val rewardedRetry = AdLoadRetry { monotonicMillis() }
+    private val interstitialRetry = AdLoadRetry { monotonicMillis() }
 
     /**
      * Einmal beim Start aufrufen. Ohne konfigurierte IDs ein No-op —
      * hier entscheidet sich, ob Google überhaupt kontaktiert wird.
      */
     fun start() {
+        if (released) return
         if (!configured) { status = "aus — keine IDs"; return }
         if (store.adsRemoved) { status = "aus — gekauft"; return }
-        if (!enabled || activity == null || started) return
+        val act = liveActivity() ?: return
+        if (!enabled || started) return
         started = true
         status = "frage Einwilligung ab"
 
         try {
-            requestConsentThenInitialize(activity)
+            requestConsentThenInitialize(act)
         } catch (t: Throwable) {
+            consentGate.invalidate()
+            started = false
+            consentFlowCompleted = false
+            status = "Ads-Start fehlgeschlagen"
             Log.w(TAG, "Ads-Start fehlgeschlagen — es bleibt werbefrei", t)
         }
+    }
+
+    /** Löst Referenzen auf geladene Anzeigen und blockiert spätere Async-Callbacks. */
+    fun release() {
+        released = true
+        consentGate.invalidate()
+        started = false
+        consentFlowCompleted = false
+        sdkInitializing = false
+        privacyOptionsRequired = false
+        endPrivacyOptions()
+        activityRef?.clear()
+        rewarded = null
+        interstitial = null
+        endInterstitialPresentation()
+        rewardedReady = false
+        nudgeGate.dismiss()
+        showRemoveAdsNudge = false
     }
 
     /**
@@ -147,26 +191,69 @@ class AdsManager(
      * dürfen. Jeder Fehlerpfad endet gleich — wir fragen [canRequestAds]
      * und lassen es sonst bleiben.
      */
+    private fun Activity.isAlive(): Boolean = !isFinishing && !isDestroyed
+
+    private fun liveActivity(): Activity? =
+        if (released) null else activityRef?.get()?.takeIf { it.isAlive() }
+
+    internal fun shouldServeAds(consentAllowed: Boolean): Boolean = !released && enabled && consentAllowed
+
+    private fun canServeAds(): Boolean =
+        shouldServeAds(consentInformation?.canRequestAds() == true)
+
     private fun requestConsentThenInitialize(activity: Activity) {
-        val info = UserMessagingPlatform.getConsentInformation(activity)
+        val ctx = appContext ?: return
+        val attempt = consentGate.begin()
+        val info = UserMessagingPlatform.getConsentInformation(ctx)
         consentInformation = info
         val params = ConsentRequestParameters.Builder().build()
         info.requestConsentInfoUpdate(
             activity,
             params,
             {
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
-                    if (formError != null) {
-                        Log.w(TAG, "Consent-Formular: ${formError.message}")
+                if (!consentGate.isCurrent(attempt)) return@requestConsentInfoUpdate
+                val act = liveActivity() ?: return@requestConsentInfoUpdate
+                if (!enabled) {
+                    started = false
+                    consentFlowCompleted = false
+                    return@requestConsentInfoUpdate
+                }
+                try {
+                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(act) { formError ->
+                        if (!consentGate.isCurrent(attempt)) return@loadAndShowConsentFormIfRequired
+                        if (!enabled) {
+                            started = false
+                            consentFlowCompleted = false
+                            return@loadAndShowConsentFormIfRequired
+                        }
+                        if (released || liveActivity() == null) return@loadAndShowConsentFormIfRequired
+                        if (formError != null) {
+                            Log.w(TAG, "Consent-Formular: ${formError.message}")
+                            handleConsentFormError(formError.message, activityAlive = true)
+                        }
+                        consentFlowCompleted = true
+                        updatePrivacyOptionsRequired()
+                        initializeIfAllowed()
                     }
-                    if (formError != null) status = "Consent-Formular: ${formError.message}"
+                } catch (t: Throwable) {
+                    if (!consentGate.isCurrent(attempt)) return@requestConsentInfoUpdate
+                    Log.w(TAG, "Consent-Formular fehlgeschlagen", t)
+                    consentFlowCompleted = true
                     updatePrivacyOptionsRequired()
                     initializeIfAllowed()
                 }
             },
             { requestError ->
+                if (!consentGate.isCurrent(attempt)) return@requestConsentInfoUpdate
+                if (!enabled) {
+                    started = false
+                    consentFlowCompleted = false
+                    return@requestConsentInfoUpdate
+                }
+                if (released || liveActivity() == null) return@requestConsentInfoUpdate
                 Log.w(TAG, "Consent-Abfrage: ${requestError.message}")
-                status = "Consent-Abfrage fehlgeschlagen: ${requestError.message}"
+                handleConsentRequestError(requestError.message, activityAlive = true)
+                consentFlowCompleted = true
                 updatePrivacyOptionsRequired()
                 initializeIfAllowed()
             }
@@ -184,30 +271,100 @@ class AdsManager(
      * wäre die Einwilligung nach DSGVO nicht widerrufbar — und Google
      * verlangt ihn ausdrücklich, sobald [privacyOptionsRequired] gilt.
      */
+    internal fun tryBeginPrivacyOptions(canShow: Boolean): Boolean =
+        !released && canShow && privacyFormInFlight.compareAndSet(false, true)
+
+    internal fun endPrivacyOptions() {
+        privacyFormInFlight.set(false)
+    }
+
     fun showPrivacyOptions(activity: Activity) {
-        UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
-            if (formError != null) {
-                Log.w(TAG, "Datenschutz-Formular: ${formError.message}")
-                return@showPrivacyOptionsForm
+        if (!tryBeginPrivacyOptions(enabled && activity.isAlive())) return
+        try {
+            UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
+                endPrivacyOptions()
+                if (released || !enabled || liveActivity() == null) return@showPrivacyOptionsForm
+                if (formError != null) {
+                    Log.w(TAG, "Datenschutz-Formular: ${formError.message}")
+                    return@showPrivacyOptionsForm
+                }
+                // Ein Widerruf kann die Auslieferung beenden — dann laufen die
+                // bereits geladenen Spots ins Leere. Neu bewerten statt raten.
+                updatePrivacyOptionsRequired()
+                if (consentInformation?.canRequestAds() != true) {
+                    clearOnConsentRevoked()
+                } else {
+                    // Ueber initializeIfAllowed statt direkt: Wurde die
+                    // Einwilligung beim Start verweigert, ist das SDK nie
+                    // hochgefahren — dann muss das jetzt zuerst passieren.
+                    initializeIfAllowed()
+                }
             }
-            // Ein Widerruf kann die Auslieferung beenden — dann laufen die
-            // bereits geladenen Spots ins Leere. Neu bewerten statt raten.
-            updatePrivacyOptionsRequired()
-            if (consentInformation?.canRequestAds() != true) {
-                rewarded = null
-                rewardedReady = false
-                interstitial = null
-            } else {
-                // Ueber initializeIfAllowed statt direkt: Wurde die
-                // Einwilligung beim Start verweigert, ist das SDK nie
-                // hochgefahren — dann muss das jetzt zuerst passieren.
-                initializeIfAllowed()
-            }
+        } catch (t: Throwable) {
+            endPrivacyOptions()
+            Log.w(TAG, "Datenschutz-Formular fehlgeschlagen", t)
         }
     }
 
+    internal fun handleConsentFormError(message: String, activityAlive: Boolean) {
+        if (released || !enabled || !activityAlive) return
+        status = "Consent-Formular: $message"
+    }
+
+    internal fun handleConsentRequestError(message: String, activityAlive: Boolean) {
+        if (released || !enabled || !activityAlive) return
+        status = "Consent-Abfrage fehlgeschlagen: $message"
+    }
+
+    internal fun handleRewardedLoadFailed(
+        message: String,
+        code: Int,
+        canServe: Boolean,
+        activityAlive: Boolean
+    ) {
+        rewardedRetry.onFailed()
+        rewarded = null
+        rewardedReady = false
+        if (released || !canServe || !activityAlive) return
+        // "No fill" (Code 3) heisst: alles richtig eingebaut,
+        // Google hat nur gerade keine Anzeige. Bei frischen
+        // Anzeigenbloecken stundenlang der Normalfall.
+        status = "Spot: $message (Code $code)"
+    }
+
+    internal fun clearOnConsentRevoked(isConfigured: Boolean = configured) {
+        rewarded = null
+        rewardedReady = false
+        interstitial = null
+        endInterstitialPresentation()
+        nudgeGate.dismiss()
+        showRemoveAdsNudge = false
+        if (isConfigured) status = "keine Einwilligung — Werbung aus"
+    }
+
+    internal fun applyRevocationSdkReadyState(
+        canLoadNow: Boolean,
+        consentAllowed: Boolean,
+        isConfigured: Boolean = configured
+    ): Boolean {
+        if (released || !isConfigured) return false
+        if (canLoadNow) {
+            status = "SDK bereit"
+            return true
+        }
+        if (!consentAllowed) {
+            clearOnConsentRevoked(isConfigured = true)
+        }
+        return false
+    }
+
+    internal fun markSdkInitializingStatus(isConfigured: Boolean = configured) {
+        statusForSdkInitializing(released, enabled, isConfigured)?.let { status = it }
+    }
+
     private fun initializeIfAllowed() {
-        if (!enabled || activity == null) return
+        if (released || !enabled || liveActivity() == null) return
+        val ctx = appContext ?: return
         if (consentInformation?.canRequestAds() != true) {
             Log.i(TAG, "Kein Consent für Anzeigen — es bleibt werbefrei")
             // Der haeufigste Stolperstein: In AdMob fehlt eine
@@ -217,15 +374,34 @@ class AdsManager(
             status = "keine Einwilligung — SDK nicht gestartet"
             return
         }
-        try {
-            status = "SDK startet"
-            MobileAds.initialize(activity) {
-                sdkReady = true
+        if (sdkReady) {
+            if (canLoad()) {
                 status = "SDK bereit"
                 loadRewarded()
                 loadInterstitial()
             }
+            return
+        }
+        if (sdkInitializing) {
+            markSdkInitializingStatus()
+            return
+        }
+        try {
+            sdkInitializing = true
+            status = "SDK startet"
+            MobileAds.initialize(ctx) {
+                mainHandler.post {
+                    sdkInitializing = false
+                    if (released || liveActivity() == null) return@post
+                    sdkReady = true
+                    if (!canLoad()) return@post
+                    status = "SDK bereit"
+                    loadRewarded()
+                    loadInterstitial()
+                }
+            }
         } catch (t: Throwable) {
+            sdkInitializing = false
             Log.w(TAG, "MobileAds-Init fehlgeschlagen", t)
             status = "SDK-Start fehlgeschlagen"
         }
@@ -238,10 +414,10 @@ class AdsManager(
      * über das Datenschutz-Formular darf nicht durch die Hintertür
      * wieder Anfragen auslösen.
      */
-    private fun canLoad(): Boolean = enabled &&
-        activity != null &&
-        sdkReady &&
-        consentInformation?.canRequestAds() == true
+    private fun canLoad(): Boolean = !released &&
+        canServeAds() &&
+        liveActivity() != null &&
+        sdkReady
 
     // ===== Rewarded: Skin-Tagespass =====
 
@@ -257,35 +433,43 @@ class AdsManager(
     }
 
     private fun loadRewarded() {
-        val activity = this.activity ?: return
+        val ctx = appContext ?: return
         if (!canLoad() || rewarded != null) return
         // Kein Dauerfeuer: laufende Anfrage nicht verdoppeln, nach einem
         // Fehlschlag erst nach einer Wartezeit wieder anklopfen.
         if (!rewardedRetry.shouldStart()) return
-        RewardedAd.load(
-            activity,
-            rewardedId,
-            AdRequest.Builder().build(),
-            object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(ad: RewardedAd) {
-                    rewardedRetry.onLoaded()
-                    rewarded = ad
-                    rewardedReady = true
-                    status = "Spot bereit"
-                }
+        try {
+            RewardedAd.load(
+                ctx,
+                rewardedId,
+                AdRequest.Builder().build(),
+                object : RewardedAdLoadCallback() {
+                    override fun onAdLoaded(ad: RewardedAd) {
+                        rewardedRetry.onLoaded()
+                        if (released || !canServeAds() || liveActivity() == null) return
+                        rewarded = ad
+                        rewardedReady = true
+                        status = "Spot bereit"
+                    }
 
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    rewardedRetry.onFailed()
-                    rewarded = null
-                    rewardedReady = false
-                    // "No fill" (Code 3) heisst: alles richtig eingebaut,
-                    // Google hat nur gerade keine Anzeige. Bei frischen
-                    // Anzeigenbloecken stundenlang der Normalfall.
-                    status = "Spot: ${error.message} (Code ${error.code})"
-                    Log.i(TAG, "Rewarded nicht geladen: ${error.message}")
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        handleRewardedLoadFailed(
+                            message = error.message,
+                            code = error.code,
+                            canServe = canServeAds(),
+                            activityAlive = !released && liveActivity() != null
+                        )
+                        Log.i(TAG, "Rewarded nicht geladen: ${error.message}")
+                    }
                 }
-            }
-        )
+            )
+        } catch (t: Throwable) {
+            rewardedRetry.onFailed()
+            rewarded = null
+            rewardedReady = false
+            status = "Spot-Ladefehler"
+            Log.w(TAG, "Rewarded-Ladevorgang fehlgeschlagen", t)
+        }
     }
 
     /**
@@ -294,8 +478,8 @@ class AdsManager(
      * der Skin bleibt dann einfach gesperrt.
      */
     fun showRewarded(activity: Activity, onReward: () -> Unit) {
-        val ad = rewarded
-        if (!enabled || ad == null) return
+        if (released || !canServeAds() || !activity.isAlive()) return
+        val ad = rewarded ?: return
         rewarded = null
         rewardedReady = false
         var earned = false
@@ -303,46 +487,54 @@ class AdsManager(
             override fun onAdDismissedFullScreenContent() {
                 // Nächsten Spot vorladen, damit das Angebot beim nächsten
                 // Blick in die Skins wieder sofort bereitsteht.
+                if (released) return
                 loadRewarded()
                 if (earned) onReward()
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 Log.i(TAG, "Rewarded nicht gezeigt: ${error.message}")
-                loadRewarded()
+                if (!released) loadRewarded()
             }
         }
         try {
             ad.show(activity) { earned = true }
         } catch (t: Throwable) {
             Log.w(TAG, "Rewarded-Anzeige fehlgeschlagen", t)
-            loadRewarded()
+            if (!released) loadRewarded()
         }
     }
 
     // ===== Interstitial: gelegentlich beim Game-Over =====
 
     private fun loadInterstitial() {
-        val activity = this.activity ?: return
+        val ctx = appContext ?: return
         if (!canLoad() || interstitial != null) return
         if (!interstitialRetry.shouldStart()) return
-        InterstitialAd.load(
-            activity,
-            interstitialId,
-            AdRequest.Builder().build(),
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(ad: InterstitialAd) {
-                    interstitialRetry.onLoaded()
-                    interstitial = ad
-                }
+        try {
+            InterstitialAd.load(
+                ctx,
+                interstitialId,
+                AdRequest.Builder().build(),
+                object : InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: InterstitialAd) {
+                        interstitialRetry.onLoaded()
+                        if (released || !canServeAds() || liveActivity() == null) return
+                        interstitial = ad
+                    }
 
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    interstitialRetry.onFailed()
-                    interstitial = null
-                    Log.i(TAG, "Interstitial nicht geladen: ${error.message}")
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        interstitialRetry.onFailed()
+                        interstitial = null
+                        Log.i(TAG, "Interstitial nicht geladen: ${error.message}")
+                    }
                 }
-            }
-        )
+            )
+        } catch (t: Throwable) {
+            interstitialRetry.onFailed()
+            interstitial = null
+            Log.w(TAG, "Interstitial-Ladevorgang fehlgeschlagen", t)
+        }
     }
 
     /**
@@ -350,7 +542,10 @@ class AdsManager(
      * endgültig — die Häufigkeit regelt deshalb allein [InterstitialGate].
      */
     fun onGameOver(activity: Activity) {
-        if (!enabled) return
+        if (released) return
+        dismissRemoveAdsNudge()
+        endInterstitialPresentation()
+        if (!canServeAds() || !activity.isAlive()) return
         // Erst nachladen, dann fragen: Ein fehlgeschlagener Ladeversuch
         // (kein Netz beim Start, "no fill") hielt sonst die ganze Sitzung
         // an — geladen wurde bisher nur nach einem GEZEIGTEN Spot. Der
@@ -364,24 +559,43 @@ class AdsManager(
         val ad = interstitial ?: return
         interstitial = null
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() {
+                if (!released) recordInterstitialShown()
+            }
+
             override fun onAdDismissedFullScreenContent() {
-                loadInterstitial()
+                endInterstitialPresentation()
+                if (!released) loadInterstitial()
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 Log.i(TAG, "Interstitial nicht gezeigt: ${error.message}")
-                loadInterstitial()
+                endInterstitialPresentation()
+                if (!released) loadInterstitial()
             }
         }
+        beginInterstitialPresentation()
         try {
             ad.show(activity)
-            gate.markShown()
-            showRemoveAdsNudge = nudgeGate.onInterstitialShown()
-            onInterstitialShown(gate.deathCount)
         } catch (t: Throwable) {
+            endInterstitialPresentation()
             Log.w(TAG, "Interstitial-Anzeige fehlgeschlagen", t)
-            loadInterstitial()
+            if (!released) loadInterstitial()
         }
+    }
+
+    internal fun beginInterstitialPresentation() {
+        interstitialShowing = true
+    }
+
+    internal fun endInterstitialPresentation() {
+        interstitialShowing = false
+    }
+
+    internal fun recordInterstitialShown() {
+        gate.markShown()
+        showRemoveAdsNudge = nudgeGate.onInterstitialShown()
+        onInterstitialShown(gate.deathCount)
     }
 
     /** Blendet den aktuellen "Werbung entfernen"-Hinweis sauber aus. */
@@ -406,11 +620,16 @@ class AdsManager(
      */
     fun disableAfterPurchase() {
         enabled = false
+        consentGate.invalidate()
+        if (!consentFlowCompleted) started = false
+        endPrivacyOptions()
         rewardedReady = false
         rewarded = null
         interstitial = null
+        endInterstitialPresentation()
         nudgeGate.dismiss()
         showRemoveAdsNudge = false
+        if (configured) status = "aus — gekauft"
     }
 
     /**
@@ -419,12 +638,78 @@ class AdsManager(
      * laufen — sofern überhaupt IDs hinterlegt sind.
      */
     fun enableAfterRevocation() {
-        if (!configured) return
-        enabled = true
-        start()
+        when (revocationRecoveryAction(released, configured, started, consentFlowCompleted, sdkReady)) {
+            RevocationRecovery.NOOP -> return
+            RevocationRecovery.START_CONSENT -> {
+                enabled = true
+                started = false
+                consentFlowCompleted = false
+                start()
+            }
+            RevocationRecovery.LOAD_ADS -> {
+                enabled = true
+                updatePrivacyOptionsRequired()
+                if (applyRevocationSdkReadyState(
+                        canLoadNow = canLoad(),
+                        consentAllowed = consentInformation?.canRequestAds() == true
+                    )
+                ) {
+                    loadRewarded()
+                    loadInterstitial()
+                }
+            }
+            RevocationRecovery.INITIALIZE_SDK -> {
+                enabled = true
+                updatePrivacyOptionsRequired()
+                initializeIfAllowed()
+            }
+        }
     }
 
     private companion object {
         const val TAG = "AdsManager"
+        private fun monotonicMillis(): Long = System.nanoTime() / 1_000_000L
     }
+}
+
+internal enum class RevocationRecovery { NOOP, START_CONSENT, LOAD_ADS, INITIALIZE_SDK }
+
+internal fun revocationRecoveryAction(
+    released: Boolean,
+    configured: Boolean,
+    started: Boolean,
+    consentFlowCompleted: Boolean,
+    sdkReady: Boolean
+): RevocationRecovery = when {
+    released || !configured -> RevocationRecovery.NOOP
+    !started || !consentFlowCompleted -> RevocationRecovery.START_CONSENT
+    sdkReady -> RevocationRecovery.LOAD_ADS
+    else -> RevocationRecovery.INITIALIZE_SDK
+}
+
+internal fun statusForSdkInitializing(
+    released: Boolean,
+    enabled: Boolean,
+    configured: Boolean
+): String? = if (!released && enabled && configured) "SDK startet" else null
+
+internal class ConsentFlowGate {
+    private var generation = 0
+    private var active = false
+
+    @Synchronized
+    fun begin(): Int {
+        generation++
+        active = true
+        return generation
+    }
+
+    @Synchronized
+    fun invalidate() {
+        generation++
+        active = false
+    }
+
+    @Synchronized
+    fun isCurrent(token: Int): Boolean = active && token == generation
 }

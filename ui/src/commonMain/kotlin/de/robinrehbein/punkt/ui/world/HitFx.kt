@@ -4,8 +4,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import de.robinrehbein.punkt.game.GamePhase
+import de.robinrehbein.punkt.game.SceneId
+import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.TimingGame
 import kotlin.math.PI
 import kotlin.math.cos
@@ -45,7 +46,39 @@ internal const val DOT_HIT_PULSE_SECONDS = 0.14f
 internal const val DOT_HIT_PULSE = 0.10f
 internal const val DOT_PERFECT_PULSE = 0.18f
 
+internal const val ZONE_SPAWN_SECONDS = 0.12f
+internal const val THUD_PUFF_SECONDS = 0.36f
+
 private val BlindBurstLight = Color(0xFFE8F2FF)
+
+private const val HIT_NORMAL_SPARKS = 6
+private const val HIT_BLIND_SPARKS = 8
+private const val HIT_TWO_PI = 2f * PI.toFloat()
+
+internal val HIT_NORMAL_COS = FloatArray(HIT_NORMAL_SPARKS) { k ->
+    cos(k.toFloat() / HIT_NORMAL_SPARKS * HIT_TWO_PI)
+}
+internal val HIT_NORMAL_SIN = FloatArray(HIT_NORMAL_SPARKS) { k ->
+    sin(k.toFloat() / HIT_NORMAL_SPARKS * HIT_TWO_PI)
+}
+internal val HIT_BLIND_COS = FloatArray(HIT_BLIND_SPARKS) { k ->
+    cos(k.toFloat() / HIT_BLIND_SPARKS * HIT_TWO_PI)
+}
+internal val HIT_BLIND_SIN = FloatArray(HIT_BLIND_SPARKS) { k ->
+    sin(k.toFloat() / HIT_BLIND_SPARKS * HIT_TWO_PI)
+}
+internal val HIT_PERFECT_COS: Array<FloatArray> = Array(5) { extra ->
+    val count = 8 + extra
+    FloatArray(count) { k ->
+        cos(k.toFloat() / count * HIT_TWO_PI + if (k % 2 == 1) 0.14f else 0f)
+    }
+}
+internal val HIT_PERFECT_SIN: Array<FloatArray> = Array(5) { extra ->
+    val count = 8 + extra
+    FloatArray(count) { k ->
+        sin(k.toFloat() / count * HIT_TWO_PI + if (k % 2 == 1) 0.14f else 0f)
+    }
+}
 
 internal fun HitBurst.duration(): Float = when (kind) {
     HitKind.NORMAL -> HIT_BURST_SECONDS
@@ -59,14 +92,41 @@ fun FxState.addHitBurst(angle: Float, kind: HitKind, streak: Int = 0) {
     hitBursts.add(HitBurst(angle = angle, kind = kind, streak = streak.coerceIn(0, 5)))
 }
 
-/** Schreibt alle laufenden Treffer-Impulse um [dt] Sekunden fort. */
+/** Schreibt alle laufenden Treffer-Impulse sowie Zonen-Pop und Aufprall-Staub um [dt] Sekunden fort. */
 fun advanceHitBursts(fx: FxState, dt: Float) {
     if (!dt.isFinite() || dt <= 0f) return
-    val iterator = fx.hitBursts.iterator()
-    while (iterator.hasNext()) {
-        val burst = iterator.next()
-        burst.age += dt
-        if (burst.age >= burst.duration()) iterator.remove()
+    if (fx.hitBursts.isNotEmpty()) {
+        val iterator = fx.hitBursts.iterator()
+        while (iterator.hasNext()) {
+            val burst = iterator.next()
+            burst.age += dt
+            if (burst.age >= burst.duration()) iterator.remove()
+        }
+    }
+    if (fx.zoneSpawnAge >= 0f) {
+        fx.zoneSpawnAge += dt
+        if (fx.zoneSpawnAge >= ZONE_SPAWN_SECONDS) fx.zoneSpawnAge = -1f
+    }
+    if (fx.thudPuffAge >= 0f) {
+        fx.thudPuffAge += dt
+        if (fx.thudPuffAge >= THUD_PUFF_SECONDS) fx.thudPuffAge = -1f
+    }
+}
+
+/**
+ * Kurzer Einplopp-Impuls einer neuen Zielzone nach jedem Treffer:
+ * 0,78x -> 1,06x -> 1,0x über [ZONE_SPAWN_SECONDS]. Inaktiv (< 0, >= Dauer, NaN)
+ * liefert immer exakt 1,0.
+ */
+fun zoneSpawnScale(age: Float): Float {
+    if (!age.isFinite() || age < 0f || age >= ZONE_SPAWN_SECONDS) return 1f
+    val q = age / ZONE_SPAWN_SECONDS
+    return if (q <= 0.55f) {
+        val t = q / 0.55f
+        0.78f + (1.06f - 0.78f) * (1f - (1f - t) * (1f - t))
+    } else {
+        val t = (q - 0.55f) / 0.45f
+        1.06f + (1.0f - 1.06f) * t
     }
 }
 
@@ -102,12 +162,15 @@ internal fun DrawScope.drawStreakShimmer(
     val count = game.perfectStreak.coerceIn(2, 4)
     val t = game.elapsed
     val s = max(1f, cell.roundToInt().toFloat())
+    val halfS = s * 0.5f
+    val outlineSize = Size(s * 2f, s * 2f)
+    val sparkSize = Size(s, s)
     for (k in 0 until count) {
         val lag = (k + 1) * 0.085f + 0.03f * sin(t * 9f + k * 2.1f)
         val a = game.angle - game.direction * lag
         val radial = sin(t * 11f + k * 1.7f) * cell * (1.2f + k * 0.35f)
-        val px = (cx + cos(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
-        val py = (cy + sin(a) * (radius + radial) - s / 2f).roundToInt().toFloat()
+        val px = (cx + cos(a) * (radius + radial) - halfS).roundToInt().toFloat()
+        val py = (cy + sin(a) * (radius + radial) - halfS).roundToInt().toFloat()
         val twinkle = 0.55f + 0.45f * sin(t * 14f + k * 2.4f)
         val alpha = (twinkle * (1f - k * 0.16f)).coerceIn(0.25f, 1f)
         val color = when (k % 3) {
@@ -115,8 +178,8 @@ internal fun DrawScope.drawStreakShimmer(
             1 -> DotShine
             else -> DotBody
         }
-        drawRect(color = OutlineColor.copy(alpha = alpha * 0.65f), topLeft = Offset(px - s * 0.5f, py - s * 0.5f), size = Size(s * 2f, s * 2f))
-        drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+        drawRect(color = OutlineColor.copy(alpha = alpha * 0.65f), topLeft = Offset(px - halfS, py - halfS), size = outlineSize)
+        drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = sparkSize)
     }
 }
 
@@ -132,15 +195,16 @@ internal fun DrawScope.drawHitBursts(
     cell: Float
 ) {
     if (fx.hitBursts.isEmpty()) return
-    val twoPi = 2f * PI.toFloat()
-    val ringStroke = Stroke(width = max(1f, cell))
+    val ringStroke = fx.strokeFor(max(1f, cell))
     for (i in fx.hitBursts.indices) {
         val burst = fx.hitBursts[i]
         val q = (burst.age / burst.duration()).coerceIn(0f, 1f)
         if (q >= 1f) continue
         val ease = 1f - (1f - q) * (1f - q)
-        val hx = cx + cos(burst.angle) * radius
-        val hy = cy + sin(burst.angle) * radius
+        val cosB = cos(burst.angle)
+        val sinB = sin(burst.angle)
+        val hx = cx + cosB * radius
+        val hy = cy + sinB * radius
 
         when (burst.kind) {
             HitKind.NORMAL -> {
@@ -154,23 +218,34 @@ internal fun DrawScope.drawHitBursts(
                         style = ringStroke
                     )
                 }
-                val count = 6
                 val alpha = (1f - q).coerceIn(0f, 1f)
                 val s = max(1f, (cell * (1.8f - q * 0.9f)).roundToInt().toFloat())
-                for (k in 0 until count) {
-                    val a = burst.angle + k.toFloat() / count * twoPi
-                    val dist = cell * (2.5f + ease * 8.5f)
-                    val px = (hx + cos(a) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + sin(a) * dist - s / 2f).roundToInt().toFloat()
-                    if (q < 0.55f) {
+                val halfS = s / 2f
+                val halfCell = cell * 0.5f
+                val dist = cell * (2.5f + ease * 8.5f)
+                val drawOutline = q < 0.55f
+                val outlineColor = OutlineColor.copy(alpha = alpha * 0.8f)
+                val outlineSize = Size(s + cell, s + cell)
+                val sparkSize = Size(s, s)
+                val cEven = GrassShineCore.copy(alpha = alpha)
+                val cOdd = GrassLight.copy(alpha = alpha)
+                for (k in 0 until HIT_NORMAL_SPARKS) {
+                    val ck = HIT_NORMAL_COS[k]
+                    val sk = HIT_NORMAL_SIN[k]
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - halfS).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - halfS).roundToInt().toFloat()
+                    if (drawOutline) {
                         drawRect(
-                            color = OutlineColor.copy(alpha = alpha * 0.8f),
-                            topLeft = Offset(px - cell * 0.5f, py - cell * 0.5f),
-                            size = Size(s + cell, s + cell)
+                            color = outlineColor,
+                            topLeft = Offset(px - halfCell, py - halfCell),
+                            size = outlineSize
                         )
                     }
-                    val color = if (k % 2 == 0) GrassShineCore else GrassLight
-                    drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+                    drawRect(
+                        color = if (k % 2 == 0) cEven else cOdd,
+                        topLeft = Offset(px, py),
+                        size = sparkSize
+                    )
                 }
             }
 
@@ -196,29 +271,47 @@ internal fun DrawScope.drawHitBursts(
                         style = ringStroke
                     )
                 }
-                val count = 8 + extra
+                val sparkCos = HIT_PERFECT_COS[extra]
+                val sparkSin = HIT_PERFECT_SIN[extra]
+                val count = sparkCos.size
                 val alpha = (1f - q).coerceIn(0f, 1f)
+                val halfCell = cell * 0.5f
+                val drawOutline = q < 0.6f
+                val outlineColor = OutlineColor.copy(alpha = alpha * 0.85f)
+                val c0 = Color.White.copy(alpha = alpha)
+                val c1 = DotShine.copy(alpha = alpha)
+                val c2 = DotBody.copy(alpha = alpha)
+                val distEven = cell * (2.5f + ease * (12.5f + extra))
+                val distOdd = cell * (2.5f + ease * (8.5f + extra * 0.7f))
+                val sEven = max(1f, (cell * (2.3f - q * 1.1f)).roundToInt().toFloat())
+                val sOdd = max(1f, (cell * (1.8f - q * 1.1f)).roundToInt().toFloat())
+                val halfSEven = sEven / 2f
+                val halfSOdd = sOdd / 2f
+                val sparkSizeEven = Size(sEven, sEven)
+                val sparkSizeOdd = Size(sOdd, sOdd)
+                val outlineSizeEven = Size(sEven + cell, sEven + cell)
+                val outlineSizeOdd = Size(sOdd + cell, sOdd + cell)
                 for (k in 0 until count) {
                     val odd = k % 2 == 1
-                    val a = burst.angle + k.toFloat() / count * twoPi + if (odd) 0.14f else 0f
-                    val reach = if (odd) 8.5f + extra * 0.7f else 12.5f + extra
-                    val dist = cell * (2.5f + ease * reach)
-                    val s = max(1f, (cell * ((if (odd) 1.8f else 2.3f) - q * 1.1f)).roundToInt().toFloat())
-                    val px = (hx + cos(a) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + sin(a) * dist - s / 2f).roundToInt().toFloat()
-                    if (q < 0.6f) {
+                    val dist = if (odd) distOdd else distEven
+                    val halfS = if (odd) halfSOdd else halfSEven
+                    val ck = sparkCos[k]
+                    val sk = sparkSin[k]
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - halfS).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - halfS).roundToInt().toFloat()
+                    if (drawOutline) {
                         drawRect(
-                            color = OutlineColor.copy(alpha = alpha * 0.85f),
-                            topLeft = Offset(px - cell * 0.5f, py - cell * 0.5f),
-                            size = Size(s + cell, s + cell)
+                            color = outlineColor,
+                            topLeft = Offset(px - halfCell, py - halfCell),
+                            size = if (odd) outlineSizeOdd else outlineSizeEven
                         )
                     }
                     val color = when (k % 3) {
-                        0 -> Color.White
-                        1 -> DotShine
-                        else -> DotBody
+                        0 -> c0
+                        1 -> c1
+                        else -> c2
                     }
-                    drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+                    drawRect(color = color, topLeft = Offset(px, py), size = if (odd) sparkSizeOdd else sparkSizeEven)
                 }
             }
 
@@ -233,25 +326,87 @@ internal fun DrawScope.drawHitBursts(
                         style = ringStroke
                     )
                 }
-                val count = 8
                 val alpha = (1f - q).coerceIn(0f, 1f)
                 val s = max(1f, (cell * (2.0f - q * 1.0f)).roundToInt().toFloat())
-                for (k in 0 until count) {
-                    val a = burst.angle + k.toFloat() / count * twoPi
-                    val dist = cell * (2.5f + ease * 10.0f)
-                    val px = (hx + cos(a) * dist - s / 2f).roundToInt().toFloat()
-                    val py = (hy + sin(a) * dist - s / 2f).roundToInt().toFloat()
-                    if (q < 0.55f) {
+                val halfS = s / 2f
+                val halfCell = cell * 0.5f
+                val dist = cell * (2.5f + ease * 10.0f)
+                val drawOutline = q < 0.55f
+                val outlineColor = OutlineColor.copy(alpha = alpha * 0.8f)
+                val outlineSize = Size(s + cell, s + cell)
+                val sparkSize = Size(s, s)
+                val cEven = Color.White.copy(alpha = alpha)
+                val cOdd = BlindBurstLight.copy(alpha = alpha)
+                for (k in 0 until HIT_BLIND_SPARKS) {
+                    val ck = HIT_BLIND_COS[k]
+                    val sk = HIT_BLIND_SIN[k]
+                    val px = (hx + (cosB * ck - sinB * sk) * dist - halfS).roundToInt().toFloat()
+                    val py = (hy + (sinB * ck + cosB * sk) * dist - halfS).roundToInt().toFloat()
+                    if (drawOutline) {
                         drawRect(
-                            color = OutlineColor.copy(alpha = alpha * 0.8f),
-                            topLeft = Offset(px - cell * 0.5f, py - cell * 0.5f),
-                            size = Size(s + cell, s + cell)
+                            color = outlineColor,
+                            topLeft = Offset(px - halfCell, py - halfCell),
+                            size = outlineSize
                         )
                     }
-                    val color = if (k % 2 == 0) Color.White else BlindBurstLight
-                    drawRect(color = color.copy(alpha = alpha), topLeft = Offset(px, py), size = Size(s, s))
+                    drawRect(
+                        color = if (k % 2 == 0) cEven else cOdd,
+                        topLeft = Offset(px, py),
+                        size = sparkSize
+                    )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Sechs deterministische Staub-Pixel beim Boden-Aufprall nach dem Mario-Tod.
+ * Nicht im WELTRAUM (kein Boden).
+ */
+internal fun DrawScope.drawThudPuff(
+    fx: FxState,
+    cx: Float,
+    radius: Float,
+    groundY: Float,
+    cell: Float,
+    scene: SceneId
+) {
+    if (!fx.thudPuffAge.isFinite() || fx.thudPuffAge < 0f || fx.thudPuffAge >= THUD_PUFF_SECONDS) return
+    if (scene == SceneId.WELTRAUM) return
+    val q = (fx.thudPuffAge / THUD_PUFF_SECONDS).coerceIn(0f, 1f)
+    val ease = 1f - (1f - q) * (1f - q)
+    val alpha = (1f - q).coerceIn(0f, 1f)
+    val impactX = cx + cos(fx.thudPuffAngle) * radius
+    val dust = ScenePaint.of(scene).ground?.let { Color(it.sand) } ?: GroundSandShade
+    val arc = 4f * q * (1f - q)
+    val drawOutline = q < 0.7f
+    val halfCell = cell * 0.5f
+    val outlineColor = OutlineColor.copy(alpha = alpha * 0.65f)
+    val dustColor = dust.copy(alpha = alpha)
+
+    for (k in 0 until 3) {
+        val spread = cell * ((1.5f + k * 1.4f) + ease * (4.0f + k * 2.2f))
+        val hop = cell * (3.2f - k * 0.6f) * arc
+        val s = max(1f, (cell * (2.6f - k * 0.35f - q * 1.0f)).roundToInt().toFloat())
+        val halfS = s / 2f
+        val py = (groundY - hop - s).roundToInt().toFloat()
+        val dustSize = Size(s, s)
+        val outlineSize = Size(s + cell, s + cell)
+        for (dir in -1..1 step 2) {
+            val px = (impactX + dir * spread - halfS).roundToInt().toFloat()
+            if (drawOutline) {
+                drawRect(
+                    color = outlineColor,
+                    topLeft = Offset(px - halfCell, py - halfCell),
+                    size = outlineSize
+                )
+            }
+            drawRect(
+                color = dustColor,
+                topLeft = Offset(px, py),
+                size = dustSize
+            )
         }
     }
 }

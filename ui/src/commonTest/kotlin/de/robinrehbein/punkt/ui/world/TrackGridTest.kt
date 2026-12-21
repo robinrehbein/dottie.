@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.ui.world
 import androidx.compose.ui.geometry.Size
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrackMarks
 import de.robinrehbein.punkt.game.Twist
 import kotlin.math.abs
 import kotlin.math.cos
@@ -11,6 +12,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -118,10 +120,96 @@ class TrackGridTest {
         }
     }
 
+    @Test
+    fun `fillZoneSlots stimmt bitgenau mit zoneSlots ueberein`() {
+        val fx = FxState()
+        val scales = floatArrayOf(0.85f, 1f, 1.06f)
+        for (s in screens) {
+            for (twists in listOf(emptySet(), setOf(Twist.PULSE), setOf(Twist.FAKE, Twist.PULSE))) {
+                for (seed in 1L..5L) {
+                    val game = TimingGame(Random(seed)).apply { twistOverride = twists }
+                    game.start()
+                    var frame = 0
+                    while (game.phase == GamePhase.RUNNING && frame < 180) {
+                        if (frame % 15 == 0) {
+                            for (zoneScale in scales) {
+                                val expected = zoneSlots(game, s.cx, s.cy, s.radius, s.cell, zoneScale)
+                                val count = fillZoneSlots(game, s.cx, s.cy, s.radius, s.cell, zoneScale, fx)
+                                assertEquals(expected.size, count, "count (${s.name}, seed=$seed, z=$zoneScale)")
+                                for (i in 0 until count) {
+                                    val idx = fx.zoneOrder[i]
+                                    val slot = expected[i]
+                                    assertEquals(slot.block.left, fx.zoneLeft[idx], 0f)
+                                    assertEquals(slot.block.top, fx.zoneTop[idx], 0f)
+                                    assertEquals(slot.block.outer, fx.zoneOuter[idx], 0f)
+                                    assertEquals(slot.scale, fx.zoneScales[idx], 0f)
+                                    assertEquals(slot.core, fx.zoneCore[idx])
+                                    assertEquals(slot.mirrored, fx.zoneMirrored[idx])
+                                }
+                            }
+                        }
+                        game.update(1f / 60f)
+                        frame++
+                    }
+                }
+            }
+        }
+    }
+
     /** Der Winkel des Bahnplatzes, der der Richtung ([dx], [dy]) am nächsten liegt. */
     private fun nearestSlotAngle(dx: Float, dy: Float): Float {
         val a = kotlin.math.atan2(dy, dx)
         val slot = 2f * kotlin.math.PI.toFloat() / TRACK_SEGMENTS
         return kotlin.math.round(a / slot) * slot
+    }
+
+    @Test
+    fun `TrackMarks Guard stimmt fuer alle Phasen und Twist-Kombinationen`() {
+        val twistSets = listOf(
+            emptySet(),
+            setOf(Twist.PULSE),
+            setOf(Twist.FAKE),
+            setOf(Twist.TEMPO),
+            setOf(Twist.MIRROR),
+            setOf(Twist.TEMPO, Twist.MIRROR)
+        )
+        for (twists in twistSets) {
+            for (seed in 1L..5L) {
+                val game = TimingGame(Random(seed)).apply { twistOverride = twists }
+                // READY
+                assertNoMarksWhenGuardedOff(game)
+                game.start()
+                var frame = 0
+                while (frame < 180) {
+                    assertNoMarksWhenGuardedOff(game)
+                    game.update(1f / 60f)
+                    if (game.phase == GamePhase.OVER) break
+                    frame++
+                }
+                // Force OVER if still running by tapping outside
+                if (game.phase == GamePhase.RUNNING) {
+                    while (game.isInZone) game.update(1f / 60f)
+                    game.tap()
+                    assertNoMarksWhenGuardedOff(game)
+                    repeat(60) {
+                        game.update(1f / 60f)
+                        assertNoMarksWhenGuardedOff(game)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun assertNoMarksWhenGuardedOff(game: TimingGame) {
+        val guardedOn = (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) &&
+            (game.hasTempo || game.isMirrorZone)
+        if (!guardedOn) {
+            for (k in 0 until TRACK_SEGMENTS) {
+                assertNull(
+                    TrackMarks.at(game, TRACK_ANGLES[k], TRACK_SEGMENTS),
+                    "Unexpected mark at phase=${game.phase}, hasTempo=${game.hasTempo}, isMirror=${game.isMirrorZone}"
+                )
+            }
+        }
     }
 }

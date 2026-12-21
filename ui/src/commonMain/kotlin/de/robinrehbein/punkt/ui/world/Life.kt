@@ -31,36 +31,40 @@ import kotlin.math.sqrt
  * Ring. Einmal pro Bild angelegt, von allen Bewohnern gelesen.
  */
 internal class WorldFrame(
-    val time: Float,
-    val cell: Float,
-    val night: Float,
-    /** Die Bahn: Mitte und Radius. */
-    val ring: RingGeometry,
+    var time: Float = 0f,
+    var cell: Float = 2f,
+    var night: Float = 0f,
+    var ringCx: Float = 0f,
+    var ringCy: Float = 0f,
+    var ringRadius: Float = 0f,
     /** Oberkante des freien Himmels — darüber steht die Punktzahl. */
-    val skyTop: Float,
+    var skyTop: Float = 0f,
     /** Unterkante des freien Himmels über dem Ring. */
-    val skyBottom: Float,
+    var skyBottom: Float = 0f,
     /** Oberkante des freien Bands unter dem Ring. */
-    val bandTop: Float,
+    var bandTop: Float = 0f,
     /** Bodenkante ([de.robinrehbein.punkt.game.ScenePaint.groundY]). */
-    val groundY: Float,
+    var groundY: Float = 0f,
     /** Himmelsfarbe dieser Stufe — Nachttönung für Dinge, die nicht verblassen. */
-    val sky: Color
+    var sky: Color = Color.Unspecified
 )
 
-/** Freie Streifen um die Bahn [ring]. */
-internal fun DrawScope.worldFrame(
+/** Aktualisiert [frame] mit den freien Streifen um die Bahn ohne Allokation pro Frame. */
+internal fun DrawScope.updateWorldFrame(
+    frame: WorldFrame,
     time: Float,
     cell: Float,
     night: Float,
-    ring: RingGeometry,
+    cx: Float,
+    cy: Float,
+    radius: Float,
     groundY: Float,
     sky: Color
 ): WorldFrame {
     // Die Punktzahl steht 40 dp unter der Oberkante und ist gut 40 dp
     // hoch; der Ring trägt Blöcke von gut drei Zellen Kante, dazu Luft.
     var top = size.height * 0.12f
-    var bottom = ring.cy - ring.radius - cell * 8f
+    var bottom = cy - radius - cell * 8f
     // Auf breiten Bildschirmen (Tablets) wird der Ring so groß, dass
     // zwischen Punktzahl und Ring kein Himmel bleibt. Dann ziehen Wolken
     // und Vögel über der Punktzahl, statt hinter ihr.
@@ -68,17 +72,18 @@ internal fun DrawScope.worldFrame(
         top = cell * 2f
         bottom = size.height * 0.055f
     }
-    return WorldFrame(
-        time = time,
-        cell = cell,
-        night = night,
-        ring = ring,
-        skyTop = top,
-        skyBottom = bottom,
-        bandTop = ring.cy + ring.radius + cell * 8f,
-        groundY = groundY,
-        sky = sky
-    )
+    frame.time = time
+    frame.cell = cell
+    frame.night = night
+    frame.ringCx = cx
+    frame.ringCy = cy
+    frame.ringRadius = radius
+    frame.skyTop = top
+    frame.skyBottom = bottom
+    frame.bandTop = cy + radius + cell * 8f
+    frame.groundY = groundY
+    frame.sky = sky
+    return frame
 }
 
 /**
@@ -91,6 +96,7 @@ internal enum class LifeLayer { HORIZONT, HIMMEL, VOR_BODEN, BODEN, LICHT }
 
 /** Zeichnet alle Bewohner der Welt, die in [layer] liegen. */
 internal fun DrawScope.drawLife(life: List<Life>, layer: LifeLayer, f: WorldFrame) {
+    if (!hasDrawableBounds(size.width, size.height)) return
     for (i in life.indices) {
         val l = life[i]
         val c = l.colors
@@ -165,8 +171,13 @@ private fun DrawScope.maskPass(
 ) {
     val width = rows[0].length
     val mid = (width - 1) / 2f
+    val g = if (grow) u else 0f
+    val cellHeight = u + g * 2f
+    val singleSize = Size(cellHeight, cellHeight)
+    val tintFinalAlpha = alpha * tintAlpha
     for (r in rows.indices) {
         val row = rows[r]
+        val rowTop = y + r * u - g
         var k = 0
         while (k < row.length) {
             val ch = row[k]
@@ -182,12 +193,15 @@ private fun DrawScope.maskPass(
             // Die Scherung hängt an der Spalte der Maske, nicht an der
             // gezeichneten: Gespiegelt bleibt die Nase vorn oben.
             val dy = if (shear == 0f) 0f else (shear * (k - mid)).roundToInt() * u
-            val g = if (grow) u else 0f
             val left = x + col * u - g
-            val top = y + r * u + dy - g
-            val size = Size((end - k) * u + g * 2f, u + g * 2f)
-            drawRect(color, Offset(left, top), size, alpha = alpha)
-            if (tint != null && tintAlpha > 0f) drawRect(tint, Offset(left, top), size, alpha = alpha * tintAlpha)
+            val top = rowTop + dy
+            val span = end - k
+            val rectSize = if (span == 1) singleSize else Size(span * u + g * 2f, cellHeight)
+            val topLeft = Offset(left, top)
+            drawRect(color, topLeft, rectSize, alpha = alpha)
+            if (tint != null && tintAlpha > 0f) {
+                drawRect(tint, topLeft, rectSize, alpha = tintFinalAlpha)
+            }
             k = end
         }
     }
@@ -240,6 +254,12 @@ private fun DrawScope.drawFlock(c: List<Long>, f: WorldFrame) {
     }
 }
 
+internal const val FIREFLY_COUNT = 14
+internal val FIREFLY_HX = FloatArray(FIREFLY_COUNT) { worldHash(it * 4 + 900) }
+internal val FIREFLY_HY = FloatArray(FIREFLY_COUNT) { worldHash(it * 4 + 901) }
+internal val FIREFLY_BLINK_SPEED = FloatArray(FIREFLY_COUNT) { 1.2f + worldHash(it * 4 + 902) * 1.6f }
+internal val FIREFLY_BLINK_PHASE = FloatArray(FIREFLY_COUNT) { it * 2.7f }
+
 /**
  * Glühwürmchen über dem Gras, ab der Dämmerung: Jedes schwebt auf seiner
  * eigenen kleinen Bahn und glimmt in seinem eigenen Takt.
@@ -253,18 +273,21 @@ private fun DrawScope.drawFireflies(c: List<Long>, f: WorldFrame) {
     val glow = Color(c[1])
     val top = maxOf(f.bandTop, f.groundY - size.height * 0.15f)
     val band = f.groundY - cell * 2f - top
-    for (i in 0 until 14) {
-        val bx = worldHash(i * 4 + 900) * w
-        val by = top + worldHash(i * 4 + 901) * band
+    if (band <= 0f) return
+    val glowSize = Size(cell * 3f, cell * 3f)
+    val coreSize = Size(cell, cell)
+    for (i in 0 until FIREFLY_COUNT) {
+        val bx = FIREFLY_HX[i] * w
+        val by = top + FIREFLY_HY[i] * band
         val x = bx + sin(f.time * 0.35f + i * 2.1f) * w * 0.05f
         val y = by + sin(f.time * 0.6f + i * 1.3f) * band * 0.18f
-        val blink = sin(f.time * (1.2f + worldHash(i * 4 + 902) * 1.6f) + i * 2.7f)
+        val blink = sin(f.time * FIREFLY_BLINK_SPEED[i] + FIREFLY_BLINK_PHASE[i])
         if (blink <= 0f) continue
         val b = blink * blink * a
         val gx = px(x)
         val gy = px(y)
-        drawRect(glow, Offset(gx - cell, gy - cell), Size(cell * 3f, cell * 3f), alpha = b * 0.3f)
-        drawRect(core, Offset(gx, gy), Size(cell, cell), alpha = b)
+        drawRect(glow, Offset(gx - cell, gy - cell), glowSize, alpha = b * 0.3f)
+        drawRect(core, Offset(gx, gy), coreSize, alpha = b)
     }
 }
 
@@ -431,9 +454,21 @@ private const val DOLPHIN_JUMP = 1.5f
  * Boden gezeichnet — beim Ein- und Auftauchen verdecken ihn die Wellen.
  */
 private fun DrawScope.drawDolphin(c: List<Long>, f: WorldFrame) {
-    val jump = dolphinJump(f) ?: return
-    val (x, y, shear, flip) = jump
-    mask(px(x), px(y), f.cell, DOLPHIN, c, flip = flip, shear = shear, outline = true)
+    val w = size.width
+    val cell = f.cell
+    val cycle = floor(f.time / DOLPHIN_PERIOD).toInt()
+    val local = f.time - cycle * DOLPHIN_PERIOD
+    if (local > DOLPHIN_JUMP) return
+    val q = local / DOLPHIN_JUMP
+    val x0 = w * (0.12f + 0.76f * worldHash(cycle * 5 + 2))
+    val dir = if (worldHash(cycle * 5 + 3) > 0.5f) 1f else -1f
+    val span = w * 0.2f
+    val height = size.height * 0.055f
+    val x = x0 + dir * span * (q - 0.5f) - cell * 6f
+    val y = f.groundY + cell * 3f - 4f * q * (1f - q) * height
+    // Steigung der Bahn: vorn hoch beim Auftauchen, vorn tief beim Eintauchen.
+    val shear = -(1f - 2f * q) * 0.55f
+    mask(px(x), px(y), cell, DOLPHIN, c, flip = dir < 0f, shear = shear, outline = true)
 }
 
 /** Gischt, wo der Delfin auftaucht und wieder eintaucht — vor den Wellen. */
@@ -447,6 +482,7 @@ private fun DrawScope.drawDolphinSplash(c: List<Long>, f: WorldFrame) {
     val dir = if (worldHash(cycle * 5 + 3) > 0.5f) 1f else -1f
     val span = w * 0.2f
     val foam = Color(c[3])
+    val cellSize = Size(cell, cell)
     for (end in 0..1) {
         val t0 = if (end == 0) 0.05f else DOLPHIN_JUMP * 0.95f
         val age = local - t0
@@ -456,32 +492,19 @@ private fun DrawScope.drawDolphinSplash(c: List<Long>, f: WorldFrame) {
         for (k in 0 until 5) {
             val ox = (k - 2) * cell * 1.5f * (1f + age * 2f)
             val oy = -age * cell * 14f * (1f - abs(k - 2) * 0.25f) + age * age * cell * 30f
-            drawRect(foam, Offset(px(sx + ox), px(f.groundY - cell * 2f + oy)), Size(cell, cell), alpha = fade)
+            drawRect(foam, Offset(px(sx + ox), px(f.groundY - cell * 2f + oy)), cellSize, alpha = fade)
         }
     }
 }
 
-private data class Jump(val x: Float, val y: Float, val shear: Float, val flip: Boolean)
-
-private fun DrawScope.dolphinJump(f: WorldFrame): Jump? {
-    val w = size.width
-    val cell = f.cell
-    val cycle = floor(f.time / DOLPHIN_PERIOD).toInt()
-    val local = f.time - cycle * DOLPHIN_PERIOD
-    if (local > DOLPHIN_JUMP) return null
-    val q = local / DOLPHIN_JUMP
-    val x0 = w * (0.12f + 0.76f * worldHash(cycle * 5 + 2))
-    val dir = if (worldHash(cycle * 5 + 3) > 0.5f) 1f else -1f
-    val span = w * 0.2f
-    val height = size.height * 0.055f
-    val x = x0 + dir * span * (q - 0.5f) - cell * 6f
-    val y = f.groundY + cell * 3f - 4f * q * (1f - q) * height
-    // Steigung der Bahn: vorn hoch beim Auftauchen, vorn tief beim Eintauchen.
-    val shear = -(1f - 2f * q) * 0.55f
-    return Jump(x, y, shear, dir < 0f)
-}
-
 // ===== BERG =====
+
+internal const val SNOW_COUNT = 70
+internal val SNOW_V_MULT = FloatArray(SNOW_COUNT) { 0.8f + 0.4f * worldHash(it * 3 + 700) }
+internal val SNOW_Y0 = FloatArray(SNOW_COUNT) { worldHash(it * 3 + 701) }
+internal val SNOW_SWAY_SPEED = FloatArray(SNOW_COUNT) { 0.5f + worldHash(it + 55) * 0.6f }
+internal val SNOW_SWAY_PHASE = FloatArray(SNOW_COUNT) { it * 1.9f }
+internal val SNOW_X0 = FloatArray(SNOW_COUNT) { worldHash(it * 3 + 702) }
 
 /**
  * Leiser Schneefall über das ganze Bild, hinter der Bahn, in zwei Tiefen:
@@ -492,24 +515,38 @@ private fun DrawScope.dolphinJump(f: WorldFrame): Jump? {
  */
 private fun DrawScope.drawSnow(c: List<Long>, f: WorldFrame) {
     val w = size.width
+    val h = size.height
     val cell = f.cell
     val fall = f.groundY + cell * 4f
-    val inner = f.ring.radius + cell * 6f
-    for (i in 0 until 70) {
+    val inner = f.ringRadius + cell * 6f
+    val innerSq = inner * inner
+    val snowNear = Color(c[0])
+    val snowFar = Color(c[1])
+    val nearSpeedBase = h * 0.05f
+    val farSpeedBase = h * 0.022f
+    val windNear = f.time * h * 0.01f
+    val windFar = f.time * h * 0.005f
+    val nearSize = Size(cell * 2f, cell * 2f)
+    val farSize = Size(cell, cell)
+    val swingNear = cell * 4f
+    val swingFar = cell * 2f
+    val ringCx = f.ringCx
+    val ringCy = f.ringCy
+    for (i in 0 until SNOW_COUNT) {
         val near = i % 3 == 0
-        val v = size.height * (if (near) 0.05f else 0.022f) * (0.8f + 0.4f * worldHash(i * 3 + 700))
-        val y = (worldHash(i * 3 + 701) * fall + f.time * v) % fall - cell * 3f
-        val swing = if (near) cell * 4f else cell * 2f
-        val sway = sin(f.time * (0.5f + worldHash(i + 55) * 0.6f) + i * 1.9f) * swing
-        val wind = f.time * size.height * (if (near) 0.01f else 0.005f)
-        val x = ((worldHash(i * 3 + 702) * w + sway - wind) % w + w) % w
-        val dx = x - f.ring.cx
-        val dy = y - f.ring.cy
-        val damp = if (dx * dx + dy * dy < inner * inner) 0.5f else 1f
+        val v = (if (near) nearSpeedBase else farSpeedBase) * SNOW_V_MULT[i]
+        val y = (SNOW_Y0[i] * fall + f.time * v) % fall - cell * 3f
+        val swing = if (near) swingNear else swingFar
+        val sway = sin(f.time * SNOW_SWAY_SPEED[i] + SNOW_SWAY_PHASE[i]) * swing
+        val wind = if (near) windNear else windFar
+        val x = ((SNOW_X0[i] * w + sway - wind) % w + w) % w
+        val dx = x - ringCx
+        val dy = y - ringCy
+        val damp = if (dx * dx + dy * dy < innerSq) 0.5f else 1f
         if (near) {
-            drawRect(Color(c[0]), Offset(px(x), px(y)), Size(cell * 2f, cell * 2f), alpha = 0.9f * damp)
+            drawRect(snowNear, Offset(px(x), px(y)), nearSize, alpha = 0.9f * damp)
         } else {
-            drawRect(Color(c[1]), Offset(px(x), px(y)), Size(cell, cell), alpha = 0.6f * damp)
+            drawRect(snowFar, Offset(px(x), px(y)), farSize, alpha = 0.6f * damp)
         }
     }
 }
@@ -547,10 +584,13 @@ private fun DrawScope.drawPlane(c: List<Long>, f: WorldFrame) {
     // Kondensstreifen hinter dem Heck, am Tag.
     val trail = dayAlpha(f.night, 1.4f)
     if (trail > 0f) {
+        val trailColor = Color(c[0])
+        val len = cell * 6f
+        val trailSize = Size(len, cell)
+        val trailY = by + cell * 2f
         for (k in 0 until 8) {
-            val len = cell * 6f
             val tx = if (toLeft) bx + cell * 16f + k * len else bx - (k + 1) * len
-            drawRect(Color(c[0]), Offset(tx, by + cell * 2f), Size(len, cell), alpha = trail * 0.6f * (1f - k / 8f))
+            drawRect(trailColor, Offset(tx, trailY), trailSize, alpha = trail * 0.6f * (1f - k / 8f))
         }
     }
     mask(bx, by, cell, PLANE, c, flip = !toLeft, tint = f.sky, tintAlpha = f.night * 0.5f)
@@ -576,6 +616,8 @@ private val CAR = arrayOf(
     "..66........66.."
 )
 
+private val CAR_ALT = Array(CAR.size) { r -> CAR[r].replace('1', '3').replace('2', '4') }
+
 /**
  * Zwei Autos auf der oberen Fahrspur, in Fahrtrichtung links, mit großem
  * Abstand. [lights] zeichnet nur die Lichter (nach dem Nachtschleier):
@@ -593,9 +635,7 @@ private fun DrawScope.drawCars(c: List<Long>, f: WorldFrame, lights: Boolean) {
         if (x < -cell * 40f || x > w + cell * 4f) continue
         val bx = px(x)
         if (!lights) {
-            val paint = if (i == 0) listOf(c[0], c[1], 0L, 0L, c[4], c[5], c[6], c[7])
-            else listOf(c[2], c[3], 0L, 0L, c[4], c[5], c[6], c[7])
-            mask(bx, y, cell, CAR, paint, outline = true)
+            mask(bx, y, cell, if (i == 0) CAR else CAR_ALT, c, outline = true)
         } else {
             val a = ((f.night - 0.25f) / 0.5f).coerceIn(0f, 1f)
             val head = Color(c[6])
@@ -621,6 +661,12 @@ private fun DrawScope.drawCars(c: List<Long>, f: WorldFrame, lights: Boolean) {
  * Ring als flache Ellipse — hinten verdeckt vom Planeten, vorn davor. Ein
  * kleiner Mond umrundet ihn.
  */
+internal val PLANET_RING_Y = IntArray(25) { idx ->
+    val dx = idx - 12
+    val t = dx / 12f
+    (3 * sqrt((1f - t * t).coerceAtLeast(0f))).roundToInt()
+}
+
 private fun DrawScope.drawPlanet(c: List<Long>, f: WorldFrame) {
     val w = size.width
     val cell = f.cell
@@ -630,17 +676,21 @@ private fun DrawScope.drawPlanet(c: List<Long>, f: WorldFrame) {
     val rx = 12
     val ry = 3
     val theta = f.time * 0.45f
+    val sinTheta = sin(theta)
     val moonX = px(cx + cos(theta) * cell * (rx + 2))
-    val moonY = px(cy + sin(theta) * cell * (ry + 3))
+    val moonY = px(cy + sinTheta * cell * (ry + 3))
     val moon = Color(c[5])
-    if (sin(theta) < 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
+    if (sinTheta < 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
 
-    ringArc(cx, cy, rx, ry, cell, Color(c[3]), Color(c[4]), front = false)
+    val ringColor = Color(c[3])
+    val ringShadeColor = Color(c[4])
+    ringArc(cx, cy, rx, ry, cell, ringColor, ringShadeColor, front = false)
     val body = Color(c[0])
     val shade = Color(c[1])
     val band = Color(c[2])
+    val discHalves = PIXEL_DISC_HALVES[r]
     for (dy in -r..r) {
-        val half = floor(sqrt((r + 0.5f) * (r + 0.5f) - dy * dy.toFloat())).toInt()
+        val half = discHalves[dy + r]
         val left = cx - half * cell
         val full = (half * 2 + 1) * cell
         val lit = snapTo(full * 0.68f, cell)
@@ -648,8 +698,8 @@ private fun DrawScope.drawPlanet(c: List<Long>, f: WorldFrame) {
         drawRect(if (dy == -2 || dy == 1 || dy == 2) band else body, Offset(left, y), Size(lit, cell))
         drawRect(shade, Offset(left + lit, y), Size(full - lit, cell))
     }
-    ringArc(cx, cy, rx, ry, cell, Color(c[3]), Color(c[4]), front = true)
-    if (sin(theta) >= 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
+    ringArc(cx, cy, rx, ry, cell, ringColor, ringShadeColor, front = true)
+    if (sinTheta >= 0f) drawRect(moon, Offset(moonX, moonY), Size(cell * 2f, cell * 2f))
 }
 
 /** Eine Hälfte des Planetenrings: hinten die obere, vorn die untere. */
@@ -663,15 +713,20 @@ private fun DrawScope.ringArc(
     ringShade: Color,
     front: Boolean
 ) {
+    val presetY = if (rx == 12 && ry == 3) PLANET_RING_Y else null
+    val cellSize = Size(cell, cell)
+    val halfCell = cell / 2f
     for (dx in -rx..rx) {
-        val t = dx / rx.toFloat()
-        val yy = (ry * sqrt((1f - t * t).coerceAtLeast(0f))).roundToInt()
-        val x = cx + dx * cell - cell / 2f
+        val yy = presetY?.get(dx + rx) ?: run {
+            val t = dx / rx.toFloat()
+            (ry * sqrt((1f - t * t).coerceAtLeast(0f))).roundToInt()
+        }
+        val x = cx + dx * cell - halfCell
         if (front) {
-            drawRect(ring, Offset(x, cy + yy * cell - cell / 2f), Size(cell, cell))
-            drawRect(ringShade, Offset(x, cy + yy * cell + cell / 2f), Size(cell, cell))
+            drawRect(ring, Offset(x, cy + yy * cell - halfCell), cellSize)
+            drawRect(ringShade, Offset(x, cy + yy * cell + halfCell), cellSize)
         } else {
-            drawRect(ring, Offset(x, cy - yy * cell - cell / 2f), Size(cell, cell))
+            drawRect(ring, Offset(x, cy - yy * cell - halfCell), cellSize)
         }
     }
 }

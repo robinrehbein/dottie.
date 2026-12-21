@@ -1,5 +1,15 @@
 package de.robinrehbein.punkt.ui.world
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.Stroke
+import de.robinrehbein.punkt.game.SkinId
+import de.robinrehbein.punkt.game.SkinPaint
+import de.robinrehbein.punkt.game.SkinState
+
 /**
  * Nicht-Compose-State fuer Effekte, wird pro Frame im Canvas gelesen.
  *
@@ -38,8 +48,73 @@ class FxState {
     /** Die laufenden Tipp-Echos, ältestes zuerst. */
     val tapEchoes = ArrayList<TapEcho>()
 
+    /** Wiederverwendetes Paint für den Nachtschleier — keine Allokation pro Frame. */
+    internal val veilPaint = Paint()
+    internal val worldFrame = WorldFrame()
+    private var hasVeilColor = false
+    private var cachedVeilColor = Color.Unspecified
+    private var cachedVeilBounds: Rect? = null
+
+    internal fun veilPaintFor(mod: Color): Paint {
+        if (!hasVeilColor || cachedVeilColor != mod) {
+            cachedVeilColor = mod
+            hasVeilColor = true
+            veilPaint.colorFilter = ColorFilter.tint(mod, BlendMode.Modulate)
+        }
+        return veilPaint
+    }
+
+    internal fun veilBoundsFor(left: Float, top: Float, right: Float, bottom: Float): Rect {
+        val current = cachedVeilBounds
+        if (current != null &&
+            current.left == left &&
+            current.top == top &&
+            current.right == right &&
+            current.bottom == bottom
+        ) {
+            return current
+        }
+        return Rect(left, top, right, bottom).also { cachedVeilBounds = it }
+    }
+
+    private var cachedStrokeWidth = -1f
+    private var cachedStroke: Stroke? = null
+
+    internal fun strokeFor(width: Float): Stroke {
+        val current = cachedStroke
+        if (current != null && cachedStrokeWidth == width) return current
+        return Stroke(width = width).also {
+            cachedStrokeWidth = width
+            cachedStroke = it
+        }
+    }
+
+    private var cachedBirdSkin: SkinId? = null
+    private var cachedBirdFrameKey: Int = Int.MIN_VALUE
+    private var cachedBirdShine: Long = 0L
+    private val birdCells = LongArray(169)
+
+    /** Gecachtes 13×13-Kugel-Raster des Vogels, geschlüsselt über [SkinPaint.frameKey]. */
+    internal fun birdCellsFor(skin: SkinId, state: SkinState, shineArgb: Long): LongArray {
+        val frameKey = SkinPaint.frameKey(skin, state)
+        if (cachedBirdSkin != skin || cachedBirdFrameKey != frameKey || cachedBirdShine != shineArgb) {
+            fillKugelBirdCells(birdCells, skin, state, shineArgb)
+            cachedBirdSkin = skin
+            cachedBirdFrameKey = frameKey
+            cachedBirdShine = shineArgb
+        }
+        return birdCells
+    }
+
     /** Die laufenden Treffer-Impulse auf der Bahn, ältestes zuerst. */
     val hitBursts = ArrayList<HitBurst>()
+
+    /** Alter des aktuellen Zonen-Einploppens in Sekunden, negativ = inaktiv. */
+    var zoneSpawnAge = -1f
+
+    /** Alter der Staubwolke beim Boden-Aufprall nach Mario-Tod, negativ = inaktiv. */
+    var thudPuffAge = -1f
+    var thudPuffAngle = 0f
     // == /AP-22 ==
 
     /** Sekunden seit dem Tod (Mario-Huepfer), negativ = kein Tod aktiv. */
@@ -67,6 +142,87 @@ class FxState {
 
     /** War der Punkt im letzten Frame im Nebel? 1 = ja, 0 = nein, -1 = unbekannt. */
     var fogWasIn = -1
+
+    private var fogCircleX = FloatArray(0)
+    private var fogCircleY = FloatArray(0)
+    private var fogCircleR2 = FloatArray(0)
+    private var fogMask = BooleanArray(0)
+    private var fogPlacedCols = IntArray(32)
+    private var fogPlacedRows = IntArray(32)
+
+    private var mineXs = FloatArray(0)
+    private var mineYs = FloatArray(0)
+    private var mineReds = BooleanArray(0)
+    private var trapChainSlots = FloatArray(0)
+    internal var trapMinePx: Int = 0
+    internal var trapMineRedPx: Int = 0
+
+    internal fun ensureMineBuffers(size: Int) {
+        if (mineXs.size < size) {
+            mineXs = FloatArray(size)
+            mineYs = FloatArray(size)
+            mineReds = BooleanArray(size)
+        }
+    }
+
+    internal fun mineXBuffer(): FloatArray = mineXs
+    internal fun mineYBuffer(): FloatArray = mineYs
+    internal fun mineRedBuffer(): BooleanArray = mineReds
+
+    internal fun ensureTrapChainBuffer(size: Int) {
+        if (trapChainSlots.size < size) {
+            trapChainSlots = FloatArray(size)
+        }
+    }
+
+    internal fun trapChainSlotBuffer(): FloatArray = trapChainSlots
+
+    internal val zoneLeft = FloatArray(TRACK_SEGMENTS)
+    internal val zoneTop = FloatArray(TRACK_SEGMENTS)
+    internal val zoneOuter = FloatArray(TRACK_SEGMENTS)
+    internal val zoneScales = FloatArray(TRACK_SEGMENTS)
+    internal val zoneCore = BooleanArray(TRACK_SEGMENTS)
+    internal val zoneMirrored = BooleanArray(TRACK_SEGMENTS)
+    internal val zoneOrder = IntArray(TRACK_SEGMENTS)
+
+    internal fun ensureFogCircleBuffers(capacity: Int) {
+        if (fogCircleX.size < capacity) {
+            fogCircleX = FloatArray(capacity)
+            fogCircleY = FloatArray(capacity)
+            fogCircleR2 = FloatArray(capacity)
+        }
+    }
+
+    internal fun fogCircleXBuffer(): FloatArray = fogCircleX
+    internal fun fogCircleYBuffer(): FloatArray = fogCircleY
+    internal fun fogCircleR2Buffer(): FloatArray = fogCircleR2
+
+    internal fun obtainFogMask(size: Int): BooleanArray {
+        val current = fogMask
+        val mask = if (current.size < size) BooleanArray(size).also { fogMask = it } else current
+        mask.fill(false, 0, size)
+        return mask
+    }
+
+    internal fun obtainFogPlacedCols(minCapacity: Int): IntArray {
+        if (fogPlacedCols.size < minCapacity) {
+            fogPlacedCols = fogPlacedCols.copyOf(maxOf(minCapacity, fogPlacedCols.size * 2))
+        }
+        return fogPlacedCols
+    }
+
+    internal fun obtainFogPlacedRows(minCapacity: Int): IntArray {
+        if (fogPlacedRows.size < minCapacity) {
+            fogPlacedRows = fogPlacedRows.copyOf(maxOf(minCapacity, fogPlacedRows.size * 2))
+        }
+        return fogPlacedRows
+    }
+
+    internal fun growFogPlacedBuffers(count: Int) {
+        val newSize = maxOf(count + 1, fogPlacedCols.size * 2)
+        fogPlacedCols = fogPlacedCols.copyOf(newSize)
+        fogPlacedRows = fogPlacedRows.copyOf(newSize)
+    }
     // == /AP-23 ==
 
     /**
@@ -89,6 +245,9 @@ class FxState {
         handEchoTime = -1f
         tapEchoes.clear()
         hitBursts.clear()
+        zoneSpawnAge = -1f
+        thudPuffAge = -1f
+        thudPuffAngle = 0f
         // == /AP-22 ==
         deathTime = -1f
         skyPhase = -1f
@@ -99,6 +258,7 @@ class FxState {
         fogInTime = -1f
         fogOutTime = -1f
         fogWasIn = -1
+        cachedBirdSkin = null
         // == /AP-23 ==
     }
 }

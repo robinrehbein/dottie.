@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
 
@@ -86,6 +87,12 @@ internal class ProbeScene(
         }
     }
 
+    /** Springt die Frame-Uhr vorwärts (z. B. für Minuten-Polls ohne tausende Frames). */
+    fun jumpSeconds(seconds: Double) {
+        now += (seconds * 1_000_000_000L).toLong()
+        render()
+    }
+
     /** Alle antippbaren Knoten mit Beschriftung und Rolle. */
     fun clickables(): List<Triple<String, Role?, SemanticsNode>> {
         val out = mutableListOf<Triple<String, Role?, SemanticsNode>>()
@@ -111,6 +118,34 @@ internal class ProbeScene(
             ?: clickables().firstOrNull { it.first.startsWith(label) }?.third
 
     fun labels(): List<String> = clickables().map { it.first }
+
+    fun descriptions(): List<String> {
+        val out = mutableListOf<String>()
+        fun walk(node: SemanticsNode) {
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.let { out += it }
+            node.children.forEach { walk(it) }
+        }
+        owners.forEach { walk(it.unmergedRootSemanticsNode) }
+        return out
+    }
+
+    /** Erster Semantik-Knoten, dessen Text mit [prefix] beginnt. */
+    fun findText(prefix: String): SemanticsNode? {
+        fun walk(node: SemanticsNode): SemanticsNode? {
+            val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+            if (text != null && text.startsWith(prefix)) return node
+            for (child in node.children) {
+                walk(child)?.let { return it }
+            }
+            return null
+        }
+        for (owner in owners) {
+            walk(owner.unmergedRootSemanticsNode)?.let { return it }
+        }
+        return null
+    }
+
+    fun bitmap(): Bitmap = Bitmap.makeFromImage(surface.makeImageSnapshot())
 
     fun tap(label: String) {
         val node = find(label) ?: error("nichts zum Tippen: „$label“ in ${labels()}")

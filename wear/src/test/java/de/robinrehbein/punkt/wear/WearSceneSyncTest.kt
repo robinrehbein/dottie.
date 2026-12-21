@@ -74,10 +74,10 @@ class WearSceneSyncTest {
     }
 
     @Test
-    fun `Ein unbekannter Kulissen-Name faellt auf Wiese zurueck, zaehlt aber als Uebernahme`() {
-        val before = state(SceneId.WIESE.name, changedAt = 1_000L)
+    fun `Ein unbekannter Kulissen-Name wird nicht uebernommen`() {
+        val before = state(SceneId.STADT.name, changedAt = 1_000L)
         val incoming = state("GIBTSNICHT", changedAt = 2_000L)
-        assertEquals(SceneId.WIESE, WearSyncMerge.sceneToAdopt(before, incoming, patronOwned = false))
+        assertNull(WearSyncMerge.sceneToAdopt(before, incoming, patronOwned = false))
     }
 }
 
@@ -132,5 +132,66 @@ class WearChoiceSyncTest {
         val uhr = state("WIESE", 0L, "KLASSIK", 1_000L).copy(bestPerfectStreak = 0)
         val telefon = state("WIESE", 0L, "GLOCKE", 2_000L).copy(bestPerfectStreak = 0)
         assertNull(WearSyncMerge.soundToAdopt(uhr, telefon, false))
+    }
+
+    @Test
+    fun `Ein neuerer freigeschalteter Skin wird uebernommen`() {
+        val uhr = state("WIESE", 0L, "KLASSIK", 0L).copy(skin = WearDotSkin.KLASSIK.name, skinChangedAt = 1_000L)
+        val telefon = uhr.copy(skin = WearDotSkin.MINZE.name, skinChangedAt = 2_000L)
+        assertEquals(WearDotSkin.MINZE, WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = false))
+        assertNull(WearSyncMerge.skinToAdopt(telefon, uhr, patronOwned = false))
+        assertNull(WearSyncMerge.skinToAdopt(uhr, telefon.copy(skinChangedAt = 1_000L), patronOwned = false))
+    }
+
+    @Test
+    fun `Ein Goenner-Skin wird erst mit Kauf uebernommen`() {
+        val uhr = state("WIESE", 0L, "KLASSIK", 0L).copy(skin = WearDotSkin.KLASSIK.name, skinChangedAt = 1_000L)
+        val telefon = uhr.copy(skin = WearDotSkin.DIAMANT.name, skinChangedAt = 2_000L)
+        assertNull(WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = false))
+        assertEquals(WearDotSkin.DIAMANT, WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = true))
+    }
+
+    @Test
+    fun `Leere Namen werden trotz neuerem Zeitstempel nicht uebernommen`() {
+        val uhr = state("WUESTE", 1_000L, "ROBOTER", 1_000L).copy(
+            skin = WearDotSkin.MINZE.name,
+            skinChangedAt = 1_000L
+        )
+        val incomingEmpty = uhr.copy(
+            skin = "",
+            skinChangedAt = 5_000L,
+            scene = "",
+            sceneChangedAt = 5_000L,
+            sound = "",
+            soundChangedAt = 5_000L
+        )
+        val incomingBlank = incomingEmpty.copy(skin = "   ", scene = "   ", sound = "   ")
+
+        assertNull(WearSyncMerge.skinToAdopt(uhr, incomingEmpty, patronOwned = true))
+        assertNull(WearSyncMerge.sceneToAdopt(uhr, incomingEmpty, patronOwned = true))
+        assertNull(WearSyncMerge.soundToAdopt(uhr, incomingEmpty, patronOwned = true))
+        assertNull(WearSyncMerge.skinToAdopt(uhr, incomingBlank, patronOwned = true))
+        assertNull(WearSyncMerge.sceneToAdopt(uhr, incomingBlank, patronOwned = true))
+        assertNull(WearSyncMerge.soundToAdopt(uhr, incomingBlank, patronOwned = true))
+    }
+
+    @Test
+    fun `Unbekannte Namen werden trotz neuerem Zeitstempel nicht uebernommen`() {
+        val uhr = state("WUESTE", 1_000L, "ROBOTER", 1_000L).copy(
+            skin = WearDotSkin.MINZE.name,
+            skinChangedAt = 1_000L
+        )
+        val incomingUnknown = uhr.copy(
+            skin = "AUS_NEUERER_VERSION_SKIN",
+            skinChangedAt = 5_000L,
+            scene = "AUS_NEUERER_VERSION_WELT",
+            sceneChangedAt = 5_000L,
+            sound = "AUS_NEUERER_VERSION_TON",
+            soundChangedAt = 5_000L
+        )
+
+        assertNull(WearSyncMerge.skinToAdopt(uhr, incomingUnknown, patronOwned = true))
+        assertNull(WearSyncMerge.sceneToAdopt(uhr, incomingUnknown, patronOwned = true))
+        assertNull(WearSyncMerge.soundToAdopt(uhr, incomingUnknown, patronOwned = true))
     }
 }

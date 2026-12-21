@@ -1,7 +1,10 @@
 package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import de.robinrehbein.punkt.game.GamePhase
+import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.ui.data.DeviceCalendar
@@ -101,6 +104,152 @@ class DailyMenuTest {
         }
     }
 
+    @Test
+    fun tageswechselAktualisiertMissionenSerieUndTagespass() {
+        val vorherLocale = java.util.Locale.getDefault()
+        val vorherUhr = fixedCalendarForTools
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        fixedCalendarForTools = TODAY
+        try {
+            val prefs = FakeKeyValueStore()
+            val store = GameStore(prefs)
+            store.grantSkinPass(TODAY.epochDay, SkinId.LAVA)
+            store.selectedSkin = SkinId.LAVA
+            val game = TimingGame(Random(SEED))
+            ProbeScene(WIDTH, HEIGHT, DENSITY) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = NoFeedback(),
+                    game = game,
+                    runSeed = SEED
+                )
+            }.use { scene ->
+                scene.step(0.4)
+                assertEquals(SkinId.LAVA, store.selectedSkin, "Tagespass gilt an Tag 1")
+                assertEquals(TODAY.epochDay, prefs.long("mission_day", Long.MIN_VALUE))
+
+                // Erster Tageslauf an Tag 1: mindestens 1 Punkt und Serie 1.
+                scene.tap("DAILY")
+                scene.step(0.3)
+                scene.tap("START")
+                scene.step(0.3)
+                var frames = 0
+                while (!game.isInZone && frames++ < 1_000) scene.step(0.016)
+                scene.tapAt(Offset(WIDTH / 2f, HEIGHT * 0.5f))
+                assertEquals(GamePhase.RUNNING, game.phase)
+                frames = 0
+                while (game.phase != GamePhase.OVER && frames++ < 2_000) scene.step(0.016)
+                assertEquals(GamePhase.OVER, game.phase)
+                assertTrue(store.dailyBestFor(TODAY.epochDay) >= 1, "Tagesbest an Tag 1 gesetzt")
+                assertEquals(1, store.dailyStreak)
+
+                while (game.phase == GamePhase.OVER && game.elapsed < 1.0f) scene.step(0.016)
+                scene.tap("MENÜ")
+                scene.step(0.3)
+                assertEquals(GamePhase.READY, game.phase)
+                assertTrue("SERIE: 1 TAG" in scene.descriptions(), "Serien-Abzeichen an Tag 1 sichtbar: ${scene.descriptions()}")
+
+                // Zwei Tage später (Lücke ohne Joker): Serie reißt, Tagespass verfällt.
+                fixedCalendarForTools = DAY_THREE
+                frames = 0
+                while (!game.isInZone && frames++ < 1_000) scene.step(0.016)
+                scene.tapAt(Offset(WIDTH / 2f, HEIGHT * 0.5f))
+                assertEquals(GamePhase.RUNNING, game.phase)
+                frames = 0
+                while (game.phase != GamePhase.OVER && frames++ < 2_000) scene.step(0.016)
+                assertEquals(GamePhase.OVER, game.phase)
+                assertEquals(SkinId.KLASSIK, store.selectedSkin, "Abgelaufener Tagespass wird beim Laufstart verworfen")
+
+                while (game.phase == GamePhase.OVER && game.elapsed < 1.0f) scene.step(0.016)
+                scene.tap("MENÜ")
+                scene.step(0.3)
+                assertEquals(GamePhase.READY, game.phase)
+                assertEquals(DAY_THREE.epochDay, prefs.long("mission_day", Long.MIN_VALUE), "Missionstag nachgezogen")
+                assertEquals(0, store.dailyBestFor(DAY_THREE.epochDay))
+                assertEquals(0, store.dailyStreakPreviewFor(DAY_THREE.epochDay))
+                assertFalse("SERIE: 1 TAG" in scene.descriptions(), "Abgelaufenes Serien-Abzeichen verschwindet: ${scene.descriptions()}")
+                assertEquals(SkinId.KLASSIK, store.selectedSkin, "Tagespass nach Rückkehr gelöscht")
+            }
+        } finally {
+            fixedCalendarForTools = vorherUhr
+            java.util.Locale.setDefault(vorherLocale)
+        }
+    }
+
+    @Test
+    fun mitternachtImGameOverBehaeltTagesbestUndSerieBisZumMenue() {
+        val vorherLocale = java.util.Locale.getDefault()
+        val vorherUhr = fixedCalendarForTools
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        fixedCalendarForTools = TODAY
+        try {
+            val store = GameStore(FakeKeyValueStore())
+            val game = TimingGame(Random(SEED))
+            ProbeScene(WIDTH, HEIGHT, DENSITY) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = NoFeedback(),
+                    game = game,
+                    runSeed = SEED
+                )
+            }.use { scene ->
+                scene.step(0.4)
+                scene.tap("DAILY")
+                scene.step(0.3)
+                scene.tap("START")
+                scene.step(0.3)
+
+                var frames = 0
+                while (!game.isInZone && frames++ < 1_000) scene.step(0.016)
+                scene.tapAt(Offset(WIDTH / 2f, HEIGHT * 0.5f))
+                assertEquals(GamePhase.RUNNING, game.phase)
+
+                frames = 0
+                while (game.phase != GamePhase.OVER && frames++ < 2_000) scene.step(0.016)
+                assertEquals(GamePhase.OVER, game.phase)
+                val todayBest = store.dailyBestFor(TODAY.epochDay)
+                assertTrue(todayBest >= 1, "Tagesbest an Tag 1 erwartet, war $todayBest")
+                assertEquals(1, store.dailyStreak)
+
+                // Anker-Frame in OVER, dann Kalenderwechsel über Mitternacht + Minuten-Poll + Sync.
+                scene.step(0.05)
+                fixedCalendarForTools = DAY_THREE
+                scene.jumpSeconds(65.0)
+                scene.step(0.1)
+                store.applySync(store.syncState().copy(runCount = store.runCount + 1))
+                scene.step(0.1)
+
+                val dailyNode = scene.findText("DAILY")
+                    ?: error("Daily-Zeile im Game-Over fehlt")
+                val dailyText = dailyNode.config.getOrNull(SemanticsProperties.Text)
+                    ?.joinToString().orEmpty()
+                assertTrue(
+                    "HEUTE: $todayBest" in dailyText,
+                    "Erwartet HEUTE: $todayBest nach Mitternacht im Game-Over, war '$dailyText'"
+                )
+                assertTrue(
+                    "SERIE: 1 TAG" in dailyText,
+                    "Erwartet SERIE: 1 TAG nach Mitternacht im Game-Over, war '$dailyText'"
+                )
+                assertFalse("HEUTE: 0" in dailyText, "HEUTE: 0 darf nicht im fertigen Daily-Game-Over stehen: '$dailyText'")
+
+                while (game.phase == GamePhase.OVER && game.elapsed < 1.0f) scene.step(0.016)
+                scene.tap("MENÜ")
+                scene.step(0.3)
+                assertEquals(GamePhase.READY, game.phase)
+                assertFalse(
+                    "SERIE: 1 TAG" in scene.descriptions(),
+                    "Abgelaufenes Serien-Abzeichen muss im Menü verschwinden: ${scene.descriptions()}"
+                )
+            }
+        } finally {
+            fixedCalendarForTools = vorherUhr
+            java.util.Locale.setDefault(vorherLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
         const val WIDTH = 720
@@ -109,6 +258,12 @@ class DailyMenuTest {
         const val ARMED = "DAILY: AN"
         val TODAY = DeviceCalendar(
             epochDay = java.time.LocalDate.of(2026, 6, 17).toEpochDay(),
+            month = 6,
+            year = 2026,
+            hour = 12
+        )
+        val DAY_THREE = DeviceCalendar(
+            epochDay = java.time.LocalDate.of(2026, 6, 19).toEpochDay(),
             month = 6,
             year = 2026,
             hour = 12

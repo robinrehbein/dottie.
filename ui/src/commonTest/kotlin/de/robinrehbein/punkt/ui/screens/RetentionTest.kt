@@ -4,7 +4,9 @@ import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.GamePhase
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Die reinen Entscheidungen hinter der Wiederkehr-Oberfläche (ab v2.36). */
 class RetentionTest {
@@ -24,6 +26,14 @@ class RetentionTest {
         assertEquals("50", marginHundredths(DeathCause.EARLY, 0.5f))
         assertNull(marginHundredths(DeathCause.EARLY, 0.51f))
         assertNull(marginHundredths(DeathCause.EARLY, 0f))
+    }
+
+    @Test
+    fun `nicht endliche oder negative Abstaende liefern sicher null`() {
+        assertNull(marginHundredths(DeathCause.EARLY, Float.NaN))
+        assertNull(marginHundredths(DeathCause.LATE, Float.POSITIVE_INFINITY))
+        assertNull(marginHundredths(DeathCause.EARLY, Float.NEGATIVE_INFINITY))
+        assertNull(marginHundredths(DeathCause.LATE, -0.05f))
     }
 
     @Test
@@ -92,5 +102,118 @@ class RetentionTest {
                 showPrompt = true
             )
         )
+    }
+
+    @Test
+    fun `automatische Frage erscheint nur im freien Startbildschirm`() {
+        assertTrue(canPresentAutoPrompt(GamePhase.READY, currentPrompt = null, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.RUNNING, currentPrompt = null, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.DYING, currentPrompt = null, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.OVER, currentPrompt = null, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.READY, currentPrompt = Prompt.REMINDER, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.READY, currentPrompt = null, overlayOpen = true))
+    }
+
+    @Test
+    fun `serienrettung fordert Spot an und zeigt Banner erst wenn bereit`() {
+        val waiting = resolveStreakRescueUiState(
+            adsEnabled = true,
+            rewardedReady = false,
+            storeRescuable = true,
+            shownTracked = false,
+            phase = GamePhase.READY,
+            promptIsRescue = false
+        )
+        assertTrue(waiting.eligible)
+        assertFalse(waiting.bannerVisible)
+        assertTrue(waiting.shouldRequestRewarded)
+        assertFalse(waiting.shouldTrackShown)
+        assertFalse(waiting.shownTracked)
+        assertFalse(waiting.shouldDismissPrompt)
+
+        val readyFirst = resolveStreakRescueUiState(
+            adsEnabled = true,
+            rewardedReady = true,
+            storeRescuable = true,
+            shownTracked = false,
+            phase = GamePhase.READY,
+            promptIsRescue = false
+        )
+        assertTrue(readyFirst.bannerVisible)
+        assertFalse(readyFirst.shouldRequestRewarded)
+        assertTrue(readyFirst.shouldTrackShown)
+        assertTrue(readyFirst.shownTracked)
+
+        val readyAgain = resolveStreakRescueUiState(
+            adsEnabled = true,
+            rewardedReady = true,
+            storeRescuable = true,
+            shownTracked = readyFirst.shownTracked,
+            phase = GamePhase.READY,
+            promptIsRescue = false
+        )
+        assertTrue(readyAgain.bannerVisible)
+        assertFalse(readyAgain.shouldTrackShown)
+        assertTrue(readyAgain.shownTracked)
+
+        val overReady = resolveStreakRescueUiState(
+            adsEnabled = true,
+            rewardedReady = true,
+            storeRescuable = true,
+            shownTracked = false,
+            phase = GamePhase.OVER,
+            promptIsRescue = false
+        )
+        assertTrue(overReady.bannerVisible)
+        assertFalse(overReady.shouldRequestRewarded)
+        assertFalse(overReady.shouldTrackShown)
+        assertFalse(overReady.shownTracked)
+
+        val runningWaiting = resolveStreakRescueUiState(
+            adsEnabled = true,
+            rewardedReady = false,
+            storeRescuable = true,
+            shownTracked = false,
+            phase = GamePhase.RUNNING,
+            promptIsRescue = false
+        )
+        assertFalse(runningWaiting.shouldRequestRewarded)
+
+        val overWaiting = resolveStreakRescueUiState(
+            adsEnabled = true,
+            rewardedReady = false,
+            storeRescuable = true,
+            shownTracked = false,
+            phase = GamePhase.OVER,
+            promptIsRescue = false
+        )
+        assertFalse(overWaiting.shouldRequestRewarded)
+
+        val lostReadyPrompt = resolveStreakRescueUiState(
+            adsEnabled = true,
+            rewardedReady = false,
+            storeRescuable = true,
+            shownTracked = true,
+            phase = GamePhase.READY,
+            promptIsRescue = true
+        )
+        assertFalse(lostReadyPrompt.bannerVisible)
+        assertFalse(lostReadyPrompt.shownTracked)
+        assertTrue(lostReadyPrompt.shouldDismissPrompt)
+        assertTrue(lostReadyPrompt.shouldRequestRewarded)
+
+        val adsOffPrompt = resolveStreakRescueUiState(
+            adsEnabled = false,
+            rewardedReady = true,
+            storeRescuable = true,
+            shownTracked = true,
+            phase = GamePhase.READY,
+            promptIsRescue = true
+        )
+        assertFalse(adsOffPrompt.eligible)
+        assertFalse(adsOffPrompt.bannerVisible)
+        assertFalse(adsOffPrompt.shownTracked)
+        assertTrue(adsOffPrompt.shouldDismissPrompt)
+        assertFalse(adsOffPrompt.shouldRequestRewarded)
     }
 }

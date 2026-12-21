@@ -1,19 +1,22 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 
 package de.robinrehbein.punkt.ui.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
+import platform.Foundation.NSThread
 import platform.Foundation.create
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIImage
 import platform.UIKit.UIViewController
+import platform.UIKit.popoverPresentationController
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
@@ -32,6 +35,9 @@ import platform.darwin.dispatch_get_main_queue
  */
 object IosShare {
 
+    /** Nur vom Haupt-Thread gelesen/gesetzt: verhindert doppelte Präsentationen beim Doppeltippen. */
+    private var presenting = false
+
     /**
      * Zeigt das Teilen-Blatt ueber [presenter].
      *
@@ -41,25 +47,42 @@ object IosShare {
      * das man schon hat.
      */
     fun present(presenter: UIViewController, image: ImageBitmap, text: String) {
-        val png = pngBytes(image) ?: return
-        val daten = png.usePinned { fest ->
-            NSData.create(bytes = fest.addressOf(0), length = png.size.toULong())
+        if (NSThread.isMainThread) {
+            presentOnMain(presenter, image, text)
+        } else {
+            dispatch_async(dispatch_get_main_queue()) {
+                presentOnMain(presenter, image, text)
+            }
         }
-        val bild = UIImage(data = daten)
-        // Das Blatt darf nur vom Haupt-Thread aus praesentiert werden.
-        // Der Druck auf TEILEN kommt zwar von dort, aber das ist eine
-        // Annahme ueber Compose und keine Zusage — also ausdruecklich.
-        dispatch_async(dispatch_get_main_queue()) {
+    }
+
+    private fun presentOnMain(presenter: UIViewController, image: ImageBitmap, text: String) {
+        if (presenting || presenter.view.window == null || presenter.presentedViewController != null) return
+        presenting = true
+        try {
+            val png = pngBytes(image) ?: return
+            if (png.isEmpty()) return
+            val daten = png.usePinned { fest ->
+                NSData.create(bytes = fest.addressOf(0), length = png.size.toULong())
+            }
+            val bild = UIImage(data = daten) ?: return
             val teilen = UIActivityViewController(
                 activityItems = listOf(bild, text),
                 applicationActivities = null
             )
-            // Ohne Popover-Verankerung: Die App ist iPhone-only
-            // (TARGETED_DEVICE_FAMILY 1 in ios/project.yml), und dort
-            // faehrt das Blatt von unten herein. Auf einem iPad braeuchte
-            // es eine sourceView — dann aber zusammen mit allem anderen,
-            // was ein iPad-Layout verlangt.
+            // Popover-Verankerung für den iPad-Kompatibilitätsmodus (ohne sie
+            // wirft UIActivityViewController dort NSGenericException); auf dem
+            // iPhone bleibt popoverPresentationController null.
+            teilen.popoverPresentationController?.let { pop ->
+                pop.sourceView = presenter.view
+                pop.sourceRect = presenter.view.bounds
+                pop.permittedArrowDirections = 0uL
+            }
             presenter.presentViewController(teilen, animated = true, completion = null)
+        } catch (_: Throwable) {
+            // Teilen ist Beiwerk — Fehler beim Kodieren oder Präsentieren dürfen die App nicht stoppen.
+        } finally {
+            presenting = false
         }
     }
 

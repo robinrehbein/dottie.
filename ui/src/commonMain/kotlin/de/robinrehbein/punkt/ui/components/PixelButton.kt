@@ -14,18 +14,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.punkt.ui.screens.bindSpacedPunctuation
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import kotlin.math.roundToInt
 
@@ -44,6 +47,46 @@ import kotlin.math.roundToInt
  * @param contentDescription Vorlesetext, falls [text] allein nicht reicht.
  * @param enabled Falsch: kein Tap, kein Einsinken, kein Tick.
  */
+internal const val PIXEL_BUTTON_LINE_HEIGHT_FACTOR = 1.15f
+
+internal fun pixelButtonLineHeight(fontSize: TextUnit): TextUnit =
+    (fontSize.value * PIXEL_BUTTON_LINE_HEIGHT_FACTOR).sp
+
+internal fun pixelButtonFontSize(
+    width: Dp,
+    height: Dp,
+    text: String,
+    fontScale: Float
+): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val displayText = bindSpacedPunctuation(text)
+    val cappedVisualSp = 16f * safeFontScale.coerceAtMost(1.2f)
+    val availableDp = (width.value - 32f).coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeFontScale
+    val chars = displayText.length.coerceAtLeast(1)
+    if (height <= 44.dp) {
+        val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+        val fittedVisualSp = (usableDp / (chars * 0.52f)).coerceAtLeast(10f)
+        return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+    }
+    val longestWord = displayText.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val wordUsableDp = (availableDp - longestWord * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val wordFitVisualSp = wordUsableDp / (longestWord * 0.52f)
+    val twoLineUsableDp = (availableDp * 1.8f - chars * letterSpacingDp).coerceAtLeast(availableDp)
+    val twoLineFitVisualSp = twoLineUsableDp / (chars * 0.52f)
+    val fittedVisualSp = minOf(wordFitVisualSp, twoLineFitVisualSp).coerceAtLeast(11f)
+    val tentativeVisualSp = minOf(cappedVisualSp, fittedVisualSp)
+    val singleLineNeededDp = chars * (tentativeVisualSp * 0.52f + letterSpacingDp)
+    val finalVisualSp = if (singleLineNeededDp > availableDp) {
+        val innerHeightDp = (height.value - 12f).coerceAtLeast(22f)
+        val verticalCapVisualSp = (innerHeightDp / (2f * PIXEL_BUTTON_LINE_HEIGHT_FACTOR)).coerceAtLeast(11f)
+        minOf(tentativeVisualSp, verticalCapVisualSp)
+    } else {
+        tentativeVisualSp
+    }
+    return (finalVisualSp / safeFontScale).sp
+}
+
 @Composable
 fun PixelButton(
     text: String,
@@ -63,6 +106,9 @@ fun PixelButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val cd = contentDescription
+    val displayText = bindSpacedPunctuation(text)
+    val singleLine = height <= 44.dp
+    val labelSize = pixelButtonFontSize(width, height, displayText, LocalDensity.current.fontScale)
     Box(
         modifier = modifier
             .size(width + shadow, height + shadow)
@@ -110,12 +156,16 @@ fun PixelButton(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = text,
+                text = displayText,
                 fontFamily = Bytesized,
                 fontWeight = FontWeight.Normal,
-                fontSize = 16.sp,
+                fontSize = labelSize,
+                lineHeight = pixelButtonLineHeight(labelSize),
                 color = textColor,
                 textAlign = TextAlign.Center,
+                maxLines = if (singleLine) 1 else 2,
+                softWrap = !singleLine,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
@@ -155,7 +205,7 @@ internal fun DrawScope.drawPressedFrame(
 }
 
 /** Icon motifs for [PixelIconButton], drawn as blocky shapes on a 16-unit grid. */
-enum class PixelIcon { SPEAKER_ON, SPEAKER_OFF, BELL_ON, BELL_OFF, SLIDERS, CLOSE }
+enum class PixelIcon { SPEAKER_ON, SPEAKER_OFF, BELL_ON, BELL_OFF, STATS_ON, STATS_OFF, SLIDERS, CLOSE }
 
 /**
  * A square pixel art button showing an icon instead of text — same border
@@ -216,11 +266,13 @@ fun PixelIconButton(
                 )
                 if (highlightColor != null) {
                     val border = borderWidth.toPx()
-                    drawRect(
-                        color = highlightColor,
-                        topLeft = Offset(border * 2f, border),
-                        size = Size(size.width - border * 4f, border)
-                    )
+                    if (size.width > border * 4f) {
+                        drawRect(
+                            color = highlightColor,
+                            topLeft = Offset(border * 2f, border),
+                            size = Size(size.width - border * 4f, border)
+                        )
+                    }
                 }
                 drawPixelIcon(icon, iconColor, strikeColor, backgroundColor)
             }
@@ -235,55 +287,68 @@ internal fun DrawScope.drawPixelIcon(
     backgroundColor: Color
 ) {
     val u = size.minDimension / 16f
-    fun block(x: Float, y: Float, w: Float, h: Float, c: Color = color) {
-        drawRect(color = c, topLeft = Offset(x * u, y * u), size = Size(w * u, h * u))
-    }
     when (icon) {
         PixelIcon.SPEAKER_ON, PixelIcon.SPEAKER_OFF -> {
             // Driver box plus cone opening to the right
-            block(3f, 6f, 2.5f, 4f)
-            block(5.5f, 5f, 1.5f, 6f)
-            block(7f, 4f, 1.5f, 8f)
+            drawIconBlock(u, 3f, 6f, 2.5f, 4f, color)
+            drawIconBlock(u, 5.5f, 5f, 1.5f, 6f, color)
+            drawIconBlock(u, 7f, 4f, 1.5f, 8f, color)
             if (icon == PixelIcon.SPEAKER_ON) {
                 // Two blocky sound waves
-                block(10f, 6f, 1.2f, 4f)
-                block(12f, 4.5f, 1.2f, 7f)
+                drawIconBlock(u, 10f, 6f, 1.2f, 4f, color)
+                drawIconBlock(u, 12f, 4.5f, 1.2f, 7f, color)
             }
         }
         PixelIcon.BELL_ON, PixelIcon.BELL_OFF -> {
             // Knob, dome, body, lip, clapper
-            block(7.2f, 2.5f, 1.6f, 1.5f)
-            block(5.5f, 3.8f, 5f, 2.2f)
-            block(4.5f, 6f, 7f, 3.5f)
-            block(3.5f, 9.3f, 9f, 1.6f)
-            block(7.2f, 11.2f, 1.6f, 1.6f)
+            drawIconBlock(u, 7.2f, 2.5f, 1.6f, 1.5f, color)
+            drawIconBlock(u, 5.5f, 3.8f, 5f, 2.2f, color)
+            drawIconBlock(u, 4.5f, 6f, 7f, 3.5f, color)
+            drawIconBlock(u, 3.5f, 9.3f, 9f, 1.6f, color)
+            drawIconBlock(u, 7.2f, 11.2f, 1.6f, 1.6f, color)
+        }
+        PixelIcon.STATS_ON, PixelIcon.STATS_OFF -> {
+            // Three ascending pixel bars on baseline y = 13
+            drawIconBlock(u, 3f, 9f, 2.5f, 4f, color)
+            drawIconBlock(u, 6.75f, 6f, 2.5f, 7f, color)
+            drawIconBlock(u, 10.5f, 3f, 2.5f, 10f, color)
         }
         PixelIcon.SLIDERS -> {
             // Three sliders with staggered knobs — the settings icon.
             // Deliberately not a gear: at 48 dp the gear's teeth blur into
             // a blob, while three bars with knobs stay unmistakable.
-            block(3f, 4f, 10f, 1.5f)
-            block(3f, 7.25f, 10f, 1.5f)
-            block(3f, 10.5f, 10f, 1.5f)
-            block(9.2f, 3.1f, 2.6f, 3.3f)
-            block(4.8f, 6.35f, 2.6f, 3.3f)
-            block(9.8f, 9.6f, 2.6f, 3.3f)
+            drawIconBlock(u, 3f, 4f, 10f, 1.5f, color)
+            drawIconBlock(u, 3f, 7.25f, 10f, 1.5f, color)
+            drawIconBlock(u, 3f, 10.5f, 10f, 1.5f, color)
+            drawIconBlock(u, 9.2f, 3.1f, 2.6f, 3.3f, color)
+            drawIconBlock(u, 4.8f, 6.35f, 2.6f, 3.3f, color)
+            drawIconBlock(u, 9.8f, 9.6f, 2.6f, 3.3f, color)
         }
         PixelIcon.CLOSE -> {
             // Ein X aus 2 × 2 großen Blöcken auf den beiden Diagonalen,
             // derselbe Rand wie bei den Schiebern (3 bis 13).
+            val blockSize = Size(2f * u, 2f * u)
             for (i in 0 until 5) {
-                block(3f + i * 2f, 3f + i * 2f, 2f, 2f)
-                if (i != 2) block(11f - i * 2f, 3f + i * 2f, 2f, 2f)
+                val y = (3f + i * 2f) * u
+                drawRect(color = color, topLeft = Offset((3f + i * 2f) * u, y), size = blockSize)
+                if (i != 2) {
+                    drawRect(color = color, topLeft = Offset((11f - i * 2f) * u, y), size = blockSize)
+                }
             }
         }
     }
-    if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.BELL_OFF) {
+    if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.BELL_OFF || icon == PixelIcon.STATS_OFF) {
         // Stepped diagonal strike, top-left to bottom-right
+        val strikeSize = Size(2.2f * u, 2.2f * u)
         for (i in 0 until 6) {
-            block(2.5f + i * 1.9f, 2.5f + i * 1.9f, 2.2f, 2.2f, strikeColor)
+            val pos = (2.5f + i * 1.9f) * u
+            drawRect(color = strikeColor, topLeft = Offset(pos, pos), size = strikeSize)
         }
     }
+}
+
+private fun DrawScope.drawIconBlock(u: Float, x: Float, y: Float, w: Float, h: Float, color: Color) {
+    drawRect(color = color, topLeft = Offset(x * u, y * u), size = Size(w * u, h * u))
 }
 
 /**
@@ -296,29 +361,31 @@ private fun DrawScope.drawPixelBorder(
 ) {
     val width = size.width
     val height = size.height
+    if (width <= 0f || height <= 0f) return
     val pixelSize = borderWidth
-    
+
     // Fill background
     drawRect(
         color = backgroundColor,
-        
         topLeft = Offset(0f, 0f),
         size = Size(width, height)
     )
-    
+
     // Draw top border (solid)
     drawRect(
         color = borderColor,
         topLeft = Offset(0f, 0f),
-        size = Size(width, pixelSize)
+        size = Size(width, minOf(pixelSize, height))
     )
-    
+
     // Draw bottom border (solid)
-    drawRect(
-        color = borderColor,
-        topLeft = Offset(0f, height - pixelSize),
-        size = Size(width, pixelSize)
-    )
+    if (height >= pixelSize) {
+        drawRect(
+            color = borderColor,
+            topLeft = Offset(0f, height - pixelSize),
+            size = Size(width, pixelSize)
+        )
+    }
     
     // Draw left stepped border
     drawLeftSteppedBorder(borderColor, pixelSize, width, height)
@@ -342,21 +409,27 @@ internal fun DrawScope.drawPixelButtonBevel(
     val steps = ((size.height - 2 * borderWidth) / borderWidth).toInt()
     if (steps <= 0) return
     val stepHeight = (size.height - 2 * borderWidth) / steps
-    fun px(v: Float) = v.roundToInt().toFloat()
-    val oben = px(borderWidth)
-    val mitteOben = px(borderWidth + (steps / 4) * stepHeight)
-    val mitteUnten = px(borderWidth + (steps * 3 / 4) * stepHeight)
-    val unten = px(size.height - borderWidth)
-    val schmalL = px(borderWidth * 2)
-    val schmalR = px(size.width - borderWidth * 2)
-    val breitL = px(borderWidth)
-    val breitR = px(size.width - borderWidth)
-    val bands = listOf(
-        Rect(schmalL, oben, schmalR, mitteOben),
-        Rect(breitL, mitteOben, breitR, mitteUnten),
-        Rect(schmalL, mitteUnten, schmalR, unten)
-    ).filter { it.height > 0f && it.width > 0f }
-    drawBandBevel(backgroundColor, bands, edge, pressed)
+    val oben = borderWidth.roundToInt().toFloat()
+    val mitteOben = (borderWidth + (steps / 4) * stepHeight).roundToInt().toFloat()
+    val mitteUnten = (borderWidth + (steps * 3 / 4) * stepHeight).roundToInt().toFloat()
+    val unten = (size.height - borderWidth).roundToInt().toFloat()
+    val schmalL = (borderWidth * 2).roundToInt().toFloat()
+    val schmalR = (size.width - borderWidth * 2).roundToInt().toFloat()
+    val breitL = borderWidth.roundToInt().toFloat()
+    val breitR = (size.width - borderWidth).roundToInt().toFloat()
+    drawSteppedBevel(
+        base = backgroundColor,
+        narrowL = schmalL,
+        narrowR = schmalR,
+        wideL = breitL,
+        wideR = breitR,
+        top = oben,
+        midTop = mitteOben,
+        midBottom = mitteUnten,
+        bottom = unten,
+        edge = edge,
+        pressed = pressed
+    )
 }
 
 /**
@@ -369,20 +442,23 @@ private fun DrawScope.drawLeftSteppedBorder(
     height: Float
 ) {
     val steps = ((height - 2 * pixelSize) / pixelSize).toInt()
+    if (steps <= 0) return
     val stepHeight = (height - 2 * pixelSize) / steps
-    
+    val narrowSize = Size(pixelSize, stepHeight + 1f) // +1 to avoid gaps
+    val wideSize = Size(pixelSize * 2f, stepHeight + 1f)
+
     for (i in 0 until steps) {
         val y = pixelSize + i * stepHeight
-        val stepWidth = when {
-            i < steps / 4 -> pixelSize * 2 // Wider at top
-            i < steps * 3 / 4 -> pixelSize // Normal width in middle
-            else -> pixelSize * 2 // Wider at bottom
+        val stepSize = when {
+            i < steps / 4 -> wideSize // Wider at top
+            i < steps * 3 / 4 -> narrowSize // Normal width in middle
+            else -> wideSize // Wider at bottom
         }
-        
+
         drawRect(
             color = borderColor,
             topLeft = Offset(0f, y),
-            size = Size(stepWidth, stepHeight + 1f) // +1 to avoid gaps
+            size = stepSize
         )
     }
 }
@@ -397,20 +473,23 @@ private fun DrawScope.drawRightSteppedBorder(
     height: Float
 ) {
     val steps = ((height - 2 * pixelSize) / pixelSize).toInt()
+    if (steps <= 0) return
     val stepHeight = (height - 2 * pixelSize) / steps
-    
+    val narrowSize = Size(pixelSize, stepHeight + 1f) // +1 to avoid gaps
+    val wideSize = Size(pixelSize * 2f, stepHeight + 1f)
+
     for (i in 0 until steps) {
         val y = pixelSize + i * stepHeight
-        val stepWidth = when {
-            i < steps / 4 -> pixelSize * 2 // Wider at top
-            i < steps * 3 / 4 -> pixelSize // Normal width in middle
-            else -> pixelSize * 2 // Wider at bottom
+        val stepSize = when {
+            i < steps / 4 -> wideSize // Wider at top
+            i < steps * 3 / 4 -> narrowSize // Normal width in middle
+            else -> wideSize // Wider at bottom
         }
-        
+
         drawRect(
             color = borderColor,
-            topLeft = Offset(width - stepWidth, y),
-            size = Size(stepWidth, stepHeight + 1f) // +1 to avoid gaps
+            topLeft = Offset(width - stepSize.width, y),
+            size = stepSize
         )
     }
 }

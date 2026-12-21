@@ -38,14 +38,19 @@ internal data class WearProgress(
      * zwei Tagestöpfe fallen.
      */
     fun afterRun(score: Int, date: LocalDate): WearProgress {
+        val safeScore = score.coerceAtLeast(0)
         val epochDay = date.toEpochDay()
         // Der letzte Tag steht als Marke daneben, damit mehrere Läufe an
         // einem Tag nur einen Tag zählen.
-        val newDay = lastPlayedDay != epochDay
+        val newDay = epochDay > lastPlayedDay
         return copy(
-            runCount = runCount + 1,
-            totalScore = totalScore + score,
-            daysPlayed = if (newDay) daysPlayed + 1 else daysPlayed,
+            runCount = (runCount.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            totalScore = (totalScore.toLong() + safeScore).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            daysPlayed = if (newDay) {
+                (daysPlayed.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            } else {
+                daysPlayed
+            },
             lastPlayedDay = if (newDay) epochDay else lastPlayedDay,
             monthsPlayed = monthsPlayed or (1 shl (date.monthValue - 1))
         ).withSeasonProgress(date, epochDay)
@@ -65,8 +70,9 @@ internal data class WearProgress(
         // Fenster-Schlüssel: Derselbe Monat im nächsten Jahr fängt bei
         // null an, sonst ließe sich der Skin über Jahre zusammenstückeln.
         val window = date.year * 100 + date.monthValue
+        if (window < seasonWindow) return this
         val freshWindow = seasonWindow != window
-        if (!freshWindow && seasonLastDay == epochDay) return this
+        if (!freshWindow && epochDay <= seasonLastDay) return this
         val days = if (freshWindow) 1 else seasonDays + 1
         return copy(
             seasonWindow = window,

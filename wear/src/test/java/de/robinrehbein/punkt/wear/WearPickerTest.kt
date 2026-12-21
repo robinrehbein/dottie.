@@ -1,10 +1,13 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.Twist
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Cursor der Wähler (Krone) und die Twist-Erklärung im Game-Over. */
@@ -51,5 +54,113 @@ class WearPickerTest {
         assertEquals(setOf("FAKE", "CHAIN"), WearLessons.decode(stored))
         assertEquals(emptySet<String>(), WearLessons.decode(null))
         assertEquals(emptySet<String>(), WearLessons.decode(""))
+    }
+
+    @Test
+    fun `listIndex beruecksichtigt Kopfzeile und Vorzeilen und klemmt sicher`() {
+        assertEquals(1, WearPickerCursor.listIndex(worlds, SceneId.WIESE, extraTop = 0))
+        assertEquals(3, WearPickerCursor.listIndex(worlds, SceneId.BERG, extraTop = 0))
+        assertEquals(4, WearPickerCursor.listIndex(worlds, SceneId.BERG, extraTop = 1))
+        assertEquals(2, WearPickerCursor.listIndex(worlds, SceneId.STADT, extraTop = 1))
+        assertEquals(2, WearPickerCursor.listIndex(worlds, SceneId.WUESTE, extraTop = -2))
+    }
+
+    @Test
+    fun `Waehler duerfen nur in READY geoeffnet werden`() {
+        assertTrue(WearPickerCursor.canOpenPicker(GamePhase.READY))
+        assertFalse(WearPickerCursor.canOpenPicker(GamePhase.RUNNING))
+        assertFalse(WearPickerCursor.canOpenPicker(GamePhase.DYING))
+        assertFalse(WearPickerCursor.canOpenPicker(GamePhase.OVER))
+    }
+
+    @Test
+    fun `markSettledPersistsOnlyAfterSettleAndIsIdempotent`() {
+        assertEquals(emptySet<String>(), WearLessons.markSettled(null, emptySet()))
+        assertEquals(setOf("PULSE"), WearLessons.markSettled(Twist.PULSE, emptySet()))
+        val already = setOf("PULSE", "DRIFT")
+        assertEquals(already, WearLessons.markSettled(Twist.PULSE, already))
+        assertEquals(emptySet<String>(), WearLessons.markSettled(null, emptySet()))
+        assertEquals(
+            Twist.PULSE,
+            WearLessons.next(listOf(Twist.PULSE), WearLessons.markSettled(null, emptySet()), diedInTrap = false)
+        )
+    }
+
+    @Test
+    fun `markSettledDoesNotConsumeLessonHiddenByNewRecord`() {
+        assertNull(WearLessons.displayedLesson(Twist.PULSE, isNewRecord = true))
+        assertEquals(Twist.PULSE, WearLessons.displayedLesson(Twist.PULSE, isNewRecord = false))
+        assertNull(WearLessons.displayedLesson(null, isNewRecord = false))
+
+        val afterRecord = WearLessons.markSettled(Twist.PULSE, emptySet(), isNewRecord = true)
+        assertEquals(emptySet<String>(), afterRecord)
+        assertEquals(
+            Twist.PULSE,
+            WearLessons.next(listOf(Twist.PULSE), afterRecord, diedInTrap = false)
+        )
+        assertEquals(
+            setOf("PULSE"),
+            WearLessons.markSettled(Twist.PULSE, emptySet(), isNewRecord = false)
+        )
+    }
+
+    @Test
+    fun `shouldPersistOnSyncTriggersOnlyWhenOverRecordIsSuperseded`() {
+        assertTrue(
+            WearLessons.shouldPersistOnSync(
+                phase = GamePhase.OVER,
+                wasNewRecord = true,
+                isNewRecord = false,
+                pending = Twist.PULSE
+            )
+        )
+        assertFalse(
+            WearLessons.shouldPersistOnSync(
+                phase = GamePhase.DYING,
+                wasNewRecord = true,
+                isNewRecord = false,
+                pending = Twist.PULSE
+            )
+        )
+        assertFalse(
+            WearLessons.shouldPersistOnSync(
+                phase = GamePhase.RUNNING,
+                wasNewRecord = true,
+                isNewRecord = false,
+                pending = Twist.PULSE
+            )
+        )
+        assertFalse(
+            WearLessons.shouldPersistOnSync(
+                phase = GamePhase.READY,
+                wasNewRecord = true,
+                isNewRecord = false,
+                pending = Twist.PULSE
+            )
+        )
+        assertFalse(
+            WearLessons.shouldPersistOnSync(
+                phase = GamePhase.OVER,
+                wasNewRecord = false,
+                isNewRecord = false,
+                pending = Twist.PULSE
+            )
+        )
+        assertFalse(
+            WearLessons.shouldPersistOnSync(
+                phase = GamePhase.OVER,
+                wasNewRecord = true,
+                isNewRecord = true,
+                pending = Twist.PULSE
+            )
+        )
+        assertFalse(
+            WearLessons.shouldPersistOnSync(
+                phase = GamePhase.OVER,
+                wasNewRecord = true,
+                isNewRecord = false,
+                pending = null
+            )
+        )
     }
 }

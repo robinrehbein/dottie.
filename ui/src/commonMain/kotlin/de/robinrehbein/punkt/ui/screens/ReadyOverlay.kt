@@ -17,29 +17,36 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.Goal
@@ -53,6 +60,7 @@ import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.best_score
 import de.robinrehbein.punkt.ui.resources.collection
+import de.robinrehbein.punkt.ui.resources.collection_new
 import de.robinrehbein.punkt.ui.resources.daily
 import de.robinrehbein.punkt.ui.resources.settings
 import de.robinrehbein.punkt.ui.resources.start_daily_armed
@@ -69,6 +77,281 @@ import org.jetbrains.compose.resources.stringResource
 
 // Der Startbildschirm mit Taster-Leiste. Bis v2.27 Teil von
 // GameOverlays.kt (aufgeteilt nach Plan 8.4).
+
+/** Höhe der unteren Taster-Leiste ohne Systemleiste. */
+internal const val TASTER_BAR_HEIGHT_DP = 64f
+
+/** Mindesthöhe des kompakten Kopfblocks, damit Banner/Diagnose unter dem Eckknopf (16+48+4 dp) starten. */
+internal val COMPACT_HEADER_MIN_HEIGHT = 62.dp
+
+internal fun readyHintFontSize(
+    availableWidth: Dp,
+    availableHeight: Dp,
+    text: String,
+    compact: Boolean,
+    goalVisible: Boolean,
+    fontScale: Float,
+    singleLine: Boolean = false
+): TextUnit {
+    val safeScale = safeFontScale(fontScale)
+    val baseSp = if (compact && goalVisible) 16f else 18f
+    val cappedVisualSp = baseSp * safeScale.coerceAtMost(1.2f)
+    val bound = bindSpacedPunctuation(text)
+    val availW = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val chars = bound.length.coerceAtLeast(1)
+    val longestWord = bound.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val wordUsable = (availW - longestWord * letterSpacingDp).coerceAtLeast(availW * 0.5f)
+    val wordVisualSp = wordUsable / (longestWord * 0.54f)
+    val availH = availableHeight.value.coerceAtLeast(22f)
+    val fittedVisualSp = if (singleLine) {
+        val singleLineUsable = (availW - chars * letterSpacingDp).coerceAtLeast(availW * 0.5f)
+        val singleLineVisualSp = singleLineUsable / (chars * 0.54f)
+        val heightVisualSp = availH / PROPORTIONAL_LINE_HEIGHT_FACTOR
+        minOf(cappedVisualSp, wordVisualSp, singleLineVisualSp, heightVisualSp).coerceAtLeast(9.5f)
+    } else {
+        val twoLineUsable = (availW * 1.75f - chars * letterSpacingDp).coerceAtLeast(availW)
+        val twoLineVisualSp = twoLineUsable / (chars * 0.54f)
+        val heightVisualSp = availH / (2f * PROPORTIONAL_LINE_HEIGHT_FACTOR)
+        minOf(cappedVisualSp, wordVisualSp, twoLineVisualSp, heightVisualSp).coerceAtLeast(9.5f)
+    }
+    return (fittedVisualSp / safeScale).sp
+}
+
+internal fun readyTitleFontSize(maxWidth: Dp, compact: Boolean, fontScale: Float): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val baseSp = if (compact) 44f else 64f
+    val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(1.15f)
+    // Im kompakten Modus teilt sich „DOTTIE.“ die obere Zeile mit dem
+    // rechten Eckknopf (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft).
+    val horizontalMargin = if (compact) 152.dp else 32.dp
+    val availableDp = (maxWidth - horizontalMargin).value.coerceAtLeast(48f)
+    val fittedVisualSp = (availableDp / (7f * 0.62f)).coerceAtLeast(16f)
+    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+}
+
+internal fun readyBestScoreFontSize(
+    maxWidth: Dp,
+    compact: Boolean,
+    text: String,
+    fontScale: Float
+): TextUnit {
+    // Im kompakten Modus liegt die Rekord-Zeile noch auf Höhe des rechten
+    // Eckknopfs (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft = 76 dp je Seite).
+    val horizontalMargin = if (compact) 152.dp else 48.dp
+    return singleLineFitSize(
+        availableWidth = (maxWidth - horizontalMargin).coerceAtLeast(48.dp),
+        text = text,
+        fontScale = fontScale,
+        baseSp = if (compact) 18f else 22f,
+        minSp = if (compact) 11f else 14f,
+        maxFontScale = 1.2f
+    )
+}
+
+internal fun tasterLabelFontSize(maxWidth: Dp, text: String, fontScale: Float): TextUnit {
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val cappedVisualSp = 16f * safeFontScale.coerceAtMost(1.15f)
+    val chars = text.length.coerceAtLeast(1)
+    // Bytesized hat exakt 0,5 em Laufweite je Zeichen; Material3 addiert bis zu 0,5 sp Zeichenabstand.
+    val letterSpacingDp = chars * 0.5f * safeFontScale
+    val availableDp = (maxWidth.value - letterSpacingDp - 2f).coerceAtLeast(24f)
+    val fittedVisualSp = (availableDp / (chars * 0.54f)).coerceAtLeast(8f)
+    return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
+}
+
+internal data class ReadyGoalHeadlineLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun readyGoalHeadlineLayout(
+    availableWidth: Dp,
+    text: String,
+    fontScale: Float,
+    preferSingleLine: Boolean = false
+): ReadyGoalHeadlineLayout {
+    val bound = bindSpacedPunctuation(text)
+    val safeScale = safeFontScale(fontScale)
+    val sep = bound.indexOf(" — ")
+    if (sep > 0) {
+        val singleLineSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = bound,
+            fontScale = fontScale,
+            baseSp = 15f,
+            minSp = 1f
+        )
+        val singleLineThresholdSp = if (preferSingleLine) 10.5f else 12.5f
+        if (singleLineSize.value * safeScale >= singleLineThresholdSp) {
+            return ReadyGoalHeadlineLayout(text = bound, fontSize = singleLineSize)
+        }
+        val head = bound.substring(0, sep)
+        val body = bound.substring(sep + 3)
+        val longestLine = if (head.length >= body.length) head else body
+        return ReadyGoalHeadlineLayout(
+            text = "$head\n$body",
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = longestLine,
+                fontScale = fontScale,
+                baseSp = 15f,
+                minSp = 10.5f
+            )
+        )
+    }
+    return ReadyGoalHeadlineLayout(
+        text = bound,
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = bound,
+            fontScale = fontScale,
+            baseSp = 15f,
+            minSp = 10.5f
+        )
+    )
+}
+
+internal data class ReadyBottomBandLayout(
+    val compact: Boolean,
+    val goalBottomPadding: Dp,
+    val goalLayout: ReadyGoalHeadlineLayout?,
+    val showHint: Boolean,
+    val hintFontSize: TextUnit,
+    val hintMaxLines: Int
+)
+
+internal fun resolveReadyBottomBandLayout(
+    viewportWidth: Dp,
+    viewportHeight: Dp,
+    topInset: Dp,
+    bottomInset: Dp,
+    hint: String,
+    goalHeadlineText: String?,
+    fontScale: Float
+): ReadyBottomBandLayout {
+    val safeScale = safeFontScale(fontScale)
+    val safeTopInset = topInset.coerceAtLeast(0.dp)
+    val safeBottomInset = bottomInset.coerceAtLeast(0.dp)
+    val innerHeight = (viewportHeight - safeTopInset - safeBottomInset).coerceAtLeast(0.dp)
+    val compact = innerHeight < COMPACT_HEIGHT
+    val area = readyHintArea(Size(viewportWidth.value.coerceAtLeast(1f), viewportHeight.value.coerceAtLeast(1f)))
+    val areaTopDp = area.top.dp
+    val areaWidthDp = area.width.dp
+    val boundHint = bindSpacedPunctuation(hint)
+    val stdPadding = if (compact) 72.dp else 84.dp
+
+    if (goalHeadlineText == null) {
+        val availH = (viewportHeight - areaTopDp - (safeBottomInset + TASTER_BAR_HEIGHT_DP.dp + 8.dp))
+            .coerceAtLeast(24.dp)
+        val hintSize = readyHintFontSize(
+            availableWidth = areaWidthDp,
+            availableHeight = availH,
+            text = boundHint,
+            compact = compact,
+            goalVisible = false,
+            fontScale = fontScale
+        )
+        return ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = stdPadding,
+            goalLayout = null,
+            showHint = true,
+            hintFontSize = hintSize,
+            hintMaxLines = 2
+        )
+    }
+
+    fun estimateGoalHeightDp(layout: ReadyGoalHeadlineLayout): Dp {
+        val lines = if ('\n' in layout.text) 2 else 1
+        val visualSp = layout.fontSize.value * safeScale
+        return (lines * visualSp * PROPORTIONAL_LINE_HEIGHT_FACTOR + 6f + 5f + 12f).dp
+    }
+
+    fun canFitSingleLineHint(maxHeightDp: Dp): TextUnit? {
+        if (maxHeightDp.value < 9.5f * PROPORTIONAL_LINE_HEIGHT_FACTOR) return null
+        val oneLine = singleLineFitSize(
+            availableWidth = areaWidthDp,
+            text = boundHint,
+            fontScale = fontScale,
+            baseSp = if (compact) 16f else 18f,
+            minSp = 1f,
+            maxFontScale = 1.2f
+        )
+        val widthVisual = oneLine.value * safeScale
+        val heightVisual = maxHeightDp.value / PROPORTIONAL_LINE_HEIGHT_FACTOR
+        val resolvedVisual = minOf(widthVisual, heightVisual)
+        return if (resolvedVisual >= 9.5f) (resolvedVisual / safeScale).sp else null
+    }
+
+    val goalAvailWidth = (viewportWidth - 60.dp).coerceAtLeast(120.dp)
+    val stdGoal = readyGoalHeadlineLayout(goalAvailWidth, goalHeadlineText, fontScale, preferSingleLine = false)
+    val stdGoalTop = viewportHeight - safeBottomInset - stdPadding - estimateGoalHeightDp(stdGoal)
+    val stdGap = stdGoalTop - areaTopDp - 4.dp
+    if (stdGap >= 28.dp) {
+        val hintSize = readyHintFontSize(
+            availableWidth = areaWidthDp,
+            availableHeight = stdGap,
+            text = boundHint,
+            compact = compact,
+            goalVisible = true,
+            fontScale = fontScale
+        )
+        return ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = stdPadding,
+            goalLayout = stdGoal,
+            showHint = true,
+            hintFontSize = hintSize,
+            hintMaxLines = 2
+        )
+    }
+
+    val tightPadding = 68.dp
+    val tightGoal = readyGoalHeadlineLayout(goalAvailWidth, goalHeadlineText, fontScale, preferSingleLine = true)
+    val tightGoalTop = viewportHeight - safeBottomInset - tightPadding - estimateGoalHeightDp(tightGoal)
+    val tightGap = tightGoalTop - areaTopDp - 4.dp
+    val minTwoLineDp = (2f * 9.5f * PROPORTIONAL_LINE_HEIGHT_FACTOR).dp
+    if (tightGap >= minTwoLineDp) {
+        val hintSize = readyHintFontSize(
+            availableWidth = areaWidthDp,
+            availableHeight = tightGap,
+            text = boundHint,
+            compact = compact,
+            goalVisible = true,
+            fontScale = fontScale
+        )
+        return ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = tightPadding,
+            goalLayout = tightGoal,
+            showHint = true,
+            hintFontSize = hintSize,
+            hintMaxLines = 2
+        )
+    }
+
+    val singleLineSize = canFitSingleLineHint(tightGap)
+    return if (singleLineSize != null) {
+        ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = tightPadding,
+            goalLayout = tightGoal,
+            showHint = true,
+            hintFontSize = singleLineSize,
+            hintMaxLines = 1
+        )
+    } else {
+        ReadyBottomBandLayout(
+            compact = compact,
+            goalBottomPadding = tightPadding,
+            goalLayout = tightGoal,
+            showHint = false,
+            hintFontSize = 16.sp,
+            hintMaxLines = 1
+        )
+    }
+}
 
 /**
  * Der Startbildschirm. Er zeigt bewusst nur noch acht Dinge: Titel,
@@ -113,17 +396,34 @@ fun ReadyOverlay(
     goalHidden: Boolean = false,
     // Offene Tagesaufgaben (ab v2.36): als Zahl am STATISTIK-Taster, in
     // derselben Ecke wie die Serie am DAILY-Taster. 0 = kein Abzeichen.
-    missionsOpen: Int = 0
+    missionsOpen: Int = 0,
+    systemBarsInsets: WindowInsets = WindowInsets.systemBars
 ) {
 
     // Die Taster-Leiste zeichnet bis an den physischen Bildschirmrand,
     // deshalb liegt sie außerhalb des Inset-Paddings — alles andere bleibt
     // wie bisher innerhalb der Systemleisten.
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val viewportWidth = maxWidth
+        val viewportHeight = maxHeight
+        val insetsPadding = systemBarsInsets.asPaddingValues()
+        val topInset = insetsPadding.calculateTopPadding()
+        val bottomInset = insetsPadding.calculateBottomPadding()
+        val rawFontScale = LocalDensity.current.fontScale
+        val goalText = if (goal != null && !goalHidden) goalHeadline(goal) else null
+        val bottomBand = resolveReadyBottomBandLayout(
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
+            topInset = topInset,
+            bottomInset = bottomInset,
+            hint = hint,
+            goalHeadlineText = goalText,
+            fontScale = rawFontScale
+        )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
+                .windowInsetsPadding(systemBarsInsets)
         ) {
             // Ein Zahnrad statt dreier Einzel-Icons: Ton, Erinnerung und Hilfe
             // sind Einstellungen, keine Spielzüge — sie gehören hinter eine Tür.
@@ -142,37 +442,63 @@ fun ReadyOverlay(
             // unter den Titel. Die Titelspalte rückt dann nach oben und der
             // Titel wird kleiner, damit Rekord und Welten-Banner über
             // „NOCH NICHT“ und der Hand enden (Plan 8.5 AP-22).
-            val compact = maxHeight < COMPACT_HEIGHT
+            val compact = bottomBand.compact
+            val availableWidth = maxWidth
+            val fontScale = safeFontScale(rawFontScale)
+            val textScale = fontScale.coerceAtMost(1.2f) / fontScale
+            val currentOnToggleDiagnostics by rememberUpdatedState(onToggleDiagnostics)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = if (compact) 12.dp else 80.dp)
+                    .padding(top = if (compact) 8.dp else 80.dp)
             ) {
-                Text(
-                    // "DOTTIE." ist mit 7 Zeichen schmal genug für die vollen
-                    // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
-                    text = "DOTTIE.",
-                    style = ScoreShadowStyle,
-                    fontSize = if (compact) 48.sp else 64.sp,
-                    color = Color.White,
-                    modifier = Modifier.pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { onToggleDiagnostics() })
-                    }
-                )
-                if (bestScore > 0) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.heightIn(min = if (compact) COMPACT_HEADER_MIN_HEIGHT else 0.dp)
+                ) {
+                    val titleSize = readyTitleFontSize(availableWidth, compact, fontScale)
                     Text(
-                        text = stringResource(Res.string.best_score, bestScore),
+                        // "DOTTIE." ist mit 7 Zeichen schmal genug für die vollen
+                        // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
+                        text = "DOTTIE.",
                         style = ScoreShadowStyle,
-                        fontSize = 22.sp,
-                        color = Color.White
+                        fontSize = titleSize,
+                        lineHeight = proportionalLineHeight(titleSize, factor = 1.08f),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(horizontal = if (compact) 76.dp else 16.dp)
+                            .pointerInput(Unit) {
+                                detectTapGestures(onLongPress = { currentOnToggleDiagnostics() })
+                            }
                     )
+                    if (bestScore > 0) {
+                        val bestText = bindSpacedPunctuation(stringResource(Res.string.best_score, bestScore))
+                        val bestSize = readyBestScoreFontSize(availableWidth, compact, bestText, rawFontScale)
+                        Text(
+                            text = bestText,
+                            style = ScoreShadowStyle,
+                            fontSize = bestSize,
+                            lineHeight = proportionalLineHeight(bestSize, factor = 1.12f),
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = if (compact) 76.dp else 24.dp)
+                        )
+                    }
                 }
                 if (diagnostics != null) {
+                    val diagSize = (11f * textScale).sp
                     Text(
                         text = diagnostics,
                         fontFamily = Bytesized,
-                        fontSize = 11.sp,
+                        fontSize = diagSize,
+                        lineHeight = proportionalLineHeight(diagSize),
                         color = Color.White.copy(alpha = 0.85f),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp)
@@ -187,29 +513,36 @@ fun ReadyOverlay(
             // einmal zu spielen. Sie steht dort, wo früher die Knopfreihe
             // schwebte — die Achse bleibt dabei, "MEDAILLE 199/200" allein
             // läse sich als Medaillen.
-            if (goal != null && !goalHidden) {
+            val goalLayout = bottomBand.goalLayout
+            if (goal != null && goalLayout != null) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 84.dp)
+                        .padding(bottom = bottomBand.goalBottomPadding)
                 ) {
                     // Dunkler Pixel-Untergrund wie bei den Schildern im
                     // Game-Over: Die Zeile liegt ueber Grasnarbe, Huegeln
                     // oder Schnee und bleibt so in jeder Welt klar lesbar.
                     Text(
-                        text = goalHeadline(goal),
+                        text = goalLayout.text,
                         style = ScoreShadowStyle,
-                        fontSize = 15.sp,
+                        fontSize = goalLayout.fontSize,
+                        lineHeight = proportionalLineHeight(goalLayout.fontSize),
                         color = Color.White,
                         textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .padding(horizontal = 20.dp)
                             .background(OutlineColor.copy(alpha = 0.72f))
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                     Spacer(modifier = Modifier.height(5.dp))
-                    GoalBar(fraction = goal.fraction, modifier = Modifier.width(244.dp))
+                    GoalBar(
+                        fraction = goal.fraction,
+                        modifier = Modifier.width(minOf(244.dp, (availableWidth - 32.dp).coerceAtLeast(160.dp)))
+                    )
                 }
             }
         }
@@ -219,7 +552,13 @@ fun ReadyOverlay(
         // hier nicht blind tun. Die Fläche rechnet sich aus derselben
         // Bildgröße wie die Kreisbahn (readyHintArea), deshalb liegt er
         // außerhalb des Inset-Paddings, wie der Ring selbst.
-        ReadyHint(hint)
+        if (bottomBand.showHint) {
+            ReadyHint(
+                hint = hint,
+                hintFontSize = bottomBand.hintFontSize,
+                maxLines = bottomBand.hintMaxLines
+            )
+        }
 
         // Drei Taster statt dreier schwebender Knöpfe: Die Statistik
         // gehört auf den Startscreen, nicht in ein Untermenü — sie ist
@@ -232,6 +571,7 @@ fun ReadyOverlay(
             onDaily = onDaily,
             onSkins = onSkins,
             onStats = onStats,
+            bottomInset = bottomInset,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
@@ -254,10 +594,10 @@ private fun TasterBar(
     onDaily: () -> Unit,
     onSkins: () -> Unit,
     onStats: () -> Unit,
+    bottomInset: Dp,
     modifier: Modifier = Modifier
 ) {
-    val bottomInset = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
-    Row(modifier = modifier.fillMaxWidth().height(64.dp + bottomInset)) {
+    Row(modifier = modifier.fillMaxWidth().height(TASTER_BAR_HEIGHT_DP.dp + bottomInset)) {
         // DAILY ist sandfarben wie die anderen Taster und kein zweites
         // „Spielen“ mehr (Plan 7.2). Scharf geschaltet trägt er das Gelb
         // des Vogels und sagt es: DAILY: AN.
@@ -267,6 +607,7 @@ private fun TasterBar(
             onClick = onDaily,
             backgroundColor = if (dailyArmed) DailyArmedColor else PanelSand,
             bottomInset = bottomInset,
+            selected = dailyArmed,
             modifier = Modifier.weight(1f)
         ) {
             // Die laufende Serie hängt als Abzeichen am Taster, zu dem sie
@@ -278,7 +619,7 @@ private fun TasterBar(
                     days = dailyStreak,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 5.dp, end = 4.dp)
+                        .padding(top = 5.dp, end = 5.dp)
                 )
             }
         }
@@ -295,9 +636,10 @@ private fun TasterBar(
             // derselben Ecke, in der am DAILY-Taster die Serie hängt.
             if (collectionHasNew) {
                 NewDot(
+                    contentDescription = stringResource(Res.string.collection_new),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 8.dp)
+                        .padding(top = 6.dp, end = 6.dp)
                 )
             }
             // == /AP-15 ==
@@ -319,7 +661,7 @@ private fun TasterBar(
                     description = stringResource(Res.string.missions_badge_cd, missionsOpen),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 5.dp, end = 4.dp)
+                        .padding(top = 5.dp, end = 5.dp)
                 )
             }
         }
@@ -349,6 +691,7 @@ internal fun Taster(
     modifier: Modifier = Modifier,
     divider: Boolean = false,
     enabled: Boolean = true,
+    selected: Boolean? = null,
     badge: @Composable BoxScope.() -> Unit = {}
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -360,6 +703,9 @@ internal fun Taster(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 onClick = onClick
+            )
+            .then(
+                if (selected != null) Modifier.semantics { this.selected = selected } else Modifier
             )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -384,26 +730,30 @@ internal fun Taster(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = bottomInset)
+                .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = bottomInset)
                 .offset(y = if (pressed) PIXEL_SHADOW else 0.dp),
             contentAlignment = Alignment.Center
         ) {
-            val size = when {
-                text.length >= 10 && maxWidth < 150.dp -> 12.sp
-                text.length >= 9 && maxWidth < 130.dp -> 13.sp
-                else -> 16.sp
-            }
+            val fontScale = LocalDensity.current.fontScale
+            val size = tasterLabelFontSize(maxWidth, text, fontScale)
             Text(
                 text = text,
                 fontFamily = Bytesized,
                 fontSize = size,
+                lineHeight = proportionalLineHeight(size),
                 color = TextDark,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        badge()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = if (pressed) PIXEL_SHADOW else 0.dp)
+        ) {
+            badge()
+        }
     }
 }
 
@@ -415,23 +765,36 @@ private val COMPACT_HEIGHT = 700.dp
  * [readyHintArea]: unter dem Ring, ohne Ring, Zone und Vogel zu berühren.
  */
 @Composable
-private fun ReadyHint(hint: String) {
+private fun ReadyHint(
+    hint: String,
+    hintFontSize: TextUnit,
+    maxLines: Int
+) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val area = with(density) { readyHintArea(Size(maxWidth.toPx(), maxHeight.toPx())) }
+        val areaTopDp = with(density) { area.top.toDp() }
+        val areaWidthDp = with(density) { area.width.toDp() }
+        val areaMinHeightDp = with(density) { area.height.toDp() }
+        val boundHint = bindSpacedPunctuation(hint)
         with(density) {
             Box(
                 contentAlignment = Alignment.TopCenter,
                 modifier = Modifier
-                    .offset(x = area.left.toDp(), y = area.top.toDp())
-                    .size(width = area.width.toDp(), height = area.height.toDp())
+                    .offset(x = area.left.toDp(), y = areaTopDp)
+                    .width(areaWidthDp)
+                    .heightIn(min = areaMinHeightDp)
             ) {
                 Text(
-                    text = hint,
+                    text = boundHint,
                     style = ScoreShadowStyle,
-                    fontSize = 18.sp,
+                    fontSize = hintFontSize,
+                    lineHeight = proportionalLineHeight(hintFontSize),
                     color = Color.White,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = maxLines,
+                    softWrap = maxLines > 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -454,26 +817,37 @@ private fun StreakBadge(days: Int, modifier: Modifier = Modifier) {
 /** Das rote Zahlen-Abzeichen am Taster — für Serie und offene Aufgaben. */
 @Composable
 private fun CountBadge(count: Int, description: String, modifier: Modifier = Modifier) {
+    val fontScale = safeFontScale(LocalDensity.current.fontScale)
+    val countSize = (12f * fontScale.coerceAtMost(1.15f) / fontScale).sp
     Box(
         modifier = modifier
-            .size(24.dp)
-            .semantics { contentDescription = description },
+            .height(20.dp)
+            .widthIn(min = 20.dp)
+            .drawBehind {
+                val border = 2.dp.toPx()
+                drawRect(color = OutlineColor)
+                val innerW = size.width - 2 * border
+                val innerH = size.height - 2 * border
+                if (innerW > 0f && innerH > 0f) {
+                    drawRect(
+                        color = RecordRed,
+                        topLeft = Offset(border, border),
+                        size = Size(innerW, innerH)
+                    )
+                }
+            }
+            .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val border = 3.dp.toPx()
-            drawRect(color = OutlineColor)
-            drawRect(
-                color = RecordRed,
-                topLeft = Offset(border, border),
-                size = Size(size.width - 2 * border, size.height - 2 * border)
-            )
-        }
         Text(
             text = count.toString(),
             fontFamily = Bytesized,
-            fontSize = 13.sp,
-            color = Color.White
+            fontSize = countSize,
+            lineHeight = proportionalLineHeight(countSize, factor = 1.08f),
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 4.dp)
         )
     }
 }

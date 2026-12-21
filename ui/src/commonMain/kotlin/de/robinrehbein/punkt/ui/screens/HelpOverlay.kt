@@ -3,7 +3,7 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,13 +20,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.TrapPaint
@@ -80,23 +85,25 @@ import de.robinrehbein.punkt.ui.resources.ctl_close
  */
 @Composable
 fun HelpOverlay(onClose: () -> Unit) {
-    Box(
+    val currentOnClose by rememberUpdatedState(onClose)
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor.copy(alpha = 0.92f))
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClose() })
+                detectTapGestures(onTap = { currentOnClose() })
             }
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center
     ) {
+        val availableWidth = maxWidth
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 32.dp)
+                .padding(top = 72.dp, bottom = 32.dp)
         ) {
-            StopHelpContent()
+            StopHelpContent(availableWidth)
         }
 
         // Der sichtbare Ausgang statt „TIPPEN ZUM SCHLIESSEN“ (Plan 7.2).
@@ -112,49 +119,63 @@ fun HelpOverlay(onClose: () -> Unit) {
 }
 
 @Composable
-private fun StopHelpContent() {
-    HelpHeading(stringResource(Res.string.help_title))
-    HelpLine(stringResource(Res.string.help_line1))
-    HelpLine(stringResource(Res.string.help_line2))
-    HelpLine(stringResource(Res.string.help_line3), DotBody)
-    HelpLine(stringResource(Res.string.help_line4), DotBody)
-    HelpLine(stringResource(Res.string.help_line5))
+private fun StopHelpContent(maxWidth: Dp) {
+    val narrow = maxWidth < 340.dp
+    val linePadding = if (narrow) 20.dp else 32.dp
+    val twistPadding = if (narrow) 20.dp else 40.dp
+    HelpHeading(stringResource(Res.string.help_title), maxWidth)
+    HelpLine(stringResource(Res.string.help_line1), horizontalPadding = linePadding)
+    HelpLine(stringResource(Res.string.help_line2), horizontalPadding = linePadding)
+    HelpLine(stringResource(Res.string.help_line3), DotBody, horizontalPadding = linePadding)
+    HelpLine(stringResource(Res.string.help_line4), DotBody, horizontalPadding = linePadding)
+    HelpLine(stringResource(Res.string.help_line5), horizontalPadding = linePadding)
 
+    val fontScale = LocalDensity.current.fontScale
+    val twistsTitle = stringResource(Res.string.help_twists)
+    val twistsTitleSize = overlayTitleSize(maxWidth, twistsTitle, fontScale, baseSp = 24f)
     Spacer(modifier = Modifier.height(18.dp))
     Text(
-        text = stringResource(Res.string.help_twists),
+        text = twistsTitle,
         style = ScoreShadowStyle,
-        fontSize = 24.sp,
-        color = Color(0xFFFF8A3C)
+        fontSize = twistsTitleSize,
+        lineHeight = proportionalLineHeight(twistsTitleSize),
+        color = Color(0xFFFF8A3C),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 24.dp)
     )
     Spacer(modifier = Modifier.height(8.dp))
 
     TwistHelpRow(
         GrassLight,
         stringResource(Res.string.twist_pulse_title),
-        stringResource(Res.string.twist_pulse_text)
+        stringResource(Res.string.twist_pulse_text),
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         Color(0xFF5B9BD5),
         stringResource(Res.string.twist_drift_title),
-        stringResource(Res.string.twist_drift_text)
+        stringResource(Res.string.twist_drift_text),
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         CloudColor,
         stringResource(Res.string.twist_ghost_title),
-        stringResource(Res.string.twist_ghost_text)
+        stringResource(Res.string.twist_ghost_text),
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         Color(TrapPaint.RED),
         stringResource(Res.string.twist_fake_title),
         stringResource(Res.string.twist_fake_text),
-        icon = { MineIcon(size = 16.dp) }
+        icon = { MineIcon(size = 16.dp) },
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         Color(0xFFFF8A3C),
         stringResource(Res.string.twist_chain_title),
         stringResource(Res.string.twist_chain_text),
-        icon = { ChainIcon(Color(0xFFFF8A3C)) }
+        icon = { ChainIcon(Color(0xFFFF8A3C)) },
+        horizontalPadding = twistPadding
     )
     // Die späten Twists (ab v2.36) in den Farben ihrer Bahn-Markierung,
     // mit dem Pfeil aus der Bahn, damit man sie im Lauf sofort wiedererkennt.
@@ -162,40 +183,50 @@ private fun StopHelpContent() {
         Color(TrackMarks.face(TrackMark.ONWARD)),
         stringResource(Res.string.twist_mirror_title),
         stringResource(Res.string.twist_mirror_text),
-        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.ONWARD))) }
+        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.ONWARD))) },
+        horizontalPadding = twistPadding
     )
     TwistHelpRow(
         Color(TrackMarks.face(TrackMark.FAST)),
         stringResource(Res.string.twist_tempo_title),
         stringResource(Res.string.twist_tempo_text),
-        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.FAST))) }
+        icon = { TrackMarkHelpIcon(Color(TrackMarks.face(TrackMark.FAST))) },
+        horizontalPadding = twistPadding
     )
 
     Spacer(modifier = Modifier.height(10.dp))
-    HelpLine(stringResource(Res.string.help_max_twists))
+    HelpLine(stringResource(Res.string.help_max_twists), horizontalPadding = linePadding)
 }
 
 @Composable
-private fun HelpHeading(text: String) {
+private fun HelpHeading(text: String, maxWidth: Dp) {
+    val fontScale = LocalDensity.current.fontScale
+    val bound = bindSpacedPunctuation(text)
+    val titleSize = overlayTitleSize(maxWidth, bound, fontScale)
     Text(
-        text = text,
+        text = bound,
         style = ScoreShadowStyle,
-        fontSize = 32.sp,
+        fontSize = titleSize,
+        lineHeight = proportionalLineHeight(titleSize),
         color = Color.White,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(start = 64.dp, end = 64.dp, bottom = 12.dp)
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)
     )
 }
 
 @Composable
-private fun HelpLine(text: String, color: Color = Color.White) {
+private fun HelpLine(text: String, color: Color = Color.White, horizontalPadding: Dp = 32.dp) {
+    val fontScale = safeFontScale(LocalDensity.current.fontScale)
+    val textScale = fontScale.coerceAtMost(1.2f) / fontScale
+    val lineSize = (15f * textScale).sp
     Text(
-        text = text,
+        text = bindSpacedPunctuation(text),
         fontFamily = Bytesized,
-        fontSize = 15.sp,
+        fontSize = lineSize,
+        lineHeight = proportionalLineHeight(lineSize),
         color = color,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp)
+        modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 4.dp)
     )
 }
 
@@ -209,13 +240,14 @@ private fun TwistHelpRow(
     color: Color,
     title: String,
     text: String,
-    icon: (@Composable () -> Unit)? = null
+    icon: (@Composable () -> Unit)? = null,
+    horizontalPadding: Dp = 40.dp
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 40.dp, vertical = 5.dp)
+            .padding(horizontal = horizontalPadding, vertical = 5.dp)
     ) {
         if (icon != null) {
             icon()
@@ -223,17 +255,23 @@ private fun TwistHelpRow(
             TwistSwatchIcon(color)
         }
         Spacer(modifier = Modifier.width(12.dp))
+        val fontScale = safeFontScale(LocalDensity.current.fontScale)
+        val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Column {
+            val titleSize = (15f * textScale).sp
+            val bodySize = (14f * textScale).sp
             Text(
-                text = title,
+                text = bindSpacedPunctuation(title),
                 fontFamily = Bytesized,
-                fontSize = 15.sp,
+                fontSize = titleSize,
+                lineHeight = proportionalLineHeight(titleSize),
                 color = color
             )
             Text(
-                text = text,
+                text = bindSpacedPunctuation(text),
                 fontFamily = Bytesized,
-                fontSize = 14.sp,
+                fontSize = bodySize,
+                lineHeight = proportionalLineHeight(bodySize),
                 color = Color.White.copy(alpha = 0.85f)
             )
         }
@@ -257,15 +295,16 @@ private fun TwistSwatchIcon(color: Color) {
 internal fun ChainIcon(color: Color) {
     Canvas(modifier = Modifier.size(16.dp)) {
         val u = size.minDimension / 8f
-        fun block(x: Float, y: Float) {
-            drawRect(OutlineColor, Offset(x, y), Size(u * 5f, u * 5f))
-            val inner = Size(u * 3f, u * 3f)
-            drawRect(color, Offset(x + u, y + u), inner)
-            drawFaceBevel(color, Offset(x + u, y + u), inner, edge = u)
-        }
-        block(0f, 0f)
-        block(u * 3f, u * 3f)
+        drawChainBlock(0f, 0f, u, color)
+        drawChainBlock(u * 3f, u * 3f, u, color)
     }
+}
+
+private fun DrawScope.drawChainBlock(x: Float, y: Float, u: Float, color: Color) {
+    drawRect(OutlineColor, Offset(x, y), Size(u * 5f, u * 5f))
+    val inner = Size(u * 3f, u * 3f)
+    drawRect(color, Offset(x + u, y + u), inner)
+    drawFaceBevel(color, Offset(x + u, y + u), inner, edge = u)
 }
 
 /** Bahn-Block mit Pfeil ">" fuer SPIEGEL und TEMPO (wie drawTrackMark). */

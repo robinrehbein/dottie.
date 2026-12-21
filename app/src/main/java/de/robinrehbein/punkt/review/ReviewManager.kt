@@ -2,8 +2,10 @@ package de.robinrehbein.punkt.review
 
 import android.app.Activity
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.google.android.play.core.review.ReviewManagerFactory
 import de.robinrehbein.punkt.ui.data.KeyValueStore
+import java.lang.ref.WeakReference
 
 /**
  * Dünne Hülle um Google Play In-App Review.
@@ -14,13 +16,29 @@ import de.robinrehbein.punkt.ui.data.KeyValueStore
  * [ReviewGate].
  */
 class ReviewManager(
-    private val activity: Activity?,
+    activity: Activity?,
     prefs: KeyValueStore,
     private val onReviewRequested: (trigger: String) -> Unit = {},
     private val gate: ReviewGate = ReviewGate(prefs)
 ) {
 
+    private val activityRef: WeakReference<Activity>? = activity?.let(::WeakReference)
+
+    @Volatile
+    private var released = false
+
     private var attemptedThisSession = false
+
+    fun release() {
+        released = true
+        activityRef?.clear()
+    }
+
+    private fun liveActivity(): Activity? =
+        if (released) null else activityRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+
+    internal fun canAttempt(hasLiveActivity: Boolean): Boolean =
+        !released && hasLiveActivity && !attemptedThisSession
 
     /**
      * Prüft nach einem beendeten Lauf, ob eine Bewertungsanfrage fällig
@@ -32,9 +50,8 @@ class ReviewManager(
         dailyStreak: Int,
         runCount: Int
     ) {
-        val act = activity ?: return
-        if (act.isFinishing || act.isDestroyed) return
-        if (attemptedThisSession) return
+        val act = liveActivity() ?: return
+        if (!canAttempt(hasLiveActivity = true)) return
         val trigger = gate.evaluate(
             score = score,
             newRecord = newRecord,
@@ -44,22 +61,28 @@ class ReviewManager(
 
         attemptedThisSession = true
         try {
-            val manager = ReviewManagerFactory.create(act)
+            val appContext = act.applicationContext
+            val mainExecutor = ContextCompat.getMainExecutor(appContext)
+            val manager = ReviewManagerFactory.create(appContext)
             val request = manager.requestReviewFlow()
-            request.addOnCompleteListener { task ->
+            request.addOnCompleteListener(mainExecutor) { task ->
                 try {
                     if (!task.isSuccessful) {
                         Log.i(TAG, "Review-Anfrage fehlgeschlagen", task.exception)
                         return@addOnCompleteListener
                     }
-                    if (act.isFinishing || act.isDestroyed) return@addOnCompleteListener
+                    val currentAct = liveActivity() ?: return@addOnCompleteListener
                     val reviewInfo = task.result ?: return@addOnCompleteListener
-                    gate.markRequested()
-                    onReviewRequested(trigger)
-                    manager.launchReviewFlow(act, reviewInfo)
-                        .addOnFailureListener { error ->
-                            Log.i(TAG, "Review-Flow fehlgeschlagen", error)
+                    val flow = manager.launchReviewFlow(currentAct, reviewInfo)
+                    flow.addOnSuccessListener(mainExecutor) {
+                        if (!released) {
+                            gate.markRequested()
+                            onReviewRequested(trigger)
                         }
+                    }
+                    flow.addOnFailureListener(mainExecutor) { error ->
+                        Log.i(TAG, "Review-Flow fehlgeschlagen", error)
+                    }
                 } catch (t: Throwable) {
                     Log.w(TAG, "Review-Auswertung fehlgeschlagen", t)
                 }

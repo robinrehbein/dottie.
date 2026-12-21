@@ -2,10 +2,10 @@
 <resources>
     <string name="ready_hint">TOUCHE QUAND LE POINT EST DANS LE VERT</string>
     <string name="start_not_yet">PAS ENCORE</string>
-    <string name="start_daily_armed">DU JOUR : OUI</string>
+    <string name="start_daily_armed">DÉFI : OUI</string>
     <string name="daily_intro_title">DÉFI DU JOUR</string>
     <string name="daily_intro_text">LE MÊME POUR TOUS AUJOURD'HUI. TON MEILLEUR ESSAI COMPTE.</string>
-    <string name="daily_intro_how">ÇA PART AU PREMIER TOUCHE DANS LE VERT. RETOUCHE DÉFI POUR COUPER.</string>
+    <string name="daily_intro_how">ÇA PART AU PREMIER APPUI DANS LE VERT. RETOUCHE DÉFI POUR COUPER.</string>
     <string name="daily_intro_start">JOUER</string>
     <string name="sound_on">SON : OUI</string>
     <string name="sound_off">SON : NON</string>

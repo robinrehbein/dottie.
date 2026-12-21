@@ -151,4 +151,157 @@ class GameStoreRetentionTest {
         store.analyticsConsent = null
         assertNull(store.analyticsConsent)
     }
+
+    @Test
+    fun `Aufgaben-Abschluss schreibt atomar und ein zweiter gleicher Lauf spart den Schreibvorgang`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+        val editsBefore = prefs.editCount
+
+        val update = store.submitMissionRun(tag, alles)
+        assertTrue(update.allDoneNow)
+        assertTrue(update.jokerEarned)
+        assertEquals(editsBefore + 1, prefs.editCount)
+
+        val repeat = store.submitMissionRun(tag, alles)
+        assertTrue(repeat.completed.isEmpty())
+        assertFalse(repeat.allDoneNow)
+        assertEquals(editsBefore + 1, prefs.editCount)
+    }
+
+    @Test
+    fun `submitRun und submitDailyRun begrenzen negative Werte, Ueberlaeufe und Monate`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+
+        assertFalse(store.submitRun(score = -5, epochDay = tag, month = 0, year = 2026))
+        assertEquals(0, store.bestScore)
+        assertEquals(0, store.totalScore)
+        assertEquals(1, store.runCount)
+        assertEquals(1, store.daysPlayed)
+        assertEquals(0, store.monthsPlayedMask)
+
+        assertFalse(store.submitRun(score = -10, epochDay = tag + 1, month = 13, year = 2026))
+        assertEquals(0, store.totalScore)
+        assertEquals(0, store.monthsPlayedMask)
+
+        assertFalse(store.submitDailyRun(tag, score = -7))
+        assertEquals(0, store.dailyBest)
+
+        prefs.edit {
+            putInt("run_count_timing", Int.MAX_VALUE)
+            putInt("total_score", Int.MAX_VALUE - 3)
+            putInt("days_played", Int.MAX_VALUE)
+            putInt("best_score_timing", 50)
+        }
+        assertFalse(store.submitRun(score = 10, epochDay = tag + 2, month = 6, year = 2026))
+        assertEquals(Int.MAX_VALUE, store.runCount)
+        assertEquals(Int.MAX_VALUE, store.totalScore)
+        assertEquals(Int.MAX_VALUE, store.daysPlayed)
+        assertEquals(1 shl 5, store.monthsPlayedMask)
+    }
+
+    @Test
+    fun `rueckwaertsSpringendeUhrSchuetztTageSaisonUndDailySerie`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+        val feb1 = 20485L
+        val oct2 = 20728L
+        val oct3 = 20729L
+
+        store.submitRun(score = 5, epochDay = oct2, month = 10, year = 2026)
+        store.submitRun(score = 7, epochDay = oct3, month = 10, year = 2026)
+        assertEquals(2, store.daysPlayed)
+        assertEquals(2, store.seasonDaysFor(month = 10, year = 2026))
+        assertEquals(oct3, prefs.long("last_played_day", Long.MIN_VALUE))
+
+        // Rueckwaerts im selben Monat: Zaehler und Saison wachsen nicht doppelt.
+        store.submitRun(score = 3, epochDay = oct2, month = 10, year = 2026)
+        store.submitRun(score = 4, epochDay = oct3, month = 10, year = 2026)
+        assertEquals(4, store.runCount)
+        assertEquals(19, store.totalScore)
+        assertEquals(2, store.daysPlayed)
+        assertEquals(oct3, prefs.long("last_played_day", Long.MIN_VALUE))
+        assertEquals(2, store.seasonDaysFor(month = 10, year = 2026))
+
+        // Rueckwaerts in einen frueheren Saison-Monat: Oktober-Fenster bleibt stehen.
+        store.submitRun(score = 1, epochDay = feb1, month = 2, year = 2026)
+        assertEquals(5, store.runCount)
+        assertEquals(20, store.totalScore)
+        assertEquals(2, store.daysPlayed)
+        assertEquals(oct3, prefs.long("last_played_day", Long.MIN_VALUE))
+        assertEquals(2, store.seasonDaysFor(month = 10, year = 2026))
+        assertEquals(2026 * 100 + 10, prefs.int("season_window", 0))
+
+        // Daily-Serie, Tagesbest und Joker bleiben bei rueckwaerts gestellter Uhr unberuehrt.
+        store.addStreakJoker()
+        store.submitDailyRun(epochDay = oct2, score = 10)
+        store.submitDailyRun(epochDay = oct3, score = 14)
+        assertEquals(oct3, store.dailyDay)
+        assertEquals(14, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+        assertEquals(1, store.streakJokers)
+
+        assertFalse(store.submitDailyRun(epochDay = oct2, score = 99))
+        assertEquals(oct3, store.dailyDay)
+        assertEquals(14, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+        assertEquals(1, store.streakJokers)
+    }
+
+    @Test
+    fun `rueckwaertsSpringendeUhrSchuetztTagesaufgaben`() {
+        val prefs = FakeKeyValueStore()
+        val store = GameStore(prefs)
+        val earlier = tag - 1
+        val today = tag
+
+        val done = store.submitMissionRun(today, alles)
+        assertTrue(done.allDoneNow)
+        assertTrue(done.jokerEarned)
+        assertEquals(3, store.missionsDone)
+        assertEquals(1, store.streakJokers)
+        val progressBefore = prefs.string("mission_progress")
+
+        // Rueckwaerts springende Uhr liefert den juengeren gespeicherten Stand unveraendert.
+        val skewedView = store.missionDayFor(earlier)
+        assertEquals(today, skewedView.epochDay)
+        assertTrue(skewedView.allDone)
+        assertEquals(today, prefs.long("mission_day", Long.MIN_VALUE))
+        assertEquals(progressBefore, prefs.string("mission_progress"))
+
+        // Ein Lauf mit aelterem Datum darf weder Aufgaben zuruecksetzen noch Joker/Zaehler farmen.
+        val skewedSubmit = store.submitMissionRun(earlier, alles)
+        assertTrue(skewedSubmit.completed.isEmpty())
+        assertFalse(skewedSubmit.allDoneNow)
+        assertFalse(skewedSubmit.jokerEarned)
+        assertEquals(3, store.missionsDone)
+        assertEquals(1, store.streakJokers)
+        assertEquals(today, prefs.long("mission_day", Long.MIN_VALUE))
+        assertEquals(progressBefore, prefs.string("mission_progress"))
+
+        // Der naechste echte Tag beginnt weiter sauber bei null.
+        val nextDay = store.missionDayFor(today + 1)
+        assertEquals(today + 1, nextDay.epochDay)
+        assertEquals(listOf(0, 0, 0), nextDay.progress)
+    }
+
+    @Test
+    fun `hasPlayedDailyOnOrAfterSchuetztBeiRueckwaertsSpringenderUhr`() {
+        val store = GameStore(FakeKeyValueStore())
+        val today = tag
+
+        assertFalse(store.hasPlayedDailyOnOrAfter(today))
+
+        store.submitDailyRun(today - 1, 5)
+        assertFalse(store.hasPlayedDailyOnOrAfter(today))
+        assertTrue(store.hasPlayedDailyOnOrAfter(today - 1))
+
+        store.submitDailyRun(today, 5)
+        assertTrue(store.hasPlayedDailyOnOrAfter(today))
+        assertTrue(store.hasPlayedDailyOnOrAfter(today - 1))
+        assertFalse(store.hasPlayedDailyOnOrAfter(today + 1))
+    }
 }

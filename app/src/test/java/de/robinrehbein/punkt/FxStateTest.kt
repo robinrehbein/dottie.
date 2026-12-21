@@ -47,6 +47,9 @@ class FxStateTest {
         fx.handEchoTime = 0.2f
         fx.addTapEcho(Offset(10f, 10f))
         fx.addHitBurst(1.2f, HitKind.PERFECT, streak = 3)
+        fx.zoneSpawnAge = 0.03f
+        fx.thudPuffAge = 0.1f
+        fx.thudPuffAngle = 1.5f
         fx.trainingWheels = true
         // == /AP-22 ==
         fx.deathTime = 0.2f
@@ -75,6 +78,9 @@ class FxStateTest {
         assertTrue(fx.handEchoTime < 0f)
         assertTrue(fx.tapEchoes.isEmpty())
         assertTrue(fx.hitBursts.isEmpty())
+        assertEquals(-1f, fx.zoneSpawnAge, 0f)
+        assertEquals(-1f, fx.thudPuffAge, 0f)
+        assertEquals(0f, fx.thudPuffAngle, 0f)
         // Die Stützräder sind eine Einstellung, kein Effekt: Sie bleiben.
         assertTrue(fx.trainingWheels)
         // == /AP-22 ==
@@ -103,6 +109,8 @@ class FxStateTest {
         assertTrue(fx.handEchoTime < 0f)
         assertTrue(fx.tapEchoes.isEmpty())
         assertTrue(fx.hitBursts.isEmpty())
+        assertEquals(-1f, fx.zoneSpawnAge, 0f)
+        assertEquals(-1f, fx.thudPuffAge, 0f)
         assertFalse(fx.trainingWheels)
     }
     // == /AP-22 ==

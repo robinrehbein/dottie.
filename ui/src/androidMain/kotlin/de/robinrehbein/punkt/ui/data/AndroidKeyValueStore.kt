@@ -14,7 +14,7 @@ import android.content.SharedPreferences
 class AndroidKeyValueStore(context: Context, name: String = "punkt_scores") : KeyValueStore {
 
     private val prefs: SharedPreferences =
-        context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     override fun int(key: String, fallback: Int): Int = prefs.getInt(key, fallback)
 

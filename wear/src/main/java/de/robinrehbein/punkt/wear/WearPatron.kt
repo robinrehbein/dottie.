@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.wear
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
@@ -38,14 +40,16 @@ import com.android.billingclient.api.QueryPurchasesParams
  */
 internal class WearPatron(
     context: Context,
+    runOnMain: (() -> Unit) -> Unit = ::defaultWearMainRunner,
     private val onOwned: () -> Unit
 ) {
 
     /** ApplicationContext: Zum Lesen reicht er, und er leakt nicht. */
     private val appContext = context.applicationContext
+    private val mainGate = MainThreadGate(runOnMain)
 
     private var client: BillingClient? = null
-    private var connected = false
+    private val connectionState = BillingConnectionState()
 
     /**
      * Verbinden und abfragen. Mehrfach aufrufbar (onStart): Steht die
@@ -53,11 +57,16 @@ internal class WearPatron(
      * letzten Blick am Telefon passiert sein.
      */
     fun connect() {
-        val existing = client
-        if (existing != null) {
-            if (connected) queryPurchases(existing)
-            return
+        mainGate.activate()
+        when (connectionState.requestConnect(clientReady = client?.isReady == true)) {
+            BillingConnectAction.QUERY_EXISTING -> {
+                client?.let { queryPurchases(it) }
+                return
+            }
+            BillingConnectAction.NOOP -> return
+            BillingConnectAction.START_NEW -> Unit
         }
+        closeClient()
         try {
             val billing = BillingClient.newBuilder(appContext)
                 // Beides verlangt der Builder, obwohl hier nie gekauft
@@ -71,27 +80,38 @@ internal class WearPatron(
             client = billing
             billing.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) {
-                    if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                        // Code 3 (BILLING_UNAVAILABLE) heißt fast immer:
-                        // keine Play-Dienste oder nicht über Play
-                        // installiert. Dann bleibt es eben gesperrt.
-                        Log.i(TAG, "Keine Play-Verbindung: ${result.responseCode}")
-                        return
+                    mainGate.dispatch {
+                        if (client !== billing) return@dispatch
+                        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                            // Code 3 (BILLING_UNAVAILABLE) heißt fast immer:
+                            // keine Play-Dienste oder nicht über Play
+                            // installiert. Dann bleibt es eben gesperrt.
+                            connectionState.onSetupFinished(false)
+                            closeClient()
+                            Log.i(TAG, "Keine Play-Verbindung: ${result.responseCode}")
+                            return@dispatch
+                        }
+                        connectionState.onSetupFinished(true)
+                        queryPurchases(billing)
                     }
-                    connected = true
-                    queryPurchases(billing)
                 }
 
                 override fun onBillingServiceDisconnected() {
-                    // Kein Reconnect-Karussell: Der nächste onStart
-                    // versucht es ohnehin neu.
-                    connected = false
-                    Log.i(TAG, "Play-Verbindung getrennt")
+                    mainGate.dispatch {
+                        if (client !== billing) return@dispatch
+                        // Kein Reconnect-Karussell: Der nächste onStart
+                        // baut eine frische Verbindung auf.
+                        connectionState.onDisconnected()
+                        closeClient()
+                        Log.i(TAG, "Play-Verbindung getrennt")
+                    }
                 }
             })
         } catch (t: Throwable) {
             // Ohne Play-Bibliothek auf dem Gerät fliegt hier schon der
             // Aufbau — auch das ist kein Grund, das Spiel zu stören.
+            connectionState.onSetupFinished(false)
+            closeClient()
             Log.w(TAG, "Play-Abfrage nicht möglich", t)
         }
     }
@@ -102,30 +122,45 @@ internal class WearPatron(
             .build()
         try {
             billing.queryPurchasesAsync(params) { result, purchases ->
-                if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                    Log.i(TAG, "Kaufabfrage: ${result.responseCode}")
-                    return@queryPurchasesAsync
+                mainGate.dispatch {
+                    if (client !== billing) return@dispatch
+                    if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                        if (result.responseCode == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) {
+                            connectionState.onDisconnected()
+                            closeClient()
+                        }
+                        Log.i(TAG, "Kaufabfrage: ${result.responseCode}")
+                        return@dispatch
+                    }
+                    val owned = purchases.any { purchase ->
+                        purchase.purchaseState == Purchase.PurchaseState.PURCHASED &&
+                            PATRON_ID in purchase.products
+                    }
+                    if (owned) onOwned()
                 }
-                val owned = purchases.any { purchase ->
-                    purchase.purchaseState == Purchase.PurchaseState.PURCHASED &&
-                        PATRON_ID in purchase.products
-                }
-                if (owned) onOwned()
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Kaufabfrage fehlgeschlagen", t)
         }
     }
 
+    private fun closeClient() {
+        val current = client
+        client = null
+        if (current != null) {
+            try {
+                current.endConnection()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Play-Verbindung schließen fehlgeschlagen", t)
+            }
+        }
+    }
+
     /** Verbindung schließen; aus MainActivity.onDestroy gerufen. */
     fun release() {
-        try {
-            client?.endConnection()
-        } catch (t: Throwable) {
-            Log.w(TAG, "Play-Verbindung schließen fehlgeschlagen", t)
-        }
-        client = null
-        connected = false
+        mainGate.release()
+        connectionState.onRelease()
+        closeClient()
     }
 
     private companion object {
@@ -135,5 +170,77 @@ internal class WearPatron(
 
         /** Hier wird nie gekauft — es gibt also auch nichts zu melden. */
         val NOOP_LISTENER = PurchasesUpdatedListener { _, _ -> }
+    }
+}
+
+internal enum class BillingConnectAction { START_NEW, QUERY_EXISTING, NOOP }
+
+internal class BillingConnectionState {
+    private enum class State { DISCONNECTED, CONNECTING, CONNECTED }
+
+    private var state: State = State.DISCONNECTED
+
+    val isConnected: Boolean get() = state == State.CONNECTED
+    val isConnecting: Boolean get() = state == State.CONNECTING
+
+    fun requestConnect(clientReady: Boolean = true): BillingConnectAction = when (state) {
+        State.DISCONNECTED -> {
+            state = State.CONNECTING
+            BillingConnectAction.START_NEW
+        }
+        State.CONNECTING -> BillingConnectAction.NOOP
+        State.CONNECTED -> if (clientReady) {
+            BillingConnectAction.QUERY_EXISTING
+        } else {
+            state = State.CONNECTING
+            BillingConnectAction.START_NEW
+        }
+    }
+
+    fun onSetupFinished(ok: Boolean) {
+        state = if (ok) State.CONNECTED else State.DISCONNECTED
+    }
+
+    fun onDisconnected() {
+        state = State.DISCONNECTED
+    }
+
+    fun onRelease() {
+        state = State.DISCONNECTED
+    }
+}
+
+/**
+ * Leitet Play-Billing-Callbacks sicher auf den Haupt-Thread um und verwirft
+ * verspätete Rückrufe nach [release].
+ */
+internal class MainThreadGate(
+    private val runOnMain: (() -> Unit) -> Unit = ::defaultWearMainRunner
+) {
+    @Volatile
+    private var released = false
+
+    fun activate() {
+        released = false
+    }
+
+    fun release() {
+        released = true
+    }
+
+    fun dispatch(block: () -> Unit) {
+        if (released) return
+        runOnMain {
+            if (!released) block()
+        }
+    }
+}
+
+private fun defaultWearMainRunner(block: () -> Unit) {
+    val looper = Looper.getMainLooper()
+    if (looper == null || Looper.myLooper() == looper) {
+        block()
+    } else {
+        Handler(looper).post(block)
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,11 +19,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -37,6 +40,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -51,22 +55,25 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.BackdropKind
-import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.CardStyle
 import de.robinrehbein.punkt.game.CollectionAxis
 import de.robinrehbein.punkt.game.CollectionItemProgress
 import de.robinrehbein.punkt.game.CollectionProgress
+import de.robinrehbein.punkt.game.FrameRect
 import de.robinrehbein.punkt.game.FrameTone
 import de.robinrehbein.punkt.game.GoalAxis
 import de.robinrehbein.punkt.game.PropShape
@@ -84,6 +91,8 @@ import de.robinrehbein.punkt.ui.components.CORNER_BUTTON_PADDING
 import de.robinrehbein.punkt.ui.components.OverlayCloseButton
 import de.robinrehbein.punkt.ui.components.PIXEL_SHADOW
 import de.robinrehbein.punkt.ui.components.PixelButton
+import de.robinrehbein.punkt.ui.components.UI_BEVEL_EDGE
+import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.components.drawSandBevel
 import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.data.CollectionSeen
@@ -139,6 +148,8 @@ import de.robinrehbein.punkt.ui.world.drawPixelCircle
 import de.robinrehbein.punkt.ui.world.drawScenery
 import de.robinrehbein.punkt.ui.world.drawTimingDot
 import de.robinrehbein.punkt.ui.world.drawTrack
+import de.robinrehbein.punkt.ui.world.fillKugelBirdCells
+import de.robinrehbein.punkt.ui.world.hasDrawableBounds
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -189,9 +200,10 @@ fun CollectionOverlay(
     selectedCardFrame: CardFrame?,
     onSelectCardFrame: (CardFrame) -> Unit,
     onClose: () -> Unit,
-    // Kalendermonat und Tage im laufenden Saison-Fenster, für den Balken
-    // der Saison-Skins (siehe CollectionProgress.skin).
+    // Kalendermonat, Stunde und Tage im laufenden Saison-Fenster, für den
+    // Balken der Saison-Skins und TAGESZEIT/JAHRESZEIT-Vorschauen.
     month: Int = 0,
+    hour: Int = -1,
     seasonDays: Int = 0,
     newKeys: Set<String> = emptySet(),
     onSeen: (String) -> Unit = {},
@@ -207,10 +219,10 @@ fun CollectionOverlay(
     soundPass: SoundSetId? = null,
     onWatchAdForSound: (SoundSetId) -> Unit = {}
 ) {
-    // Uhr und Kalender einmal pro Öffnen ablesen, nicht pro Vorschau:
-    // TAGESZEIT und JAHRESZEIT tragen ihr heutiges Kleid, aber 46 Kacheln
-    // dürfen nicht 46-mal die Systemzeit fragen.
-    val clock = remember { deviceHourAndMonth() }
+    // Uhr und Kalender als Rückfallwert einmal pro Öffnen ablesen, nicht pro
+    // Vorschau; wenn GameScreen eine aufgefrischte Uhr liefert, gilt diese.
+    val fallbackClock = remember { deviceHourAndMonth() }
+    val (displayHour, displayMonth) = resolveCollectionClock(hour, month, fallbackClock)
 
     // Eine Uhr für Schaufenster und Kacheln. Das Schaufenster schreibt ein
     // eigenes, stilles Spiel im READY fort (kein Zufall, kein Lauf), die
@@ -218,8 +230,8 @@ fun CollectionOverlay(
     // ändert sich kein Vogel, und stehende Skins zeichnen nicht umsonst.
     val showcaseGame = remember { TimingGame(Random(0)) }
     val showcaseFx = remember { FxState() }
-    var showcaseTick by remember { mutableLongStateOf(0L) }
-    var previewElapsed by remember { mutableFloatStateOf(0f) }
+    val showcaseTick = remember { mutableLongStateOf(0L) }
+    val previewElapsed = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         var last = -1L
         var start = -1L
@@ -229,13 +241,15 @@ fun CollectionOverlay(
                 val dt = if (last < 0) 0f else (now - last) / 1_000_000_000f
                 last = now
                 showcaseGame.update(dt)
-                showcaseTick++
+                showcaseTick.longValue++
                 val quantized = ((now - start) / 1_000_000_000f * 12f).toInt() / 12f
-                if (quantized != previewElapsed) previewElapsed = quantized
+                if (quantized != previewElapsed.floatValue) previewElapsed.floatValue = quantized
             }
         }
     }
-    val tileState = SkinState(elapsed = previewElapsed, hour = clock.first, month = clock.second)
+    val staticTileState = remember(displayHour, displayMonth) {
+        SkinState(elapsed = 0f, hour = displayHour, month = displayMonth)
+    }
 
     var tab by remember { mutableStateOf(initialTab) }
     // Was gerade im Schaufenster steht, je Reiter. Zu Beginn die eigene
@@ -270,21 +284,23 @@ fun CollectionOverlay(
     }
     // Was im Schaufenster steht, ist angesehen — auch das, was beim
     // Öffnen oder beim Reiterwechsel schon vorne steht.
-    LaunchedEffect(viewedKey) { see(viewedKey) }
+    LaunchedEffect(viewedKey, newKeys) { see(viewedKey) }
 
     fun skinAvailable(id: SkinId) = SkinPaint.isUnlocked(id, stats) || id == skinPass
     fun sceneAvailable(id: SceneId) = ScenePaint.isUnlocked(id, stats) || id == scenePass
     fun soundAvailable(id: SoundSetId) = SoundBank.isUnlocked(id, stats) || id == soundPass
 
-    Box(
+    val currentOnClose by rememberUpdatedState(onClose)
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OutlineColor)
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClose() })
+                detectTapGestures(onTap = { currentOnClose() })
             }
             .windowInsetsPadding(WindowInsets.systemBars)
     ) {
+        val availableWidth = maxWidth
         Column(modifier = Modifier.fillMaxSize()) {
             // Der Kopf gehört zum Rand: Ein Tap auf ihn schließt wie
             // früher „TIPPEN ZUM SCHLIESSEN“, das X steht rechts.
@@ -298,14 +314,29 @@ fun CollectionOverlay(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = CORNER_BUTTON_PADDING)
+                        .padding(start = 72.dp, end = 72.dp, top = CORNER_BUTTON_PADDING)
                         .height(48.dp)
                 ) {
+                    val headerFontScale = LocalDensity.current.fontScale
+                    val title = stringResource(Res.string.collection)
+                    val titleSize = overlayTitleSize(
+                        maxWidth = availableWidth,
+                        text = title,
+                        fontScale = headerFontScale,
+                        baseSp = 28f,
+                        horizontalMargin = 144.dp,
+                        maxFontScale = 1.15f
+                    )
                     Text(
-                        text = stringResource(Res.string.collection),
+                        text = title,
                         style = ScoreShadowStyle,
-                        fontSize = 28.sp,
-                        color = Color.White
+                        fontSize = titleSize,
+                        lineHeight = proportionalLineHeight(titleSize, factor = 1.08f),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -327,21 +358,21 @@ fun CollectionOverlay(
                     CollectionTab.RAHMEN -> CardStyle.isUnlocked(viewFrame, stats)
                 }
                 Showcase(
-                    tick = showcaseTick,
+                    tick = { showcaseTick.longValue },
                     game = showcaseGame,
                     fx = showcaseFx,
                     skin = showSkin,
                     scene = showScene,
                     frame = if (tab == CollectionTab.RAHMEN) viewFrame else null,
-                    hour = clock.first,
-                    month = clock.second,
+                    hour = displayHour,
+                    month = displayMonth,
                     locked = !viewedOpen
                 )
 
                 ShowcaseInfo(
                     tab = tab,
                     stats = stats,
-                    month = month,
+                    month = displayMonth,
                     seasonDays = seasonDays,
                     viewSkin = viewSkin,
                     viewScene = viewScene,
@@ -387,7 +418,7 @@ fun CollectionOverlay(
                             // Sie sagen, wonach die nächsten Kacheln
                             // funktionieren — Muster, Zeit, Spielstand, Kauf.
                             SkinFamily.entries.forEach { family ->
-                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                item(key = "family-${family.name}", span = { GridItemSpan(maxLineSpan) }) {
                                     Box(contentAlignment = Alignment.Center) {
                                         SkinFamilyHeading(familyTitle(family))
                                     }
@@ -397,7 +428,7 @@ fun CollectionOverlay(
                                 if (family == SkinFamily.GOENNER &&
                                     (stats.patronOwned || patronPrice != null)
                                 ) {
-                                    item(span = { GridItemSpan(maxLineSpan) }) {
+                                    item(key = "patron-offer", span = { GridItemSpan(maxLineSpan) }) {
                                         PatronOffer(
                                             owned = stats.patronOwned,
                                             price = patronPrice.orEmpty(),
@@ -406,9 +437,25 @@ fun CollectionOverlay(
                                         )
                                     }
                                 }
-                                items(SkinPaint.ORDER.filter { SkinPaint.family(it) == family }) { skin ->
-                                    val progress = CollectionProgress.skin(skin, stats, month, seasonDays)
+                                items(SKINS_BY_FAMILY[family].orEmpty(), key = { "skin-${it.name}" }) { skin ->
+                                    val progress = CollectionProgress.skin(skin, stats, displayMonth, seasonDays)
                                     val available = skinAvailable(skin)
+                                    val animated = SkinPaint.isAnimated(skin)
+                                    val staticCells = if (animated) {
+                                        null
+                                    } else {
+                                        remember(skin, staticTileState) {
+                                            LongArray(169).also {
+                                                fillKugelBirdCells(
+                                                    it,
+                                                    skin,
+                                                    staticTileState,
+                                                    SkinPaint.shine(skin, staticTileState)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    val tileCache = if (animated) remember(skin) { TileBirdCache() } else null
                                     CollectionTile(
                                         label = skinTitle(skin),
                                         open = available,
@@ -422,11 +469,20 @@ fun CollectionOverlay(
                                             if (available && skin != selected) onSelect(skin)
                                         }
                                     ) {
+                                        val cells = if (staticCells != null) {
+                                            staticCells
+                                        } else {
+                                            val tileState = SkinState(
+                                                elapsed = previewElapsed.floatValue,
+                                                hour = displayHour,
+                                                month = displayMonth
+                                            )
+                                            tileCache!!.cellsFor(skin, tileState)
+                                        }
                                         val d = size.minDimension
                                         // Dieselbe Kugel wie im Spiel (BevelPaint.kugel):
                                         // Wer hier einen Skin wählt, soll ihn so sehen,
                                         // wie er dann über die Bahn fliegt.
-                                        val tileShine = SkinPaint.shine(skin, tileState)
                                         drawPixelCircle(
                                             outline = OutlineColor,
                                             centerX = size.width / 2f,
@@ -434,13 +490,13 @@ fun CollectionOverlay(
                                             radius = d / 2f,
                                             alpha = if (available) 1f else LOCKED_ALPHA
                                         ) { col, row ->
-                                            Color(BevelPaint.kugel(col, row, SkinPaint.cell(skin, col, row, tileState), tileShine))
+                                            Color(cells[row * 13 + col])
                                         }
                                     }
                                 }
                             }
                         }
-                        CollectionTab.WELT -> items(ScenePaint.ORDER) { scene ->
+                        CollectionTab.WELT -> items(ScenePaint.ORDER, key = { "scene-${it.name}" }) { scene ->
                             val progress = CollectionProgress.scene(scene, stats)
                             val available = sceneAvailable(scene)
                             CollectionTile(
@@ -459,7 +515,7 @@ fun CollectionOverlay(
                                 drawScenePreview(scene, alpha = if (available) 1f else LOCKED_ALPHA)
                             }
                         }
-                        CollectionTab.TON -> items(SoundBank.ORDER) { sound ->
+                        CollectionTab.TON -> items(SoundBank.ORDER, key = { "sound-${it.name}" }) { sound ->
                             val progress = CollectionProgress.sound(sound, stats)
                             val available = soundAvailable(sound)
                             CollectionTile(
@@ -481,7 +537,7 @@ fun CollectionOverlay(
                                 drawSoundPreview(sound, alpha = if (available) 1f else LOCKED_ALPHA)
                             }
                         }
-                        CollectionTab.RAHMEN -> items(CardFrame.entries) { frame ->
+                        CollectionTab.RAHMEN -> items(CardFrame.entries, key = { "frame-${it.name}" }) { frame ->
                             val progress = CollectionProgress.frame(frame, stats)
                             CollectionTile(
                                 label = frameTitle(frame),
@@ -521,6 +577,12 @@ fun CollectionOverlay(
  * Tippen. Der Eckknopf (48 dp plus 4 dp Schatten) sitzt 16 dp unter der
  * Oberkante; darunter bleiben 8 dp Luft bis zum Schaufenster.
  */
+internal fun resolveCollectionClock(hour: Int, month: Int, fallback: Pair<Int, Int>): Pair<Int, Int> {
+    val resolvedHour = if (hour in 0..23) hour else fallback.first
+    val resolvedMonth = if (month in 1..12) month else fallback.second
+    return resolvedHour to resolvedMonth
+}
+
 private val HEADER_HEIGHT = 76.dp
 
 /** Wie blass gesperrte Vorschauen sind. */
@@ -532,6 +594,36 @@ private const val SHOWCASE_BIRD_SCALE = 2.4f
 private val TileBackground = Color(0xFF4A3642)
 private val TileEdge = Color(0xFF1A1016)
 
+private val SKINS_BY_FAMILY: Map<SkinFamily, List<SkinId>> =
+    SkinFamily.entries.associateWith { f -> SkinPaint.ORDER.filter { SkinPaint.family(it) == f } }
+
+private val SPACE_PREVIEW_STARS = floatArrayOf(
+    0.2f, 0.2f, 0.7f, 0.16f, 0.45f, 0.32f, 0.8f, 0.42f, 0.25f, 0.55f, 0.62f, 0.7f, 0.18f, 0.78f
+)
+
+private class TileBirdCache {
+    private var frameKey: Int = Int.MIN_VALUE
+    private var shineArgb: Long = 0L
+    private val cells = LongArray(169)
+
+    fun cellsFor(skin: SkinId, state: SkinState): LongArray {
+        val nextKey = SkinPaint.frameKey(skin, state)
+        val nextShine = SkinPaint.shine(skin, state)
+        if (frameKey != nextKey || shineArgb != nextShine) {
+            fillKugelBirdCells(cells, skin, state, nextShine)
+            frameKey = nextKey
+            shineArgb = nextShine
+        }
+        return cells
+    }
+}
+
+private class ShowcaseFrameCache {
+    var cols = -1
+    var rows = -1
+    var rects: List<FrameRect> = emptyList()
+}
+
 /**
  * Das Schaufenster: ein Stück Spielbild in der angesehenen Welt mit dem
  * angesehenen Vogel — gezeichnet mit denselben Funktionen wie das Spiel
@@ -541,7 +633,7 @@ private val TileEdge = Color(0xFF1A1016)
  */
 @Composable
 private fun Showcase(
-    tick: Long,
+    tick: () -> Long,
     game: TimingGame,
     fx: FxState,
     skin: SkinId,
@@ -551,7 +643,7 @@ private fun Showcase(
     month: Int,
     locked: Boolean
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
@@ -560,22 +652,39 @@ private fun Showcase(
     ) {
         // Wie weit der Rahmen nach innen reicht: Schriftzug und Ring
         // bleiben innerhalb der Rahmenkante.
-        val depth = showcaseFrameDepth(frame)
+        val depth = remember(frame) { showcaseFrameDepth(frame) }
+        val frameCache = remember(frame) { ShowcaseFrameCache() }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            tick // pro Frame neu zeichnen
+            tick() // pro Frame neu zeichnen
             drawShowcase(game, fx, skin, scene, hour, month, depth.toPx())
             if (locked) drawRect(color = TileEdge.copy(alpha = 0.35f))
-            drawShowcaseFrame(frame)
+            drawShowcaseFrame(frame, fx, frameCache)
         }
         if (locked) {
+            val previewLabel = bindSpacedPunctuation(stringResource(Res.string.collection_locked_preview))
+            val badgeFontSize = singleLineFitSize(
+                availableWidth = maxWidth - (depth + 16.dp) * 2,
+                text = previewLabel,
+                fontScale = LocalDensity.current.fontScale,
+                baseSp = 14f,
+                minSp = 9f,
+                maxFontScale = 1.2f
+            )
             Text(
-                text = stringResource(Res.string.collection_locked_preview),
+                text = previewLabel,
                 style = ScoreShadowStyle,
-                fontSize = 14.sp,
+                fontSize = badgeFontSize,
+                lineHeight = proportionalLineHeight(badgeFontSize, factor = 1.12f),
                 color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = depth + SHOWCASE_LABEL_TOP)
+                    .padding(start = depth + 8.dp, end = depth + 8.dp, top = depth + SHOWCASE_LABEL_TOP)
+                    .background(OutlineColor.copy(alpha = 0.72f))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }
     }
@@ -627,6 +736,19 @@ private fun showcaseFrameDepth(frame: CardFrame?): androidx.compose.ui.unit.Dp =
 /** Kantenlänge einer Rahmenzelle im Schaufenster. */
 private val FRAME_CELL = 2.dp
 
+internal inline fun DrawScope.withDrawContextSize(
+    virtualSize: Size,
+    block: DrawScope.() -> Unit
+) {
+    val previousSize = drawContext.size
+    drawContext.size = virtualSize
+    try {
+        block()
+    } finally {
+        drawContext.size = previousSize
+    }
+}
+
 private fun DrawScope.drawShowcase(
     game: TimingGame,
     fx: FxState,
@@ -638,6 +760,7 @@ private fun DrawScope.drawShowcase(
 ) {
     val w = size.width
     val h = size.height
+    if (!hasDrawableBounds(w, h)) return
     // Gröber gerastert als das Spielbild: Das Schaufenster ist klein, und
     // die Pixel sollen trotzdem als Pixel lesbar bleiben.
     val cell = (h / 110f).roundToInt().toFloat().coerceAtLeast(2f)
@@ -659,13 +782,12 @@ private fun DrawScope.drawShowcase(
     val groundShare = ScenePaint.groundY(1f)
     val virtualHeight = h * (1f - SHOWCASE_GROUND_SHARE) / (1f - groundShare)
     val shift = h - virtualHeight
-    val boxSize = drawContext.size
     translate(top = shift) {
-        drawContext.size = Size(w, virtualHeight)
-        drawBackdrop(kulisse.backdrop, kulisse.backdrop?.colors.orEmpty(), game.elapsed, cell)
-        drawScenery(game, cell, kulisse.props)
-        kulisse.ground?.let { drawGroundStrip(cell, it) }
-        drawContext.size = boxSize
+        withDrawContextSize(Size(w, virtualHeight)) {
+            drawBackdrop(kulisse.backdrop, kulisse.backdrop?.colors.orEmpty(), game.elapsed, cell)
+            drawScenery(game, cell, kulisse.props)
+            kulisse.ground?.let { drawGroundStrip(cell, it) }
+        }
     }
     val groundLine = ScenePaint.groundY(virtualHeight) + shift
 
@@ -677,13 +799,15 @@ private fun DrawScope.drawShowcase(
     val top = frameDepth + SHOWCASE_LABEL_BAND.toPx()
     val bottom = minOf(h - frameDepth, groundLine) - SHOWCASE_RING_BOTTOM.toPx()
     val radius = minOf((bottom - top) / 2f, h * SHOWCASE_RING_MAX)
-    val cx = w / 2f
-    val cy = (top + bottom) / 2f
-    drawTrack(game, cx, cy, radius, cell, scene)
-    val px = cx + cos(game.angle) * radius
-    val py = cy + sin(game.angle) * radius
-    scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
-        drawTimingDot(game, fx, cx, cy, radius, skin, hour, month)
+    if (radius > 0f) {
+        val cx = w / 2f
+        val cy = (top + bottom) / 2f
+        drawTrack(game, cx, cy, radius, cell, scene, fx = fx)
+        val px = cx + cos(game.angle) * radius
+        val py = cy + sin(game.angle) * radius
+        scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
+            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell)
+        }
     }
 }
 
@@ -691,15 +815,19 @@ private fun DrawScope.drawShowcase(
  * Der Rahmen um das Schaufenster im Reiter RAHMEN — aus derselben
  * Tabelle wie Karte und Game-Over ([CardStyle.frameRects]).
  */
-private fun DrawScope.drawShowcaseFrame(frame: CardFrame?) {
-    if (frame == null) return
+private fun DrawScope.drawShowcaseFrame(frame: CardFrame?, fx: FxState, cache: ShowcaseFrameCache) {
+    if (frame == null || !hasDrawableBounds(size.width, size.height)) return
     if (frame == CardFrame.SCHLICHT) {
-        drawRect(
-            color = OutlineColor,
-            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-            size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
-            style = Stroke(width = 4.dp.toPx())
-        )
+        val strokeWidth = 4.dp.toPx()
+        if (size.width > strokeWidth && size.height > strokeWidth) {
+            val half = strokeWidth / 2f
+            drawRect(
+                color = OutlineColor,
+                topLeft = Offset(half, half),
+                size = Size(size.width - strokeWidth, size.height - strokeWidth),
+                style = fx.strokeFor(strokeWidth)
+            )
+        }
         return
     }
     val zelle = FRAME_CELL.toPx()
@@ -707,7 +835,14 @@ private fun DrawScope.drawShowcaseFrame(frame: CardFrame?) {
     val zeilen = (size.height / zelle).roundToInt().coerceAtLeast(1)
     val breite = size.width / spalten
     val hoehe = size.height / zeilen
-    CardStyle.frameRects(frame, spalten, zeilen).forEach { r ->
+    if (cache.cols != spalten || cache.rows != zeilen) {
+        cache.rects = CardStyle.frameRects(frame, spalten, zeilen)
+        cache.cols = spalten
+        cache.rows = zeilen
+    }
+    val rects = cache.rects
+    for (i in rects.indices) {
+        val r = rects[i]
         drawRect(
             color = Color(r.tone.argb),
             topLeft = Offset(r.col * breite, r.row * hoehe),
@@ -722,6 +857,181 @@ private fun DrawScope.drawShowcaseFrame(frame: CardFrame?) {
  * die Hörprobe bei Tönen. Die Höhe steht fest, damit das Raster darunter
  * nicht springt.
  */
+internal data class CollectionLockedStatusLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+private fun joinedStatusLayout(
+    availableWidth: Dp,
+    primary: String,
+    secondary: String?,
+    fontScale: Float,
+    minSingleSp: Float = 11f,
+    minSplitSp: Float = 9.5f
+): CollectionLockedStatusLayout {
+    val safeScale = safeFontScale(fontScale)
+    val cappedVisualSp = 14f * safeScale.coerceAtMost(1.2f)
+    val boundPrimary = bindSpacedPunctuation(primary)
+    val boundSecondary = secondary?.let(::bindSpacedPunctuation)
+    if (boundSecondary.isNullOrBlank()) {
+        return CollectionLockedStatusLayout(
+            text = boundPrimary,
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = boundPrimary,
+                fontScale = fontScale,
+                baseSp = 14f,
+                minSp = minSingleSp,
+                maxFontScale = 1.2f
+            )
+        )
+    }
+    val single = "$boundPrimary · $boundSecondary"
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val singleChars = single.length.coerceAtLeast(1)
+    val singleUsableDp = (availableDp - singleChars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val singleVisualSp = singleUsableDp / (singleChars * 0.52f)
+    if (singleVisualSp >= minSingleSp) {
+        return CollectionLockedStatusLayout(
+            text = single,
+            fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
+        )
+    }
+    val longestLine = if (boundPrimary.length >= boundSecondary.length) boundPrimary else boundSecondary
+    return CollectionLockedStatusLayout(
+        text = "$boundPrimary\n$boundSecondary",
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = longestLine,
+            fontScale = fontScale,
+            baseSp = 14f,
+            minSp = minSplitSp,
+            maxFontScale = 1.2f
+        )
+    )
+}
+
+internal fun collectionLockedStatusLayout(
+    availableWidth: Dp,
+    locked: String,
+    hint: String?,
+    fontScale: Float
+): CollectionLockedStatusLayout = joinedStatusLayout(
+    availableWidth = availableWidth,
+    primary = locked,
+    secondary = hint,
+    fontScale = fontScale
+)
+
+internal fun collectionDayPassStatusLayout(
+    availableWidth: Dp,
+    selectedLabel: String,
+    passLabel: String,
+    isSelected: Boolean,
+    fontScale: Float
+): CollectionLockedStatusLayout = if (isSelected) {
+    joinedStatusLayout(
+        availableWidth = availableWidth,
+        primary = selectedLabel,
+        secondary = passLabel,
+        fontScale = fontScale
+    )
+} else {
+    joinedStatusLayout(
+        availableWidth = availableWidth,
+        primary = passLabel,
+        secondary = null,
+        fontScale = fontScale
+    )
+}
+
+internal data class EmDashSplitLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun emDashSplitLayout(
+    availableWidth: Dp,
+    text: String,
+    fontScale: Float,
+    baseSp: Float,
+    minSingleSp: Float,
+    minSplitSp: Float,
+    maxFontScale: Float = 1.2f
+): EmDashSplitLayout {
+    val bound = bindSpacedPunctuation(text)
+    val safeScale = safeFontScale(fontScale)
+    val cappedVisualSp = baseSp * safeScale.coerceAtMost(maxFontScale)
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val chars = bound.length.coerceAtLeast(1)
+    val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val singleVisualSp = usableDp / (chars * 0.52f)
+    if (singleVisualSp >= minSingleSp) {
+        return EmDashSplitLayout(
+            text = bound,
+            fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
+        )
+    }
+    val sep = bound.indexOf(" — ")
+    if (sep > 0) {
+        val left = bound.substring(0, sep).trimEnd()
+        val right = bound.substring(sep + 3).trimStart()
+        if (left.isNotEmpty() && right.isNotEmpty()) {
+            val longest = if (left.length >= right.length) left else right
+            return EmDashSplitLayout(
+                text = "$left\n$right",
+                fontSize = singleLineFitSize(
+                    availableWidth = availableWidth,
+                    text = longest,
+                    fontScale = fontScale,
+                    baseSp = baseSp,
+                    minSp = minSplitSp,
+                    maxFontScale = maxFontScale
+                )
+            )
+        }
+    }
+    return EmDashSplitLayout(
+        text = bound,
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = bound,
+            fontScale = fontScale,
+            baseSp = baseSp,
+            minSp = minSplitSp,
+            maxFontScale = maxFontScale
+        )
+    )
+}
+
+internal data class CollectionProgressLayout(
+    val barWidth: Dp,
+    val fontSize: TextUnit
+)
+
+internal fun collectionProgressLayout(
+    availableWidth: Dp,
+    progressText: String,
+    fontScale: Float
+): CollectionProgressLayout {
+    val safeScale = safeFontScale(fontScale)
+    val legacyBar = if (safeScale > 1.2f) 84.dp else 112.dp
+    val barWidth = minOf(legacyBar, (availableWidth * 0.36f).coerceAtLeast(64.dp))
+    val textAvailable = (availableWidth - barWidth - 8.dp).coerceAtLeast(24.dp)
+    val fontSize = singleLineFitSize(
+        availableWidth = textAvailable,
+        text = progressText,
+        fontScale = fontScale,
+        baseSp = 13f,
+        minSp = 9f,
+        maxFontScale = 1.2f
+    )
+    return CollectionProgressLayout(barWidth = barWidth, fontSize = fontSize)
+}
+
 @Composable
 private fun ShowcaseInfo(
     tab: CollectionTab,
@@ -787,59 +1097,132 @@ private fun ShowcaseInfo(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 10.dp)
     ) {
-        Text(
-            text = name,
-            style = ScoreShadowStyle,
-            fontSize = 20.sp,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        val rawFontScale = LocalDensity.current.fontScale
+        val isLockedStatus = !isSelected && !onPass && !open
+        val lockedLabel = stringResource(Res.string.collection_locked)
+        val selectedLabel = stringResource(Res.string.skin_selected)
+        val passLabel = when (tab) {
+            CollectionTab.WELT -> stringResource(Res.string.scene_pass_today)
+            CollectionTab.TON -> stringResource(Res.string.sound_pass_today)
+            else -> stringResource(Res.string.skin_pass_today)
+        }
         val status = when {
-            isSelected -> stringResource(Res.string.skin_selected)
-            onPass -> when (tab) {
-                CollectionTab.WELT -> stringResource(Res.string.scene_pass_today)
-                CollectionTab.TON -> stringResource(Res.string.sound_pass_today)
-                else -> stringResource(Res.string.skin_pass_today)
-            }
+            isSelected -> selectedLabel
+            onPass -> passLabel
             open && tab == CollectionTab.RAHMEN -> stringResource(Res.string.frame_on_card)
             open -> stringResource(Res.string.collection_unlocked)
-            else -> stringResource(Res.string.collection_locked) + (hint?.let { " · $it" } ?: "")
+            else -> lockedLabel + (hint?.let { " · $it" } ?: "")
         }
-        Text(
-            text = status,
-            fontFamily = Bytesized,
-            fontSize = 14.sp,
-            color = when {
-                isSelected -> DotBody
-                onPass -> GrassLight
-                open -> Color.White.copy(alpha = 0.75f)
-                else -> Color.White.copy(alpha = 0.6f)
-            },
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        val axis = axisText(progress.axis)
-        if (!progress.unlocked && axis != null) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalBar(fraction = progress.fraction, modifier = Modifier.width(120.dp), height = 10.dp)
-                Spacer(modifier = Modifier.width(8.dp))
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            val infoWidth = maxWidth
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val nameSize = singleLineFitSize(
+                    availableWidth = infoWidth,
+                    text = name,
+                    fontScale = rawFontScale,
+                    baseSp = 20f,
+                    minSp = 13f,
+                    maxFontScale = 1.2f
+                )
                 Text(
-                    text = stringResource(
-                        Res.string.collection_progress,
-                        progress.current,
-                        progress.target,
-                        axis
-                    ),
-                    fontFamily = Bytesized,
-                    fontSize = 13.sp,
+                    text = name,
+                    style = ScoreShadowStyle,
+                    fontSize = nameSize,
+                    lineHeight = proportionalLineHeight(nameSize, factor = 1.12f),
                     color = Color.White,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
+                val statusText: String
+                val statusSize: TextUnit
+                when {
+                    isLockedStatus -> {
+                        val layout = collectionLockedStatusLayout(
+                            availableWidth = infoWidth,
+                            locked = lockedLabel,
+                            hint = hint,
+                            fontScale = rawFontScale
+                        )
+                        statusText = layout.text
+                        statusSize = layout.fontSize
+                    }
+                    onPass -> {
+                        val layout = collectionDayPassStatusLayout(
+                            availableWidth = infoWidth,
+                            selectedLabel = selectedLabel,
+                            passLabel = passLabel,
+                            isSelected = isSelected,
+                            fontScale = rawFontScale
+                        )
+                        statusText = layout.text
+                        statusSize = layout.fontSize
+                    }
+                    else -> {
+                        statusText = bindSpacedPunctuation(status)
+                        statusSize = singleLineFitSize(
+                            availableWidth = infoWidth,
+                            text = statusText,
+                            fontScale = rawFontScale,
+                            baseSp = 14f,
+                            minSp = 10f
+                        )
+                    }
+                }
+                Text(
+                    text = statusText,
+                    fontFamily = Bytesized,
+                    fontSize = statusSize,
+                    lineHeight = proportionalLineHeight(statusSize),
+                    color = when {
+                        onPass -> GrassLight
+                        isSelected -> DotBody
+                        open -> Color.White.copy(alpha = 0.75f)
+                        else -> Color.White.copy(alpha = 0.6f)
+                    },
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        val axis = axisText(progress.axis)
+        if (!progress.unlocked && axis != null) {
+            val progressText = stringResource(
+                Res.string.collection_progress,
+                progress.current,
+                progress.target,
+                axis
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                val layout = collectionProgressLayout(
+                    availableWidth = maxWidth,
+                    progressText = progressText,
+                    fontScale = rawFontScale
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GoalBar(fraction = progress.fraction, modifier = Modifier.width(layout.barWidth), height = 10.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = progressText,
+                        fontFamily = Bytesized,
+                        fontSize = layout.fontSize,
+                        lineHeight = proportionalLineHeight(layout.fontSize),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
             }
         }
         // Der Spot macht einen gesperrten Skin, eine gesperrte Welt oder ein
@@ -853,60 +1236,66 @@ private fun ShowcaseInfo(
         if (hasAction) {
             Spacer(modifier = Modifier.height(8.dp))
         }
-        when {
-            skinSpotOffer -> PixelButton(
-                text = stringResource(Res.string.skin_pass_offer),
-                onClick = { onWatchAdFor(viewSkin) },
-                backgroundColor = GrassLight,
-                borderColor = TextDark,
-                textColor = TextDark,
-                width = 260.dp,
-                height = 40.dp,
-                borderWidth = 3.dp
-            )
-            sceneSpotOffer -> PixelButton(
-                text = stringResource(Res.string.scene_pass_offer),
-                onClick = { onWatchAdForScene(viewScene) },
-                backgroundColor = GrassLight,
-                borderColor = TextDark,
-                textColor = TextDark,
-                width = 290.dp,
-                height = 40.dp,
-                borderWidth = 3.dp
-            )
-            soundSpotOffer -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                PixelButton(
-                    text = stringResource(Res.string.sound_pass_offer),
-                    onClick = { onWatchAdForSound(viewSound) },
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            val maxButtonWidth = (maxWidth - PIXEL_SHADOW).coerceAtLeast(160.dp)
+            when {
+                skinSpotOffer -> PixelButton(
+                    text = stringResource(Res.string.skin_pass_offer),
+                    onClick = { onWatchAdFor(viewSkin) },
                     backgroundColor = GrassLight,
                     borderColor = TextDark,
                     textColor = TextDark,
-                    width = 290.dp,
-                    height = 36.dp,
+                    width = minOf(260.dp, maxButtonWidth),
+                    height = 40.dp,
                     borderWidth = 3.dp
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                PixelButton(
+                sceneSpotOffer -> PixelButton(
+                    text = stringResource(Res.string.scene_pass_offer),
+                    onClick = { onWatchAdForScene(viewScene) },
+                    backgroundColor = GrassLight,
+                    borderColor = TextDark,
+                    textColor = TextDark,
+                    width = minOf(290.dp, maxButtonWidth),
+                    height = 40.dp,
+                    borderWidth = 3.dp
+                )
+                soundSpotOffer -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    PixelButton(
+                        text = stringResource(Res.string.sound_pass_offer),
+                        onClick = { onWatchAdForSound(viewSound) },
+                        backgroundColor = GrassLight,
+                        borderColor = TextDark,
+                        textColor = TextDark,
+                        width = minOf(290.dp, maxButtonWidth),
+                        height = 36.dp,
+                        borderWidth = 3.dp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    PixelButton(
+                        text = stringResource(Res.string.collection_hear),
+                        onClick = { onPreviewSound(viewSound) },
+                        backgroundColor = PanelSand,
+                        borderColor = TextDark,
+                        textColor = TextDark,
+                        width = minOf(180.dp, maxButtonWidth),
+                        height = 36.dp,
+                        borderWidth = 3.dp
+                    )
+                }
+                tab == CollectionTab.TON -> PixelButton(
                     text = stringResource(Res.string.collection_hear),
                     onClick = { onPreviewSound(viewSound) },
                     backgroundColor = PanelSand,
                     borderColor = TextDark,
                     textColor = TextDark,
-                    width = 180.dp,
-                    height = 36.dp,
+                    width = minOf(180.dp, maxButtonWidth),
+                    height = 40.dp,
                     borderWidth = 3.dp
                 )
             }
-            tab == CollectionTab.TON -> PixelButton(
-                text = stringResource(Res.string.collection_hear),
-                onClick = { onPreviewSound(viewSound) },
-                backgroundColor = PanelSand,
-                borderColor = TextDark,
-                textColor = TextDark,
-                width = 180.dp,
-                height = 40.dp,
-                borderWidth = 3.dp
-            )
         }
     }
 }
@@ -933,6 +1322,7 @@ private fun CollectionTabs(
     // Eine Leiste im Pixel-Stil wie die Kacheln darunter: gemeinsamer
     // dunkler Rahmen, dunkle Trennstriche, der aktive Reiter sandfarben
     // mit derselben Bevel-Kante wie die Eckknöpfe. Seitlich bündig mit dem Raster.
+    val newText = stringResource(Res.string.collection_new)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -973,46 +1363,92 @@ private fun CollectionTabs(
             val active = t == current
             val hasNew = newKeys.any { it.startsWith(prefix) }
             val ink = if (active) TextDark else PanelSand
-            Box(
+            val rawFontScale = LocalDensity.current.fontScale
+            val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+            val clampedScale = safeFontScale.coerceAtMost(1.15f)
+            val countSize = (11f * clampedScale / safeFontScale).sp
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .background(if (active) PanelSand else TileBackground)
                     .drawBehind {
                         if (active) {
-                            drawSandBevel(Offset.Zero, size, edge = TAB_BORDER.toPx() / 2f)
+                            drawSandBevel(
+                                Offset.Zero,
+                                size,
+                                edge = TAB_BORDER.toPx() / 2f,
+                                pressed = pressed
+                            )
+                        } else if (pressed) {
+                            drawRect(color = OutlineColor.copy(alpha = 0.2f))
                         }
                     }
-                    .pixelPressable(role = Role.Tab) { onTab(t) }
+                    .pixelPressable(role = Role.Tab, interactionSource = interactionSource) { onTab(t) }
                     .semantics { selected = active },
                 contentAlignment = Alignment.Center
             ) {
+                val tabWidth = maxWidth
+                val compactDot = tabWidth < 66.dp
+                val labelSize = collectionTabLabelSize(tabWidth, label, hasNew, rawFontScale)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     // Der rote Punkt steht direkt hinter dem Wort, nicht
                     // lose in der Ecke.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 3.dp)
+                    ) {
                         Text(
                             text = label,
                             fontFamily = Bytesized,
-                            fontSize = 13.sp,
-                            color = ink
+                            fontSize = labelSize,
+                            lineHeight = proportionalLineHeight(labelSize, factor = 1.08f),
+                            color = ink,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         if (hasNew) {
-                            Spacer(modifier = Modifier.width(5.dp))
-                            NewDot(dotSize = 9.dp)
+                            Spacer(modifier = Modifier.width(if (compactDot) 3.dp else 5.dp))
+                            NewDot(dotSize = if (compactDot) 8.dp else 9.dp, contentDescription = newText)
                         }
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "$count/$total",
                         fontFamily = Bytesized,
-                        fontSize = 11.sp,
-                        color = ink.copy(alpha = if (active) 0.7f else 0.6f)
+                        fontSize = countSize,
+                        lineHeight = proportionalLineHeight(countSize, factor = 1.08f),
+                        color = ink.copy(alpha = if (active) 0.7f else 0.6f),
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
         }
     }
+}
+
+internal fun collectionTabLabelSize(
+    tabWidth: Dp,
+    label: String,
+    hasNew: Boolean,
+    fontScale: Float
+): TextUnit {
+    val baseSp = if (label.length >= 7 && hasNew) 12f else 13f
+    val dotReserve = if (hasNew) (if (tabWidth < 66.dp) 11.dp else 14.dp) else 0.dp
+    val available = (tabWidth - 6.dp - dotReserve).coerceAtLeast(24.dp)
+    return singleLineFitSize(
+        availableWidth = available,
+        text = label,
+        fontScale = fontScale,
+        baseSp = baseSp,
+        minSp = 8f,
+        maxFontScale = 1.15f
+    )
 }
 
 private val TAB_HEIGHT = 52.dp
@@ -1041,12 +1477,17 @@ private fun CollectionTile(
     val cd = buildString {
         append(label)
         if (!open) append(", ").append(lockedText)
-        if (isNew) append(", ").append(newText)
+        if (isNew && open) append(", ").append(newText)
     }
-    Box(
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    BoxWithConstraints(
         modifier = Modifier
             .aspectRatio(1f)
             .background(TileBackground)
+            .drawBehind {
+                if (pressed) drawRect(OutlineColor.copy(alpha = 0.24f))
+            }
             .border(
                 width = 3.dp,
                 color = when {
@@ -1055,12 +1496,19 @@ private fun CollectionTile(
                     else -> TileEdge
                 }
             )
-            .pixelPressable(onClick = onClick)
-            .semantics { contentDescription = cd }
+            .pixelPressable(interactionSource = interactionSource, onClick = onClick)
+            .semantics {
+                contentDescription = cd
+                selected = isSelected
+            }
     ) {
         Canvas(
             modifier = Modifier
                 .align(Alignment.Center)
+                .offset(
+                    x = if (pressed) 1.dp else 0.dp,
+                    y = if (pressed) 1.dp else 0.dp
+                )
                 .fillMaxSize(0.58f)
         ) {
             preview()
@@ -1081,26 +1529,59 @@ private fun CollectionTile(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset(x = 2.dp, y = 2.dp)
+                    .clearAndSetSemantics {},
+                maxWidth = (maxWidth - 4.dp).coerceAtLeast(24.dp)
             )
         }
     }
 }
 
+internal fun newBadgeFontSize(
+    maxBadgeWidth: Dp,
+    text: String,
+    fontScale: Float
+): TextUnit {
+    val safeScale = safeFontScale(fontScale)
+    if (maxBadgeWidth == Dp.Unspecified) {
+        return (10f * safeScale.coerceAtMost(1.15f) / safeScale).sp
+    }
+    // 2 dp Rand links/rechts + 3 dp Innenabstand links/rechts = 10 dp.
+    val available = (maxBadgeWidth - 10.dp).coerceAtLeast(16.dp)
+    return singleLineFitSize(
+        availableWidth = available,
+        text = text,
+        fontScale = fontScale,
+        baseSp = 10f,
+        minSp = 6.5f,
+        maxFontScale = 1.15f
+    )
+}
+
 /** Das rote „NEU“-Schild an einer Kachel. */
 @Composable
-internal fun NewBadge(modifier: Modifier = Modifier) {
+internal fun NewBadge(
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = Dp.Unspecified
+) {
     Box(
         modifier = modifier
+            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier)
             .background(TileEdge)
             .padding(2.dp)
             .background(RecordRed)
             .padding(horizontal = 3.dp)
     ) {
+        val badgeText = stringResource(Res.string.collection_new)
+        val badgeSize = newBadgeFontSize(maxWidth, badgeText, LocalDensity.current.fontScale)
         Text(
-            text = stringResource(Res.string.collection_new),
+            text = badgeText,
             fontFamily = Bytesized,
-            fontSize = 10.sp,
-            color = Color.White
+            fontSize = badgeSize,
+            lineHeight = proportionalLineHeight(badgeSize, factor = 1.1f),
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1110,41 +1591,89 @@ internal fun NewBadge(modifier: Modifier = Modifier) {
  * solange es in der Sammlung etwas NEU gibt.
  */
 @Composable
-internal fun NewDot(modifier: Modifier = Modifier, dotSize: Dp = 12.dp) {
-    Canvas(modifier = modifier.size(dotSize)) {
+internal fun NewDot(
+    modifier: Modifier = Modifier,
+    dotSize: Dp = 12.dp,
+    contentDescription: String? = null
+) {
+    Canvas(
+        modifier = modifier
+            .size(dotSize)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
         val border = 2.dp.toPx()
         drawRect(color = TileEdge)
-        drawRect(
-            color = RecordRed,
-            topLeft = Offset(border, border),
-            size = Size(size.width - 2 * border, size.height - 2 * border)
-        )
+        val innerW = size.width - 2 * border
+        val innerH = size.height - 2 * border
+        if (innerW > 0f && innerH > 0f) {
+            drawRect(
+                color = RecordRed,
+                topLeft = Offset(border, border),
+                size = Size(innerW, innerH)
+            )
+        }
     }
 }
 
 /** Das Gönner-Angebot unter seiner Familie — oder ein Danke, wenn es gekauft ist. */
 @Composable
-private fun PatronOffer(
+internal fun PatronOffer(
     owned: Boolean,
     price: String,
     adsAlreadyRemoved: Boolean,
     onPatron: () -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(
-            text = when {
-                owned -> stringResource(Res.string.patron_owned)
-                adsAlreadyRemoved -> stringResource(Res.string.patron_pack_skins_only, price)
-                else -> stringResource(Res.string.patron_pack, price)
-            },
-            fontFamily = Bytesized,
-            fontSize = 15.sp,
-            color = DotBody,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .pixelPressable(enabled = !owned, onClick = onPatron)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val rawFontScale = LocalDensity.current.fontScale
+        val text = when {
+            owned -> stringResource(Res.string.patron_owned)
+            adsAlreadyRemoved -> stringResource(Res.string.patron_pack_skins_only, price)
+            else -> stringResource(Res.string.patron_pack, price)
+        }
+        val layout = emDashSplitLayout(
+            availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
+            text = text,
+            fontScale = rawFontScale,
+            baseSp = 15f,
+            minSingleSp = 10.5f,
+            minSplitSp = 10f
         )
+        if (!owned) {
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .pixelPressable(interactionSource = interactionSource, onClick = onPatron)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = layout.text,
+                    fontFamily = Bytesized,
+                    fontSize = layout.fontSize,
+                    lineHeight = proportionalLineHeight(layout.fontSize),
+                    color = DotBody.copy(alpha = if (pressed) 0.65f else 1f),
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            Text(
+                text = layout.text,
+                fontFamily = Bytesized,
+                fontSize = layout.fontSize,
+                lineHeight = proportionalLineHeight(layout.fontSize),
+                color = DotBody,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
     }
 }
 
@@ -1160,36 +1689,71 @@ private fun PatronOffer(
 fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
     if (scenes.isEmpty()) return
     val names = scenes.map { sceneTitle(it) }.joinToString(", ")
-    val text = if (scenes.size == 1) {
-        stringResource(Res.string.collection_new_world, names)
-    } else {
-        stringResource(Res.string.collection_new_worlds, names)
-    }
+    val text = bindSpacedPunctuation(
+        if (scenes.size == 1) {
+            stringResource(Res.string.collection_new_world, names)
+        } else {
+            stringResource(Res.string.collection_new_worlds, names)
+        }
+    )
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    Box(
-        modifier = Modifier
-            .padding(top = 6.dp, start = 24.dp, end = 24.dp)
-            .pixelPressable(interactionSource = interactionSource, onClick = onClick)
-            .offset(y = if (pressed) PIXEL_SHADOW else 0.dp)
-            .drawBehind {
-                val s = PIXEL_SHADOW.toPx()
-                val b = 3.dp.toPx()
-                if (!pressed) {
-                    drawRect(TileEdge, topLeft = Offset(s, s), size = size)
-                }
-                drawRect(OutlineColor)
-                drawRect(RecordRed, topLeft = Offset(b, b), size = Size(size.width - 2 * b, size.height - 2 * b))
-            }
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+    BoxWithConstraints(
+        modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp)
     ) {
-        Text(
-            text = text,
-            fontFamily = Bytesized,
-            fontSize = 14.sp,
-            color = Color.White,
-            textAlign = TextAlign.Center
-        )
+        val bannerMaxWidth = maxWidth
+        Box(
+            modifier = Modifier
+                .pixelPressable(interactionSource = interactionSource, onClick = onClick)
+                .offset(
+                    x = if (pressed) PIXEL_SHADOW else 0.dp,
+                    y = if (pressed) PIXEL_SHADOW else 0.dp
+                )
+                .drawBehind {
+                    val s = PIXEL_SHADOW.toPx()
+                    val b = 3.dp.toPx()
+                    if (!pressed) {
+                        drawRect(TileEdge, topLeft = Offset(s, s), size = size)
+                    }
+                    drawRect(OutlineColor)
+                    val innerW = size.width - 2 * b
+                    val innerH = size.height - 2 * b
+                    if (innerW > 0f && innerH > 0f) {
+                        val innerTopLeft = Offset(b, b)
+                        val innerSize = Size(innerW, innerH)
+                        drawRect(RecordRed, topLeft = innerTopLeft, size = innerSize)
+                        drawFaceBevel(
+                            base = RecordRed,
+                            topLeft = innerTopLeft,
+                            size = innerSize,
+                            edge = UI_BEVEL_EDGE.toPx(),
+                            pressed = pressed
+                        )
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            val rawFontScale = LocalDensity.current.fontScale
+            val bannerFontSize = singleLineFitSize(
+                availableWidth = bannerMaxWidth - 24.dp,
+                text = text,
+                fontScale = rawFontScale,
+                baseSp = 13f,
+                minSp = 9f,
+                maxFontScale = 1.15f
+            )
+            Text(
+                text = text,
+                fontFamily = Bytesized,
+                fontSize = bannerFontSize,
+                lineHeight = proportionalLineHeight(bannerFontSize),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -1228,47 +1792,64 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
             alpha = alpha
         )
     }
-    fun block(color: Long, x: Float, y: Float, bw: Float, bh: Float, a: Float = alpha) =
-        drawRect(color = Color(color), topLeft = Offset(d * x, d * y), size = Size(d * bw, d * bh), alpha = a)
     val backdrop = paint.backdrop
     when {
         // WELTRAUM: Sterne und eine kleine Galaxie statt Requisiten.
         backdrop?.kind == BackdropKind.STERNENHIMMEL -> {
             val c = backdrop.colors
-            listOf(0.2f to 0.2f, 0.7f to 0.16f, 0.45f to 0.32f, 0.8f to 0.42f, 0.25f to 0.55f, 0.62f to 0.7f, 0.18f to 0.78f)
-                .forEachIndexed { i, (x, y) -> block(c[i % 3], x, y, 0.05f, 0.05f) }
-            block(c[4], 0.44f, 0.5f, 0.3f, 0.08f, alpha * 0.8f)
-            block(c[5], 0.36f, 0.56f, 0.18f, 0.06f, alpha * 0.7f)
-            block(c[3], 0.52f, 0.49f, 0.1f, 0.1f)
+            val starSize = Size(d * 0.05f, d * 0.05f)
+            for (i in SPACE_PREVIEW_STARS.indices step 2) {
+                drawRect(
+                    color = Color(c[(i / 2) % 3]),
+                    topLeft = Offset(d * SPACE_PREVIEW_STARS[i], d * SPACE_PREVIEW_STARS[i + 1]),
+                    size = starSize,
+                    alpha = alpha
+                )
+            }
+            drawPreviewBlock(d, c[4], 0.44f, 0.5f, 0.3f, 0.08f, alpha * 0.8f)
+            drawPreviewBlock(d, c[5], 0.36f, 0.56f, 0.18f, 0.06f, alpha * 0.7f)
+            drawPreviewBlock(d, c[3], 0.52f, 0.49f, 0.1f, 0.1f, alpha)
         }
         // BERG: ein verschneiter Gipfel hinter einer Tanne.
         backdrop?.kind == BackdropKind.GEBIRGE -> {
             val c = backdrop.colors
-            block(c[0], 0.14f, horizon / d - 0.14f, 0.6f, 0.14f)
-            block(c[0], 0.24f, horizon / d - 0.26f, 0.4f, 0.12f)
-            block(c[4], 0.32f, horizon / d - 0.36f, 0.24f, 0.1f)
+            drawPreviewBlock(d, c[0], 0.14f, horizon / d - 0.14f, 0.6f, 0.14f, alpha)
+            drawPreviewBlock(d, c[0], 0.24f, horizon / d - 0.26f, 0.4f, 0.12f, alpha)
+            drawPreviewBlock(d, c[4], 0.32f, horizon / d - 0.36f, 0.24f, 0.1f, alpha)
             val tanne = paint.props.first()
-            block(tanne.dark, 0.6f, horizon / d - 0.18f, 0.22f, 0.18f)
-            block(tanne.body, 0.64f, horizon / d - 0.3f, 0.14f, 0.12f)
-            block(tanne.light, 0.67f, horizon / d - 0.36f, 0.08f, 0.06f)
+            drawPreviewBlock(d, tanne.dark, 0.6f, horizon / d - 0.18f, 0.22f, 0.18f, alpha)
+            drawPreviewBlock(d, tanne.body, 0.64f, horizon / d - 0.3f, 0.14f, 0.12f, alpha)
+            drawPreviewBlock(d, tanne.light, 0.67f, horizon / d - 0.36f, 0.08f, 0.06f, alpha)
         }
         // MEER: Insel mit Palme.
         paint.props.first().shape == PropShape.INSEL -> {
             val insel = paint.props.first()
-            block(insel.light, 0.2f, horizon / d - 0.08f, 0.44f, 0.08f)
-            block(insel.stem, 0.36f, horizon / d - 0.3f, 0.06f, 0.22f)
-            block(insel.body, 0.24f, horizon / d - 0.36f, 0.3f, 0.07f)
-            block(insel.dark, 0.2f, horizon / d - 0.3f, 0.08f, 0.06f)
-            block(insel.dark, 0.48f, horizon / d - 0.3f, 0.08f, 0.06f)
+            drawPreviewBlock(d, insel.light, 0.2f, horizon / d - 0.08f, 0.44f, 0.08f, alpha)
+            drawPreviewBlock(d, insel.stem, 0.36f, horizon / d - 0.3f, 0.06f, 0.22f, alpha)
+            drawPreviewBlock(d, insel.body, 0.24f, horizon / d - 0.36f, 0.3f, 0.07f, alpha)
+            drawPreviewBlock(d, insel.dark, 0.2f, horizon / d - 0.3f, 0.08f, 0.06f, alpha)
+            drawPreviewBlock(d, insel.dark, 0.48f, horizon / d - 0.3f, 0.08f, 0.06f, alpha)
         }
         // Sonst: die größte Form der Welt als drei Blöcke.
         else -> {
             val prop = paint.props.first()
-            block(prop.dark, 0.22f, horizon / d - 0.22f, 0.26f, 0.22f)
-            block(prop.body, 0.28f, horizon / d - 0.34f, 0.16f, 0.14f)
-            block(prop.light, 0.58f, horizon / d - 0.16f, 0.18f, 0.16f)
+            drawPreviewBlock(d, prop.dark, 0.22f, horizon / d - 0.22f, 0.26f, 0.22f, alpha)
+            drawPreviewBlock(d, prop.body, 0.28f, horizon / d - 0.34f, 0.16f, 0.14f, alpha)
+            drawPreviewBlock(d, prop.light, 0.58f, horizon / d - 0.16f, 0.18f, 0.16f, alpha)
         }
     }
+}
+
+private fun DrawScope.drawPreviewBlock(
+    d: Float,
+    color: Long,
+    x: Float,
+    y: Float,
+    bw: Float,
+    bh: Float,
+    alpha: Float
+) {
+    drawRect(color = Color(color), topLeft = Offset(d * x, d * y), size = Size(d * bw, d * bh), alpha = alpha)
 }
 
 /**
@@ -1294,7 +1875,8 @@ private fun DrawScope.drawSoundPreview(sound: SoundSetId, alpha: Float) {
     // Blöcke — nur senkrecht, weil hier keine Strecke gemeint ist.
     val chips = SoundBank.chips(sound)
     val breite = innen / (chips.size * 2f - 1f)
-    chips.forEachIndexed { index, anteil ->
+    for (index in chips.indices) {
+        val anteil = chips[index]
         // Auch das tiefste Set bleibt sichtbar: ein Fünftel Mindesthöhe.
         val hoehe = innen * (0.2f + 0.75f * anteil)
         drawRect(
@@ -1365,13 +1947,10 @@ private fun DrawScope.drawCardFramePreview(frame: CardFrame, alpha: Float) {
     }
     if (eckFarbe != null) {
         val eck = staerke * 0.8f
-        listOf(
-            Offset(0f, top),
-            Offset(d - eck, top),
-            Offset(0f, top + h - eck),
-            Offset(d - eck, top + h - eck)
-        ).forEach {
-            drawRect(color = eckFarbe, topLeft = it, size = Size(eck, eck), alpha = alpha)
-        }
+        val cornerSize = Size(eck, eck)
+        drawRect(color = eckFarbe, topLeft = Offset(0f, top), size = cornerSize, alpha = alpha)
+        drawRect(color = eckFarbe, topLeft = Offset(d - eck, top), size = cornerSize, alpha = alpha)
+        drawRect(color = eckFarbe, topLeft = Offset(0f, top + h - eck), size = cornerSize, alpha = alpha)
+        drawRect(color = eckFarbe, topLeft = Offset(d - eck, top + h - eck), size = cornerSize, alpha = alpha)
     }
 }

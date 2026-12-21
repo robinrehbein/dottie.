@@ -3,9 +3,11 @@
 package de.robinrehbein.punkt.ui.platform
 
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.deviceCalendar
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSDateComponents
-import platform.Foundation.NSUserDefaults
+import platform.Foundation.NSLocale
+import platform.Foundation.preferredLanguages
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionSound
 import platform.UserNotifications.UNCalendarNotificationTrigger
@@ -56,20 +58,23 @@ import platform.darwin.dispatch_get_main_queue
  */
 class IosReminder(private val store: GameStore) {
 
+    private val coordinator = ReminderRefreshCoordinator(
+        isReminderEnabled = { store.reminderEnabled },
+        setReminderEnabled = { store.reminderEnabled = it },
+        hasPlayedDailyToday = { store.hasPlayedDailyOnOrAfter(deviceCalendar().epochDay) },
+        requestAuth = ::arm,
+        schedule = ::schedule,
+        cancel = ::cancel,
+        dismissDelivered = ::dismissDelivered
+    )
+
     /**
      * Der Schalter wurde umgelegt. Beim Einschalten haengt alles an der
      * Berechtigung: Ein aktivierter Schalter ohne Zustellung waere eine
      * Luege, deshalb meldet [onResult] genau das, was iOS erlaubt hat.
      * Beim Ausschalten wird die wartende Anmeldung entfernt.
      */
-    fun set(wanted: Boolean, onResult: (Boolean) -> Unit) {
-        if (!wanted) {
-            cancel()
-            onResult(false)
-            return
-        }
-        arm(onResult)
-    }
+    fun set(wanted: Boolean, onResult: (Boolean) -> Unit) = coordinator.set(wanted, onResult)
 
     /**
      * Beim Start auffrischen — das Gegenstueck zum idempotenten
@@ -89,16 +94,12 @@ class IosReminder(private val store: GameStore) {
      * dem hier doch einer erscheint, ist ein aus der Sicherung
      * zurueckgeholter Wunsch auf einem Geraet, das nie gefragt wurde.
      */
-    fun refresh() {
-        if (!store.reminderEnabled) {
-            // Aufraeumen: Was ohne Wunsch noch wartet, hat hier nichts
-            // mehr zu suchen (z. B. nach einem Abbruch beim Ausschalten).
-            cancel()
-            return
-        }
-        arm { granted ->
-            if (!granted) store.reminderEnabled = false
-        }
+    fun refresh(onUpdated: (Boolean) -> Unit = {}) = coordinator.refresh(onUpdated)
+
+    /** Entfernt eine bereits zugestellte Erinnerung, ohne den taeglichen Trigger zu loeschen. */
+    fun dismissDelivered() {
+        UNUserNotificationCenter.currentNotificationCenter()
+            .removeDeliveredNotificationsWithIdentifiers(listOf(REQUEST_ID))
     }
 
     /**
@@ -109,7 +110,7 @@ class IosReminder(private val store: GameStore) {
      * [onResult] fasst den Compose-Zustand des Einstellungs-Blattes an,
      * und Compose gehoert dem Haupt-Faden.
      */
-    private fun arm(onResult: (Boolean) -> Unit) {
+    private fun arm(onGranted: (Boolean) -> Unit) {
         UNUserNotificationCenter.currentNotificationCenter()
             .requestAuthorizationWithOptions(
                 // Banner und Ton genuegen; ein Zaehler am App-Symbol
@@ -117,8 +118,7 @@ class IosReminder(private val store: GameStore) {
                 UNAuthorizationOptionAlert or UNAuthorizationOptionSound
             ) { granted, _ ->
                 dispatch_async(dispatch_get_main_queue()) {
-                    if (granted) schedule() else cancel()
-                    onResult(granted)
+                    onGranted(granted)
                 }
             }
     }
@@ -128,8 +128,7 @@ class IosReminder(private val store: GameStore) {
      * bekanntem Bezeichner ersetzt die vorherige, statt sich zu doppeln.
      */
     private fun schedule() {
-        val titel = text(TITLE_DE, TITLE_EN)
-        val satz = text(BODY_DE, BODY_EN)
+        val (titel, satz) = reminderText()
         val content = UNMutableNotificationContent().apply {
             setTitle(titel)
             setBody(satz)
@@ -153,26 +152,25 @@ class IosReminder(private val store: GameStore) {
             .addNotificationRequest(request, null)
     }
 
-    /** Die wartende Anmeldung zuruecknehmen (Schalter aus). */
+    /** Die wartende und eine bereits zugestellte Anmeldung zuruecknehmen (Schalter aus). */
     private fun cancel() {
-        UNUserNotificationCenter.currentNotificationCenter()
-            .removePendingNotificationRequestsWithIdentifiers(listOf(REQUEST_ID))
+        val center = UNUserNotificationCenter.currentNotificationCenter()
+        val ids = listOf(REQUEST_ID)
+        center.removePendingNotificationRequestsWithIdentifiers(ids)
+        center.removeDeliveredNotificationsWithIdentifiers(ids)
     }
 
     /**
-     * Deutsch oder Englisch — dieselbe Entscheidung, die Compose
-     * Resources fuer alle anderen Texte trifft, hier von Hand: Die
-     * Liste der bevorzugten Sprachen liegt in den Voreinstellungen
-     * (`AppleLanguages`), gelesen ueber denselben Weg wie der ganze
-     * Spielstand (siehe `IosKeyValueStore`).
+     * Dieselben fuenf Sprachen wie Compose Resources (`de`, `en`, `es`,
+     * `fr`, `pt`), ueber [NSLocale.preferredLanguages]. Der erste
+     * unterstuetzte Eintrag gewinnt, sonst Englisch.
      */
-    private fun text(deutsch: String, englisch: String): String {
-        val bevorzugt = NSUserDefaults.standardUserDefaults
-            .stringArrayForKey(APPLE_LANGUAGES)
-            ?.firstOrNull()
-            ?.toString()
-            .orEmpty()
-        return if (bevorzugt.startsWith("de", ignoreCase = true)) deutsch else englisch
+    private fun reminderText(): Pair<String, String> = when (resolveIosReminderLang(NSLocale.preferredLanguages)) {
+        "de" -> TITLE_DE to BODY_DE
+        "es" -> TITLE_ES to BODY_ES
+        "fr" -> TITLE_FR to BODY_FR
+        "pt" -> TITLE_PT to BODY_PT
+        else -> TITLE_EN to BODY_EN
     }
 
     private companion object {
@@ -188,10 +186,9 @@ class IosReminder(private val store: GameStore) {
          */
         const val REMINDER_HOUR = 18L
 
-        const val APPLE_LANGUAGES = "AppleLanguages"
-
         /**
-         * Die beiden Saetze der Benachrichtigung.
+         * Die Saetze der Benachrichtigung in allen fuenf App-Sprachen
+         * (`de`, `en`, `es`, `fr`, `pt`).
          *
          * Sie stehen hier und nicht in den geteilten Compose-Resources —
          * aus zwei Gruenden, und beide sind Bestand, nicht Bequemlichkeit:
@@ -206,12 +203,32 @@ class IosReminder(private val store: GameStore) {
          *    Berechtigungs-Abfrage.
          *
          * Wortgleich mit `notif_title` und `notif_text` in
-         * `app/src/main/res/values[-de]/strings.xml`; wandern die Texte
-         * eines Tages nach `:ui`, faellt dieser Block ersatzlos weg.
+         * `app/src/main/res/values[-de|-es|-fr|-pt]/strings.xml`; wandern
+         * die Texte eines Tages nach `:ui`, faellt dieser Block ersatzlos weg.
          */
         const val TITLE_DE = "Deine Daily Challenge wartet!"
         const val TITLE_EN = "Your Daily Challenge is waiting!"
+        const val TITLE_ES = "¡Tu Reto Diario te espera!"
+        const val TITLE_FR = "Votre Défi du jour vous attend !"
+        const val TITLE_PT = "Seu Desafio Diário está esperando!"
         const val BODY_DE = "Die heutige Abfolge ist bereit. Ein Tap entscheidet."
         const val BODY_EN = "Today's pattern is ready. One tap decides."
+        const val BODY_ES = "El patrón de hoy está listo. Un toque decide."
+        const val BODY_FR = "Le parcours du jour est prêt. Un seul appui décide."
+        const val BODY_PT = "O padrão de hoje está pronto. Um toque decide."
     }
 }
+
+internal fun resolveIosReminderLang(preferredLanguages: List<*>): String {
+    for (entry in preferredLanguages) {
+        val lang = entry?.toString()?.lowercase()?.trim().orEmpty()
+        for (code in SUPPORTED_REMINDER_LANGS) {
+            if (lang == code || lang.startsWith("$code-") || lang.startsWith("${code}_")) {
+                return code
+            }
+        }
+    }
+    return "en"
+}
+
+private val SUPPORTED_REMINDER_LANGS = listOf("de", "es", "fr", "pt", "en")

@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import de.robinrehbein.punkt.game.Backdrop
 import de.robinrehbein.punkt.game.BackdropKind
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import kotlin.math.PI
 import kotlin.math.abs
@@ -35,6 +36,12 @@ import kotlin.math.sin
  * ihrem Ursprung, der Ursprung selbst auf ganzen Bildpixeln. Auf das
  * absolute Raster gerundet sprang eine Ebene bei jeder Zelle.
  */
+internal fun hasDrawableBounds(width: Float, height: Float): Boolean =
+    width.isFinite() && height.isFinite() && width > 0f && height > 0f
+
+internal fun mesaInnerStrataWidth(lit: Float, cell: Float): Float =
+    (lit - cell * 4f).coerceAtLeast(0f)
+
 internal fun DrawScope.drawBackdrop(
     backdrop: Backdrop?,
     colors: List<Long>,
@@ -42,6 +49,7 @@ internal fun DrawScope.drawBackdrop(
     cell: Float,
     night: Float = 0f
 ) {
+    if (!hasDrawableBounds(size.width, size.height)) return
     when (backdrop?.kind) {
         BackdropKind.GEBIRGE -> drawMountains(colors, time, cell)
         BackdropKind.STERNENHIMMEL -> drawStarfield(colors, time, cell)
@@ -115,14 +123,17 @@ private fun DrawScope.drawHills(colors: List<Long>, time: Float, cell: Float) {
     val shift = floor(nearDrift / cell).toInt()
     val off = (nearDrift - shift * cell).roundToInt().toFloat()
     val cols = (size.width / cell).toInt() + 2
+    val crownTopSize = Size(cell * 3f, cell * 3f)
+    val crownMidSize = Size(cell * 5f, cell * 2f)
+    val cellSize = Size(cell, cell)
     for (i in -3..cols) {
         val c = i + shift
         if (hash(c * 7 + 3) < 0.9f) continue
         val x = i * cell - off
         val top = base - snap(nearHill(c, h), cell) - cell * 2f
-        drawRect(crown, Offset(x - cell, top), Size(cell * 3f, cell * 3f))
-        drawRect(crown, Offset(x - cell * 2f, top + cell), Size(cell * 5f, cell * 2f))
-        drawRect(crownLight, Offset(x - cell, top), Size(cell, cell))
+        drawRect(crown, Offset(x - cell, top), crownTopSize)
+        drawRect(crown, Offset(x - cell * 2f, top + cell), crownMidSize)
+        drawRect(crownLight, Offset(x - cell, top), cellSize)
     }
 }
 
@@ -134,6 +145,7 @@ private fun nearHill(c: Int, h: Float): Float =
 /** Tafelberge: Breite als Anteil der Bildbreite, Höhe als Anteil der Bildhöhe. */
 private val MESA_W = floatArrayOf(0.2f, 0.12f, 0.26f, 0.15f)
 private val MESA_H = floatArrayOf(0.11f, 0.08f, 0.13f, 0.09f)
+private val ISLAND_TIER_WIDTHS = intArrayOf(24, 17, 10)
 
 /**
  * Tafelberge in drei Stufen, jede Stufe mit heller Gesteinsschicht an der
@@ -174,27 +186,42 @@ private fun DrawScope.drawMesa(
     val tiers = 3
     val hh = snap(height, cell)
     // Von unten nach oben: breiter Fuß, Mitte, Plateau.
-    val tierH = floatArrayOf(snap(hh * 0.3f, cell), snap(hh * 0.3f, cell), 0f)
-    tierH[2] = hh - tierH[0] - tierH[1]
+    val h0 = snap(hh * 0.3f, cell)
+    val h1 = snap(hh * 0.3f, cell)
+    val h2 = (hh - h0 - h1).coerceAtLeast(0f)
     var bottom = base
     for (t in 0 until tiers) {
+        val th = when (t) {
+            0 -> h0
+            1 -> h1
+            else -> h2
+        }
+        if (th <= 0f) continue
         val half = snap(width / 2f, cell) + cell * 2f * (tiers - 1 - t)
-        val top = bottom - tierH[t]
+        val top = bottom - th
         val left = cx - half
         val full = half * 2f
         val lit = snap(full * 0.7f, cell)
-        drawRect(body, Offset(left, top), Size(lit, tierH[t]))
-        drawRect(shade, Offset(left + lit, top), Size(full - lit, tierH[t]))
+        drawRect(body, Offset(left, top), Size(lit, th))
+        drawRect(shade, Offset(left + lit, top), Size(full - lit, th))
         drawRect(strata, Offset(left, top), Size(lit, cell))
         // Eine zweite, dünnere Schicht mitten in der Stufe.
-        if (tierH[t] >= cell * 5f) {
-            drawRect(strata, Offset(left + cell * 2f, top + snap(tierH[t] * 0.55f, cell)), Size(lit - cell * 4f, cell))
+        val innerStrataW = mesaInnerStrataWidth(lit, cell)
+        if (th >= cell * 5f && innerStrataW > 0f) {
+            drawRect(strata, Offset(left + cell * 2f, top + snap(th * 0.55f, cell)), Size(innerStrataW, cell))
         }
         bottom = top
     }
 }
 
 // ===== Horizont (MEER) =====
+
+internal const val SEA_GLINT_COUNT = 16
+internal val SEA_GLINT_HX = FloatArray(SEA_GLINT_COUNT) { hash(it * 3 + 11) }
+internal val SEA_GLINT_HY = FloatArray(SEA_GLINT_COUNT) { hash(it * 3 + 12) }
+internal val SEA_GLINT_LEN_CELLS = IntArray(SEA_GLINT_COUNT) { 2 + (hash(it * 3 + 13) * 3f).toInt() }
+internal val SEA_GLINT_SPEED = FloatArray(SEA_GLINT_COUNT) { 1.3f + hash(it + 77) * 1.5f }
+internal val SEA_GLINT_PHASE = FloatArray(SEA_GLINT_COUNT) { it * 1.7f }
 
 /**
  * Das offene Meer bis zum Horizont: ein Wasserband über dem Boden mit
@@ -215,18 +242,21 @@ private fun DrawScope.drawHorizon(colors: List<Long>, raw: List<Long>, time: Flo
 
     val sea = Color(colors[0])
     val glint = Color(colors[1])
-    drawRect(sea, Offset(0f, horizon), Size(w, ground - horizon + cell * 2f))
+    val seaHeight = ground - horizon + cell * 2f
+    if (seaHeight > 0f) {
+        drawRect(sea, Offset(0f, horizon), Size(w, seaHeight))
+    }
     drawRect(glint, Offset(0f, horizon), Size(w, cell), alpha = 0.45f)
     // Glitzern: kurze helle Striche, die langsam mitziehen und aufblitzen.
     val rows = ((ground - horizon) / cell).toInt() - 2
     if (rows > 0) {
         val gDrift = time * h * 0.006f
         val fade = 1f - night * 0.5f
-        for (i in 0 until 16) {
-            val gx = ((hash(i * 3 + 11) * w - gDrift) % w + w) % w
-            val gy = horizon + cell * (2 + (hash(i * 3 + 12) * rows).toInt())
-            val len = cell * (2 + (hash(i * 3 + 13) * 3f).toInt())
-            val a = (0.2f + 0.6f * sin(time * (1.3f + hash(i + 77) * 1.5f) + i * 1.7f)).coerceIn(0f, 1f)
+        for (i in 0 until SEA_GLINT_COUNT) {
+            val gx = ((SEA_GLINT_HX[i] * w - gDrift) % w + w) % w
+            val gy = horizon + cell * (2 + (SEA_GLINT_HY[i] * rows).toInt())
+            val len = cell * SEA_GLINT_LEN_CELLS[i]
+            val a = (0.2f + 0.6f * sin(time * SEA_GLINT_SPEED[i] + SEA_GLINT_PHASE[i])).coerceIn(0f, 1f)
             drawRect(glint, Offset(gx.roundToInt().toFloat(), gy), Size(len, cell), alpha = a * fade)
         }
     }
@@ -244,11 +274,10 @@ private fun DrawScope.drawFarIsland(
     val land = Color(colors[2])
     val landShade = Color(colors[3])
     // Drei Stufen, die unterste reicht unter die Horizontlinie.
-    val widths = intArrayOf(24, 17, 10)
     var top = horizon + cell
-    for (t in widths.indices) {
+    for (t in ISLAND_TIER_WIDTHS.indices) {
         top -= cell * 2f
-        val half = widths[t] / 2 * cell
+        val half = ISLAND_TIER_WIDTHS[t] / 2 * cell
         drawRect(land, Offset(x - half, top), Size(half * 1.4f, cell * 2f))
         drawRect(landShade, Offset(x - half + half * 1.4f, top), Size(half * 0.6f, cell * 2f))
     }
@@ -257,8 +286,9 @@ private fun DrawScope.drawFarIsland(
     val red = Color(colors[5])
     val tx = x + cell
     val towerH = 10
+    val stripeSize = Size(cell * 3f, cell)
     for (r in 0 until towerH) {
-        drawRect(if ((r / 2) % 2 == 0) white else red, Offset(tx, top - cell * (r + 1)), Size(cell * 3f, cell))
+        drawRect(if ((r / 2) % 2 == 0) white else red, Offset(tx, top - cell * (r + 1)), stripeSize)
     }
     val lampY = top - cell * (towerH + 2)
     val lampRaw = Color(raw[6])
@@ -326,6 +356,10 @@ private fun DrawScope.drawTowerRow(
     val shift = floor(drift / slot).toInt()
     val off = (drift - shift * slot).roundToInt().toFloat()
     val slots = (size.width / slot).toInt() + 2
+    val antennaSize = Size(cell, cell * 5f)
+    val cellSize = Size(cell, cell)
+    val beaconGlowSize = Size(cell * 3f, cell * 3f)
+    val windowSize = Size(cell, cell * 2f)
     for (i in -1..slots) {
         val n = i + shift
         val bw = snap(slot * (0.6f + 0.35f * hash(n * 5 + seed)), cell)
@@ -338,17 +372,18 @@ private fun DrawScope.drawTowerRow(
         // Antenne auf jedem dritten Dach, nachts mit Blinklicht.
         if (hash(n * 5 + seed + 303) > 0.66f) {
             val ax = x + snap(bw * 0.4f, cell)
-            drawRect(shade, Offset(ax, top - cell * 5f), Size(cell, cell * 5f))
+            drawRect(shade, Offset(ax, top - cell * 5f), antennaSize)
             if (beacon != null && sin(time * 3f + n) > 0.3f) {
-                drawRect(beacon, Offset(ax, top - cell * 6f), Size(cell, cell))
-                drawRect(beacon, Offset(ax - cell, top - cell * 7f), Size(cell * 3f, cell * 3f), alpha = 0.3f)
+                drawRect(beacon, Offset(ax, top - cell * 6f), cellSize)
+                drawRect(beacon, Offset(ax - cell, top - cell * 7f), beaconGlowSize, alpha = 0.3f)
             }
         }
         // Am Tag: senkrechte Fensterbänder. Nachts: einzelne helle Fenster.
-        if (windowDay != null && share < 0.3f) {
+        val winH = bh - cell * 5f
+        if (windowDay != null && share < 0.3f && winH > 0f) {
             var wx = x + cell * 2f
             while (wx < x + bw - lip - cell) {
-                drawRect(windowDay, Offset(wx, top + cell * 3f), Size(cell, bh - cell * 5f))
+                drawRect(windowDay, Offset(wx, top + cell * 3f), Size(cell, winH))
                 wx += cell * 3f
             }
         }
@@ -360,7 +395,7 @@ private fun DrawScope.drawTowerRow(
                 var wx = x + cell * 2f
                 while (wx < x + bw - cell * 2f) {
                     if (hash(n * 977 + row * 31 + col * 7 + seed) < share) {
-                        drawRect(lit, Offset(wx, wy), Size(cell, cell * 2f))
+                        drawRect(lit, Offset(wx, wy), windowSize)
                     }
                     wx += cell * 3f
                     col++
@@ -401,11 +436,11 @@ private fun DrawScope.drawMountains(colors: List<Long>, time: Float, cell: Float
 }
 
 /** Gipfelhöhen als Anteil der Bildhöhe, zyklisch. */
-private val FAR_PEAKS = listOf(0.15f, 0.11f, 0.13f, 0.10f)
-private val NEAR_PEAKS = listOf(0.09f, 0.115f, 0.075f)
+private val FAR_PEAKS = floatArrayOf(0.15f, 0.11f, 0.13f, 0.10f)
+private val NEAR_PEAKS = floatArrayOf(0.09f, 0.115f, 0.075f)
 
 private fun DrawScope.drawRange(
-    peaks: List<Float>,
+    peaks: FloatArray,
     spacing: Float,
     drift: Float,
     base: Float,
@@ -492,7 +527,9 @@ private fun snap(v: Float, cell: Float): Float = floor(v / cell) * cell
 private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float) {
     val w = size.width
     val h = size.height
-    val starColors = listOf(Color(colors[0]), Color(colors[1]), Color(colors[2]))
+    val c0 = Color(colors[0])
+    val c1 = Color(colors[1])
+    val c2 = Color(colors[2])
 
     drawGalaxy(
         cx = w * 0.22f, cy = h * 0.11f, radius = w * 0.17f, turn = time * 0.06f,
@@ -504,16 +541,23 @@ private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float
     )
 
     val drift = time * h * 0.002f
+    val cellSize = Size(cell, cell)
+    val bigStarSize = Size(cell * 2f, cell * 2f)
+    val crossH1 = Size(cell * 3f, cell)
+    val crossV1 = Size(cell, cell * 3f)
+    val crossH2 = Size(cell * 5f, cell)
+    val crossV2 = Size(cell, cell * 5f)
     for (i in 0 until STAR_COUNT) {
-        val hx = hash(i * 2 + 1)
-        val hy = hash(i * 2 + 2)
-        val x = ((hx * w - drift) % w + w) % w
-        val y = hy * h
-        val kind = hash(i + 7919)
-        val color = starColors[(kind * 3f).toInt().coerceIn(0, 2)]
+        val x = ((STAR_HX[i] * w - drift) % w + w) % w
+        val y = STAR_HY[i] * h
+        val kind = STAR_KIND[i]
+        val color = when (STAR_COLOR_IDX[i]) {
+            0 -> c0
+            1 -> c1
+            else -> c2
+        }
         // Funkeln: eigener Takt und eigene Phase je Stern.
-        val speed = 1.1f + hash(i + 104729) * 2.2f
-        val twinkle = 0.7f + 0.3f * sin(time * speed + hash(i + 1299709) * 6.28f)
+        val twinkle = 0.7f + 0.3f * sin(time * STAR_SPEED[i] + STAR_PHASE[i])
         // Waagrecht auf ganze Pixel, nicht auf ganze Zellen: Die Sterne
         // driften langsam und sprangen sonst alle zwei Sekunden eine Zelle.
         val px = x.roundToInt().toFloat()
@@ -521,21 +565,67 @@ private fun DrawScope.drawStarfield(colors: List<Long>, time: Float, cell: Float
         when {
             kind > 0.9f -> {
                 // Heller Stern als Kreuz, sein Arm atmet mit.
-                val arm = cell * (1f + (twinkle > 0.85f).toInt())
-                drawRect(color, Offset(px - arm, py), Size(cell * 1f + arm * 2f, cell), alpha = twinkle)
-                drawRect(color, Offset(px, py - arm), Size(cell, cell * 1f + arm * 2f), alpha = twinkle)
+                val big = twinkle > 0.85f
+                val arm = if (big) cell * 2f else cell
+                drawRect(color, Offset(px - arm, py), if (big) crossH2 else crossH1, alpha = twinkle)
+                drawRect(color, Offset(px, py - arm), if (big) crossV2 else crossV1, alpha = twinkle)
             }
-            kind > 0.7f -> drawRect(color, Offset(px, py), Size(cell * 2f, cell * 2f), alpha = twinkle)
-            else -> drawRect(color, Offset(px, py), Size(cell, cell), alpha = twinkle)
+            kind > 0.7f -> drawRect(color, Offset(px, py), bigStarSize, alpha = twinkle)
+            else -> drawRect(color, Offset(px, py), cellSize, alpha = twinkle)
         }
     }
 
-    drawShootingStar(time, cell, starColors[0])
+    drawShootingStar(time, cell, c0)
 }
 
-private const val STAR_COUNT = 110
+internal const val STAR_COUNT = 110
+internal const val GALAXY_STEPS = 40
 
-private fun Boolean.toInt(): Int = if (this) 1 else 0
+internal val STAR_HX = FloatArray(STAR_COUNT) { hash(it * 2 + 1) }
+internal val STAR_HY = FloatArray(STAR_COUNT) { hash(it * 2 + 2) }
+internal val STAR_KIND = FloatArray(STAR_COUNT) { hash(it + 7919) }
+internal val STAR_COLOR_IDX = IntArray(STAR_COUNT) { (STAR_KIND[it] * 3f).toInt().coerceIn(0, 2) }
+internal val STAR_SPEED = FloatArray(STAR_COUNT) { 1.1f + hash(it + 104729) * 2.2f }
+internal val STAR_PHASE = FloatArray(STAR_COUNT) { hash(it + 1299709) * 6.28f }
+
+internal val GALAXY_BASE_COS = FloatArray(GALAXY_STEPS) { k -> cos((k / (GALAXY_STEPS - 1f)) * 4.6f) }
+internal val GALAXY_BASE_SIN = FloatArray(GALAXY_STEPS) { k -> sin((k / (GALAXY_STEPS - 1f)) * 4.6f) }
+internal val GALAXY_R_SCALE = FloatArray(GALAXY_STEPS) { k -> 0.1f + (k / (GALAXY_STEPS - 1f)) * 0.9f }
+internal val GALAXY_TONE_IDX = IntArray(GALAXY_STEPS) { k ->
+    val t = k / (GALAXY_STEPS - 1f)
+    when {
+        t < 0.35f -> 0
+        t < 0.7f -> 1
+        else -> 2
+    }
+}
+
+internal class GalaxyPalette(
+    val dust: Color,
+    val inner: Color,
+    val mid: Color,
+    val outer: Color,
+    val glow: Color
+)
+
+private fun buildGalaxyPalette(arm: Long): GalaxyPalette = GalaxyPalette(
+    dust = Color(BevelPaint.galaxyDust(arm)),
+    inner = Color(BevelPaint.galaxyTone(arm, 0f)),
+    mid = Color(BevelPaint.galaxyTone(arm, 0.5f)),
+    outer = Color(BevelPaint.galaxyTone(arm, 1f)),
+    glow = Color(BevelPaint.galaxyGlow(arm))
+)
+
+private val WELTRAUM_ARM_0: Long = ScenePaint.of(SceneId.WELTRAUM).backdrop!!.colors[4]
+private val WELTRAUM_ARM_1: Long = ScenePaint.of(SceneId.WELTRAUM).backdrop!!.colors[5]
+private val WELTRAUM_PALETTE_0: GalaxyPalette = buildGalaxyPalette(WELTRAUM_ARM_0)
+private val WELTRAUM_PALETTE_1: GalaxyPalette = buildGalaxyPalette(WELTRAUM_ARM_1)
+
+internal fun galaxyPalette(arm: Long): GalaxyPalette = when (arm) {
+    WELTRAUM_ARM_0 -> WELTRAUM_PALETTE_0
+    WELTRAUM_ARM_1 -> WELTRAUM_PALETTE_1
+    else -> buildGalaxyPalette(arm)
+}
 
 /**
  * Spiralgalaxie aus zwei Armen, als Pixelblöcke auf dem Raster. [turn]
@@ -556,20 +646,31 @@ private fun DrawScope.drawGalaxy(
     tilt: Float
 ) {
     val block = cell * 2f
-    val steps = 40
-    val dust = Color(BevelPaint.galaxyDust(arm))
+    val palette = galaxyPalette(arm)
+    val cosTurn = cos(turn)
+    val sinTurn = sin(turn)
+    val blockSize = Size(block, block)
+    val cellSize = Size(cell, cell)
     for (a in 0 until 2) {
-        for (k in 0 until steps) {
-            val t = k / (steps - 1f)
-            val theta = turn + a * PI.toFloat() + t * 4.6f
-            val r = radius * (0.1f + t * 0.9f)
-            val x = snap(cx + cos(theta) * r, block)
-            val y = snap(cy + sin(theta) * r * tilt, block)
-            drawRect(Color(BevelPaint.galaxyTone(arm, t)), Offset(x, y), Size(block, block))
+        val sign = if (a == 0) 1f else -1f
+        for (k in 0 until GALAXY_STEPS) {
+            val bc = GALAXY_BASE_COS[k]
+            val bs = GALAXY_BASE_SIN[k]
+            val r = radius * GALAXY_R_SCALE[k]
+            val dirX = (cosTurn * bc - sinTurn * bs) * sign
+            val dirY = (sinTurn * bc + cosTurn * bs) * sign
+            val x = snap(cx + dirX * r, block)
+            val y = snap(cy + dirY * r * tilt, block)
+            val tone = when (GALAXY_TONE_IDX[k]) {
+                0 -> palette.inner
+                1 -> palette.mid
+                else -> palette.outer
+            }
+            drawRect(tone, Offset(x, y), blockSize)
             // Staub und Sterne am Arm: versetzte Einzelzellen, nur auf der
             // inneren Hälfte und deckend. Außen wirkten sie wie Bildrauschen.
-            if (k % 3 == 0 && t < 0.5f) {
-                drawRect(dust, Offset(x + block, y - cell), Size(cell, cell))
+            if (k % 3 == 0 && k < 20) {
+                drawRect(palette.dust, Offset(x + block, y - cell), cellSize)
             }
         }
     }
@@ -578,7 +679,7 @@ private fun DrawScope.drawGalaxy(
     val ky = snap(cy, cell)
     // Schimmer als Kreuz, nicht als Kasten: Ein Rechteck mit Deckkraft
     // läse sich als Fenster im Himmel. Deckend in der mittleren Armstufe.
-    val glow = Color(BevelPaint.galaxyGlow(arm))
+    val glow = palette.glow
     drawRect(glow, Offset(kx - block * 2f, ky - cell), Size(block * 5f, block * 2f))
     drawRect(glow, Offset(kx - cell, ky - block * 1.5f), Size(block * 2f, block * 4f))
     drawRect(core, Offset(kx - block, ky - cell), Size(block * 3f, block * 2f))
@@ -603,12 +704,14 @@ private fun DrawScope.drawShootingStar(time: Float, cell: Float, color: Color) {
     val headX = startX - len * q
     val headY = startY + len * 0.45f * q
     val block = cell * 2f
+    val headSize = Size(block, block)
+    val tailSize = Size(cell * 1.5f, cell)
     for (k in 0 until 8) {
         val back = k * block
         val x = (headX + back).roundToInt().toFloat()
         val y = (headY - back * 0.45f).roundToInt().toFloat()
         val fade = (1f - k / 8f) * (1f - q * 0.6f)
-        drawRect(color, Offset(x, y), Size(if (k == 0) block else cell * 1.5f, if (k == 0) block else cell), alpha = fade)
+        drawRect(color, Offset(x, y), if (k == 0) headSize else tailSize, alpha = fade)
     }
 }
 

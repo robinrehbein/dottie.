@@ -8,11 +8,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
-import de.robinrehbein.punkt.game.Backdrop
 import de.robinrehbein.punkt.game.BackdropKind
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.game.DayCycle
 import de.robinrehbein.punkt.game.Ground
 import de.robinrehbein.punkt.game.Scene
+import de.robinrehbein.punkt.game.SceneId
+import de.robinrehbein.punkt.game.ScenePaint
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -63,67 +65,120 @@ internal fun wearCell(d: Float): Float = floor(d / 160f).coerceAtLeast(2f)
 internal fun wearGroundTop(cy: Float, trackOuter: Float, cell: Float): Float =
     floor((cy + trackOuter) / cell) * cell + 2f * cell
 
+internal data class WearCloudColors(
+    val body: Color,
+    val shade: Color,
+    val light: Color
+)
+
+internal fun wearCloudColors(sceneId: SceneId, skyPhase: Float): WearCloudColors? {
+    val bodyArgb = DayCycle.cloud(sceneId, skyPhase) ?: return null
+    return WearCloudColors(
+        body = Color(bodyArgb),
+        shade = wearCloudShade(bodyArgb),
+        light = Color(DayCycle.cloudLight(sceneId, skyPhase))
+    )
+}
+
+internal fun wearVeilModulate(color: Color, veil: Float, veilColor: Color): Color {
+    if (!veil.isFinite() || veil <= 0f) return color
+    val v = veil.coerceAtMost(1f)
+    val mr = 1f - v * (1f - veilColor.red)
+    val mg = 1f - v * (1f - veilColor.green)
+    val mb = 1f - v * (1f - veilColor.blue)
+    return Color(
+        red = color.red * mr,
+        green = color.green * mg,
+        blue = color.blue * mb,
+        alpha = color.alpha
+    )
+}
+
 /**
  * Hinter der Bahn: Hintergrund, Wolken und Boden der Welt. [time] ist die
  * Laufuhr des Spiels (TimingGame.elapsed), an der am Telefon Wolken und
  * Berge driften. [trackOuter] ist der Radius, ab dem außen kein Bahnblock
  * mehr liegt (Bahnradius plus halber Zonenblock).
  */
+internal fun wearHasDrawableBounds(width: Float, height: Float): Boolean =
+    width.isFinite() && height.isFinite() && width > 0f && height > 0f
+
 internal fun DrawScope.drawWearScenery(
+    sceneId: SceneId,
     scene: Scene,
     time: Float,
     cx: Float,
     cy: Float,
     trackOuter: Float,
-    cell: Float
+    cell: Float,
+    skyPhase: Float = 0f,
+    clipPathBuffer: Path? = null
 ) {
+    if (!wearHasDrawableBounds(size.width, size.height)) return
     val groundTop = wearGroundTop(cy, trackOuter, cell)
     // Sterne dürfen überall stehen — sie sind einzelne Pixel und liegen
     // am Telefon ebenfalls hinter der Bahn.
     if (scene.backdrop?.kind == BackdropKind.STERNENHIMMEL) {
         drawWearStarfield(scene.backdrop!!.colors, time, cell)
     }
-    val ring = Path().apply {
-        addOval(Rect(center = Offset(cx, cy), radius = trackOuter + cell))
-    }
-    clipPath(ring, clipOp = ClipOp.Difference) {
-        if (scene.backdrop?.kind == BackdropKind.GEBIRGE) {
-            drawWearMountains(scene.backdrop!!, time, groundTop, cell)
+    val hasMountains = scene.backdrop?.kind == BackdropKind.GEBIRGE
+    val cloudArgb = DayCycle.cloud(sceneId, skyPhase)
+    if (hasMountains || cloudArgb != null) {
+        val ring = (clipPathBuffer ?: Path()).apply {
+            reset()
+            addOval(Rect(center = Offset(cx, cy), radius = trackOuter + cell))
         }
-        scene.cloud?.let { cloud ->
-            // Zwei Wolken im Streifen über dem Ring, in derselben Drift
-            // wie am Telefon; sie wickeln rechts wieder ein.
-            val w = size.width
-            val drift = time * size.height * 0.01f
-            val lap = w * 1.4f
-            val y = floor((cy - trackOuter) * 0.45f / cell) * cell
-            for (x0 in listOf(w * 0.3f, w * 1.0f)) {
-                val x = ((x0 - drift) % lap + lap) % lap - w * 0.2f
-                drawWearCloud(x, y, cell, Color(cloud))
+        clipPath(ring, clipOp = ClipOp.Difference) {
+            if (hasMountains) {
+                val mountainColors = DayCycle.backdrop(sceneId, skyPhase)
+                drawWearMountains(mountainColors, time, groundTop, cell)
+            }
+            cloudArgb?.let { cloud ->
+                // Zwei Wolken im Streifen über dem Ring, in derselben Drift
+                // wie am Telefon; sie wickeln rechts wieder ein.
+                val w = size.width
+                val drift = time * size.height * 0.01f
+                val lap = w * 1.4f
+                val y = floor((cy - trackOuter) * 0.45f / cell) * cell
+                val c = Color(cloud)
+                val shade = wearCloudShade(cloud)
+                val light = Color(DayCycle.cloudLight(sceneId, skyPhase))
+                val x1 = (((w * 0.3f - drift) % lap + lap) % lap - w * 0.2f).roundToInt().toFloat()
+                val x2 = (((w * 1.0f - drift) % lap + lap) % lap - w * 0.2f).roundToInt().toFloat()
+                drawWearCloud(x1, y, cell, c, shade, light)
+                drawWearCloud(x2, y, cell, c, shade, light)
             }
         }
     }
-    scene.ground?.let { drawWearGround(it, groundTop, cell) }
+    val veil = DayCycle.veil(skyPhase)
+    val veilColor = if (veil > 0f) Color(DayCycle.veilColor(sceneId, skyPhase)) else Color.White
+    scene.ground?.let { drawWearGround(it, groundTop, cell, veil, veilColor) }
 }
 
 /**
  * Eine Pixel-Wolke, dieselbe Form wie drawCloud am Telefon — und
  * dieselbe Kante: Unterkante und rechter Rand in [BevelPaint.cloudShade],
- * darüber die Oberkanten der drei Stufen und der linke Rand in Weiß.
+ * darüber die Oberkanten der drei Stufen und der linke Rand in [light].
  * Ohne Outline, wie bisher; eine Kontur machte aus der Wolke einen Stein.
  */
-private fun DrawScope.drawWearCloud(x: Float, y: Float, cell: Float, color: Color) {
+private fun DrawScope.drawWearCloud(
+    x: Float,
+    y: Float,
+    cell: Float,
+    color: Color,
+    shade: Color,
+    light: Color = Color.White
+) {
     val u = cell
     drawRect(color = color, topLeft = Offset(x, y + u * 2), size = Size(u * 14, u * 3))
     drawRect(color = color, topLeft = Offset(x + u * 2, y), size = Size(u * 7, u * 2))
     drawRect(color = color, topLeft = Offset(x + u * 4, y - u * 1.5f), size = Size(u * 4, u * 1.5f))
-    val shade = Color(BevelPaint.cloudShade(color.toArgbLong()))
     drawRect(color = shade, topLeft = Offset(x, y + u * 5 - cell), size = Size(u * 14, cell))
     drawRect(color = shade, topLeft = Offset(x + u * 14 - cell, y + u * 2), size = Size(cell, u * 3))
-    drawRect(color = Color.White, topLeft = Offset(x, y + u * 2), size = Size(u * 2, cell))
-    drawRect(color = Color.White, topLeft = Offset(x + u * 2, y), size = Size(u * 2, cell))
-    drawRect(color = Color.White, topLeft = Offset(x + u * 4, y - u * 1.5f), size = Size(u * 4, cell))
-    drawRect(color = Color.White, topLeft = Offset(x, y + u * 2), size = Size(cell, u * 3 - cell))
+    drawRect(color = light, topLeft = Offset(x, y + u * 2), size = Size(u * 2, cell))
+    drawRect(color = light, topLeft = Offset(x + u * 2, y), size = Size(u * 2, cell))
+    drawRect(color = light, topLeft = Offset(x + u * 4, y - u * 1.5f), size = Size(u * 4, cell))
+    drawRect(color = light, topLeft = Offset(x, y + u * 2), size = Size(cell, u * 3 - cell))
 }
 
 /**
@@ -137,56 +192,136 @@ private fun DrawScope.drawWearCloud(x: Float, y: Float, cell: Float, color: Colo
  * Narbe ist drei Zellen hoch, eine dunkle Unterkante ließe von der
  * Grasfarbe nur eine Zeile übrig.
  */
-private fun DrawScope.drawWearGround(ground: Ground, top: Float, cell: Float) {
+private fun DrawScope.drawWearGround(
+    ground: Ground,
+    top: Float,
+    cell: Float,
+    veil: Float = 0f,
+    veilColor: Color = Color.White
+) {
     val w = size.width
     val h = size.height
     if (top >= h) return
-    drawRect(color = Color(ground.sand), topLeft = Offset(0f, top), size = Size(w, h - top))
-    drawRect(color = Color(ground.sandShade), topLeft = Offset(0f, top + cell * 6), size = Size(w, cell * 2))
-    drawRect(color = Color(ground.turfDark), topLeft = Offset(0f, top), size = Size(w, cell * 3))
+    val sand = wearVeilModulate(Color(ground.sand), veil, veilColor)
+    val sandShade = wearVeilModulate(Color(ground.sandShade), veil, veilColor)
+    val turfDark = wearVeilModulate(Color(ground.turfDark), veil, veilColor)
+    val turfLight = wearVeilModulate(Color(ground.turfLight), veil, veilColor)
+    val turfDarkEdge = wearVeilModulate(wearTurfLightEdge(ground.turfDark), veil, veilColor)
+    val turfLightEdge = wearVeilModulate(wearTurfLightEdge(ground.turfLight), veil, veilColor)
+    val outline = wearVeilModulate(WearOutlineColor, veil, veilColor)
+    drawRect(color = sand, topLeft = Offset(0f, top), size = Size(w, h - top))
+    drawRect(color = sandShade, topLeft = Offset(0f, top + cell * 6), size = Size(w, cell * 2))
+    drawRect(color = turfDark, topLeft = Offset(0f, top), size = Size(w, cell * 3))
     val tooth = cell * 3f
-    val turfLight = Color(ground.turfLight)
-    drawRect(color = Color(BevelPaint.light(ground.turfDark)), topLeft = Offset(0f, top), size = Size(w, cell))
-    val toothEdge = Color(BevelPaint.light(ground.turfLight))
+    drawRect(color = turfDarkEdge, topLeft = Offset(0f, top), size = Size(w, cell))
+    val toothSize = Size(tooth, cell * 2f)
+    val toothEdgeSize = Size(tooth, cell)
+    val toothStep = tooth * 2f
     var x = 0f
     while (x < w) {
-        drawRect(color = turfLight, topLeft = Offset(x, top), size = Size(tooth, cell * 2))
-        drawRect(color = toothEdge, topLeft = Offset(x, top), size = Size(tooth, cell))
-        x += tooth * 2
+        drawRect(color = turfLight, topLeft = Offset(x, top), size = toothSize)
+        drawRect(color = turfLightEdge, topLeft = Offset(x, top), size = toothEdgeSize)
+        x += toothStep
     }
-    drawRect(color = WearOutlineColor, topLeft = Offset(0f, top - cell), size = Size(w, cell))
+    drawRect(color = outline, topLeft = Offset(0f, top - cell), size = Size(w, cell))
+}
+
+private object WearSceneryPalette {
+    val cloudKeys: LongArray
+    val cloudShades: LongArray
+    val turfKeys: LongArray
+    val turfEdges: LongArray
+
+    init {
+        val clouds = HashSet<Long>(32)
+        val turfs = HashSet<Long>(16)
+        for (sceneId in SceneId.entries) {
+            for (stage in 0..6) {
+                DayCycle.cloud(sceneId, stage)?.let { clouds.add(it) }
+            }
+            val scene = ScenePaint.of(sceneId)
+            scene.ground?.let {
+                turfs.add(it.turfDark)
+                turfs.add(it.turfLight)
+            }
+        }
+        cloudKeys = clouds.toLongArray().also { it.sort() }
+        cloudShades = LongArray(cloudKeys.size) { BevelPaint.cloudShade(cloudKeys[it]) }
+        turfKeys = turfs.toLongArray().also { it.sort() }
+        turfEdges = LongArray(turfKeys.size) { BevelPaint.light(turfKeys[it]) }
+    }
+}
+
+private fun wearBinarySearch(keys: LongArray, target: Long): Int {
+    var lo = 0
+    var hi = keys.size - 1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val v = keys[mid]
+        when {
+            v < target -> lo = mid + 1
+            v > target -> hi = mid - 1
+            else -> return mid
+        }
+    }
+    return -1
+}
+
+internal fun wearCloudShade(cloudArgb: Long): Color {
+    val idx = wearBinarySearch(WearSceneryPalette.cloudKeys, cloudArgb)
+    return Color(if (idx >= 0) WearSceneryPalette.cloudShades[idx] else BevelPaint.cloudShade(cloudArgb))
+}
+
+internal fun wearTurfLightEdge(turfArgb: Long): Color {
+    val idx = wearBinarySearch(WearSceneryPalette.turfKeys, turfArgb)
+    return Color(if (idx >= 0) WearSceneryPalette.turfEdges[idx] else BevelPaint.light(turfArgb))
 }
 
 // ===== Gebirge (BERG) =====
 
 /** Gipfelhöhen als Anteil der Bildhöhe, zyklisch — wie am Telefon. */
-private val WEAR_FAR_PEAKS = listOf(0.15f, 0.11f, 0.13f, 0.10f)
-private val WEAR_NEAR_PEAKS = listOf(0.09f, 0.115f, 0.075f)
+private val WEAR_FAR_PEAKS = floatArrayOf(0.15f, 0.11f, 0.13f, 0.10f)
+private val WEAR_NEAR_PEAKS = floatArrayOf(0.09f, 0.115f, 0.075f)
 
 /**
  * Zwei Ketten gestufter Berge auf dem Boden, die hintere heller. Am
  * Telefon bleiben die Gipfel unter der Bahn; hier schneidet der Aufrufer
  * das Ringband aus, übrig bleiben die Hänge links und rechts unten.
  */
-private fun DrawScope.drawWearMountains(backdrop: Backdrop, time: Float, base: Float, cell: Float) {
-    val c = backdrop.colors
+private fun DrawScope.drawWearMountains(colors: List<Long>, time: Float, base: Float, cell: Float) {
+    if (colors.size < 6) return
     val w = size.width
     val h = size.height
-    fun range(peaks: List<Float>, spacing: Float, drift: Float, body: Color, shade: Color, outline: Boolean) {
-        var count = peaks.size
-        while (count * spacing < w + spacing * 3f) count += peaks.size
-        val total = count * spacing
-        for (k in 0 until count) {
-            val x = ((k * spacing - drift) % total + total) % total - spacing
-            drawWearMountain(
-                x, base, h * peaks[k % peaks.size], cell, body, shade,
-                Color(c[4]), Color(c[5]), outline
-            )
-        }
-    }
-    range(WEAR_FAR_PEAKS, w * 0.36f, time * h * 0.003f, Color(c[0]), Color(c[1]), outline = false)
-    range(WEAR_NEAR_PEAKS, w * 0.5f, time * h * 0.006f, Color(c[2]), Color(c[3]), outline = true)
+    val snow = Color(colors[4])
+    val snowShade = Color(colors[5])
+    drawWearRange(WEAR_FAR_PEAKS, w * 0.36f, time * h * 0.003f, base, cell, Color(colors[0]), Color(colors[1]), snow, snowShade, outline = false)
+    drawWearRange(WEAR_NEAR_PEAKS, w * 0.5f, time * h * 0.006f, base, cell, Color(colors[2]), Color(colors[3]), snow, snowShade, outline = true)
 }
+
+private fun DrawScope.drawWearRange(
+    peaks: FloatArray,
+    spacing: Float,
+    drift: Float,
+    base: Float,
+    cell: Float,
+    body: Color,
+    shade: Color,
+    snow: Color,
+    snowShade: Color,
+    outline: Boolean
+) {
+    val w = size.width
+    val h = size.height
+    var count = peaks.size
+    while (count * spacing < w + spacing * 3f) count += peaks.size
+    val total = count * spacing
+    for (k in 0 until count) {
+        val x = ((k * spacing - drift) % total + total) % total - spacing
+        drawWearMountain(x, base, h * peaks[k % peaks.size], cell, body, shade, snow, snowShade, outline)
+    }
+}
+
+private fun wearSnap(v: Float, cell: Float): Float = floor(v / cell) * cell
 
 /** Ein Berg als Treppe aus Stufen, Gipfel bei [cx], rechte Seite im Schatten. */
 private fun DrawScope.drawWearMountain(
@@ -204,23 +339,24 @@ private fun DrawScope.drawWearMountain(
     val rows = (height / step).toInt().coerceAtLeast(3)
     val halfBase = height * 1.2f
     val snowRows = (rows * 0.34f).toInt().coerceAtLeast(1)
-    fun snap(v: Float) = floor(v / cell) * cell
     if (outline) {
         for (r in 0 until rows) {
-            val half = snap(halfBase * (rows - r) / rows)
+            val half = wearSnap(halfBase * (rows - r) / rows, cell)
             val top = base - (r + 1) * step
             drawRect(WearOutlineColor, Offset(cx - half - cell, top - cell), Size(half * 2f + cell * 2f, step + cell))
         }
     }
     for (r in 0 until rows) {
-        val half = snap(halfBase * (rows - r) / rows)
+        val half = wearSnap(halfBase * (rows - r) / rows, cell)
         val top = base - (r + 1) * step
-        drawRect(body, Offset(cx - half, top), Size(half, step))
-        drawRect(shade, Offset(cx, top), Size(half, step))
+        val rowSize = Size(half, step)
+        drawRect(body, Offset(cx - half, top), rowSize)
+        drawRect(shade, Offset(cx, top), rowSize)
         if (r >= rows - snowRows) {
-            val snowHalf = if (r == rows - snowRows) snap(half * 0.55f) else half
-            drawRect(snow, Offset(cx - snowHalf, top), Size(snowHalf, step))
-            drawRect(snowShade, Offset(cx, top), Size(snowHalf, step))
+            val snowHalf = if (r == rows - snowRows) wearSnap(half * 0.55f, cell) else half
+            val snowSize = Size(snowHalf, step)
+            drawRect(snow, Offset(cx - snowHalf, top), snowSize)
+            drawRect(snowShade, Offset(cx, top), snowSize)
         }
     }
 }
@@ -228,7 +364,14 @@ private fun DrawScope.drawWearMountain(
 // ===== Sternenhimmel (WELTRAUM) =====
 
 /** Weniger Sterne als am Telefon (110): Die Uhr hat ein Zehntel der Fläche. */
-private const val WEAR_STAR_COUNT = 48
+internal const val WEAR_STAR_COUNT = 48
+
+internal val WEAR_STAR_HX = FloatArray(WEAR_STAR_COUNT) { wearHash(it * 2 + 1) }
+internal val WEAR_STAR_HY = FloatArray(WEAR_STAR_COUNT) { wearHash(it * 2 + 2) }
+internal val WEAR_STAR_KIND = FloatArray(WEAR_STAR_COUNT) { wearHash(it + 7919) }
+internal val WEAR_STAR_COLOR_IDX = IntArray(WEAR_STAR_COUNT) { (WEAR_STAR_KIND[it] * 3f).toInt().coerceIn(0, 2) }
+internal val WEAR_STAR_SPEED = FloatArray(WEAR_STAR_COUNT) { 1.1f + wearHash(it + 104729) * 2.2f }
+internal val WEAR_STAR_PHASE = FloatArray(WEAR_STAR_COUNT) { wearHash(it + 1299709) * 6.28f }
 
 /**
  * Funkelnde Sterne und ab und zu eine Sternschnuppe — Lage und Takt aus
@@ -238,24 +381,31 @@ private const val WEAR_STAR_COUNT = 48
 private fun DrawScope.drawWearStarfield(colors: List<Long>, time: Float, cell: Float) {
     val w = size.width
     val h = size.height
-    val tones = listOf(Color(colors[0]), Color(colors[1]), Color(colors[2]))
+    val c0 = Color(colors[0])
+    val c1 = Color(colors[1])
+    val c2 = Color(colors[2])
     val drift = time * h * 0.002f
+    val crossH = Size(cell * 3f, cell)
+    val crossV = Size(cell, cell * 3f)
+    val dotSize = Size(cell, cell)
     for (i in 0 until WEAR_STAR_COUNT) {
-        val x = ((wearHash(i * 2 + 1) * w - drift) % w + w) % w
-        val y = wearHash(i * 2 + 2) * h
-        val kind = wearHash(i + 7919)
-        val color = tones[(kind * 3f).toInt().coerceIn(0, 2)]
-        val speed = 1.1f + wearHash(i + 104729) * 2.2f
-        val twinkle = 0.7f + 0.3f * sin(time * speed + wearHash(i + 1299709) * 6.28f)
+        val x = ((WEAR_STAR_HX[i] * w - drift) % w + w) % w
+        val y = WEAR_STAR_HY[i] * h
+        val color = when (WEAR_STAR_COLOR_IDX[i]) {
+            0 -> c0
+            1 -> c1
+            else -> c2
+        }
+        val twinkle = 0.7f + 0.3f * sin(time * WEAR_STAR_SPEED[i] + WEAR_STAR_PHASE[i])
         // Waagrecht auf ganze Pixel statt auf ganze Zellen: Die Sterne
         // driften langsam und sprangen sonst alle paar Sekunden eine Zelle.
         val px = x.roundToInt().toFloat()
         val py = floor(y / cell) * cell
-        if (kind > 0.9f) {
-            drawRect(color, Offset(px - cell, py), Size(cell * 3f, cell), alpha = twinkle)
-            drawRect(color, Offset(px, py - cell), Size(cell, cell * 3f), alpha = twinkle)
+        if (WEAR_STAR_KIND[i] > 0.9f) {
+            drawRect(color, Offset(px - cell, py), crossH, alpha = twinkle)
+            drawRect(color, Offset(px, py - cell), crossV, alpha = twinkle)
         } else {
-            drawRect(color, Offset(px, py), Size(cell, cell), alpha = twinkle)
+            drawRect(color, Offset(px, py), dotSize, alpha = twinkle)
         }
     }
     // Sternschnuppe alle 7,5 s für 0,7 s, schräg nach unten links.
@@ -269,9 +419,9 @@ private fun DrawScope.drawWearStarfield(colors: List<Long>, time: Float, cell: F
         for (k in 0 until 6) {
             val back = k * cell * 2f
             drawRect(
-                tones[0],
+                c0,
                 Offset((headX + back).roundToInt().toFloat(), (headY - back * 0.45f).roundToInt().toFloat()),
-                Size(cell, cell),
+                dotSize,
                 alpha = (1f - k / 6f) * (1f - q * 0.6f)
             )
         }
