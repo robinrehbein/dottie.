@@ -230,10 +230,12 @@ fun ScoreHud(
                 .align(Alignment.TopCenter)
                 .padding(top = if (compact) 14.dp else 40.dp)
         ) {
+            val scoreSize = ((if (compact && narrow) 48f else if (compact) 62f else 72f) * scoreFontScale).sp
             Text(
                 text = score.toString(),
                 style = ScoreShadowStyle,
-                fontSize = ((if (compact && narrow) 48f else if (compact) 62f else 72f) * scoreFontScale).sp,
+                fontSize = scoreSize,
+                lineHeight = proportionalLineHeight(scoreSize, factor = 1.05f),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
@@ -250,6 +252,7 @@ fun ScoreHud(
                     text = boundHint,
                     style = ScoreShadowStyle,
                     fontSize = hintSize,
+                    lineHeight = proportionalLineHeight(hintSize),
                     color = Color.White.copy(alpha = 0.9f),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -268,6 +271,7 @@ fun ScoreHud(
                     text = boundBanner,
                     style = ScoreShadowStyle,
                     fontSize = bannerSize,
+                    lineHeight = proportionalLineHeight(bannerSize),
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -286,10 +290,12 @@ fun ScoreHud(
         // Modus-Hinweis in der Ecke statt in der Spalte: Eine Zeile mehr
         // unter dem Score schob das Banner („NEUE STUFE!“) in den Ring.
         if (daily) {
+            val dailySize = ((if (narrow) 14f else 18f) * textScale).sp
             Text(
                 text = stringResource(Res.string.daily),
                 style = ScoreShadowStyle,
-                fontSize = ((if (narrow) 14f else 18f) * textScale).sp,
+                fontSize = dailySize,
+                lineHeight = proportionalLineHeight(dailySize),
                 color = DotBody,
                 modifier = Modifier
                     .align(Alignment.TopStart)

@@ -130,6 +130,7 @@ fun BlindPop(
             text = label,
             style = ScoreShadowStyle,
             fontSize = popFontSize,
+            lineHeight = proportionalLineHeight(popFontSize, factor = 1.1f),
             color = BlindPopColor,
             textAlign = TextAlign.Center,
             maxLines = 1,

@@ -1276,10 +1276,12 @@ private fun GameScreenContent(
         // Display, statt auf festen dp-Werten.
         if (showPerfect) {
             val perfectText = bindSpacedPunctuation(stringResource(Res.string.perfect_plus, perfectPoints))
+            val perfectSize = perfectCalloutSize(maxWidth, perfectText, density.fontScale)
             Text(
                 text = perfectText,
                 style = ScoreShadowStyle,
-                fontSize = perfectCalloutSize(maxWidth, perfectText, density.fontScale),
+                fontSize = perfectSize,
+                lineHeight = proportionalLineHeight(perfectSize, factor = 1.1f),
                 color = Color(0xFFFFE95E),
                 textAlign = TextAlign.Center,
                 maxLines = 1,

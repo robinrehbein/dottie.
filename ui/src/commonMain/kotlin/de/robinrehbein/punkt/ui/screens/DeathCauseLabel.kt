@@ -159,16 +159,18 @@ fun DeathCauseLabel(
                     scaleY = pop.value
                 }
         ) {
+            val causeSize = singleLineFitSize(
+                availableWidth = fitWidth,
+                text = causeLabel,
+                fontScale = density.fontScale,
+                baseSp = 36f,
+                minSp = 16f
+            )
             Text(
                 text = causeLabel,
                 style = ScoreShadowStyle,
-                fontSize = singleLineFitSize(
-                    availableWidth = fitWidth,
-                    text = causeLabel,
-                    fontScale = density.fontScale,
-                    baseSp = 36f,
-                    minSp = 16f
-                ),
+                fontSize = causeSize,
+                lineHeight = proportionalLineHeight(causeSize, factor = 1.1f),
                 color = CauseColor,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -179,16 +181,18 @@ fun DeathCauseLabel(
             if (margin != null) {
                 val boundMargin = bindSpacedPunctuation(margin)
                 Spacer(modifier = Modifier.height(4.dp))
+                val marginSize = singleLineFitSize(
+                    availableWidth = fitWidth,
+                    text = boundMargin,
+                    fontScale = density.fontScale,
+                    baseSp = 20f,
+                    minSp = 10f
+                )
                 Text(
                     text = boundMargin,
                     style = ScoreShadowStyle,
-                    fontSize = singleLineFitSize(
-                        availableWidth = fitWidth,
-                        text = boundMargin,
-                        fontScale = density.fontScale,
-                        baseSp = 20f,
-                        minSp = 10f
-                    ),
+                    fontSize = marginSize,
+                    lineHeight = proportionalLineHeight(marginSize, factor = 1.15f),
                     color = CauseColor,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -200,16 +204,18 @@ fun DeathCauseLabel(
             if (bombLesson && cause == DeathCause.TRAP) {
                 val bombLessonText = bindSpacedPunctuation(stringResource(Res.string.death_bomb_lesson))
                 Spacer(modifier = Modifier.height(6.dp))
+                val lessonSize = singleLineFitSize(
+                    availableWidth = fitWidth,
+                    text = bombLessonText,
+                    fontScale = density.fontScale,
+                    baseSp = 16f,
+                    minSp = 9f
+                )
                 Text(
                     text = bombLessonText,
                     style = ScoreShadowStyle,
-                    fontSize = singleLineFitSize(
-                        availableWidth = fitWidth,
-                        text = bombLessonText,
-                        fontScale = density.fontScale,
-                        baseSp = 16f,
-                        minSp = 9f
-                    ),
+                    fontSize = lessonSize,
+                    lineHeight = proportionalLineHeight(lessonSize, factor = 1.15f),
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -241,16 +247,18 @@ fun DeathCauseSmall(cause: DeathCause, modifier: Modifier = Modifier, margin: St
         contentAlignment = Alignment.Center,
         modifier = modifier.fillMaxWidth()
     ) {
+        val smallSize = singleLineFitSize(
+            availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
+            text = fullText,
+            fontScale = fontScale,
+            baseSp = 20f,
+            minSp = 11f
+        )
         Text(
             text = fullText,
             style = ScoreShadowStyle,
-            fontSize = singleLineFitSize(
-                availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
-                text = fullText,
-                fontScale = fontScale,
-                baseSp = 20f,
-                minSp = 11f
-            ),
+            fontSize = smallSize,
+            lineHeight = proportionalLineHeight(smallSize, factor = 1.15f),
             color = CauseColor,
             textAlign = TextAlign.Center,
             maxLines = 1,

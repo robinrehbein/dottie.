@@ -4286,6 +4286,11 @@ class BedienungTest {
                     s.save(File(shotDir, "ready-badges-2x-narrow-fr.png"))
                 }
                 val bannerText = s.findText("SAUVE TA") ?: error("AttentionBanner fehlt")
+                val recordText = s.findText("RECORD") ?: error("RECORD fehlt")
+                assertTrue(
+                    recordText.boundsInRoot.height < 30f * d,
+                    "ReadyOverlay-RECORD zu hoch bei 2× fontScale: ${recordText.boundsInRoot}"
+                )
                 assertTrue(
                     bannerText.boundsInRoot.height < 30f * d,
                     "AttentionBanner zu hoch bei 2× fontScale: ${bannerText.boundsInRoot}"
@@ -4329,6 +4334,83 @@ class BedienungTest {
                 assertTrue(
                     bannerNode.boundsInRoot.top >= settingsBtn.boundsInRoot.bottom,
                     "NewWorldsBanner bei bestScore=0 überlappt Settings-Knopf: banner=${bannerNode.boundsInRoot}, settings=${settingsBtn.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun scoreHudUndTodesursacheBleibenBeiDoppelterSchriftKompakt() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            val d = 2f
+            val w = 540
+            val h = 1080
+            Locale.setDefault(Locale.forLanguageTag("fr-FR"))
+
+            ProbeScene(w, h, d, fontScale = 2.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF4EC0CA))) {
+                        ScoreHud(
+                            score = 25,
+                            daily = true,
+                            banner = "NOUVEAU PALIER !"
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "scorehud-2x-narrow-fr.png"))
+                }
+                val banner = s.findText("NOUVEAU PALIER") ?: error("Banner fehlt in ${s.labels()}")
+                val daily = s.findText("DÉFI") ?: error("Daily-Tag fehlt in ${s.labels()}")
+                val ringTop = de.robinrehbein.punkt.ui.world.ringExtent(Size(w.toFloat(), h.toFloat())).top
+                assertTrue(
+                    banner.boundsInRoot.height < 32f * d,
+                    "ScoreHud-Banner zu hoch bei 2× fontScale: ${banner.boundsInRoot}"
+                )
+                assertTrue(
+                    daily.boundsInRoot.height < 28f * d,
+                    "ScoreHud-Daily zu hoch bei 2× fontScale: ${daily.boundsInRoot}"
+                )
+                assertTrue(
+                    banner.boundsInRoot.bottom < ringTop,
+                    "ScoreHud-Banner überlappt Ring (ringTop=$ringTop): ${banner.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(w, h, d, fontScale = 2.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF4EC0CA))) {
+                        DeathCauseLabel(
+                            cause = DeathCause.TRAP,
+                            bombLesson = true,
+                            margin = "PRESQUE ! 0,03 S"
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "deathcause-2x-narrow-fr.png"))
+                }
+                val margin = s.findText("PRESQUE") ?: error("Margin fehlt in ${s.labels()}")
+                val lesson = s.findText("BOMBE") ?: error("Bomben-Lektion fehlt in ${s.labels()}")
+                assertTrue(
+                    margin.boundsInRoot.height < 32f * d,
+                    "DeathCauseLabel-Margin zu hoch bei 2× fontScale: ${margin.boundsInRoot}"
+                )
+                assertTrue(
+                    lesson.boundsInRoot.height < 28f * d,
+                    "DeathCauseLabel-Bomben-Lektion zu hoch bei 2× fontScale: ${lesson.boundsInRoot}"
+                )
+                assertTrue(
+                    lesson.boundsInRoot.bottom <= h.toFloat(),
+                    "DeathCauseLabel-Bomben-Lektion außerhalb des Viewports: ${lesson.boundsInRoot}"
                 )
             }
         } finally {

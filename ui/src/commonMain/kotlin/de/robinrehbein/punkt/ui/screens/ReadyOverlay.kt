@@ -288,12 +288,14 @@ fun ReadyOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.heightIn(min = if (compact) COMPACT_HEADER_MIN_HEIGHT else 0.dp)
                 ) {
+                    val titleSize = readyTitleFontSize(availableWidth, compact, fontScale)
                     Text(
                         // "DOTTIE." ist mit 7 Zeichen schmal genug für die vollen
                         // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
                         text = "DOTTIE.",
                         style = ScoreShadowStyle,
-                        fontSize = readyTitleFontSize(availableWidth, compact, fontScale),
+                        fontSize = titleSize,
+                        lineHeight = proportionalLineHeight(titleSize, factor = 1.08f),
                         color = Color.White,
                         maxLines = 1,
                         softWrap = false,
@@ -306,10 +308,12 @@ fun ReadyOverlay(
                     )
                     if (bestScore > 0) {
                         val bestText = bindSpacedPunctuation(stringResource(Res.string.best_score, bestScore))
+                        val bestSize = readyBestScoreFontSize(availableWidth, compact, bestText, rawFontScale)
                         Text(
                             text = bestText,
                             style = ScoreShadowStyle,
-                            fontSize = readyBestScoreFontSize(availableWidth, compact, bestText, rawFontScale),
+                            fontSize = bestSize,
+                            lineHeight = proportionalLineHeight(bestSize, factor = 1.12f),
                             color = Color.White,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
