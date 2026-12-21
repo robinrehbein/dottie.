@@ -657,7 +657,7 @@ private fun Showcase(
             drawShowcaseFrame(frame, fx, frameCache)
         }
         if (locked) {
-            val previewLabel = stringResource(Res.string.collection_locked_preview)
+            val previewLabel = bindSpacedPunctuation(stringResource(Res.string.collection_locked_preview))
             val badgeFontSize = singleLineFitSize(
                 availableWidth = maxWidth - (depth + 16.dp) * 2,
                 text = previewLabel,
@@ -673,6 +673,7 @@ private fun Showcase(
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -1075,6 +1076,7 @@ private fun ShowcaseInfo(
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
                 val statusText: String
@@ -1089,10 +1091,10 @@ private fun ShowcaseInfo(
                     statusText = layout.text
                     statusSize = layout.fontSize
                 } else {
-                    statusText = status
+                    statusText = bindSpacedPunctuation(status)
                     statusSize = singleLineFitSize(
                         availableWidth = infoWidth,
-                        text = status,
+                        text = statusText,
                         fontScale = rawFontScale,
                         baseSp = 14f,
                         minSp = 10f
@@ -1141,6 +1143,7 @@ private fun ShowcaseInfo(
                         fontSize = layout.fontSize,
                         color = Color.White,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )

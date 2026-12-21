@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.ui.resources.Res
@@ -110,6 +112,11 @@ private val CauseColor = Color.White
  * Füllt den ganzen Bildschirm, damit sich die Lage aus derselben
  * Bildgröße rechnet wie die Kreisbahn.
  */
+internal const val DEATH_CAUSE_POP_PEAK_SCALE = 1.16f
+
+internal fun deathCauseFitWidth(areaWidth: Dp): Dp =
+    (areaWidth / DEATH_CAUSE_POP_PEAK_SCALE).coerceAtLeast(24.dp)
+
 @Composable
 fun DeathCauseLabel(
     cause: DeathCause,
@@ -122,9 +129,9 @@ fun DeathCauseLabel(
     margin: String? = null
 ) {
     val text = deathCauseText(cause) ?: return
-    val pop = remember { Animatable(1.16f) }
+    val pop = remember { Animatable(DEATH_CAUSE_POP_PEAK_SCALE) }
     LaunchedEffect(cause) {
-        pop.snapTo(1.16f)
+        pop.snapTo(DEATH_CAUSE_POP_PEAK_SCALE)
         pop.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)
@@ -136,6 +143,7 @@ fun DeathCauseLabel(
             deathCauseLabelArea(Size(maxWidth.toPx(), maxHeight.toPx()))
         }
         val areaWidth = with(density) { area.width.toDp() }
+        val fitWidth = deathCauseFitWidth(areaWidth)
         val causeLabel = bindSpacedPunctuation(stringResource(text))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -155,17 +163,18 @@ fun DeathCauseLabel(
                 text = causeLabel,
                 style = ScoreShadowStyle,
                 fontSize = singleLineFitSize(
-                    availableWidth = areaWidth,
+                    availableWidth = fitWidth,
                     text = causeLabel,
                     fontScale = density.fontScale,
                     baseSp = 36f,
-                    minSp = 20f
+                    minSp = 16f
                 ),
                 color = CauseColor,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = fitWidth)
             )
             if (margin != null) {
                 val boundMargin = bindSpacedPunctuation(margin)
@@ -174,17 +183,18 @@ fun DeathCauseLabel(
                     text = boundMargin,
                     style = ScoreShadowStyle,
                     fontSize = singleLineFitSize(
-                        availableWidth = areaWidth,
+                        availableWidth = fitWidth,
                         text = boundMargin,
                         fontScale = density.fontScale,
                         baseSp = 20f,
-                        minSp = 12f
+                        minSp = 10f
                     ),
                     color = CauseColor,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = fitWidth)
                 )
             }
             if (bombLesson && cause == DeathCause.TRAP) {
@@ -194,17 +204,18 @@ fun DeathCauseLabel(
                     text = bombLessonText,
                     style = ScoreShadowStyle,
                     fontSize = singleLineFitSize(
-                        availableWidth = areaWidth,
+                        availableWidth = fitWidth,
                         text = bombLessonText,
                         fontScale = density.fontScale,
                         baseSp = 16f,
-                        minSp = 11f
+                        minSp = 9f
                     ),
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = fitWidth)
                 )
             }
         }

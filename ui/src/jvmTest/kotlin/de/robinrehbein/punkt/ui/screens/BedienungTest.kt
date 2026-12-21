@@ -3817,6 +3817,146 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun todesursacheImPopPeakUndSammlungPassenAufSchmalenFranzoesischenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.FRANCE)
+            val trapGame = TimingGame(Random(SEED)).apply {
+                twistOverride = setOf(Twist.FAKE)
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.4f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(trapGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    DeathCauseLabel(cause = DeathCause.TRAP, bombLesson = true)
+                }
+            }.use { s ->
+                // Kein s.step(): misst exakt den ersten Frame bei Peak-Pop-Skalierung (1.16f).
+                if (shotDir != null) {
+                    s.save(File(shotDir, "death-cause-peak-pop-trap-fr.png"))
+                }
+                val causeNode = s.findText("BOOM") ?: error("BOOM fehlt in ${s.labels()}")
+                val causeText = causeNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(causeText.contains("\u00A0!"), "NBSP vor '!' fehlt in BOOM: '$causeText'")
+                assertTrue(
+                    causeNode.boundsInRoot.height < 68f * narrowDensity,
+                    "BOOM umgebrochen: ${causeNode.boundsInRoot}"
+                )
+                assertTrue(
+                    causeNode.boundsInRoot.left >= 0f && causeNode.boundsInRoot.right <= narrowW + 1f,
+                    "BOOM außerhalb bei Peak-Pop: ${causeNode.boundsInRoot}"
+                )
+                val lessonNode = s.findText("BOMBE = NE JAMAIS TOUCHER")
+                    ?: error("Bomben-Lektion fehlt in ${s.labels()}")
+                assertTrue(
+                    lessonNode.boundsInRoot.height < 32f * narrowDensity,
+                    "Bomben-Lektion umgebrochen: ${lessonNode.boundsInRoot}"
+                )
+                assertTrue(
+                    lessonNode.boundsInRoot.left >= 0f && lessonNode.boundsInRoot.right <= narrowW + 1f,
+                    "Bomben-Lektion außerhalb bei Peak-Pop: ${lessonNode.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.4f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(trapGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    DeathCauseLabel(
+                        cause = DeathCause.EARLY,
+                        bombLesson = false,
+                        margin = "SI PRÈS ! 0,03 S"
+                    )
+                }
+            }.use { s ->
+                if (shotDir != null) {
+                    s.save(File(shotDir, "death-cause-peak-pop-margin-fr.png"))
+                }
+                val causeNode = s.findText("TROP TÔT") ?: error("TROP TÔT fehlt in ${s.labels()}")
+                assertTrue(
+                    causeNode.boundsInRoot.height < 68f * narrowDensity,
+                    "TROP TÔT umgebrochen: ${causeNode.boundsInRoot}"
+                )
+                assertTrue(
+                    causeNode.boundsInRoot.left >= 0f && causeNode.boundsInRoot.right <= narrowW + 1f,
+                    "TROP TÔT außerhalb bei Peak-Pop: ${causeNode.boundsInRoot}"
+                )
+                val marginNode = s.findText("SI PRÈS") ?: error("SI PRÈS fehlt in ${s.labels()}")
+                val marginText = marginNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(marginText.contains("\u00A0!"), "NBSP vor '!' fehlt im Margin: '$marginText'")
+                assertTrue(
+                    marginNode.boundsInRoot.height < 40f * narrowDensity,
+                    "Margin umgebrochen: ${marginNode.boundsInRoot}"
+                )
+                assertTrue(
+                    marginNode.boundsInRoot.left >= 0f && marginNode.boundsInRoot.right <= narrowW + 1f,
+                    "Margin außerhalb bei Peak-Pop: ${marginNode.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.4f) {
+                CollectionOverlay(
+                    stats = SkinStats(bestScore = 5, bestPerfectStreak = 0, bestDailyStreak = 1, runCount = 2),
+                    selected = SkinId.KLASSIK,
+                    onSelect = {},
+                    selectedScene = SceneId.WIESE,
+                    onSelectScene = {},
+                    selectedSound = SoundSetId.KLASSIK,
+                    onSelectSound = {},
+                    onPreviewSound = {},
+                    selectedCardFrame = null,
+                    onSelectCardFrame = {},
+                    onClose = {}
+                )
+            }.use { s ->
+                s.step(0.1)
+                s.tap("PRISME")
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-locked-narrow-fr.png"))
+                }
+                val badge = s.findText("APERÇU") ?: error("APERÇU-Badge fehlt in ${s.labels()}")
+                assertTrue(
+                    badge.boundsInRoot.height < 28f * narrowDensity,
+                    "APERÇU-Badge umgebrochen: ${badge.boundsInRoot}"
+                )
+                assertTrue(
+                    badge.boundsInRoot.left >= 0f && badge.boundsInRoot.right <= narrowW + 1f,
+                    "APERÇU-Badge außerhalb: ${badge.boundsInRoot}"
+                )
+                val statusNode = s.findText("VERROUILLÉ") ?: error("VERROUILLÉ-Status fehlt in ${s.labels()}")
+                val statusText = statusNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    statusText.contains("\u00A0:"),
+                    "NBSP vor ':' fehlt im gesperrten Hinweis: '$statusText'"
+                )
+                assertTrue(
+                    statusNode.boundsInRoot.left >= 0f && statusNode.boundsInRoot.right <= narrowW + 1f,
+                    "VERROUILLÉ-Status außerhalb: ${statusNode.boundsInRoot}"
+                )
+                val progressNode = s.findText("1/3") ?: error("Fortschritt 1/3 fehlt in ${s.labels()}")
+                assertTrue(
+                    progressNode.boundsInRoot.height < 24f * narrowDensity,
+                    "Fortschrittstext umgebrochen: ${progressNode.boundsInRoot}"
+                )
+                assertTrue(
+                    progressNode.boundsInRoot.left >= 0f && progressNode.boundsInRoot.right <= narrowW + 1f,
+                    "Fortschrittstext außerhalb: ${progressNode.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

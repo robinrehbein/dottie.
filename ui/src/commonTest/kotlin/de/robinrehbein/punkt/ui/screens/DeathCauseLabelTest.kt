@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.ui.world.DOT_RADIUS_SHARE
 import de.robinrehbein.punkt.ui.world.ringGeometry
@@ -65,5 +66,17 @@ class DeathCauseLabelTest {
         val texts = DeathCause.entries.filter { it != DeathCause.NONE }.map { deathCauseText(it) }
         assertTrue(texts.none { it == null })
         assertEquals(texts.size, texts.toSet().size, "zwei Ursachen mit demselben Text")
+    }
+
+    @Test
+    fun `fitWidth haelt Text auch bei Peak-Pop-Skalierung in der Flaeche`() {
+        listOf(248.dp, 331.dp, 400.dp).forEach { areaWidth ->
+            val fit = deathCauseFitWidth(areaWidth)
+            assertTrue(
+                fit.value * DEATH_CAUSE_POP_PEAK_SCALE <= areaWidth.value + 0.01f,
+                "area=$areaWidth fit=$fit überschreitet Grenze bei Peak-Pop"
+            )
+        }
+        assertEquals(24.dp, deathCauseFitWidth(10.dp))
     }
 }
