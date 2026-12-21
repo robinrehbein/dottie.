@@ -921,4 +921,83 @@ class OverlayTitleSizeTest {
         )
         assertEquals("MISSION RÉUSSIE\nTOUCHER À L'AVEUGLE 3 FOIS", frRewardSplit.text)
     }
+
+    @Test
+    fun deathCauseLabelAndRemoveAdsNudgeFitStandardAndNarrowViewports() {
+        val bombStd = singleLineFitSize(
+            availableWidth = 331.dp,
+            text = "BOMBE = NE JAMAIS TOUCHER",
+            fontScale = 1.0f,
+            baseSp = 16f,
+            minSp = 11f
+        )
+        assertEquals(16.sp, bombStd)
+
+        val bombNarrow = singleLineFitSize(
+            availableWidth = 248.dp,
+            text = "BOMBE = NE JAMAIS TOUCHER",
+            fontScale = 1.2f,
+            baseSp = 16f,
+            minSp = 11f
+        )
+        assertTrue(
+            bombNarrow.value < 16f && bombNarrow.value * 1.2f >= 11f,
+            "Expected narrow FR bomb lesson to shrink cleanly >= 11sp visual floor, got $bombNarrow"
+        )
+
+        val marginStd = singleLineFitSize(
+            availableWidth = 331.dp,
+            text = "POR POUCO! 0,03 S",
+            fontScale = 1.0f,
+            baseSp = 20f,
+            minSp = 12f
+        )
+        assertEquals(20.sp, marginStd)
+
+        val marginFitsNarrow = singleLineFitSize(
+            availableWidth = 248.dp,
+            text = "POR POUCO! 0,03 S",
+            fontScale = 1.2f,
+            baseSp = 20f,
+            minSp = 12f
+        )
+        assertEquals(20.sp, marginFitsNarrow)
+
+        val marginVeryNarrow = singleLineFitSize(
+            availableWidth = 180.dp,
+            text = "POR POUCO! 0,03 S",
+            fontScale = 1.5f,
+            baseSp = 20f,
+            minSp = 12f
+        )
+        assertTrue(
+            marginVeryNarrow.value < 20f / 1.5f * 1.2f && marginVeryNarrow.value * 1.5f >= 12f,
+            "Expected very narrow PT margin to shrink cleanly >= 12sp visual floor, got $marginVeryNarrow"
+        )
+
+        val nudgeStd = emDashSplitLayout(
+            availableWidth = 248.dp,
+            text = "WERBUNG ENTFERNEN — CHF 2.50",
+            fontScale = 1.0f,
+            baseSp = 13f,
+            minSingleSp = 9.5f,
+            minSplitSp = 9f
+        )
+        assertEquals("WERBUNG ENTFERNEN — CHF 2.50", nudgeStd.text)
+        assertEquals(13.sp, nudgeStd.fontSize)
+
+        val nudgeNarrow = emDashSplitLayout(
+            availableWidth = 158.dp,
+            text = "WERBUNG ENTFERNEN — CHF 2.50",
+            fontScale = 1.5f,
+            baseSp = 13f,
+            minSingleSp = 9.5f,
+            minSplitSp = 9f
+        )
+        assertEquals("WERBUNG ENTFERNEN\nCHF 2.50", nudgeNarrow.text)
+        assertTrue(
+            !nudgeNarrow.text.substringBefore('\n').trimEnd().endsWith("—"),
+            "Unexpected trailing em-dash in narrow nudge: ${nudgeNarrow.text}"
+        )
+    }
 }

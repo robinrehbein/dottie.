@@ -24,8 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.death_bomb_lesson
@@ -136,9 +136,7 @@ fun DeathCauseLabel(
             deathCauseLabelArea(Size(maxWidth.toPx(), maxHeight.toPx()))
         }
         val areaWidth = with(density) { area.width.toDp() }
-        val safeFontScale = if (density.fontScale.isFinite() && density.fontScale > 0f) density.fontScale else 1f
-        val scale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
-        val causeLabel = stringResource(text)
+        val causeLabel = bindSpacedPunctuation(stringResource(text))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -164,26 +162,49 @@ fun DeathCauseLabel(
                     minSp = 20f
                 ),
                 color = CauseColor,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
             if (margin != null) {
+                val boundMargin = bindSpacedPunctuation(margin)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = margin,
+                    text = boundMargin,
                     style = ScoreShadowStyle,
-                    fontSize = (20f * scale).sp,
+                    fontSize = singleLineFitSize(
+                        availableWidth = areaWidth,
+                        text = boundMargin,
+                        fontScale = density.fontScale,
+                        baseSp = 20f,
+                        minSp = 12f
+                    ),
                     color = CauseColor,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (bombLesson && cause == DeathCause.TRAP) {
+                val bombLessonText = bindSpacedPunctuation(stringResource(Res.string.death_bomb_lesson))
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(Res.string.death_bomb_lesson),
+                    text = bombLessonText,
                     style = ScoreShadowStyle,
-                    fontSize = (16f * scale).sp,
+                    fontSize = singleLineFitSize(
+                        availableWidth = areaWidth,
+                        text = bombLessonText,
+                        fontScale = density.fontScale,
+                        baseSp = 16f,
+                        minSp = 11f
+                    ),
                     color = Color.White,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -201,7 +222,9 @@ fun DeathCauseSmall(cause: DeathCause, modifier: Modifier = Modifier, margin: St
     val label = stringResource(text)
     // „ZU FRÜH · KNAPP! 0,03 S" — der Abstand steht hinter der Ursache,
     // damit die Zeile auch ohne ihn aussieht wie bisher.
-    val fullText = if (margin == null) label else stringResource(Res.string.death_cause_margin, label, margin)
+    val fullText = bindSpacedPunctuation(
+        if (margin == null) label else stringResource(Res.string.death_cause_margin, label, margin)
+    )
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
@@ -219,6 +242,9 @@ fun DeathCauseSmall(cause: DeathCause, modifier: Modifier = Modifier, margin: St
             ),
             color = CauseColor,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
     }

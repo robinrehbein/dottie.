@@ -46,6 +46,11 @@ import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.resources.Res
+import de.robinrehbein.punkt.ui.resources.analytics_ask_fine
+import de.robinrehbein.punkt.ui.resources.analytics_ask_no
+import de.robinrehbein.punkt.ui.resources.analytics_ask_text
+import de.robinrehbein.punkt.ui.resources.analytics_ask_title
+import de.robinrehbein.punkt.ui.resources.analytics_ask_yes
 import de.robinrehbein.punkt.ui.resources.ready_hint
 import de.robinrehbein.punkt.ui.resources.reminder_ask_no
 import de.robinrehbein.punkt.ui.resources.reminder_ask_text
@@ -3215,6 +3220,162 @@ class BedienungTest {
                 assertTrue(
                     tauntNode.boundsInRoot.left >= 0f && tauntNode.boundsInRoot.right <= narrowW + 1f,
                     "Spott-Text außerhalb: ${tauntNode.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun frageKarteHilfeTodesursacheUndNudgePassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.FRANCE)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                PromptCard(
+                    title = stringResource(Res.string.analytics_ask_title),
+                    text = stringResource(Res.string.analytics_ask_text),
+                    fine = stringResource(Res.string.analytics_ask_fine),
+                    yes = stringResource(Res.string.analytics_ask_yes),
+                    onYes = {},
+                    no = stringResource(Res.string.analytics_ask_no),
+                    onNo = {},
+                    onClose = {}
+                )
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "prompt-analytics-narrow-fr.png"))
+                }
+                val titleNode = s.findText("AIDER DOTTIE")
+                    ?: error("AIDER DOTTIE fehlt in ${s.labels()}")
+                val titleText = titleNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(titleText.contains("\u00A0?"), "Geschütztes Leerzeichen vor '?' fehlt: '$titleText'")
+                assertTrue(
+                    titleNode.boundsInRoot.left >= 0f && titleNode.boundsInRoot.right <= narrowW + 1f,
+                    "Titel außerhalb: ${titleNode.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                HelpOverlay(onClose = {})
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "help-narrow-fr.png"))
+                }
+                val line3Node = s.findText("CENTRE CLAIR")
+                    ?: error("help_line3 fehlt in ${s.labels()}")
+                val line3Text = line3Node.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(line3Text.contains("\u00A0:"), "Geschütztes Leerzeichen vor ':' fehlt: '$line3Text'")
+                assertTrue(
+                    line3Node.boundsInRoot.left >= 0f && line3Node.boundsInRoot.right <= narrowW + 1f,
+                    "help_line3 außerhalb: ${line3Node.boundsInRoot}"
+                )
+
+                val line4Node = s.findText("SÉRIE PARFAITE")
+                    ?: error("help_line4 fehlt in ${s.labels()}")
+                val line4Text = line4Node.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    line4Text.contains("\u00A0?") && line4Text.contains("\u00A0!"),
+                    "Geschütztes Leerzeichen vor '?'/'!' fehlt: '$line4Text'"
+                )
+                assertTrue(
+                    line4Node.boundsInRoot.left >= 0f && line4Node.boundsInRoot.right <= narrowW + 1f,
+                    "help_line4 außerhalb: ${line4Node.boundsInRoot}"
+                )
+
+                val fakeNode = s.findText("UNE CHAÎNE DE BOMBES")
+                    ?: error("twist_fake_text fehlt in ${s.labels()}")
+                val fakeText = fakeNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    fakeText.contains("\u00A0:") && fakeText.contains("\u00A0!"),
+                    "Geschütztes Leerzeichen vor ':'/'!' fehlt: '$fakeText'"
+                )
+                assertTrue(
+                    fakeNode.boundsInRoot.left >= 0f && fakeNode.boundsInRoot.right <= narrowW + 1f,
+                    "twist_fake_text außerhalb: ${fakeNode.boundsInRoot}"
+                )
+            }
+
+            val trapGame = TimingGame(Random(SEED)).apply {
+                twistOverride = setOf(Twist.FAKE)
+            }
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(trapGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    DeathCauseLabel(cause = DeathCause.TRAP, bombLesson = true)
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "death-cause-narrow-fr.png"))
+                }
+                val lessonNode = s.findText("BOMBE = NE JAMAIS TOUCHER")
+                    ?: error("Bomben-Lektion fehlt in ${s.labels()}")
+                assertTrue(
+                    lessonNode.boundsInRoot.height < 28f * narrowDensity,
+                    "Bomben-Lektion umgebrochen: ${lessonNode.boundsInRoot}"
+                )
+                assertTrue(
+                    lessonNode.boundsInRoot.left >= 0f && lessonNode.boundsInRoot.right <= narrowW + 1f &&
+                        lessonNode.boundsInRoot.bottom <= narrowH - 16f * narrowDensity,
+                    "Bomben-Lektion außerhalb: ${lessonNode.boundsInRoot}"
+                )
+            }
+
+            Locale.setDefault(Locale.GERMANY)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.5f) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                    GameOverOverlay(
+                        score = 18,
+                        bestScore = 25,
+                        isNewRecord = false,
+                        taunt = "FAST!",
+                        daily = false,
+                        dailyBest = 0,
+                        dailyStreak = 0,
+                        skinUnlocked = false,
+                        newMedal = false,
+                        newTwist = null,
+                        goal = null,
+                        onShare = {},
+                        onMenu = {},
+                        removeAdsNudge = {
+                            RemoveAdsNudgeBanner(
+                                text = "WERBUNG ENTFERNEN — CHF 2.50",
+                                closeDescription = "SCHLIESSEN",
+                                onClick = {},
+                                onDismiss = {}
+                            )
+                        }
+                    )
+                }
+            }.use { s ->
+                s.step(1.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-nudge-narrow-de.png"))
+                }
+                val nudgeNode = s.findText("WERBUNG ENTFERNEN")
+                    ?: error("Nudge-Banner fehlt in ${s.labels()}")
+                val nudgeText = nudgeNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    ('\n' !in nudgeText && nudgeNode.boundsInRoot.height < 24f * narrowDensity) ||
+                        ('\n' in nudgeText && !nudgeText.substringBefore('\n').trimEnd().endsWith("—")),
+                    "Nudge-Banner unerwartet umgebrochen: '$nudgeText' (${nudgeNode.boundsInRoot})"
+                )
+                val closeNode = s.find("SCHLIESSEN")
+                    ?: error("Close-Knopf fehlt in ${s.labels()}")
+                assertTrue(
+                    closeNode.boundsInRoot.left >= 0f && closeNode.boundsInRoot.right <= narrowW + 1f,
+                    "Close-Knopf außerhalb: ${closeNode.boundsInRoot}"
                 )
             }
         } finally {

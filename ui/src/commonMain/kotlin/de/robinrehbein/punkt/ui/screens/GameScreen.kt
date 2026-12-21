@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -1840,39 +1842,45 @@ internal fun RemoveAdsNudgeBanner(
             .background(OutlineColor.copy(alpha = 0.88f))
             .border(2.dp, PanelSand.copy(alpha = 0.7f))
     ) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
         BoxWithConstraints(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f, fill = false)
                 .heightIn(min = 48.dp)
-                .pixelPressable(onClick = onClick)
+                .pixelPressable(interactionSource = interactionSource, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            Text(
+            val layout = emDashSplitLayout(
+                availableWidth = maxWidth,
                 text = text,
+                fontScale = LocalDensity.current.fontScale,
+                baseSp = 13f,
+                minSingleSp = 9.5f,
+                minSplitSp = 9f
+            )
+            Text(
+                text = layout.text,
                 style = ScoreShadowStyle,
-                fontSize = singleLineFitSize(
-                    availableWidth = maxWidth,
-                    text = text,
-                    fontScale = LocalDensity.current.fontScale,
-                    baseSp = 13f,
-                    minSp = 9.5f
-                ),
-                color = PanelSand,
+                fontSize = layout.fontSize,
+                color = PanelSand.copy(alpha = if (pressed) 0.65f else 1f),
                 textAlign = TextAlign.Center
             )
         }
+        val closeInteraction = remember { MutableInteractionSource() }
+        val closePressed by closeInteraction.collectIsPressedAsState()
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(48.dp)
-                .pixelPressable(onClick = onDismiss)
+                .pixelPressable(interactionSource = closeInteraction, onClick = onDismiss)
                 .semantics { contentDescription = closeDescription }
         ) {
             Canvas(modifier = Modifier.size(18.dp)) {
                 drawPixelIcon(
                     icon = PixelIcon.CLOSE,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = Color.White.copy(alpha = if (closePressed) 0.45f else 0.75f),
                     strikeColor = Color.Transparent,
                     backgroundColor = Color.Transparent
                 )
