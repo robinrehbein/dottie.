@@ -5004,6 +5004,57 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun weltUndSchaufensterUeberstehenEntarteteUndSchmaleGroessen() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val bitmap = androidx.compose.ui.graphics.ImageBitmap(1, 1)
+        val canvas = androidx.compose.ui.graphics.Canvas(bitmap)
+        val drawScope = androidx.compose.ui.graphics.drawscope.CanvasDrawScope()
+        val degenerateSizes = listOf(Size.Zero, Size(0f, 400f), Size(400f, 0f))
+        for (sceneId in SceneId.entries) {
+            val game = TimingGame(Random(SEED)).apply {
+                twistOverride = setOf(Twist.GHOST, Twist.FAKE)
+                reseed(SEED)
+                start()
+            }
+            val fx = FxState().apply { skyPhase = 5f }
+            for (size in degenerateSizes) {
+                drawScope.draw(
+                    density = Density(1f),
+                    layoutDirection = LayoutDirection.Ltr,
+                    canvas = canvas,
+                    size = size
+                ) {
+                    drawTimingWorld(game, fx, SkinId.KLASSIK, sceneId, hour = 22, month = 6)
+                }
+            }
+        }
+
+        val desertGame = TimingGame(Random(SEED))
+        ProbeScene(240, 1600, density = 1f, fontScale = 1.0f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawTimingWorld(desertGame, FxState(), SkinId.KLASSIK, SceneId.WUESTE, hour = 12, month = 6)
+            }
+        }.use { s ->
+            s.step(0.1)
+            if (shotDir != null) {
+                s.save(File(shotDir, "world-wueste-narrow.png"))
+            }
+        }
+
+        for (sceneId in listOf(SceneId.WIESE, SceneId.STADT)) {
+            val nightGame = TimingGame(Random(SEED))
+            val fx = FxState().apply { skyPhase = 5f }
+            ProbeScene(240, 120, density = 1f, fontScale = 1.0f) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawTimingWorld(nightGame, fx, SkinId.KLASSIK, sceneId, hour = 22, month = 6)
+                }
+            }.use { s ->
+                s.step(0.1)
+            }
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

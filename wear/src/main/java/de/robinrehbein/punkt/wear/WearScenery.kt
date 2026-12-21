@@ -100,6 +100,9 @@ internal fun wearVeilModulate(color: Color, veil: Float, veilColor: Color): Colo
  * Berge driften. [trackOuter] ist der Radius, ab dem außen kein Bahnblock
  * mehr liegt (Bahnradius plus halber Zonenblock).
  */
+internal fun wearHasDrawableBounds(width: Float, height: Float): Boolean =
+    width.isFinite() && height.isFinite() && width > 0f && height > 0f
+
 internal fun DrawScope.drawWearScenery(
     sceneId: SceneId,
     scene: Scene,
@@ -111,6 +114,7 @@ internal fun DrawScope.drawWearScenery(
     skyPhase: Float = 0f,
     clipPathBuffer: Path? = null
 ) {
+    if (!wearHasDrawableBounds(size.width, size.height)) return
     val groundTop = wearGroundTop(cy, trackOuter, cell)
     // Sterne dürfen überall stehen — sie sind einzelne Pixel und liegen
     // am Telefon ebenfalls hinter der Bahn.

@@ -96,6 +96,7 @@ internal enum class LifeLayer { HORIZONT, HIMMEL, VOR_BODEN, BODEN, LICHT }
 
 /** Zeichnet alle Bewohner der Welt, die in [layer] liegen. */
 internal fun DrawScope.drawLife(life: List<Life>, layer: LifeLayer, f: WorldFrame) {
+    if (!hasDrawableBounds(size.width, size.height)) return
     for (i in life.indices) {
         val l = life[i]
         val c = l.colors
@@ -272,6 +273,7 @@ private fun DrawScope.drawFireflies(c: List<Long>, f: WorldFrame) {
     val glow = Color(c[1])
     val top = maxOf(f.bandTop, f.groundY - size.height * 0.15f)
     val band = f.groundY - cell * 2f - top
+    if (band <= 0f) return
     val glowSize = Size(cell * 3f, cell * 3f)
     val coreSize = Size(cell, cell)
     for (i in 0 until FIREFLY_COUNT) {

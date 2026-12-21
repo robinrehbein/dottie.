@@ -124,7 +124,7 @@ internal fun advanceSkyPhase(fx: FxState, targetStage: Int, dt: Float) {
  * Himmels.
  */
 internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
-    if (night <= 0.05f) return
+    if (night <= 0.05f || !hasDrawableBounds(size.width, size.height)) return
     val w = size.width
     val h = size.height
     val star = Color(DayCycle.NIGHT_STAR)
@@ -163,6 +163,7 @@ internal fun DrawScope.drawNightStars(night: Float, time: Float, cell: Float) {
 internal fun DrawScope.drawSkyBody(phase: Float, sky: Color, time: Float, cell: Float) {
     val w = size.width
     val h = size.height
+    if (!hasDrawableBounds(w, h)) return
     val groundY = ScenePaint.groundY(h)
     clipRect(left = -40f, top = -40f, right = w + 40f, bottom = groundY + cell * 2f) {
         if (phase < 2.85f) {
@@ -336,6 +337,7 @@ internal fun DrawScope.drawClouds(
 ) {
     val w = size.width
     val h = size.height
+    if (!hasDrawableBounds(w, h)) return
     val band = bottom - top
     val shade = cloudShadeColor(color.toArgbLong())
     for (i in CLOUD_START.indices) {

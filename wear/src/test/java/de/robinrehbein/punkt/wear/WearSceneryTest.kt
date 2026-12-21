@@ -13,6 +13,7 @@ import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrapPaint
 import de.robinrehbein.punkt.game.Twist
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -428,5 +429,20 @@ class WearSceneryTest {
         val bergDay = ScenePaint.of(SceneId.BERG).backdrop!!.colors
         assertEquals(bergDay, DayCycle.backdrop(SceneId.BERG, 0f))
         assertNotEquals(bergDay, DayCycle.backdrop(SceneId.BERG, 6f))
+    }
+
+    @Test
+    fun `wearHasDrawableBounds weist Null-, Negativ- und NaN-Flaechen ab`() {
+        assertFalse(wearHasDrawableBounds(0f, 0f))
+        assertFalse(wearHasDrawableBounds(0f, 454f))
+        assertFalse(wearHasDrawableBounds(454f, 0f))
+        assertFalse(wearHasDrawableBounds(-1f, 454f))
+        assertFalse(wearHasDrawableBounds(454f, -1f))
+        assertFalse(wearHasDrawableBounds(Float.NaN, 454f))
+        assertFalse(wearHasDrawableBounds(454f, Float.NaN))
+        assertFalse(wearHasDrawableBounds(Float.POSITIVE_INFINITY, 454f))
+        assertFalse(wearHasDrawableBounds(454f, Float.NEGATIVE_INFINITY))
+        assertTrue(wearHasDrawableBounds(1f, 1f))
+        assertTrue(wearHasDrawableBounds(454f, 454f))
     }
 }

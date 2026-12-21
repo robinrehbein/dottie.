@@ -78,6 +78,7 @@ fun DrawScope.drawTimingWorld(
 ) {
     val h = size.height
     val w = size.width
+    if (!hasDrawableBounds(w, h)) return
     val cell = floor(h / 220f).coerceAtLeast(2f)
     val kulisse = ScenePaint.of(scene)
 
@@ -249,7 +250,7 @@ private inline fun DrawScope.forEachProp(
     block: (k: Int, prop: Prop, x: Float, wind: Float, accent: Color) -> Unit
 ) {
     // Im WELTRAUM treibt vor den Sternen nichts.
-    if (props.isEmpty()) return
+    if (props.isEmpty() || !hasDrawableBounds(size.width, size.height)) return
     val w = size.width
     val drift = time * size.height * 0.016f
     // Locker gestellt: zwei, höchstens drei Requisiten zugleich im Bild.
@@ -887,10 +888,13 @@ private fun DrawScope.drawLanternGlow(cx: Float, groundY: Float, s: Float, cell:
     drawRect(glass, Offset(cx - 0.7f * s, glassTop - cell), Size(1.4f * s, glassH + cell * 2f), alpha = a * 0.22f)
     // Kegel: vier Stufen, jede breiter, bis auf den Boden.
     val coneTop = groundY - 2.76f * s
-    val step = (groundY - cell * 2f - coneTop) / 4f
-    for (k in 0 until 4) {
-        val half = s * (0.5f + k * 0.35f)
-        drawRect(glass, Offset(cx - half, coneTop + k * step), Size(half * 2f, groundY - cell * 2f - coneTop - k * step), alpha = a * 0.07f)
+    val coneHeight = groundY - cell * 2f - coneTop
+    if (coneHeight > 0f) {
+        val step = coneHeight / 4f
+        for (k in 0 until 4) {
+            val half = s * (0.5f + k * 0.35f)
+            drawRect(glass, Offset(cx - half, coneTop + k * step), Size(half * 2f, coneHeight - k * step), alpha = a * 0.07f)
+        }
     }
 }
 
@@ -1259,7 +1263,7 @@ private fun DrawScope.drawTrackBlock(
     when (pattern) {
         BlockPattern.GLATT -> return
         // Waagrechte Fuge durch die Mitte, links und rechts eine Stufe frei.
-        BlockPattern.FUGE -> drawRect(accentColor, Offset(l + unit, t + mid), fugeSize)
+        BlockPattern.FUGE -> if (fugeSize.width > 0f) drawRect(accentColor, Offset(l + unit, t + mid), fugeSize)
         // Zwei Maserungspunkte übereinander.
         BlockPattern.PLANKE -> {
             drawRect(accentColor, Offset(l + mid, t + unit), unitSize)

@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.ui.world
 import kotlin.math.floor
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -48,5 +49,28 @@ class GroundStylesTest {
             val actual = turfPebbleY(top = normalTop, canvasHeight = normalH, cell = normalC, index = i)
             assertEquals(expected, actual)
         }
+    }
+
+    @Test
+    fun `hasDrawableBounds weist Null-, Negativ- und NaN-Flaechen ab`() {
+        assertFalse(hasDrawableBounds(0f, 0f))
+        assertFalse(hasDrawableBounds(0f, 400f))
+        assertFalse(hasDrawableBounds(400f, 0f))
+        assertFalse(hasDrawableBounds(-10f, 400f))
+        assertFalse(hasDrawableBounds(400f, -10f))
+        assertFalse(hasDrawableBounds(Float.NaN, 400f))
+        assertFalse(hasDrawableBounds(400f, Float.NaN))
+        assertFalse(hasDrawableBounds(Float.POSITIVE_INFINITY, 400f))
+        assertFalse(hasDrawableBounds(400f, Float.NEGATIVE_INFINITY))
+        assertTrue(hasDrawableBounds(1f, 1f))
+        assertTrue(hasDrawableBounds(1080f, 1920f))
+    }
+
+    @Test
+    fun `mesaInnerStrataWidth klemmt schmale Tafelberge auf null`() {
+        assertEquals(0f, mesaInnerStrataWidth(lit = 0f, cell = 7f))
+        assertEquals(0f, mesaInnerStrataWidth(lit = 20f, cell = 7f))
+        assertEquals(0f, mesaInnerStrataWidth(lit = 28f, cell = 7f))
+        assertEquals(12f, mesaInnerStrataWidth(lit = 40f, cell = 7f), 1e-4f)
     }
 }

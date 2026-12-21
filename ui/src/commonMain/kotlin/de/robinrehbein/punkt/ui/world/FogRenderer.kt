@@ -172,7 +172,7 @@ internal fun DrawScope.drawFogBank(
     fog: FogPaint,
     fx: FxState? = null
 ) {
-    if (!isFogShown(game)) return
+    if (!isFogShown(game) || !hasDrawableBounds(size.width, size.height) || !radius.isFinite() || radius <= 0f) return
     val u = fogUnit(size.height)
     val unitAngle = u / radius
     val seed = fogSeed(game)
@@ -465,7 +465,7 @@ fun trackFog(fx: FxState, game: TimingGame, dt: Float) {
 
 /** Die Wölkchen beim Ein- und Austritt, nur in RUNNING. */
 internal fun DrawScope.drawFogPuffs(game: TimingGame, fx: FxState, cx: Float, cy: Float, radius: Float, fog: FogPaint) {
-    if (game.phase != GamePhase.RUNNING) return
+    if (game.phase != GamePhase.RUNNING || !hasDrawableBounds(size.width, size.height) || !radius.isFinite() || radius <= 0f) return
     val u = fogUnit(size.height)
     val color = Color(fog.top)
     if (fx.fogInTime >= 0f) drawFogPuff(fx.fogInAngle, fx.fogInTime, cx, cy, radius, u, color)

@@ -149,6 +149,7 @@ import de.robinrehbein.punkt.ui.world.drawScenery
 import de.robinrehbein.punkt.ui.world.drawTimingDot
 import de.robinrehbein.punkt.ui.world.drawTrack
 import de.robinrehbein.punkt.ui.world.fillKugelBirdCells
+import de.robinrehbein.punkt.ui.world.hasDrawableBounds
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -746,6 +747,7 @@ private fun DrawScope.drawShowcase(
 ) {
     val w = size.width
     val h = size.height
+    if (!hasDrawableBounds(w, h)) return
     // Gröber gerastert als das Spielbild: Das Schaufenster ist klein, und
     // die Pixel sollen trotzdem als Pixel lesbar bleiben.
     val cell = (h / 110f).roundToInt().toFloat().coerceAtLeast(2f)
@@ -785,13 +787,15 @@ private fun DrawScope.drawShowcase(
     val top = frameDepth + SHOWCASE_LABEL_BAND.toPx()
     val bottom = minOf(h - frameDepth, groundLine) - SHOWCASE_RING_BOTTOM.toPx()
     val radius = minOf((bottom - top) / 2f, h * SHOWCASE_RING_MAX)
-    val cx = w / 2f
-    val cy = (top + bottom) / 2f
-    drawTrack(game, cx, cy, radius, cell, scene, fx = fx)
-    val px = cx + cos(game.angle) * radius
-    val py = cy + sin(game.angle) * radius
-    scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
-        drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell)
+    if (radius > 0f) {
+        val cx = w / 2f
+        val cy = (top + bottom) / 2f
+        drawTrack(game, cx, cy, radius, cell, scene, fx = fx)
+        val px = cx + cos(game.angle) * radius
+        val py = cy + sin(game.angle) * radius
+        scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
+            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell)
+        }
     }
 }
 
@@ -800,7 +804,7 @@ private fun DrawScope.drawShowcase(
  * Tabelle wie Karte und Game-Over ([CardStyle.frameRects]).
  */
 private fun DrawScope.drawShowcaseFrame(frame: CardFrame?, fx: FxState, cache: ShowcaseFrameCache) {
-    if (frame == null) return
+    if (frame == null || !hasDrawableBounds(size.width, size.height)) return
     if (frame == CardFrame.SCHLICHT) {
         val strokeWidth = 4.dp.toPx()
         if (size.width > strokeWidth && size.height > strokeWidth) {

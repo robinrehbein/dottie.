@@ -146,6 +146,7 @@ internal fun DrawScope.drawWearWorld(
     notYetBeckonZone: Boolean = false
 ) {
     val d = size.minDimension
+    if (!wearHasDrawableBounds(size.width, size.height)) return
     val cx = size.width / 2f
     val cy = size.height / 2f
     val kulisse = ScenePaint.of(scene)
@@ -1373,6 +1374,7 @@ private fun DrawScope.drawWearFrameOutline(
  * zu groß — hier reicht die Münze mit Glanzpunkt als kompaktes Symbol.
  */
 internal fun DrawScope.drawWearMedalCoin(tier: WearMedalTier) {
+    if (!wearHasDrawableBounds(size.width, size.height)) return
     val r = size.minDimension / 2f
     val cx = size.width / 2f
     val cy = size.height / 2f
@@ -1405,6 +1407,7 @@ internal fun DrawScope.drawWearMedalCoin(tier: WearMedalTier) {
  * Vorschau soll den Vogel zeigen, den man bekommt.
  */
 internal fun DrawScope.drawWearSkinCoin(skin: WearDotSkin, hour: Int, month: Int) {
+    if (!wearHasDrawableBounds(size.width, size.height)) return
     val r = size.minDimension / 2f
     val cx = size.width / 2f
     val cy = size.height / 2f
@@ -1545,6 +1548,7 @@ private inline fun DrawScope.drawWearPixelCircle(
  * [ScenePaint.chips], dieselben wie auf den Welt-Kacheln am Telefon.
  */
 internal fun DrawScope.drawWearSceneCoin(scene: SceneId) {
+    if (!wearHasDrawableBounds(size.width, size.height)) return
     val r = size.minDimension / 2f
     val cx = size.width / 2f
     val cy = size.height / 2f
@@ -1574,6 +1578,7 @@ internal fun DrawScope.drawWearSceneCoin(scene: SceneId) {
 internal fun DrawScope.drawWearSoundBars(set: SoundSetId, color: Color) {
     val w = size.width
     val h = size.height
+    if (!wearHasDrawableBounds(w, h)) return
     val bar = floor(w / 5f).coerceAtLeast(1f)
     val chips = SoundBank.chips(set)
     for (i in chips.indices) {
@@ -1587,6 +1592,7 @@ internal fun DrawScope.drawWearSoundBars(set: SoundSetId, color: Color) {
  * Pixelblöcke. [muted]: rotes Kreuz statt Schallwellen.
  */
 internal fun DrawScope.drawWearSpeaker(muted: Boolean, color: Color) {
+    if (!wearHasDrawableBounds(size.width, size.height)) return
     val u = floor(size.minDimension / 8f).coerceAtLeast(1f)
     val oy = (size.height - 8f * u) / 2f
     val ox = (size.width - 8f * u) / 2f

@@ -36,6 +36,12 @@ import kotlin.math.sin
  * ihrem Ursprung, der Ursprung selbst auf ganzen Bildpixeln. Auf das
  * absolute Raster gerundet sprang eine Ebene bei jeder Zelle.
  */
+internal fun hasDrawableBounds(width: Float, height: Float): Boolean =
+    width.isFinite() && height.isFinite() && width > 0f && height > 0f
+
+internal fun mesaInnerStrataWidth(lit: Float, cell: Float): Float =
+    (lit - cell * 4f).coerceAtLeast(0f)
+
 internal fun DrawScope.drawBackdrop(
     backdrop: Backdrop?,
     colors: List<Long>,
@@ -43,6 +49,7 @@ internal fun DrawScope.drawBackdrop(
     cell: Float,
     night: Float = 0f
 ) {
+    if (!hasDrawableBounds(size.width, size.height)) return
     when (backdrop?.kind) {
         BackdropKind.GEBIRGE -> drawMountains(colors, time, cell)
         BackdropKind.STERNENHIMMEL -> drawStarfield(colors, time, cell)
@@ -181,7 +188,7 @@ private fun DrawScope.drawMesa(
     // Von unten nach oben: breiter Fuß, Mitte, Plateau.
     val h0 = snap(hh * 0.3f, cell)
     val h1 = snap(hh * 0.3f, cell)
-    val h2 = hh - h0 - h1
+    val h2 = (hh - h0 - h1).coerceAtLeast(0f)
     var bottom = base
     for (t in 0 until tiers) {
         val th = when (t) {
@@ -189,6 +196,7 @@ private fun DrawScope.drawMesa(
             1 -> h1
             else -> h2
         }
+        if (th <= 0f) continue
         val half = snap(width / 2f, cell) + cell * 2f * (tiers - 1 - t)
         val top = bottom - th
         val left = cx - half
@@ -198,8 +206,9 @@ private fun DrawScope.drawMesa(
         drawRect(shade, Offset(left + lit, top), Size(full - lit, th))
         drawRect(strata, Offset(left, top), Size(lit, cell))
         // Eine zweite, dünnere Schicht mitten in der Stufe.
-        if (th >= cell * 5f) {
-            drawRect(strata, Offset(left + cell * 2f, top + snap(th * 0.55f, cell)), Size(lit - cell * 4f, cell))
+        val innerStrataW = mesaInnerStrataWidth(lit, cell)
+        if (th >= cell * 5f && innerStrataW > 0f) {
+            drawRect(strata, Offset(left + cell * 2f, top + snap(th * 0.55f, cell)), Size(innerStrataW, cell))
         }
         bottom = top
     }
@@ -233,7 +242,10 @@ private fun DrawScope.drawHorizon(colors: List<Long>, raw: List<Long>, time: Flo
 
     val sea = Color(colors[0])
     val glint = Color(colors[1])
-    drawRect(sea, Offset(0f, horizon), Size(w, ground - horizon + cell * 2f))
+    val seaHeight = ground - horizon + cell * 2f
+    if (seaHeight > 0f) {
+        drawRect(sea, Offset(0f, horizon), Size(w, seaHeight))
+    }
     drawRect(glint, Offset(0f, horizon), Size(w, cell), alpha = 0.45f)
     // Glitzern: kurze helle Striche, die langsam mitziehen und aufblitzen.
     val rows = ((ground - horizon) / cell).toInt() - 2
