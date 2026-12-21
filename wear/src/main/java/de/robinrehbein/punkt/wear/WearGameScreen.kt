@@ -134,6 +134,53 @@ internal fun wearFitFontSp(
     return minOf(cappedVisualSp, fittedVisualSp) / safeScale
 }
 
+internal data class WearSubtitleLayout(
+    val text: String,
+    val fontSizeSp: Float
+)
+
+internal fun wearSubtitleLayout(
+    availableWidthDp: Float,
+    text: String,
+    fontScale: Float,
+    baseSp: Float = 12f,
+    minSingleSp: Float = 11f,
+    minSp: Float = 9f,
+    maxScale: Float = 1.15f
+): WearSubtitleLayout {
+    val safeScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    val singleSp = wearFitFontSp(
+        availableWidthDp = availableWidthDp,
+        text = text,
+        fontScale = safeScale,
+        baseSp = baseSp,
+        minSp = minSp,
+        maxScale = maxScale
+    )
+    val sep = text.indexOf(" - ")
+    if (sep > 0) {
+        val singleVisual = singleSp * safeScale
+        if (singleVisual >= minSingleSp) {
+            return WearSubtitleLayout(text = text, fontSizeSp = singleSp)
+        }
+        val head = text.substring(0, sep).trimEnd()
+        val body = text.substring(sep + 3).trimStart()
+        if (head.isNotEmpty() && body.isNotEmpty()) {
+            val longest = if (head.length >= body.length) head else body
+            val splitSp = wearFitFontSp(
+                availableWidthDp = availableWidthDp,
+                text = longest,
+                fontScale = safeScale,
+                baseSp = baseSp,
+                minSp = minSp,
+                maxScale = maxScale
+            )
+            return WearSubtitleLayout(text = "$head\n$body", fontSizeSp = splitSp)
+        }
+    }
+    return WearSubtitleLayout(text = text, fontSizeSp = singleSp)
+}
+
 @Composable
 private fun wearSp(base: Float, maxScale: Float = 1.15f): TextUnit =
     clampedWearFontSp(base, LocalDensity.current.fontScale, maxScale).sp
@@ -1085,15 +1132,20 @@ private fun WearOverOverlay(
                 else -> taunt
             }
             if (subtitle.isNotEmpty()) {
+                val subtitleLayout = wearSubtitleLayout(
+                    availableWidthDp = (overlayWidth - 40.dp).value,
+                    text = subtitle,
+                    fontScale = LocalDensity.current.fontScale
+                )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = subtitle,
+                    text = subtitleLayout.text,
                     color = when {
                         isNewRecord -> WearCelebrateGold
                         lesson != null -> WearDotBody
                         else -> Color.White.copy(alpha = 0.8f)
                     },
-                    fontSize = wearSp(12f),
+                    fontSize = subtitleLayout.fontSizeSp.sp,
                     fontFamily = WearBytesized,
                     textAlign = TextAlign.Center,
                     maxLines = 2,

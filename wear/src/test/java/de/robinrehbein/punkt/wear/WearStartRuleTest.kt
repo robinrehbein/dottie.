@@ -109,6 +109,30 @@ class WearStartRuleTest {
     }
 
     @Test
+    fun `shouldPrepareRun wartet in OVER auf das Ende der Neustart-Sperre`() {
+        val game = TimingGame()
+        game.reseed(7L)
+
+        game.runUntil { !isInZone }
+        assertFalse(WearNotYet.shouldPrepareRun(game))
+
+        game.runUntil { isInZone }
+        assertTrue(WearNotYet.shouldPrepareRun(game))
+
+        game.tap()
+        game.update(frame)
+        assertEquals(GamePhase.RUNNING, game.phase)
+        assertFalse(WearNotYet.shouldPrepareRun(game))
+
+        game.runUntil { phase == GamePhase.OVER }
+        assertTrue(game.elapsed < TimingGame.RESTART_LOCK_SECONDS)
+        assertFalse(WearNotYet.shouldPrepareRun(game))
+
+        game.runUntil { elapsed >= TimingGame.RESTART_LOCK_SECONDS }
+        assertTrue(WearNotYet.shouldPrepareRun(game))
+    }
+
+    @Test
     fun `Wackeln klingt aus und bleibt klein`() {
         assertEquals(0f, WearNotYet.wobble(0f), 0f)
         var peak = 0f

@@ -353,7 +353,7 @@ internal class WearGameController(context: Context) {
         // Seed für den aktuellen Modus (wie prepareRun am Phone). In READY
         // startet nur ein Tap im Grün; daneben kommt GameEventNotYet und
         // der Lauf beginnt nicht.
-        if (WearNotYet.startsRun(game)) prepareRun()
+        if (WearNotYet.shouldPrepareRun(game)) prepareRun()
         game.tap()
         // Feedback sofort statt erst im nächsten Frame: update(0f) leert
         // nur den Event-Puffer (Haptik, Ton, Score, Phase) und lässt Winkel
@@ -1180,6 +1180,18 @@ internal object WearNotYet {
     fun startsRun(game: TimingGame): Boolean = when (game.phase) {
         GamePhase.READY -> game.isInZone
         GamePhase.OVER -> true
+        else -> false
+    }
+
+    /**
+     * Muss vor diesem Tap ein neuer Tag/Seed vorbereitet werden?
+     * In READY nur im Grün; in OVER erst, wenn die Neustart-Sperre
+     * ([TimingGame.RESTART_LOCK_SECONDS]) abgelaufen ist — blockierte
+     * Wut-Taps direkt nach dem Tod ziehen sonst umsonst Datum und Seed neu.
+     */
+    fun shouldPrepareRun(game: TimingGame): Boolean = when (game.phase) {
+        GamePhase.READY -> game.isInZone
+        GamePhase.OVER -> game.elapsed >= TimingGame.RESTART_LOCK_SECONDS
         else -> false
     }
 
