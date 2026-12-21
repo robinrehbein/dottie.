@@ -210,4 +210,43 @@ class WearDailyLineTest {
             totalLineHeightDp < 162f
         )
     }
+
+    @Test
+    fun wearModeHalfAndPickerRowAndChordDailyLineFitSmallWatches() {
+        for (label in listOf("CLASSIC", "KLASSIK", "DAILY")) {
+            for (scale in listOf(1.0f, 1.35f)) {
+                val sizeSp = wearModeHalfFontSp(label, scale)
+                assertTrue("Mode half '$label' @ $scale below 8.5sp visual: ${sizeSp * scale}", sizeSp * scale >= 8.5f)
+                assertTrue(
+                    "Mode half '$label' @ $scale lineHeight too tall: ${wearLineHeightSp(sizeSp) * scale}",
+                    wearLineHeightSp(sizeSp) * scale < 18f
+                )
+            }
+            val zeroSp = wearModeHalfFontSp(label, 0f)
+            val nanSp = wearModeHalfFontSp(label, Float.NaN)
+            assertEquals(zeroSp, nanSp, 0.01f)
+            assertEquals(wearModeHalfFontSp(label, 1.0f), zeroSp, 0.01f)
+        }
+
+        assertEquals(14f, wearPickerRowFontSp(112f, "MINZE", 1.0f), 0.01f)
+        val longPickerSp = wearPickerRowFontSp(88f, "ZUCKERSTANGE", 1.35f)
+        val maxPickerSp = clampedWearFontSp(14f, 1.35f)
+        assertTrue(
+            "Expected ZUCKERSTANGE at 88dp to shrink cleanly below $maxPickerSp, got $longPickerSp",
+            longPickerSp < maxPickerSp && longPickerSp * 1.35f >= 9.5f
+        )
+
+        assertEquals(134.4f, wearRingChordWidthDp(192f, 0.70f), 0.01f)
+        val chordDailySp = wearFitFontSp(
+            availableWidthDp = wearRingChordWidthDp(192f, 0.70f),
+            text = "TODAY: 99  ·  STREAK: 14",
+            fontScale = 1.35f,
+            baseSp = 14f,
+            minSp = 9.5f
+        )
+        assertTrue(
+            "Expected chord daily line to shrink cleanly and stay >= 9.5sp visual: $chordDailySp",
+            chordDailySp < clampedWearFontSp(14f, 1.35f) && chordDailySp * 1.35f >= 9.5f
+        )
+    }
 }

@@ -152,6 +152,25 @@ internal fun wearFitFontSp(
     return minOf(cappedVisualSp, fittedVisualSp) / safeScale
 }
 
+internal fun wearModeHalfFontSp(label: String, fontScale: Float): Float =
+    wearFitFontSp(
+        availableWidthDp = (MODE_HALF - 6.dp).value,
+        text = label,
+        fontScale = fontScale,
+        baseSp = 12f,
+        minSp = 8.5f,
+        maxScale = 1.1f
+    )
+
+internal fun wearPickerRowFontSp(availableWidthDp: Float, label: String, fontScale: Float): Float =
+    wearFitFontSp(
+        availableWidthDp = availableWidthDp,
+        text = label,
+        fontScale = fontScale,
+        baseSp = 14f,
+        minSp = 9.5f
+    )
+
 internal data class WearSubtitleLayout(
     val text: String,
     val fontSizeSp: Float
@@ -596,15 +615,19 @@ private fun WearPickerRow(
     ) {
         Canvas(modifier = Modifier.size(18.dp)) { preview() }
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = label,
-            color = if (selected) WearTextDark else Color.White,
-            fontSize = wearSp(14f),
-            fontFamily = WearBytesized,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            val rowSize = wearPickerRowFontSp(maxWidth.value, label, LocalDensity.current.fontScale).sp
+            Text(
+                text = label,
+                color = if (selected) WearTextDark else Color.White,
+                fontSize = rowSize,
+                lineHeight = wearLineHeight(rowSize),
+                fontFamily = WearBytesized,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -711,6 +734,7 @@ private fun WearBlindPop(points: Int, angle: Float) {
                 text = blindText,
                 color = WearBlindColor,
                 fontSize = popSize,
+                lineHeight = wearLineHeight(popSize),
                 fontFamily = WearBytesized,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -840,7 +864,7 @@ private fun WearReadyOverlay(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     val dailyLineSize = wearFitFontSp(
-                        availableWidthDp = (overlayWidth - 32.dp).value,
+                        availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.70f),
                         text = dailyLineText,
                         fontScale = LocalDensity.current.fontScale,
                         baseSp = 14f,
@@ -1025,10 +1049,12 @@ private fun WearModeHalf(label: String, active: Boolean) {
             .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
+        val modeSize = wearModeHalfFontSp(label, LocalDensity.current.fontScale).sp
         Text(
             text = label,
             color = WearTextDark.copy(alpha = if (active) 1f else 0.5f),
-            fontSize = wearSp(12f, maxScale = 1.1f),
+            fontSize = modeSize,
+            lineHeight = wearLineHeight(modeSize),
             fontFamily = WearBytesized,
             maxLines = 1,
             softWrap = false,
@@ -1344,7 +1370,7 @@ private fun WearOverOverlay(
                     }
                 )
                 val dailyLineSize = wearFitFontSp(
-                    availableWidthDp = (overlayWidth - 40.dp).value,
+                    availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.72f),
                     text = dailyLineText,
                     fontScale = fontScale,
                     baseSp = 12f,
