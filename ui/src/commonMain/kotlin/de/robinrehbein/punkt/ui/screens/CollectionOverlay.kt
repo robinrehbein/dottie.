@@ -198,9 +198,10 @@ fun CollectionOverlay(
     selectedCardFrame: CardFrame?,
     onSelectCardFrame: (CardFrame) -> Unit,
     onClose: () -> Unit,
-    // Kalendermonat und Tage im laufenden Saison-Fenster, für den Balken
-    // der Saison-Skins (siehe CollectionProgress.skin).
+    // Kalendermonat, Stunde und Tage im laufenden Saison-Fenster, für den
+    // Balken der Saison-Skins und TAGESZEIT/JAHRESZEIT-Vorschauen.
     month: Int = 0,
+    hour: Int = -1,
     seasonDays: Int = 0,
     newKeys: Set<String> = emptySet(),
     onSeen: (String) -> Unit = {},
@@ -216,10 +217,10 @@ fun CollectionOverlay(
     soundPass: SoundSetId? = null,
     onWatchAdForSound: (SoundSetId) -> Unit = {}
 ) {
-    // Uhr und Kalender einmal pro Öffnen ablesen, nicht pro Vorschau:
-    // TAGESZEIT und JAHRESZEIT tragen ihr heutiges Kleid, aber 46 Kacheln
-    // dürfen nicht 46-mal die Systemzeit fragen.
-    val clock = remember { deviceHourAndMonth() }
+    // Uhr und Kalender als Rückfallwert einmal pro Öffnen ablesen, nicht pro
+    // Vorschau; wenn GameScreen eine aufgefrischte Uhr liefert, gilt diese.
+    val fallbackClock = remember { deviceHourAndMonth() }
+    val (displayHour, displayMonth) = resolveCollectionClock(hour, month, fallbackClock)
 
     // Eine Uhr für Schaufenster und Kacheln. Das Schaufenster schreibt ein
     // eigenes, stilles Spiel im READY fort (kein Zufall, kein Lauf), die
@@ -244,8 +245,8 @@ fun CollectionOverlay(
             }
         }
     }
-    val staticTileState = remember(clock) {
-        SkinState(elapsed = 0f, hour = clock.first, month = clock.second)
+    val staticTileState = remember(displayHour, displayMonth) {
+        SkinState(elapsed = 0f, hour = displayHour, month = displayMonth)
     }
 
     var tab by remember { mutableStateOf(initialTab) }
@@ -359,8 +360,8 @@ fun CollectionOverlay(
                     skin = showSkin,
                     scene = showScene,
                     frame = if (tab == CollectionTab.RAHMEN) viewFrame else null,
-                    hour = clock.first,
-                    month = clock.second,
+                    hour = displayHour,
+                    month = displayMonth,
                     locked = !viewedOpen
                 )
 
@@ -469,8 +470,8 @@ fun CollectionOverlay(
                                         } else {
                                             val tileState = SkinState(
                                                 elapsed = previewElapsed.floatValue,
-                                                hour = clock.first,
-                                                month = clock.second
+                                                hour = displayHour,
+                                                month = displayMonth
                                             )
                                             tileCache!!.cellsFor(skin, tileState)
                                         }
@@ -572,6 +573,12 @@ fun CollectionOverlay(
  * Tippen. Der Eckknopf (48 dp plus 4 dp Schatten) sitzt 16 dp unter der
  * Oberkante; darunter bleiben 8 dp Luft bis zum Schaufenster.
  */
+internal fun resolveCollectionClock(hour: Int, month: Int, fallback: Pair<Int, Int>): Pair<Int, Int> {
+    val resolvedHour = if (hour in 0..23) hour else fallback.first
+    val resolvedMonth = if (month in 1..12) month else fallback.second
+    return resolvedHour to resolvedMonth
+}
+
 private val HEADER_HEIGHT = 76.dp
 
 /** Wie blass gesperrte Vorschauen sind. */

@@ -80,6 +80,7 @@ import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.ui.data.DeviceCalendar
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.data.deviceHourAndMonth
@@ -215,12 +216,54 @@ private class RunState {
      * nichts. Ein Lauf über Mitternacht behält damit sein Kleid, genau
      * wie er seinen Tag behält.
      */
-    fun readClock() {
-        val now = deviceCalendar()
+    fun applyCalendar(now: DeviceCalendar) {
         epochDay = now.epochDay
         month = now.month
         year = now.year
         hour = now.hour
+    }
+
+    fun readClock(): DeviceCalendar = deviceCalendar().also(::applyCalendar)
+}
+
+internal enum class DayClockChange { NONE, CLOCK, DAY }
+
+private const val CLOCK_REFRESH_NANOS = 60_000_000_000L
+
+internal class DayClockTracker(
+    initial: DeviceCalendar,
+    private val refreshIntervalNanos: Long = CLOCK_REFRESH_NANOS
+) {
+    var calendar: DeviceCalendar = initial
+        private set
+    private var lastCheckedNanos: Long = 0L
+    private var anchored: Boolean = false
+
+    fun sync(now: DeviceCalendar) {
+        calendar = now
+        anchored = false
+    }
+
+    fun poll(nowNanos: Long, readCalendar: () -> DeviceCalendar): DayClockChange {
+        if (!anchored) {
+            lastCheckedNanos = nowNanos
+            anchored = true
+            return DayClockChange.NONE
+        }
+        val elapsed = nowNanos - lastCheckedNanos
+        if (elapsed in 0L until refreshIntervalNanos) {
+            return DayClockChange.NONE
+        }
+        lastCheckedNanos = nowNanos
+        val prev = calendar
+        val current = readCalendar()
+        calendar = current
+        return when {
+            current.epochDay != prev.epochDay -> DayClockChange.DAY
+            current.hour != prev.hour || current.month != prev.month || current.year != prev.year ->
+                DayClockChange.CLOCK
+            else -> DayClockChange.NONE
+        }
     }
 }
 
@@ -279,7 +322,9 @@ private fun GameScreenContent(
     // Schon beim Aufbau die Uhr lesen: Der Vogel kreist auch im
     // Startbild, und TAGESZEIT soll dort nicht bis zum ersten Lauf im
     // Standard-Mittag stehen.
-    val runState = remember { RunState().apply { readClock() } }
+    val initialCalendar = remember { deviceCalendar() }
+    val runState = remember { RunState().apply { applyCalendar(initialCalendar) } }
+    val clockTracker = remember { DayClockTracker(initialCalendar) }
     // Der Gönner-Kauf liegt zusätzlich als Compose-Zustand vor: Er kann
     // bei offenem Skin-Menü eintreffen, und die drei neuen Skins sollen
     // dann sofort dastehen statt erst beim nächsten Öffnen.
@@ -396,7 +441,7 @@ private fun GameScreenContent(
         mutableStateOf(store.soundPassFor(deviceCalendar().epochDay))
     }
     var showSkins by remember { mutableStateOf(false) }
-    var collectionCalendar by remember { mutableStateOf(deviceCalendar()) }
+    var collectionCalendar by remember { mutableStateOf(initialCalendar) }
     // Liegt in der Sammlung etwas Neues, das noch niemand angesehen hat?
     // Gefüllt ab AP-15, bis dahin immer false (Plan 8.3).
     var collectionHasNew by remember { mutableStateOf(false) }
@@ -522,8 +567,9 @@ private fun GameScreenContent(
     // und genau danach steht sie hier wieder an. Der Kalender wird dabei
     // frisch abgelesen — daran hängt, ob ein Saison-Ziel überhaupt gilt.
     fun refreshReadyDayState() {
-        runState.readClock()
-        val today = runState.epochDay
+        val now = runState.readClock()
+        clockTracker.sync(now)
+        val today = now.epochDay
         refreshDayPasses(today)
         val wheels = startCoachActive(store.runCount)
         trainingWheels = wheels
@@ -692,8 +738,9 @@ private fun GameScreenContent(
         // Tag, Monat, Jahr und Stunde kommen aus derselben Ablesung —
         // sonst könnte ein Lauf um Mitternacht seinen Tag aus dem einen
         // und seinen Monat aus dem anderen Datum bekommen.
-        runState.readClock()
-        val today = runState.epochDay
+        val now = runState.readClock()
+        clockTracker.sync(now)
+        val today = now.epochDay
         // Jeder Lauf-Start ist auch der Moment, den Tagespass nachzuziehen.
         refreshDayPasses(today)
         when {
@@ -1083,8 +1130,52 @@ private fun GameScreenContent(
         frameTick++
     }
 
+    fun pollClock(nowNanos: Long) {
+        if (game.phase != GamePhase.READY && game.phase != GamePhase.OVER) return
+        when (clockTracker.poll(nowNanos, ::deviceCalendar)) {
+            DayClockChange.NONE -> Unit
+            DayClockChange.CLOCK -> {
+                val now = clockTracker.calendar
+                runState.applyCalendar(now)
+                if (showSkins) {
+                    collectionCalendar = now
+                }
+            }
+            DayClockChange.DAY -> {
+                val now = clockTracker.calendar
+                if (phase == GamePhase.READY) {
+                    refreshReadyDayState()
+                } else {
+                    runState.applyCalendar(now)
+                    refreshDayPasses(now.epochDay)
+                    dailyBestToday = store.dailyBestFor(now.epochDay)
+                    dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
+                    missionDay = store.missionDayFor(now.epochDay)
+                    rescuable = currentHooks.adsEnabled && store.streakRescuableFor(now.epochDay)
+                    if (!rescuable && prompt == Prompt.RESCUE) {
+                        prompt = null
+                    }
+                }
+                if (showStats) {
+                    statsSnapshot = store.stats()
+                    statsGoals = Progress.nextGoals(
+                        stats = statsSnapshot,
+                        month = now.month,
+                        seasonDays = store.seasonDaysFor(now.month, now.year)
+                    )
+                    missionDay = store.missionDayFor(now.epochDay)
+                    jokers = store.streakJokers
+                }
+                if (showSkins) {
+                    collectionCalendar = now
+                }
+            }
+        }
+    }
+
     val currentPrepareRun by rememberUpdatedState { prepareRun() }
     val currentStepFrame by rememberUpdatedState { dt: Float -> stepFrame(dt) }
+    val currentPollClock by rememberUpdatedState { nowNanos: Long -> pollClock(nowNanos) }
 
     // Game-Loop: ein Update pro gerendertem Frame.
     LaunchedEffect(Unit) {
@@ -1094,6 +1185,7 @@ private fun GameScreenContent(
                 val dt = if (lastFrameNanos == 0L) 0f else (now - lastFrameNanos) / 1_000_000_000f
                 lastFrameNanos = now
                 currentStepFrame(dt)
+                currentPollClock(now)
             }
         }
     }
@@ -1653,11 +1745,16 @@ private fun GameScreenContent(
                 if (phase == GamePhase.READY) {
                     refreshReadyDayState()
                 } else {
-                    val today = deviceCalendar().epochDay
-                    refreshDayPasses(today)
-                    dailyBestToday = store.dailyBestFor(today)
-                    dailyStreak = store.dailyStreakPreviewFor(today)
-                    rescuable = currentHooks.adsEnabled && store.streakRescuableFor(today)
+                    val now = deviceCalendar()
+                    if (phase == GamePhase.OVER) {
+                        runState.applyCalendar(now)
+                    }
+                    clockTracker.sync(now)
+                    refreshDayPasses(now.epochDay)
+                    dailyBestToday = store.dailyBestFor(now.epochDay)
+                    dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
+                    missionDay = store.missionDayFor(now.epochDay)
+                    rescuable = currentHooks.adsEnabled && store.streakRescuableFor(now.epochDay)
                     if (!rescuable && prompt == Prompt.RESCUE) {
                         prompt = null
                     }
@@ -1725,6 +1822,7 @@ private fun GameScreenContent(
                 // patronOwned wird hier bewusst noch einmal gelesen: Erst
                 // dieser Zugriff lässt die Sammlung nach dem Kauf neu zeichnen.
                 stats = store.stats().copy(patronOwned = patronOwned),
+                hour = collectionCalendar.hour,
                 month = collectionCalendar.month,
                 seasonDays = store.seasonDaysFor(collectionCalendar.month, collectionCalendar.year),
                 newKeys = collectionNew,
