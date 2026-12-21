@@ -118,6 +118,7 @@ class AdsManager(
      */
     private var sdkReady = false
     private var sdkInitializing = false
+    private val consentGate = ConsentFlowGate()
     private val privacyFormInFlight = AtomicBoolean(false)
 
     /** Frequenz-Deckel für Interstitials (siehe [InterstitialGate]). */
@@ -154,6 +155,7 @@ class AdsManager(
         try {
             requestConsentThenInitialize(act)
         } catch (t: Throwable) {
+            consentGate.invalidate()
             started = false
             consentFlowCompleted = false
             status = "Ads-Start fehlgeschlagen"
@@ -164,6 +166,7 @@ class AdsManager(
     /** Löst Referenzen auf geladene Anzeigen und blockiert spätere Async-Callbacks. */
     fun release() {
         released = true
+        consentGate.invalidate()
         started = false
         consentFlowCompleted = false
         sdkInitializing = false
@@ -195,6 +198,7 @@ class AdsManager(
 
     private fun requestConsentThenInitialize(activity: Activity) {
         val ctx = appContext ?: return
+        val attempt = consentGate.begin()
         val info = UserMessagingPlatform.getConsentInformation(ctx)
         consentInformation = info
         val params = ConsentRequestParameters.Builder().build()
@@ -202,6 +206,7 @@ class AdsManager(
             activity,
             params,
             {
+                if (!consentGate.isCurrent(attempt)) return@requestConsentInfoUpdate
                 val act = liveActivity() ?: return@requestConsentInfoUpdate
                 if (!enabled) {
                     started = false
@@ -210,6 +215,7 @@ class AdsManager(
                 }
                 try {
                     UserMessagingPlatform.loadAndShowConsentFormIfRequired(act) { formError ->
+                        if (!consentGate.isCurrent(attempt)) return@loadAndShowConsentFormIfRequired
                         if (!enabled) {
                             started = false
                             consentFlowCompleted = false
@@ -225,6 +231,7 @@ class AdsManager(
                         initializeIfAllowed()
                     }
                 } catch (t: Throwable) {
+                    if (!consentGate.isCurrent(attempt)) return@requestConsentInfoUpdate
                     Log.w(TAG, "Consent-Formular fehlgeschlagen", t)
                     consentFlowCompleted = true
                     updatePrivacyOptionsRequired()
@@ -232,6 +239,7 @@ class AdsManager(
                 }
             },
             { requestError ->
+                if (!consentGate.isCurrent(attempt)) return@requestConsentInfoUpdate
                 if (!enabled) {
                     started = false
                     consentFlowCompleted = false
@@ -319,13 +327,33 @@ class AdsManager(
         status = "Spot: $message (Code $code)"
     }
 
-    internal fun clearOnConsentRevoked() {
+    internal fun clearOnConsentRevoked(isConfigured: Boolean = configured) {
         rewarded = null
         rewardedReady = false
         interstitial = null
         nudgeGate.dismiss()
         showRemoveAdsNudge = false
-        if (configured) status = "keine Einwilligung — Werbung aus"
+        if (isConfigured) status = "keine Einwilligung — Werbung aus"
+    }
+
+    internal fun applyRevocationSdkReadyState(
+        canLoadNow: Boolean,
+        consentAllowed: Boolean,
+        isConfigured: Boolean = configured
+    ): Boolean {
+        if (released || !isConfigured) return false
+        if (canLoadNow) {
+            status = "SDK bereit"
+            return true
+        }
+        if (!consentAllowed) {
+            clearOnConsentRevoked(isConfigured = true)
+        }
+        return false
+    }
+
+    internal fun markSdkInitializingStatus(isConfigured: Boolean = configured) {
+        statusForSdkInitializing(released, enabled, isConfigured)?.let { status = it }
     }
 
     private fun initializeIfAllowed() {
@@ -348,7 +376,10 @@ class AdsManager(
             }
             return
         }
-        if (sdkInitializing) return
+        if (sdkInitializing) {
+            markSdkInitializingStatus()
+            return
+        }
         try {
             sdkInitializing = true
             status = "SDK startet"
@@ -568,6 +599,8 @@ class AdsManager(
      */
     fun disableAfterPurchase() {
         enabled = false
+        consentGate.invalidate()
+        if (!consentFlowCompleted) started = false
         endPrivacyOptions()
         rewardedReady = false
         rewarded = null
@@ -593,14 +626,19 @@ class AdsManager(
             }
             RevocationRecovery.LOAD_ADS -> {
                 enabled = true
-                if (canLoad()) {
-                    status = "SDK bereit"
+                updatePrivacyOptionsRequired()
+                if (applyRevocationSdkReadyState(
+                        canLoadNow = canLoad(),
+                        consentAllowed = consentInformation?.canRequestAds() == true
+                    )
+                ) {
                     loadRewarded()
                     loadInterstitial()
                 }
             }
             RevocationRecovery.INITIALIZE_SDK -> {
                 enabled = true
+                updatePrivacyOptionsRequired()
                 initializeIfAllowed()
             }
         }
@@ -625,4 +663,31 @@ internal fun revocationRecoveryAction(
     !started || !consentFlowCompleted -> RevocationRecovery.START_CONSENT
     sdkReady -> RevocationRecovery.LOAD_ADS
     else -> RevocationRecovery.INITIALIZE_SDK
+}
+
+internal fun statusForSdkInitializing(
+    released: Boolean,
+    enabled: Boolean,
+    configured: Boolean
+): String? = if (!released && enabled && configured) "SDK startet" else null
+
+internal class ConsentFlowGate {
+    private var generation = 0
+    private var active = false
+
+    @Synchronized
+    fun begin(): Int {
+        generation++
+        active = true
+        return generation
+    }
+
+    @Synchronized
+    fun invalidate() {
+        generation++
+        active = false
+    }
+
+    @Synchronized
+    fun isCurrent(token: Int): Boolean = active && token == generation
 }

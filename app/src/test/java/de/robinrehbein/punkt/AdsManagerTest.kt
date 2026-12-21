@@ -1,8 +1,10 @@
 package de.robinrehbein.punkt
 
 import de.robinrehbein.punkt.ads.AdsManager
+import de.robinrehbein.punkt.ads.ConsentFlowGate
 import de.robinrehbein.punkt.ads.RevocationRecovery
 import de.robinrehbein.punkt.ads.revocationRecoveryAction
+import de.robinrehbein.punkt.ads.statusForSdkInitializing
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
@@ -282,5 +284,76 @@ class AdsManagerTest {
 
         manager.release()
         assertFalse(manager.tryBeginPrivacyOptions(canShow = true))
+    }
+
+    @Test
+    fun consentFlowGateInvalidatesStaleAttemptsAcrossPurchaseAndRevocation() {
+        val gate = ConsentFlowGate()
+        val first = gate.begin()
+        assertTrue(gate.isCurrent(first))
+
+        gate.invalidate()
+        assertFalse(gate.isCurrent(first))
+
+        val second = gate.begin()
+        assertTrue(gate.isCurrent(second))
+        assertFalse(gate.isCurrent(first))
+
+        gate.invalidate()
+        assertFalse(gate.isCurrent(first))
+        assertFalse(gate.isCurrent(second))
+    }
+
+    @Test
+    fun applyRevocationSdkReadyStateUpdatesStatusForConsentDeniedAndReady() {
+        val manager = AdsManager(activity = null, store = GameStore(MemoryStore()))
+        manager.recordInterstitialShown()
+        manager.recordInterstitialShown()
+        assertTrue(manager.showRemoveAdsNudge)
+
+        manager.disableAfterPurchase()
+        assertFalse(
+            manager.applyRevocationSdkReadyState(
+                canLoadNow = false,
+                consentAllowed = false,
+                isConfigured = true
+            )
+        )
+        assertEquals("keine Einwilligung — Werbung aus", manager.status)
+        assertFalse(manager.showRemoveAdsNudge)
+        assertFalse(manager.rewardedReady)
+
+        assertTrue(
+            manager.applyRevocationSdkReadyState(
+                canLoadNow = true,
+                consentAllowed = true,
+                isConfigured = true
+            )
+        )
+        assertEquals("SDK bereit", manager.status)
+
+        val readyStatus = manager.status
+        manager.release()
+        assertFalse(
+            manager.applyRevocationSdkReadyState(
+                canLoadNow = false,
+                consentAllowed = false,
+                isConfigured = true
+            )
+        )
+        assertEquals(readyStatus, manager.status)
+    }
+
+    @Test
+    fun markSdkInitializingStatusRefreshesOnlyWhenActiveAndEnabled() {
+        assertEquals("SDK startet", statusForSdkInitializing(released = false, enabled = true, configured = true))
+        assertEquals(null, statusForSdkInitializing(released = true, enabled = true, configured = true))
+        assertEquals(null, statusForSdkInitializing(released = false, enabled = false, configured = true))
+        assertEquals(null, statusForSdkInitializing(released = false, enabled = true, configured = false))
+
+        val manager = AdsManager(activity = null, store = GameStore(MemoryStore()))
+        val before = manager.status
+        manager.markSdkInitializingStatus(isConfigured = true)
+        assertEquals(before, manager.status)
     }
 }
