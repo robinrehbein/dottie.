@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt
 
 import de.robinrehbein.punkt.ads.AdsManager
+import de.robinrehbein.punkt.ads.RevocationRecovery
+import de.robinrehbein.punkt.ads.revocationRecoveryAction
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.KeyValueEditor
 import de.robinrehbein.punkt.ui.data.KeyValueStore
@@ -198,5 +200,69 @@ class AdsManagerTest {
         assertFalse(manager.enabled)
         assertFalse(manager.rewardedReady)
         assertFalse(manager.showRemoveAdsNudge)
+    }
+
+    @Test
+    fun revocationRecoveryActionRestartsConsentWhenInterruptedMidFlight() {
+        assertEquals(
+            RevocationRecovery.NOOP,
+            revocationRecoveryAction(
+                released = true,
+                configured = true,
+                started = true,
+                consentFlowCompleted = true,
+                sdkReady = true
+            )
+        )
+        assertEquals(
+            RevocationRecovery.NOOP,
+            revocationRecoveryAction(
+                released = false,
+                configured = false,
+                started = false,
+                consentFlowCompleted = false,
+                sdkReady = false
+            )
+        )
+        assertEquals(
+            RevocationRecovery.START_CONSENT,
+            revocationRecoveryAction(
+                released = false,
+                configured = true,
+                started = false,
+                consentFlowCompleted = false,
+                sdkReady = false
+            )
+        )
+        assertEquals(
+            RevocationRecovery.START_CONSENT,
+            revocationRecoveryAction(
+                released = false,
+                configured = true,
+                started = true,
+                consentFlowCompleted = false,
+                sdkReady = false
+            )
+        )
+        assertEquals(
+            RevocationRecovery.INITIALIZE_SDK,
+            revocationRecoveryAction(
+                released = false,
+                configured = true,
+                started = true,
+                consentFlowCompleted = true,
+                sdkReady = false
+            )
+        )
+        assertEquals(
+            RevocationRecovery.LOAD_ADS,
+            revocationRecoveryAction(
+                released = false,
+                configured = true,
+                started = true,
+                consentFlowCompleted = true,
+                sdkReady = true
+            )
+        )
     }
 }

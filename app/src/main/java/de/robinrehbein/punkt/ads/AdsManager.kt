@@ -106,6 +106,7 @@ class AdsManager(
     private var rewarded: RewardedAd? = null
     private var interstitial: InterstitialAd? = null
     private var started = false
+    private var consentFlowCompleted = false
     private var consentInformation: ConsentInformation? = null
 
     /**
@@ -152,6 +153,7 @@ class AdsManager(
             requestConsentThenInitialize(act)
         } catch (t: Throwable) {
             started = false
+            consentFlowCompleted = false
             status = "Ads-Start fehlgeschlagen"
             Log.w(TAG, "Ads-Start fehlgeschlagen — es bleibt werbefrei", t)
         }
@@ -160,6 +162,8 @@ class AdsManager(
     /** Löst Referenzen auf geladene Anzeigen und blockiert spätere Async-Callbacks. */
     fun release() {
         released = true
+        started = false
+        consentFlowCompleted = false
         activityRef?.clear()
         rewarded = null
         interstitial = null
@@ -194,27 +198,44 @@ class AdsManager(
             params,
             {
                 val act = liveActivity() ?: return@requestConsentInfoUpdate
-                if (!enabled) return@requestConsentInfoUpdate
+                if (!enabled) {
+                    started = false
+                    consentFlowCompleted = false
+                    return@requestConsentInfoUpdate
+                }
                 try {
                     UserMessagingPlatform.loadAndShowConsentFormIfRequired(act) { formError ->
-                        if (released || !enabled || liveActivity() == null) return@loadAndShowConsentFormIfRequired
+                        if (!enabled) {
+                            started = false
+                            consentFlowCompleted = false
+                            return@loadAndShowConsentFormIfRequired
+                        }
+                        if (released || liveActivity() == null) return@loadAndShowConsentFormIfRequired
                         if (formError != null) {
                             Log.w(TAG, "Consent-Formular: ${formError.message}")
                             handleConsentFormError(formError.message, activityAlive = true)
                         }
+                        consentFlowCompleted = true
                         updatePrivacyOptionsRequired()
                         initializeIfAllowed()
                     }
                 } catch (t: Throwable) {
                     Log.w(TAG, "Consent-Formular fehlgeschlagen", t)
+                    consentFlowCompleted = true
                     updatePrivacyOptionsRequired()
                     initializeIfAllowed()
                 }
             },
             { requestError ->
-                if (released || !enabled || liveActivity() == null) return@requestConsentInfoUpdate
+                if (!enabled) {
+                    started = false
+                    consentFlowCompleted = false
+                    return@requestConsentInfoUpdate
+                }
+                if (released || liveActivity() == null) return@requestConsentInfoUpdate
                 Log.w(TAG, "Consent-Abfrage: ${requestError.message}")
                 handleConsentRequestError(requestError.message, activityAlive = true)
+                consentFlowCompleted = true
                 updatePrivacyOptionsRequired()
                 initializeIfAllowed()
             }
@@ -547,18 +568,26 @@ class AdsManager(
      * laufen — sofern überhaupt IDs hinterlegt sind.
      */
     fun enableAfterRevocation() {
-        if (released || !configured) return
-        enabled = true
-        if (!started) {
-            start()
-        } else if (sdkReady) {
-            if (canLoad()) {
-                status = "SDK bereit"
-                loadRewarded()
-                loadInterstitial()
+        when (revocationRecoveryAction(released, configured, started, consentFlowCompleted, sdkReady)) {
+            RevocationRecovery.NOOP -> return
+            RevocationRecovery.START_CONSENT -> {
+                enabled = true
+                started = false
+                consentFlowCompleted = false
+                start()
             }
-        } else {
-            initializeIfAllowed()
+            RevocationRecovery.LOAD_ADS -> {
+                enabled = true
+                if (canLoad()) {
+                    status = "SDK bereit"
+                    loadRewarded()
+                    loadInterstitial()
+                }
+            }
+            RevocationRecovery.INITIALIZE_SDK -> {
+                enabled = true
+                initializeIfAllowed()
+            }
         }
     }
 
@@ -566,4 +595,19 @@ class AdsManager(
         const val TAG = "AdsManager"
         private fun monotonicMillis(): Long = System.nanoTime() / 1_000_000L
     }
+}
+
+internal enum class RevocationRecovery { NOOP, START_CONSENT, LOAD_ADS, INITIALIZE_SDK }
+
+internal fun revocationRecoveryAction(
+    released: Boolean,
+    configured: Boolean,
+    started: Boolean,
+    consentFlowCompleted: Boolean,
+    sdkReady: Boolean
+): RevocationRecovery = when {
+    released || !configured -> RevocationRecovery.NOOP
+    !started || !consentFlowCompleted -> RevocationRecovery.START_CONSENT
+    sdkReady -> RevocationRecovery.LOAD_ADS
+    else -> RevocationRecovery.INITIALIZE_SDK
 }
