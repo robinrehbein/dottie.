@@ -1616,4 +1616,58 @@ class OverlayTitleSizeTest {
         )
         assertEquals(modalCardMetrics(360.dp), modalCardMetrics(Dp.Unspecified))
     }
+
+    @Test
+    fun rewardLineLayoutSplitsEmDashAndBonusCelebrationsCleanly() {
+        val ptJokerNarrow = rewardLineLayout(
+            availableWidth = 238.dp,
+            text = "SALVA-SEQUÊNCIA USADO — SEQUÊNCIA MANTIDA!",
+            fontScale = 1.2f
+        )
+        assertEquals("SALVA-SEQUÊNCIA USADO\nSEQUÊNCIA MANTIDA!", ptJokerNarrow.text)
+        assertTrue(!ptJokerNarrow.text.substringBefore('\n').trimEnd().endsWith("—"))
+        assertTrue(
+            ptJokerNarrow.fontSize.value * 1.2f >= 12f,
+            "Expected PT joker split visual font >= 12sp, got ${ptJokerNarrow.fontSize.value * 1.2f}"
+        )
+
+        val deJokerNarrow = rewardLineLayout(190.dp, "JOKER EINGESETZT — SERIE GERETTET!", fontScale = 1.2f)
+        assertEquals("JOKER EINGESETZT\nSERIE GERETTET!", deJokerNarrow.text)
+        val esJokerNarrow = rewardLineLayout(190.dp, "¡SALVARRACHA USADO — RACHA A SALVO!", fontScale = 1.2f)
+        assertEquals("¡SALVARRACHA USADO\nRACHA A SALVO!", esJokerNarrow.text)
+        val frJokerNarrow = rewardLineLayout(170.dp, "JOKER UTILISÉ — SÉRIE SAUVÉE !", fontScale = 1.2f)
+        assertEquals("JOKER UTILISÉ\nSÉRIE SAUVÉE\u00A0!", frJokerNarrow.text)
+        val enJokerNarrow = rewardLineLayout(190.dp, "STREAK SAVER USED — STREAK KEPT!", fontScale = 1.2f)
+        assertEquals("STREAK SAVER USED\nSTREAK KEPT!", enJokerNarrow.text)
+
+        val ptBonusNarrow = rewardLineLayout(
+            availableWidth = 220.dp,
+            text = "TODAS AS 3 FEITAS! +1 SALVA-SEQUÊNCIA",
+            fontScale = 1.2f
+        )
+        assertEquals("TODAS AS 3 FEITAS!\n+1 SALVA-SEQUÊNCIA", ptBonusNarrow.text)
+
+        val frBonusNarrow = rewardLineLayout(
+            availableWidth = 150.dp,
+            text = "LES 3 RÉUSSIES ! +1 JOKER",
+            fontScale = 1.2f
+        )
+        assertEquals("LES 3 RÉUSSIES\u00A0!\n+1 JOKER", frBonusNarrow.text)
+
+        val ptJokerWide = rewardLineLayout(
+            availableWidth = 328.dp,
+            text = "SALVA-SEQUÊNCIA USADO — SEQUÊNCIA MANTIDA!",
+            fontScale = 1.0f
+        )
+        assertEquals("SALVA-SEQUÊNCIA USADO — SEQUÊNCIA MANTIDA!", ptJokerWide.text)
+        assertTrue('\n' !in ptJokerWide.text)
+
+        val ptBonusWide = rewardLineLayout(
+            availableWidth = 328.dp,
+            text = "TODAS AS 3 FEITAS! +1 SALVA-SEQUÊNCIA",
+            fontScale = 1.0f
+        )
+        assertEquals("TODAS AS 3 FEITAS! +1 SALVA-SEQUÊNCIA", ptBonusWide.text)
+        assertTrue('\n' !in ptBonusWide.text)
+    }
 }

@@ -510,34 +510,21 @@ internal fun rewardLineLayout(
             fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
         )
     }
-    val spacedColon = text.indexOf(" : ")
-    val sepIndex: Int
-    val sepLength: Int
-    if (spacedColon > 0) {
-        sepIndex = spacedColon
-        sepLength = 3
-    } else {
-        sepIndex = text.indexOf(": ")
-        sepLength = 2
-    }
-    if (sepIndex > 0) {
-        val left = text.substring(0, sepIndex).trimEnd()
-        val right = text.substring(sepIndex + sepLength).trimStart()
-        if (left.isNotEmpty() && right.isNotEmpty()) {
-            val boundLeft = bindSpacedPunctuation(left)
-            val boundRight = bindSpacedPunctuation(right)
-            val longest = if (boundLeft.length >= boundRight.length) boundLeft else boundRight
-            return RewardLineLayout(
-                text = "$boundLeft\n$boundRight",
-                fontSize = singleLineFitSize(
-                    availableWidth = availableWidth,
-                    text = longest,
-                    fontScale = fontScale,
-                    baseSp = 16f,
-                    minSp = 10f
-                )
+    val split = splitRewardLine(text)
+    if (split != null) {
+        val boundLeft = bindSpacedPunctuation(split.first)
+        val boundRight = bindSpacedPunctuation(split.second)
+        val longest = if (boundLeft.length >= boundRight.length) boundLeft else boundRight
+        return RewardLineLayout(
+            text = "$boundLeft\n$boundRight",
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = longest,
+                fontScale = fontScale,
+                baseSp = 16f,
+                minSp = 10f
             )
-        }
+        )
     }
     val bound = bindSpacedPunctuation(text)
     return RewardLineLayout(
@@ -550,6 +537,23 @@ internal fun rewardLineLayout(
             minSp = 10f
         )
     )
+}
+
+private fun splitRewardLine(text: String): Pair<String, String>? {
+    val separators = arrayOf(
+        Triple(" — ", 0, 3),
+        Triple(" : ", 0, 3),
+        Triple(": ", 0, 2),
+        Triple("! +", 1, 2)
+    )
+    for ((token, leftOffset, rightOffset) in separators) {
+        val idx = text.indexOf(token)
+        if (idx <= 0) continue
+        val left = text.substring(0, idx + leftOffset).trimEnd()
+        val right = text.substring(idx + rightOffset).trimStart()
+        if (left.isNotEmpty() && right.isNotEmpty()) return left to right
+    }
+    return null
 }
 
 @Composable

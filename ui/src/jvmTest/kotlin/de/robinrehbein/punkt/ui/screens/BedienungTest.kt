@@ -5123,6 +5123,68 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun gameOverBelohnungsZeilenBrechenAufSchmalemPortugiesischSauberUm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 500
+        val narrowH = 1200
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            ProbeScene(narrowW, narrowH, density = 2f, fontScale = 1.2f) {
+                GameOverOverlay(
+                    score = 36,
+                    bestScore = 100,
+                    isNewRecord = false,
+                    taunt = "QUASE LÁ!",
+                    daily = true,
+                    dailyBest = 36,
+                    dailyStreak = 5,
+                    skinUnlocked = false,
+                    newMedal = false,
+                    newTwist = null,
+                    goal = null,
+                    extras = {
+                        GameOverRewardLines(
+                            missionsDone = listOf(Mission(MissionType.BLIND_HITS, 3)),
+                            allDone = true,
+                            jokerEarned = true,
+                            jokerUsed = true
+                        )
+                    },
+                    onMenu = {},
+                    onShare = {},
+                    barLocked = false,
+                    restartLocked = false
+                )
+            }.use { s ->
+                s.step(0.5)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-rewards-narrow-pt.png"))
+                }
+                val jokerNode = s.findText("SALVA-SEQUÊNCIA USADO")
+                    ?: error("Joker-Zeile fehlt in ${s.labels()}")
+                val jokerText = jokerNode.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                assertEquals("SALVA-SEQUÊNCIA USADO\nSEQUÊNCIA MANTIDA!", jokerText)
+                assertTrue(
+                    jokerNode.boundsInRoot.left >= 0f && jokerNode.boundsInRoot.right <= narrowW + 1f,
+                    "Joker-Zeile außerhalb: ${jokerNode.boundsInRoot}"
+                )
+
+                val bonusNode = s.findText("TODAS AS 3 FEITAS!")
+                    ?: error("Bonus-Zeile fehlt in ${s.labels()}")
+                val bonusText = bonusNode.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                assertEquals("TODAS AS 3 FEITAS!\n+1 SALVA-SEQUÊNCIA", bonusText)
+                assertTrue(
+                    bonusNode.boundsInRoot.left >= 0f && bonusNode.boundsInRoot.right <= narrowW + 1f,
+                    "Bonus-Zeile außerhalb: ${bonusNode.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
