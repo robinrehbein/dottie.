@@ -317,7 +317,7 @@
     <string name="rescue_banner">SALVAR SEQUÊNCIA DE %1$d DIAS?</string>
     <string name="rescue_title">SEQUÊNCIA EM PERIGO</string>
     <string name="rescue_text">VOCÊ PERDEU O DIÁRIO. UM SALVA-SEQUÊNCIA COBRE O DIA E SUA SEQUÊNCIA DE %1$d DIAS CONTINUA.</string>
-    <string name="rescue_fine">O CURINGA É USADO NO PRÓXIMO DIÁRIO. VOCÊ TAMBÉM GANHA UM AO COMPLETAR AS 3 MISSÕES.</string>
+    <string name="rescue_fine">O SALVA-SEQUÊNCIA É USADO NO PRÓXIMO DIÁRIO. VOCÊ TAMBÉM GANHA UM AO COMPLETAR AS 3 MISSÕES.</string>
     <string name="rescue_watch">VER ANÚNCIO</string>
     <string name="rescue_no">NÃO, OBRIGADO</string>
     <string name="death_near">POR POUCO!</string>

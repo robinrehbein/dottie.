@@ -225,6 +225,49 @@ class LocalizationGlyphTest {
         }
     }
 
+    @Test
+    fun terminologyAndDailyArmedLabelsStayConsistentAcrossLocales() {
+        val resources = loadUiResources()
+        for ((lang, parsed) in resources) {
+            val daily = parsed.strings.getValue("daily")
+            val armed = parsed.strings.getValue("start_daily_armed")
+            assertTrue(
+                armed.startsWith(daily),
+                "start_daily_armed '$armed' should start with daily '$daily' for '$lang'"
+            )
+        }
+
+        val expectedRescueTerms = mapOf(
+            "en" to ("STREAK SAVER" to "SAVER"),
+            "de" to ("JOKER" to "JOKER"),
+            "fr" to ("JOKER" to "JOKER"),
+            "es" to ("SALVARRACHA" to "SALVARRACHA"),
+            "pt" to ("SALVA-SEQUÊNCIA" to "SALVA-SEQUÊNCIA")
+        )
+        for ((lang, terms) in expectedRescueTerms) {
+            val strings = resources.getValue(lang).strings
+            val rescueText = strings.getValue("rescue_text")
+            val rescueFine = strings.getValue("rescue_fine")
+            assertTrue(
+                terms.first in rescueText,
+                "Expected '${terms.first}' in rescue_text for '$lang', was: '$rescueText'"
+            )
+            assertTrue(
+                terms.second in rescueFine,
+                "Expected '${terms.second}' in rescue_fine for '$lang', was: '$rescueFine'"
+            )
+        }
+
+        assertTrue(
+            "COMODÍN" !in resources.getValue("es").strings.getValue("rescue_fine"),
+            "ES rescue_fine should not mix COMODÍN with SALVARRACHA"
+        )
+        assertTrue(
+            "CURINGA" !in resources.getValue("pt").strings.getValue("rescue_fine"),
+            "PT rescue_fine should not mix CURINGA with SALVA-SEQUÊNCIA"
+        )
+    }
+
     private fun parseTrueTypeCmapCodePoints(data: ByteArray): Set<Int> {
         fun u16(off: Int): Int =
             ((data[off].toInt() and 0xFF) shl 8) or (data[off + 1].toInt() and 0xFF)
