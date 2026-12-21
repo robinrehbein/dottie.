@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -1408,7 +1409,7 @@ private fun CollectionTile(
     }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .aspectRatio(1f)
             .background(TileBackground)
@@ -1456,33 +1457,59 @@ private fun CollectionTile(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset(x = 2.dp, y = 2.dp)
-                    .clearAndSetSemantics {}
+                    .clearAndSetSemantics {},
+                maxWidth = (maxWidth - 4.dp).coerceAtLeast(24.dp)
             )
         }
     }
 }
 
+internal fun newBadgeFontSize(
+    maxBadgeWidth: Dp,
+    text: String,
+    fontScale: Float
+): TextUnit {
+    val safeScale = safeFontScale(fontScale)
+    if (maxBadgeWidth == Dp.Unspecified) {
+        return (10f * safeScale.coerceAtMost(1.15f) / safeScale).sp
+    }
+    // 2 dp Rand links/rechts + 3 dp Innenabstand links/rechts = 10 dp.
+    val available = (maxBadgeWidth - 10.dp).coerceAtLeast(16.dp)
+    return singleLineFitSize(
+        availableWidth = available,
+        text = text,
+        fontScale = fontScale,
+        baseSp = 10f,
+        minSp = 6.5f,
+        maxFontScale = 1.15f
+    )
+}
+
 /** Das rote „NEU“-Schild an einer Kachel. */
 @Composable
-internal fun NewBadge(modifier: Modifier = Modifier) {
+internal fun NewBadge(
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = Dp.Unspecified
+) {
     Box(
         modifier = modifier
+            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier)
             .background(TileEdge)
             .padding(2.dp)
             .background(RecordRed)
             .padding(horizontal = 3.dp)
     ) {
-        val rawFontScale = LocalDensity.current.fontScale
-        val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
-        val badgeSize = (10f * fontScale.coerceAtMost(1.15f) / fontScale).sp
+        val badgeText = stringResource(Res.string.collection_new)
+        val badgeSize = newBadgeFontSize(maxWidth, badgeText, LocalDensity.current.fontScale)
         Text(
-            text = stringResource(Res.string.collection_new),
+            text = badgeText,
             fontFamily = Bytesized,
             fontSize = badgeSize,
             lineHeight = proportionalLineHeight(badgeSize, factor = 1.1f),
             color = Color.White,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -545,6 +546,14 @@ class CollectionOverlayTest {
                 assertTrue(
                     count.boundsInRoot.bottom <= tab.boundsInRoot.bottom + 1f,
                     "Tab-Zähler ragt unten heraus: count=${count.boundsInRoot}, tab=${tab.boundsInRoot}"
+                )
+                val menthe = s.find("MENTHE") ?: error("MENTHE-Kachel fehlt in ${s.labels()}")
+                val gapX = (menthe.boundsInRoot.right + 2f).toInt()
+                val badgeY = (menthe.boundsInRoot.top + 10f).toInt()
+                assertEquals(
+                    OutlineColor.toArgb(),
+                    s.bitmap().getColor(gapX, badgeY),
+                    "NOUVEAU-Schild ragt über den rechten Kachelrand hinaus bei ($gapX, $badgeY)"
                 )
             }
 

@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.ui.components.PIXEL_BUTTON_LINE_HEIGHT_FACTOR
@@ -1236,5 +1237,49 @@ class OverlayTitleSizeTest {
         val nanScale = readyHintFontSize(362.dp, 240.dp, frHint, compact = false, goalVisible = false, fontScale = Float.NaN)
         assertEquals(18.sp, zeroScale)
         assertEquals(18.sp, nanScale)
+    }
+
+    @Test
+    fun newBadgeFontSizeKeepsStandardAndFitsNarrowFrenchTile() {
+        assertEquals(
+            10.sp,
+            newBadgeFontSize(Dp.Unspecified, "NOUVEAU", fontScale = 1.0f)
+        )
+        assertEquals(
+            (10f * 1.15f / 2f).sp,
+            newBadgeFontSize(Dp.Unspecified, "NOUVEAU", fontScale = 2.0f)
+        )
+        assertEquals(
+            10.sp,
+            newBadgeFontSize(76.dp, "NOUVEAU", fontScale = 1.0f)
+        )
+        assertEquals(
+            (10f * 1.15f / 2f).sp,
+            newBadgeFontSize(76.dp, "NOUVEAU", fontScale = 2.0f)
+        )
+
+        val fullAt15 = 10f * 1.15f / 1.5f
+        val fullAt20 = 10f * 1.15f / 2.0f
+        val narrow15 = newBadgeFontSize(51.5.dp, "NOUVEAU", fontScale = 1.5f)
+        val narrow20 = newBadgeFontSize(51.5.dp, "NOUVEAU", fontScale = 2.0f)
+        assertTrue(
+            narrow15.value < fullAt15 && narrow15.value * 1.5f >= 6.5f,
+            "Unexpected narrow15 badge size: $narrow15"
+        )
+        assertTrue(
+            narrow20.value < fullAt20 && narrow20.value * 2.0f >= 6.5f,
+            "Unexpected narrow20 badge size: $narrow20"
+        )
+
+        assertEquals(
+            10.sp,
+            newBadgeFontSize(51.5.dp, "NEU", fontScale = 1.0f)
+        )
+        assertEquals(
+            (10f * 1.15f / 2f).sp,
+            newBadgeFontSize(51.5.dp, "NEU", fontScale = 2.0f)
+        )
+        assertEquals(10.sp, newBadgeFontSize(51.5.dp, "NOUVEAU", fontScale = 0f))
+        assertEquals(10.sp, newBadgeFontSize(51.5.dp, "NOUVEAU", fontScale = Float.NaN))
     }
 }
