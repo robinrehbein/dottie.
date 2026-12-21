@@ -3657,7 +3657,7 @@ class BedienungTest {
                     store = store,
                     sounds = NoSounds(),
                     feedback = CountingFeedback(),
-                    hooks = PlatformHooks(adsEnabled = true),
+                    hooks = PlatformHooks(adsEnabled = true, rewardedReady = true),
                     game = game,
                     runSeed = SEED
                 )
@@ -4579,7 +4579,7 @@ class BedienungTest {
                     store = store2,
                     sounds = NoSounds(),
                     feedback = CountingFeedback(),
-                    hooks = PlatformHooks(adsEnabled = true),
+                    hooks = PlatformHooks(adsEnabled = true, rewardedReady = true),
                     game = game2,
                     runSeed = SEED
                 )
