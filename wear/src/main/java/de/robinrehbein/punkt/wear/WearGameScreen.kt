@@ -116,6 +116,9 @@ internal fun clampedWearFontSp(base: Float, fontScale: Float, maxScale: Float = 
 internal fun wearTopBannerHorizontalInsetDp(screenWidthDp: Float): Float =
     maxOf(20f, screenWidthDp * 0.15f)
 
+internal fun wearRingChordWidthDp(overlayWidthDp: Float, fraction: Float = 0.60f): Float =
+    (overlayWidthDp * fraction).coerceAtLeast(80f)
+
 internal fun wearFitFontSp(
     availableWidthDp: Float,
     text: String,
@@ -720,6 +723,7 @@ private fun WearReadyOverlay(
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val overlayWidth = maxWidth
+        val fontScale = LocalDensity.current.fontScale
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // TIPP steht ruhig (Plan 8.5 AP-24): Der Lauf startet erst mit
             // einem Tap im Grün, ein blinkendes TIPP lockte zum Tap zur
@@ -728,11 +732,21 @@ private fun WearReadyOverlay(
             // der Wechsel die Zeilen darunter nicht verschiebt.
             Box(modifier = Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.Center) {
                 if (notYet) {
+                    val notYetText = stringResource(R.string.not_yet)
                     Text(
-                        text = stringResource(R.string.not_yet),
+                        text = notYetText,
                         color = WearBannerOrange,
-                        fontSize = wearSp(20f),
-                        fontFamily = WearBytesized
+                        fontSize = wearFitFontSp(
+                            availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.60f),
+                            text = notYetText,
+                            fontScale = fontScale,
+                            baseSp = 20f,
+                            minSp = 13f
+                        ).sp,
+                        fontFamily = WearBytesized,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 } else {
                     Text(
@@ -782,16 +796,29 @@ private fun WearReadyOverlay(
                 // Wie am Phone: BEST nur zeigen, wenn schon ein Lauf gezählt
                 // hat — ab Bronze mit der aktuellen Medaillen-Münze daneben.
                 Spacer(modifier = Modifier.height(4.dp))
+                val tier = WearMedalTier.forScore(bestScore)
+                val bestText = stringResource(R.string.best, bestScore)
+                val bestAvailableDp = (wearRingChordWidthDp(overlayWidth.value, 0.68f) - if (tier != null) 19f else 0f)
+                    .coerceAtLeast(64f)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    WearMedalTier.forScore(bestScore)?.let { tier ->
-                        WearMedalCoin(tier = tier, coinSize = 14.dp)
+                    tier?.let {
+                        WearMedalCoin(tier = it, coinSize = 14.dp)
                         Spacer(modifier = Modifier.width(5.dp))
                     }
                     Text(
-                        text = stringResource(R.string.best, bestScore),
+                        text = bestText,
                         color = Color.White,
-                        fontSize = wearSp(16f),
-                        fontFamily = WearBytesized
+                        fontSize = wearFitFontSp(
+                            availableWidthDp = bestAvailableDp,
+                            text = bestText,
+                            fontScale = fontScale,
+                            baseSp = 16f,
+                            minSp = 11f
+                        ).sp,
+                        fontFamily = WearBytesized,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -991,20 +1018,46 @@ private fun WearRunningOverlay(
             // stehen beide unter dem Ring; auf der Uhr ist unter dem Ring
             // kein Platz, dafür liegt der Blick ohnehin in der Mitte.
             Box(modifier = Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
+                val fontScale = LocalDensity.current.fontScale
+                val feedbackWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.62f)
                 val cause = deathCauseRes(deathCause)
                 when {
-                    cause != null -> Text(
-                        text = stringResource(cause),
-                        color = WearBannerOrange,
-                        fontSize = wearSp(16f),
-                        fontFamily = WearBytesized
-                    )
-                    perfectPoints > 0 -> Text(
-                        text = stringResource(R.string.perfect_plus, perfectPoints),
-                        color = WearCelebrateGold,
-                        fontSize = wearSp(15f),
-                        fontFamily = WearBytesized
-                    )
+                    cause != null -> {
+                        val causeText = stringResource(cause)
+                        Text(
+                            text = causeText,
+                            color = WearBannerOrange,
+                            fontSize = wearFitFontSp(
+                                availableWidthDp = feedbackWidthDp,
+                                text = causeText,
+                                fontScale = fontScale,
+                                baseSp = 16f,
+                                minSp = 11f
+                            ).sp,
+                            fontFamily = WearBytesized,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    perfectPoints > 0 -> {
+                        val perfectText = stringResource(R.string.perfect_plus, perfectPoints)
+                        Text(
+                            text = perfectText,
+                            color = WearCelebrateGold,
+                            fontSize = wearFitFontSp(
+                                availableWidthDp = feedbackWidthDp,
+                                text = perfectText,
+                                fontScale = fontScale,
+                                baseSp = 15f,
+                                minSp = 11f
+                            ).sp,
+                            fontFamily = WearBytesized,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -1098,7 +1151,10 @@ private fun WearOverOverlay(
                         text = stringResource(cause),
                         color = WearCauseOnSand,
                         fontSize = wearSp(12f),
-                        fontFamily = WearBytesized
+                        fontFamily = WearBytesized,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 // Medaillen-Zeile ab Bronze: Münze plus Stufen-Name — klein
@@ -1112,7 +1168,10 @@ private fun WearOverOverlay(
                             text = stringResource(tier.nameRes),
                             color = WearTextDark,
                             fontSize = wearSp(12f),
-                            fontFamily = WearBytesized
+                            fontFamily = WearBytesized,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1120,7 +1179,10 @@ private fun WearOverOverlay(
                     text = stringResource(R.string.best, bestScore),
                     color = if (isNewRecord) WearRecordRed else WearTextDark,
                     fontSize = wearSp(15f),
-                    fontFamily = WearBytesized
+                    fontFamily = WearBytesized,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             // Bei neuem Rekord gewinnt die Feier, danach die Erklärung

@@ -104,4 +104,74 @@ class WearDailyLineTest {
         assertEquals("NEW RECORD!", nanScale.text)
         assertEquals(zeroScale.fontSizeSp, nanScale.fontSizeSp, 0.01f)
     }
+
+    @Test
+    fun wearRingChordWidthAndInnerLabelsFitRoundWatches() {
+        assertEquals(115.2f, wearRingChordWidthDp(192f, 0.60f), 0.01f)
+        assertEquals(136.2f, wearRingChordWidthDp(227f, 0.60f), 0.01f)
+        assertEquals(80f, wearRingChordWidthDp(100f, 0.60f), 0.01f)
+
+        val notYetWide = wearFitFontSp(
+            availableWidthDp = wearRingChordWidthDp(227f, 0.60f),
+            text = "NOCH NICHT",
+            fontScale = 1.0f,
+            baseSp = 20f,
+            minSp = 13f
+        )
+        assertEquals(20f, notYetWide, 0.01f)
+
+        val notYetNarrow = wearFitFontSp(
+            availableWidthDp = wearRingChordWidthDp(192f, 0.60f),
+            text = "NOCH NICHT",
+            fontScale = 1.15f,
+            baseSp = 20f,
+            minSp = 13f
+        )
+        assertTrue("Expected NOCH NICHT to shrink cleanly: $notYetNarrow", notYetNarrow < 20f && notYetNarrow * 1.15f >= 13f)
+
+        val bestNarrow = wearFitFontSp(
+            availableWidthDp = wearRingChordWidthDp(192f, 0.68f) - 19f,
+            text = "REKORD: 1234",
+            fontScale = 1.15f,
+            baseSp = 16f,
+            minSp = 11f
+        )
+        assertTrue("Expected REKORD: 1234 to shrink cleanly: $bestNarrow", bestNarrow < 16f && bestNarrow * 1.15f >= 11f)
+
+        val perfectWide = wearFitFontSp(
+            availableWidthDp = wearRingChordWidthDp(227f, 0.62f),
+            text = "PERFEKT! +10",
+            fontScale = 1.0f,
+            baseSp = 15f,
+            minSp = 11f
+        )
+        assertEquals(15f, perfectWide, 0.01f)
+
+        val perfectNarrow = wearFitFontSp(
+            availableWidthDp = wearRingChordWidthDp(192f, 0.62f),
+            text = "PERFEKT! +10",
+            fontScale = 1.5f,
+            baseSp = 15f,
+            minSp = 11f
+        )
+        assertTrue("Expected PERFEKT! +10 >= 11sp visual: $perfectNarrow", perfectNarrow * 1.5f >= 11f)
+
+        val causeWide = wearFitFontSp(
+            availableWidthDp = wearRingChordWidthDp(227f, 0.62f),
+            text = "TOO EARLY",
+            fontScale = 1.0f,
+            baseSp = 16f,
+            minSp = 11f
+        )
+        assertEquals(16f, causeWide, 0.01f)
+
+        val causeNarrow = wearFitFontSp(
+            availableWidthDp = wearRingChordWidthDp(192f, 0.62f),
+            text = "TOO EARLY",
+            fontScale = 1.5f,
+            baseSp = 16f,
+            minSp = 11f
+        )
+        assertTrue("Expected TOO EARLY >= 11sp visual: $causeNarrow", causeNarrow * 1.5f >= 11f)
+    }
 }
