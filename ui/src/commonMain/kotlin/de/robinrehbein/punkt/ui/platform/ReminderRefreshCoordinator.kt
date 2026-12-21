@@ -16,7 +16,7 @@ internal class ReminderRefreshCoordinator(
 ) {
     private var setSeq = 0
     private var refreshSeq = 0
-    private var pendingSetCount = 0
+    private var activeSetSeq: Int? = null
     private var refreshInFlight = false
     private val refreshWaiters = mutableListOf<(Boolean) -> Unit>()
 
@@ -26,14 +26,15 @@ internal class ReminderRefreshCoordinator(
         refreshWaiters.clear()
         refreshInFlight = false
         if (!wanted) {
+            activeSetSeq = null
             cancel()
             onResult(false)
             return
         }
-        pendingSetCount++
+        activeSetSeq = seq
         requestAuth { granted ->
-            pendingSetCount = (pendingSetCount - 1).coerceAtLeast(0)
             if (seq != setSeq) return@requestAuth
+            activeSetSeq = null
             if (granted) schedule() else cancel()
             onResult(granted)
         }
@@ -43,7 +44,7 @@ internal class ReminderRefreshCoordinator(
         if (hasPlayedDailyToday()) {
             dismissDelivered()
         }
-        if (pendingSetCount > 0) return
+        if (activeSetSeq != null) return
         if (!isReminderEnabled()) {
             cancel()
             onUpdated(false)

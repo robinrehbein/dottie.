@@ -131,4 +131,56 @@ class ReminderRefreshCoordinatorTest {
         assertEquals(0, h.schedules)
         assertEquals(listOf(false), results)
     }
+
+    @Test
+    fun refreshProceedsAfterSetFalseSupersedesInFlightSetTrue() {
+        val h = Harness(enabled = false)
+        val setResults = ArrayList<Boolean>()
+        val refreshResults = ArrayList<Boolean>()
+
+        h.coordinator.set(true) { setResults.add(it) }
+        assertEquals(1, h.pendingAuth.size)
+
+        h.coordinator.set(false) { setResults.add(it) }
+        assertEquals(1, h.cancels)
+        assertEquals(listOf(false), setResults)
+
+        h.coordinator.refresh { refreshResults.add(it) }
+        assertEquals(listOf(false), refreshResults)
+        assertEquals(2, h.cancels)
+
+        // Late completion of stale set(true) must not schedule or invoke callback.
+        h.pendingAuth[0](true)
+        assertEquals(listOf(false), setResults)
+        assertEquals(0, h.schedules)
+    }
+
+    @Test
+    fun refreshProceedsAfterNewerSetTrueCompletesBeforeStaleSetTrue() {
+        val h = Harness(enabled = true)
+        val set1Results = ArrayList<Boolean>()
+        val set2Results = ArrayList<Boolean>()
+        val refreshResults = ArrayList<Boolean>()
+
+        h.coordinator.set(true) { set1Results.add(it) }
+        h.coordinator.set(true) { set2Results.add(it) }
+        assertEquals(2, h.pendingAuth.size)
+
+        h.pendingAuth[1](true)
+        assertEquals(listOf(true), set2Results)
+        assertEquals(1, h.schedules)
+
+        h.coordinator.refresh { refreshResults.add(it) }
+        assertEquals(3, h.pendingAuth.size)
+
+        h.pendingAuth[2](true)
+        assertEquals(listOf(true), refreshResults)
+        assertEquals(2, h.schedules)
+
+        // Late stale set(true) #1 must be ignored completely.
+        h.pendingAuth[0](false)
+        assertTrue(set1Results.isEmpty())
+        assertTrue(h.enabled)
+        assertEquals(0, h.cancels)
+    }
 }
