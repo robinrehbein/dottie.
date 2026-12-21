@@ -59,8 +59,24 @@ internal object WearLessons {
         return unlockedThisRun.firstOrNull { it.name !in explained }
     }
 
-    fun markSettled(pending: Twist?, explained: Set<String>): Set<String> =
-        if (pending == null || pending.name in explained) explained else explained + pending.name
+    fun displayedLesson(pending: Twist?, isNewRecord: Boolean): Twist? =
+        if (isNewRecord) null else pending
+
+    fun markSettled(
+        pending: Twist?,
+        explained: Set<String>,
+        isNewRecord: Boolean = false
+    ): Set<String> {
+        val shown = displayedLesson(pending, isNewRecord) ?: return explained
+        return if (shown.name in explained) explained else explained + shown.name
+    }
+
+    fun shouldPersistOnSync(
+        phase: GamePhase,
+        wasNewRecord: Boolean,
+        isNewRecord: Boolean,
+        pending: Twist?
+    ): Boolean = phase == GamePhase.OVER && wasNewRecord && !isNewRecord && pending != null
 
     /** "FAKE,CHAIN" → {FAKE, CHAIN}; gleiche Schreibweise wie am Telefon. */
     fun decode(stored: String?): Set<String> =

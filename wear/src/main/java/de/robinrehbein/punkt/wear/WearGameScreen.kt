@@ -1524,9 +1524,10 @@ private fun WearOverOverlay(
         // Bei neuem Rekord gewinnt die Feier, danach die Erklärung
         // eines neuen Twists (einmal je Twist, siehe WearLessons), sonst
         // der Spott — höchstens zwei Zeilen, mehr trägt das runde Display nicht.
+        val displayedLesson = WearLessons.displayedLesson(lesson, isNewRecord)
         val subtitle = when {
             isNewRecord -> stringResource(R.string.new_record)
-            lesson != null -> stringResource(lessonRes(lesson))
+            displayedLesson != null -> stringResource(lessonRes(displayedLesson))
             else -> taunt
         }
         val showDailyLine = dailyMode && (dailyBestToday > 0 || dailyStreak > 0)
@@ -1637,7 +1638,7 @@ private fun WearOverOverlay(
                     text = subtitleLayout.text,
                     color = when {
                         isNewRecord -> WearCelebrateGold
-                        lesson != null -> WearDotBody
+                        displayedLesson != null -> WearDotBody
                         else -> Color.White.copy(alpha = 0.8f)
                     },
                     fontSize = subtitleSize,

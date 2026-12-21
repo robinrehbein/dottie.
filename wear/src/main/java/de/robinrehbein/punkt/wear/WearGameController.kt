@@ -794,7 +794,11 @@ internal class WearGameController(context: Context) {
             isNewRecord = isNewRecord
         )
         recordCelebrated = reconciled.recordCelebrated
+        val wasNewRecord = isNewRecord
         isNewRecord = reconciled.isNewRecord
+        if (WearLessons.shouldPersistOnSync(game.phase, wasNewRecord, isNewRecord, lesson)) {
+            persistSettledLesson(lesson, isNewRecord = false)
+        }
         if (reconciled.recomputeTaunt) {
             taunt = pickTaunt(game.score, bestScore)
         }
@@ -932,7 +936,7 @@ internal class WearGameController(context: Context) {
                     onStateChanged?.invoke()
                 }
                 GameEventSettled -> {
-                    lesson?.let(::persistSettledLesson)
+                    persistSettledLesson(lesson, isNewRecord)
                     // Der Rekord-Jingle lief meist schon live im Lauf; sonst
                     // (z. B. allererster Lauf) kommt er jetzt — wie am Phone.
                     if (isNewRecord && !recordCelebrated) {
@@ -997,9 +1001,9 @@ internal class WearGameController(context: Context) {
         return WearLessons.next(unlockedThisRun, known, diedInTrap)
     }
 
-    private fun persistSettledLesson(settled: Twist) {
+    private fun persistSettledLesson(pending: Twist?, isNewRecord: Boolean) {
         val known = WearLessons.decode(prefs.getString(KEY_TWISTS_EXPLAINED, null))
-        val updated = WearLessons.markSettled(settled, known)
+        val updated = WearLessons.markSettled(pending, known, isNewRecord = isNewRecord)
         if (updated != known) {
             prefs.edit().putString(KEY_TWISTS_EXPLAINED, WearLessons.encode(updated)).apply()
         }
