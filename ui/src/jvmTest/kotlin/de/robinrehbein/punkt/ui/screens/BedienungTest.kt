@@ -3106,6 +3106,122 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun gameOverSchlagzeileUndMissionenPassenAufSchmalenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val narrowFontScale = 1.2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.FRANCE)
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                GameOverOverlay(
+                    score = 52,
+                    bestScore = 52,
+                    isNewRecord = true,
+                    taunt = "",
+                    daily = false,
+                    dailyBest = 0,
+                    dailyStreak = 0,
+                    skinUnlocked = false,
+                    newMedal = false,
+                    newTwist = null,
+                    goal = Goal(
+                        skin = SkinId.ZUCKERSTANGE,
+                        scene = null,
+                        sound = null,
+                        axis = GoalAxis.TOTAL_SCORE,
+                        current = 950,
+                        target = 1000
+                    ),
+                    extras = {
+                        GameOverRewardLines(
+                            missionsDone = listOf(Mission(MissionType.BLIND_HITS, 3)),
+                            allDone = true,
+                            jokerEarned = true,
+                            jokerUsed = false
+                        )
+                    },
+                    onMenu = {},
+                    onShare = {},
+                    barLocked = false,
+                    restartLocked = false
+                )
+            }.use { s ->
+                s.step(0.5)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-record-narrow-fr.png"))
+                }
+                val recordNode = s.findText("NOUVEAU RECORD")
+                    ?: error("NOUVEAU RECORD fehlt in ${s.labels()}")
+                assertTrue(
+                    recordNode.boundsInRoot.height < 36f * narrowDensity,
+                    "NOUVEAU RECORD umgebrochen: ${recordNode.boundsInRoot}"
+                )
+                assertTrue(
+                    recordNode.boundsInRoot.left >= 0f && recordNode.boundsInRoot.right <= narrowW + 1f,
+                    "NOUVEAU RECORD außerhalb: ${recordNode.boundsInRoot}"
+                )
+                val missionNode = s.findText("MISSION RÉUSSIE")
+                    ?: error("MISSION RÉUSSIE fehlt in ${s.labels()}")
+                val missionText = missionNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(
+                    '\n' in missionText && !missionText.substringBefore('\n').trimEnd().endsWith(":"),
+                    "Missionstext hat verwaisten Doppelpunkt: '$missionText'"
+                )
+                val goalNode = s.findText("SUCRE D'ORGE 950/1000")
+                    ?: error("Ziel-Abzeichen fehlt in ${s.labels()}")
+                assertTrue(
+                    goalNode.boundsInRoot.height < 28f * narrowDensity,
+                    "Ziel-Abzeichen umgebrochen: ${goalNode.boundsInRoot}"
+                )
+                assertTrue(
+                    goalNode.boundsInRoot.left >= 0f && goalNode.boundsInRoot.right <= narrowW + 1f,
+                    "Ziel-Abzeichen außerhalb: ${goalNode.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                GameOverOverlay(
+                    score = 0,
+                    bestScore = 24,
+                    isNewRecord = false,
+                    taunt = "L'ÉCHAUFFEMENT NE COMPTE PAS.",
+                    daily = false,
+                    dailyBest = 0,
+                    dailyStreak = 0,
+                    skinUnlocked = false,
+                    newMedal = false,
+                    newTwist = null,
+                    goal = null,
+                    onMenu = {},
+                    onShare = {},
+                    barLocked = false,
+                    restartLocked = false
+                )
+            }.use { s ->
+                s.step(0.5)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-taunt-narrow-fr.png"))
+                }
+                val tauntNode = s.findText("L'ÉCHAUFFEMENT")
+                    ?: error("Spott-Text fehlt in ${s.labels()}")
+                assertTrue(
+                    tauntNode.boundsInRoot.height < 68f * narrowDensity,
+                    "Spott-Text zu hoch (>2 Zeilen): ${tauntNode.boundsInRoot}"
+                )
+                assertTrue(
+                    tauntNode.boundsInRoot.left >= 0f && tauntNode.boundsInRoot.right <= narrowW + 1f,
+                    "Spott-Text außerhalb: ${tauntNode.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

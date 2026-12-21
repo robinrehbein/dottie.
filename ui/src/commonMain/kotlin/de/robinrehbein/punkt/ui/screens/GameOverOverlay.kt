@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -282,12 +283,20 @@ fun GameOverOverlay(
 
                 Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
 
-                Text(
+                val headlineLayout = gameOverHeadlineLayout(
+                    availableWidth = (availableWidth - 48.dp).coerceAtLeast(24.dp),
                     text = if (isNewRecord) stringResource(Res.string.new_record) else taunt,
+                    isNewRecord = isNewRecord,
+                    fontScale = rawFontScale
+                )
+                Text(
+                    text = headlineLayout.text,
                     style = ScoreShadowStyle,
-                    fontSize = (24f * textScale).sp,
+                    fontSize = headlineLayout.fontSize,
                     color = if (isNewRecord) Color(0xFFFFE95E) else Color.White,
                     textAlign = TextAlign.Center,
+                    maxLines = if (isNewRecord) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 24.dp)
                 )
 
@@ -369,13 +378,22 @@ fun GameOverOverlay(
                 // stirbt gerade jemand und will neu starten — der Fortschritt
                 // soll ihn dabei anschieben, nicht aufhalten.
                 if (goal != null) {
+                    val goalText = goalLabel(goal)
                     Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
                     Text(
-                        text = goalLabel(goal),
+                        text = goalText,
                         style = ScoreShadowStyle,
-                        fontSize = (16f * textScale).sp,
+                        fontSize = singleLineFitSize(
+                            availableWidth = (availableWidth - 60.dp).coerceAtLeast(120.dp),
+                            text = goalText,
+                            fontScale = rawFontScale,
+                            baseSp = 16f,
+                            minSp = 10.5f
+                        ),
                         color = Color.White,
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .padding(horizontal = 20.dp)
                             .background(OutlineColor.copy(alpha = 0.72f))
@@ -440,6 +458,47 @@ fun GameOverOverlay(
             )
         }
     }
+}
+
+internal data class GameOverHeadlineLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun gameOverHeadlineLayout(
+    availableWidth: Dp,
+    text: String,
+    isNewRecord: Boolean,
+    fontScale: Float
+): GameOverHeadlineLayout {
+    val bound = text.replace(" !", "\u00A0!").replace(" ?", "\u00A0?")
+    if (isNewRecord) {
+        return GameOverHeadlineLayout(
+            text = bound,
+            fontSize = singleLineFitSize(
+                availableWidth = availableWidth,
+                text = bound,
+                fontScale = fontScale,
+                baseSp = 24f,
+                minSp = 14f
+            )
+        )
+    }
+    val safeScale = safeFontScale(fontScale)
+    val cappedVisualSp = 24f * safeScale.coerceAtMost(1.2f)
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val longestToken = bound.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+    val tokenUsableDp = (availableDp - longestToken * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val tokenVisualSp = tokenUsableDp / (longestToken * 0.52f)
+    val chars = bound.length.coerceAtLeast(1)
+    val twoLineUsableDp = (availableDp * 1.75f - chars * letterSpacingDp).coerceAtLeast(availableDp)
+    val twoLineVisualSp = twoLineUsableDp / (chars * 0.52f)
+    val fittedVisualSp = minOf(cappedVisualSp, tokenVisualSp, twoLineVisualSp).coerceAtLeast(14f)
+    return GameOverHeadlineLayout(
+        text = bound,
+        fontSize = (fittedVisualSp / safeScale).sp
+    )
 }
 
 internal data class GameOverDailyLayout(

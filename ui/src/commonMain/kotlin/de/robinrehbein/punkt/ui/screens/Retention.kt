@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.DeathCause
@@ -467,6 +468,68 @@ fun GameOverRewardLines(
     }
 }
 
+internal data class RewardLineLayout(
+    val text: String,
+    val fontSize: TextUnit
+)
+
+internal fun rewardLineLayout(
+    availableWidth: Dp,
+    text: String,
+    fontScale: Float
+): RewardLineLayout {
+    val safeScale = safeFontScale(fontScale)
+    val cappedVisualSp = 16f * safeScale.coerceAtMost(1.2f)
+    val availableDp = availableWidth.value.coerceAtLeast(24f)
+    val letterSpacingDp = 0.5f * safeScale
+    val chars = text.length.coerceAtLeast(1)
+    val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
+    val singleVisualSp = usableDp / (chars * 0.52f)
+    if (singleVisualSp >= 10.5f) {
+        return RewardLineLayout(
+            text = text,
+            fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
+        )
+    }
+    val spacedColon = text.indexOf(" : ")
+    val sepIndex: Int
+    val sepLength: Int
+    if (spacedColon > 0) {
+        sepIndex = spacedColon
+        sepLength = 3
+    } else {
+        sepIndex = text.indexOf(": ")
+        sepLength = 2
+    }
+    if (sepIndex > 0) {
+        val left = text.substring(0, sepIndex).trimEnd()
+        val right = text.substring(sepIndex + sepLength).trimStart()
+        if (left.isNotEmpty() && right.isNotEmpty()) {
+            val longest = if (left.length >= right.length) left else right
+            return RewardLineLayout(
+                text = "$left\n$right",
+                fontSize = singleLineFitSize(
+                    availableWidth = availableWidth,
+                    text = longest,
+                    fontScale = fontScale,
+                    baseSp = 16f,
+                    minSp = 10f
+                )
+            )
+        }
+    }
+    return RewardLineLayout(
+        text = text,
+        fontSize = singleLineFitSize(
+            availableWidth = availableWidth,
+            text = text,
+            fontScale = fontScale,
+            baseSp = 16f,
+            minSp = 10f
+        )
+    )
+}
+
 @Composable
 private fun RewardLine(text: String) {
     Spacer(modifier = Modifier.height(5.dp))
@@ -474,16 +537,15 @@ private fun RewardLine(text: String) {
         contentAlignment = Alignment.Center,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(
+        val layout = rewardLineLayout(
+            availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
             text = text,
+            fontScale = LocalDensity.current.fontScale
+        )
+        Text(
+            text = layout.text,
             style = ScoreShadowStyle,
-            fontSize = singleLineFitSize(
-                availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
-                text = text,
-                fontScale = LocalDensity.current.fontScale,
-                baseSp = 16f,
-                minSp = 11f
-            ),
+            fontSize = layout.fontSize,
             color = Color(0xFFFFE95E),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 16.dp)

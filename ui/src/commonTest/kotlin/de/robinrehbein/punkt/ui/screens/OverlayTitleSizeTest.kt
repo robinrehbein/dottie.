@@ -789,4 +789,86 @@ class OverlayTitleSizeTest {
         assertEquals(15.sp, zeroDash.fontSize)
         assertEquals(15.sp, nanDash.fontSize)
     }
+
+    @Test
+    fun gameOverHeadlineAndRewardLineFitFrenchAndLongStrings() {
+        val stdRecord = gameOverHeadlineLayout(
+            availableWidth = 360.dp,
+            text = "NOUVEAU RECORD !",
+            isNewRecord = true,
+            fontScale = 1.0f
+        )
+        assertEquals("NOUVEAU RECORD\u00A0!", stdRecord.text)
+        assertEquals(24.sp, stdRecord.fontSize)
+
+        val narrowRecord = gameOverHeadlineLayout(
+            availableWidth = 222.dp,
+            text = "NOUVEAU RECORD !",
+            isNewRecord = true,
+            fontScale = 1.2f
+        )
+        assertEquals("NOUVEAU RECORD\u00A0!", narrowRecord.text)
+        assertTrue(narrowRecord.fontSize.value < 24f && narrowRecord.fontSize.value * 1.2f >= 14f, "Got ${narrowRecord.fontSize}")
+
+        val narrowWarmup = gameOverHeadlineLayout(
+            availableWidth = 222.dp,
+            text = "L'ÉCHAUFFEMENT NE COMPTE PAS.",
+            isNewRecord = false,
+            fontScale = 1.2f
+        )
+        assertEquals("L'ÉCHAUFFEMENT NE COMPTE PAS.", narrowWarmup.text)
+        assertTrue(
+            narrowWarmup.fontSize.value < 24f && narrowWarmup.fontSize.value * 1.2f >= 14f,
+            "Got ${narrowWarmup.fontSize}"
+        )
+
+        val nextRunFr = gameOverHeadlineLayout(
+            availableWidth = 222.dp,
+            text = "LA PROCHAINE EST LA BONNE !",
+            isNewRecord = false,
+            fontScale = 1.2f
+        )
+        assertTrue(nextRunFr.text.endsWith("\u00A0!"), "Expected non-breaking space before '!': '${nextRunFr.text}'")
+
+        val zeroHeadline = gameOverHeadlineLayout(360.dp, "NOUVEAU RECORD !", isNewRecord = true, fontScale = 0f)
+        val nanHeadline = gameOverHeadlineLayout(360.dp, "NOUVEAU RECORD !", isNewRecord = true, fontScale = Float.NaN)
+        assertEquals(24.sp, zeroHeadline.fontSize)
+        assertEquals(24.sp, nanHeadline.fontSize)
+
+        val stdRewardDe = rewardLineLayout(
+            availableWidth = 328.dp,
+            text = "AUFGABE ERLEDIGT: 5 LÄUFE SPIELEN",
+            fontScale = 1.0f
+        )
+        assertEquals("AUFGABE ERLEDIGT: 5 LÄUFE SPIELEN", stdRewardDe.text)
+
+        val ptNarrowSingle = rewardLineLayout(
+            availableWidth = 238.dp,
+            text = "MISSÃO CONCLUÍDA: FAÇA 30 PONTOS",
+            fontScale = 1.2f
+        )
+        assertEquals("MISSÃO CONCLUÍDA: FAÇA 30 PONTOS", ptNarrowSingle.text)
+        assertTrue('\n' !in ptNarrowSingle.text)
+
+        val frNarrowSplit = rewardLineLayout(
+            availableWidth = 238.dp,
+            text = "MISSION RÉUSSIE : TOUCHER À L'AVEUGLE 3 FOIS",
+            fontScale = 1.2f
+        )
+        assertEquals("MISSION RÉUSSIE\nTOUCHER À L'AVEUGLE 3 FOIS", frNarrowSplit.text)
+        assertTrue(!frNarrowSplit.text.substringBefore('\n').trimEnd().endsWith(":"))
+
+        val deNarrowSplit = rewardLineLayout(
+            availableWidth = 238.dp,
+            text = "AUFGABE ERLEDIGT: 25 PUNKTE IN EINEM LAUF",
+            fontScale = 1.2f
+        )
+        assertEquals("AUFGABE ERLEDIGT\n25 PUNKTE IN EINEM LAUF", deNarrowSplit.text)
+        assertTrue(!deNarrowSplit.text.substringBefore('\n').trimEnd().endsWith(":"))
+
+        val zeroReward = rewardLineLayout(328.dp, "MISSION DONE: 5 RUNS", fontScale = 0f)
+        val nanReward = rewardLineLayout(328.dp, "MISSION DONE: 5 RUNS", fontScale = Float.NaN)
+        assertEquals(16.sp, zeroReward.fontSize)
+        assertEquals(16.sp, nanReward.fontSize)
+    }
 }
