@@ -510,6 +510,7 @@ private fun GameScreenContent(
     // Kann ein Spot die Daily-Serie heute noch retten? Nachgezogen bei
     // jedem Eintritt in den Startbildschirm.
     var rescuable by remember { mutableStateOf(false) }
+    var rescuableStreak by remember { mutableIntStateOf(store.dailyStreak) }
     // Die offene Frage-Karte und die in dieser Sitzung weggeklickten.
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     var dismissedPrompts by remember { mutableStateOf(emptySet<Prompt>()) }
@@ -578,10 +579,11 @@ private fun GameScreenContent(
             )
         }
         val wasRescuable = rescuable
+        rescuableStreak = store.dailyStreak
         rescuable = currentHooks.adsEnabled && store.streakRescuableFor(today)
         if (rescuable) {
             currentHooks.onRewardedNeeded()
-            if (!wasRescuable) track(Telemetry.streakRescue("shown", store.dailyStreak))
+            if (!wasRescuable) track(Telemetry.streakRescue("shown", rescuableStreak))
         } else if (prompt == Prompt.RESCUE) {
             prompt = null
         }
@@ -593,11 +595,12 @@ private fun GameScreenContent(
         lastAdsEnabled = hooks.adsEnabled
         val today = deviceCalendar().epochDay
         val wasRescuable = rescuable
+        rescuableStreak = store.dailyStreak
         rescuable = hooks.adsEnabled && store.streakRescuableFor(today)
         if (rescuable) {
             currentHooks.onRewardedNeeded()
             if (!wasRescuable && phase == GamePhase.READY) {
-                track(Telemetry.streakRescue("shown", store.dailyStreak))
+                track(Telemetry.streakRescue("shown", rescuableStreak))
             }
         } else if (prompt == Prompt.RESCUE) {
             prompt = null
@@ -626,7 +629,12 @@ private fun GameScreenContent(
     LaunchedEffect(phase, store.syncRevision) {
         if (phase != GamePhase.READY) return@LaunchedEffect
         refreshReadyDayState()
-        if (prompt == null && !showDailyIntro) {
+        if (canPresentAutoPrompt(
+                phase = phase,
+                currentPrompt = prompt,
+                overlayOpen = showDailyIntro || showSettings || showHelp || showStats || showSkins
+            )
+        ) {
             prompt = nextPrompt(
                 reminderSupported = currentHooks.reminderSupported,
                 reminderEnabled = store.reminderEnabled,
@@ -655,6 +663,7 @@ private fun GameScreenContent(
             refreshReadyDayState()
         } else {
             refreshDayPasses(deviceCalendar().epochDay)
+            rescuableStreak = store.dailyStreak
             rescuable = currentHooks.adsEnabled && store.streakRescuableFor(deviceCalendar().epochDay)
             if (!rescuable && prompt == Prompt.RESCUE) {
                 prompt = null
@@ -687,6 +696,11 @@ private fun GameScreenContent(
         bestScore = store.bestScore
         dailyBestToday = store.dailyBestFor(now.epochDay)
         dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
+        rescuableStreak = store.dailyStreak
+        rescuable = currentHooks.adsEnabled && store.streakRescuableFor(now.epochDay)
+        if (!rescuable && prompt == Prompt.RESCUE) {
+            prompt = null
+        }
         scene = store.selectedScene
         sound = store.selectedSound
         sounds.soundSet = sound
@@ -1162,6 +1176,7 @@ private fun GameScreenContent(
                     dailyBestToday = store.dailyBestFor(now.epochDay)
                     dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
                     missionDay = store.missionDayFor(now.epochDay)
+                    rescuableStreak = store.dailyStreak
                     rescuable = currentHooks.adsEnabled && store.streakRescuableFor(now.epochDay)
                     if (!rescuable && prompt == Prompt.RESCUE) {
                         prompt = null
@@ -1382,9 +1397,9 @@ private fun GameScreenContent(
                     // nur heute gilt.
                     if (rescuable) {
                         AttentionBanner(
-                            stringResource(Res.string.rescue_banner, store.dailyStreak)
+                            stringResource(Res.string.rescue_banner, rescuableStreak)
                         ) {
-                            track(Telemetry.streakRescue("opened", store.dailyStreak))
+                            track(Telemetry.streakRescue("opened", rescuableStreak))
                             prompt = Prompt.RESCUE
                         }
                     } else {
@@ -1625,12 +1640,12 @@ private fun GameScreenContent(
                 )
                 Prompt.RESCUE -> PromptCard(
                     title = stringResource(Res.string.rescue_title),
-                    text = stringResource(Res.string.rescue_text, store.dailyStreak),
+                    text = stringResource(Res.string.rescue_text, rescuableStreak),
                     fine = stringResource(Res.string.rescue_fine),
                     yes = stringResource(Res.string.rescue_watch),
                     onYes = {
                         prompt = null
-                        val serie = store.dailyStreak
+                        val serie = rescuableStreak
                         // Erst der bestätigte Spot, dann der Joker — wie
                         // beim Tagespass. Bei Abbruch bleibt das Banner.
                         hooks.onWatchAdForJoker {
@@ -1642,13 +1657,14 @@ private fun GameScreenContent(
                             val heute = deviceCalendar().epochDay
                             jokers = store.streakJokers
                             dailyStreak = store.dailyStreakPreviewFor(heute)
+                            rescuableStreak = store.dailyStreak
                             rescuable = currentHooks.adsEnabled && store.streakRescuableFor(heute)
                         }
                     },
                     no = stringResource(Res.string.rescue_no),
                     onNo = {
                         store.declineStreakRescue(deviceCalendar().epochDay)
-                        track(Telemetry.streakRescue("declined", store.dailyStreak))
+                        track(Telemetry.streakRescue("declined", rescuableStreak))
                         rescuable = false
                         prompt = null
                     },
@@ -1668,6 +1684,8 @@ private fun GameScreenContent(
                 },
                 reminderOn = reminderOn,
                 onToggleReminder = {
+                    store.reminderAsked = true
+                    if (prompt == Prompt.REMINDER) prompt = null
                     // Die Plattform sagt, was daraus geworden ist: Lehnt
                     // jemand die Berechtigung ab, bleibt der Schalter aus.
                     hooks.setReminder(!reminderOn) { aktiv ->
@@ -1684,6 +1702,7 @@ private fun GameScreenContent(
                 analyticsSupported = hooks.analyticsSupported,
                 analyticsOn = analyticsOn,
                 onToggleAnalytics = {
+                    if (prompt == Prompt.ANALYTICS) prompt = null
                     val an = !analyticsOn
                     analyticsOn = an
                     store.analyticsConsent = an
@@ -1786,6 +1805,7 @@ private fun GameScreenContent(
                     dailyBestToday = store.dailyBestFor(now.epochDay)
                     dailyStreak = store.dailyStreakPreviewFor(now.epochDay)
                     missionDay = store.missionDayFor(now.epochDay)
+                    rescuableStreak = store.dailyStreak
                     rescuable = currentHooks.adsEnabled && store.streakRescuableFor(now.epochDay)
                     if (!rescuable && prompt == Prompt.RESCUE) {
                         prompt = null

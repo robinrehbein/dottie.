@@ -4,7 +4,9 @@ import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.GamePhase
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Die reinen Entscheidungen hinter der Wiederkehr-Oberfläche (ab v2.36). */
 class RetentionTest {
@@ -100,5 +102,15 @@ class RetentionTest {
                 showPrompt = true
             )
         )
+    }
+
+    @Test
+    fun `automatische Frage erscheint nur im freien Startbildschirm`() {
+        assertTrue(canPresentAutoPrompt(GamePhase.READY, currentPrompt = null, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.RUNNING, currentPrompt = null, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.DYING, currentPrompt = null, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.OVER, currentPrompt = null, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.READY, currentPrompt = Prompt.REMINDER, overlayOpen = false))
+        assertFalse(canPresentAutoPrompt(GamePhase.READY, currentPrompt = null, overlayOpen = true))
     }
 }

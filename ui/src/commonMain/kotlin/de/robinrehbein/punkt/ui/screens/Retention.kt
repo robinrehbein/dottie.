@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.DeathCause
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.Mission
 import de.robinrehbein.punkt.game.MissionDay
 import de.robinrehbein.punkt.game.MissionType
@@ -411,6 +412,12 @@ enum class Prompt {
  * noch passt. Eine in dieser Sitzung weggeklickte Frage ([dismissed])
  * kommt erst beim nächsten Start wieder.
  */
+internal fun canPresentAutoPrompt(
+    phase: GamePhase,
+    currentPrompt: Prompt?,
+    overlayOpen: Boolean
+): Boolean = phase == GamePhase.READY && currentPrompt == null && !overlayOpen
+
 fun nextPrompt(
     reminderSupported: Boolean,
     reminderEnabled: Boolean,

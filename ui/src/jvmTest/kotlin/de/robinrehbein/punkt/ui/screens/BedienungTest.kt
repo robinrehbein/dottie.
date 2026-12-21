@@ -4496,6 +4496,121 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun automatischeFrageUndEinstellungsSchalterUndRettungsSerieReagierenSauber() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val today = deviceCalendar().epochDay
+
+            // 1) Sync während offener Einstellungen darf keine Analytics-Frage öffnen;
+            // 2) manuelles Schalten von ERINNERUNG setzt reminderAsked und verhindert ERINNERUNG?.
+            val store1 = GameStore(FakeKeyValueStore())
+            repeat(4) { store1.submitRun(10, today, 6, 2026) }
+            val game1 = TimingGame(Random(SEED))
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store1,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(
+                        analyticsSupported = true,
+                        reminderSupported = true,
+                        setReminder = { _, cb -> cb(false) }
+                    ),
+                    game = game1,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.1)
+                s.tap("EINSTELLUNGEN")
+                s.step(0.1)
+
+                store1.applySync(
+                    store1.syncState().copy(
+                        runCount = 6,
+                        dailyDay = today,
+                        dailyBest = 8,
+                        dailyStreak = 1,
+                        bestDailyStreak = 1
+                    )
+                )
+                s.step(0.1)
+                assertTrue(
+                    s.findText("HILFST DU DOTTIE?") == null,
+                    "Analytics-Frage darf nicht hinter offenen Einstellungen aufgehen"
+                )
+                assertTrue(
+                    s.findText("ERINNERUNG?") == null,
+                    "Erinnerungs-Frage darf nicht hinter offenen Einstellungen aufgehen"
+                )
+
+                s.tap("ERINNERUNG")
+                s.step(0.1)
+                assertTrue(store1.reminderAsked, "Manuelles Schalten muss reminderAsked setzen")
+
+                s.tap("SCHLIESSEN")
+                s.step(0.1)
+                assertTrue(
+                    s.findText("HILFST DU DOTTIE?") == null,
+                    "Analytics-Frage darf nicht unmittelbar nach Schließen erscheinen"
+                )
+                assertTrue(
+                    s.findText("ERINNERUNG?") == null,
+                    "Erinnerungs-Frage darf nach manuellem Schalten nicht erscheinen"
+                )
+            }
+
+            // 3) Sync mit höherer rettbarer Serie aktualisiert Banner und Rettungskarte sofort.
+            val store2 = GameStore(FakeKeyValueStore())
+            repeat(6) { store2.submitRun(10, today - 2L, 6, 2026) }
+            store2.submitDailyRun(today - 4L, 5)
+            store2.submitDailyRun(today - 3L, 5)
+            store2.submitDailyRun(today - 2L, 5)
+            store2.reminderAsked = true
+            store2.analyticsConsent = false
+            assertTrue(store2.streakRescuableFor(today))
+
+            val game2 = TimingGame(Random(SEED))
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store2,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(adsEnabled = true),
+                    game = game2,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.1)
+                assertTrue(s.findText("SERIE VON 3") != null, "Erwartet Banner SERIE VON 3 in ${s.labels()}")
+
+                store2.applySync(
+                    store2.syncState().copy(
+                        dailyDay = today - 2L,
+                        dailyBest = 5,
+                        dailyStreak = 7,
+                        bestDailyStreak = 7
+                    )
+                )
+                s.step(0.1)
+                val updatedBanner = s.findText("SERIE VON 7")
+                    ?: error("Banner hat sich nach Sync nicht auf SERIE VON 7 aktualisiert: ${s.labels()}")
+                s.tapAt(updatedBanner.boundsInRoot.center)
+                s.step(0.1)
+                val rescueNode = s.findText("DU HAST DIE DAILY")
+                    ?: error("Rettungskarte fehlt nach Banner-Tap: ${s.labels()}")
+                val rescueText = rescueNode.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
+                assertTrue(
+                    "SERIE VON 7" in rescueText,
+                    "Rettungskarte muss aktualisierte Serie 7 zeigen, war: '$rescueText'"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
