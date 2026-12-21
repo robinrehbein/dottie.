@@ -282,7 +282,7 @@ internal class WearGameController(context: Context) {
         private set
     var clockMonth = 6
         private set
-    private var clockCheckedAt = 0L
+    private val clock = WearClockTracker(CLOCK_REFRESH_MS)
 
     /** Beste jemals erreichte Perfekt-Serie (für Skin-Freischaltungen). */
     private var bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
@@ -326,18 +326,22 @@ internal class WearGameController(context: Context) {
     init {
         audio.muted = !soundOn
         audio.soundSet = soundSet
-        refreshDailyDisplay()
         refreshClock(force = true)
+        refreshDailyDisplay(clock.epochDay)
     }
 
-    /** Stunde und Monat nachziehen, höchstens einmal je CLOCK_REFRESH_MS. */
+    /** Stunde, Monat und Tag nachziehen, höchstens einmal je CLOCK_REFRESH_MS. */
     private fun refreshClock(force: Boolean = false) {
-        val now = SystemClock.elapsedRealtime()
-        if (!force && now - clockCheckedAt < CLOCK_REFRESH_MS) return
-        clockCheckedAt = now
-        val stamp = LocalDateTime.now()
-        clockHour = stamp.hour
-        clockMonth = stamp.monthValue
+        val dayChanged = clock.refreshIfNeeded(
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+            force = force,
+            readStamp = LocalDateTime::now
+        )
+        clockHour = clock.hour
+        clockMonth = clock.month
+        if (dayChanged) {
+            refreshDailyDisplay(clock.epochDay)
+        }
     }
 
     /**
@@ -1024,8 +1028,8 @@ internal class WearGameController(context: Context) {
 
     fun onAppResumed() {
         audio.resume()
-        refreshDailyDisplay()
         refreshClock(force = true)
+        refreshDailyDisplay(clock.epochDay)
     }
 
     /** Der gespeicherte Ausdauer-Stand als reine Zahlen. */
@@ -1112,12 +1116,12 @@ internal class WearGameController(context: Context) {
      * wenn der letzte Daily-Lauf heute oder gestern war, sonst als
      * gerissen (angezeigt wird dann 0).
      */
-    private fun refreshDailyDisplay() {
+    private fun refreshDailyDisplay(today: Long = LocalDate.now().toEpochDay()) {
         val state = WearDailyDisplay.resolve(
             storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
             storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
             storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
-            today = LocalDate.now().toEpochDay()
+            today = today
         )
         dailyBestToday = state.bestToday
         dailyStreak = state.streak
@@ -1213,6 +1217,37 @@ internal object WearNotYet {
     fun beckonZone(phase: GamePhase, remaining: Float): Boolean =
         phase == GamePhase.READY && remaining.isFinite() && remaining > 0f &&
             ((remaining * 10f).toInt() % 2 == 0)
+}
+
+internal class WearClockTracker(private val refreshIntervalMs: Long = 60_000L) {
+    var hour: Int = 12
+        private set
+    var month: Int = 6
+        private set
+    var epochDay: Long = Long.MIN_VALUE
+        private set
+    private var checkedAtMs: Long = 0L
+    private var initialized: Boolean = false
+
+    fun refreshIfNeeded(
+        nowElapsedMs: Long,
+        force: Boolean,
+        readStamp: () -> LocalDateTime
+    ): Boolean {
+        val elapsed = nowElapsedMs - checkedAtMs
+        if (initialized && !force && elapsed in 0L until refreshIntervalMs) {
+            return false
+        }
+        checkedAtMs = nowElapsedMs
+        val stamp = readStamp()
+        hour = stamp.hour
+        month = stamp.monthValue
+        val newDay = stamp.toLocalDate().toEpochDay()
+        val dayChanged = initialized && newDay != epochDay
+        epochDay = newDay
+        initialized = true
+        return dayChanged
+    }
 }
 
 internal object WearDailyDisplay {
