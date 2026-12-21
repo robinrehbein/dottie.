@@ -318,17 +318,19 @@ fun CollectionOverlay(
                 ) {
                     val headerFontScale = LocalDensity.current.fontScale
                     val title = stringResource(Res.string.collection)
+                    val titleSize = overlayTitleSize(
+                        maxWidth = availableWidth,
+                        text = title,
+                        fontScale = headerFontScale,
+                        baseSp = 28f,
+                        horizontalMargin = 144.dp,
+                        maxFontScale = 1.15f
+                    )
                     Text(
                         text = title,
                         style = ScoreShadowStyle,
-                        fontSize = overlayTitleSize(
-                            maxWidth = availableWidth,
-                            text = title,
-                            fontScale = headerFontScale,
-                            baseSp = 28f,
-                            horizontalMargin = 144.dp,
-                            maxFontScale = 1.15f
-                        ),
+                        fontSize = titleSize,
+                        lineHeight = proportionalLineHeight(titleSize, factor = 1.08f),
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -369,7 +371,7 @@ fun CollectionOverlay(
                 ShowcaseInfo(
                     tab = tab,
                     stats = stats,
-                    month = month,
+                    month = displayMonth,
                     seasonDays = seasonDays,
                     viewSkin = viewSkin,
                     viewScene = viewScene,
@@ -435,7 +437,7 @@ fun CollectionOverlay(
                                     }
                                 }
                                 items(SKINS_BY_FAMILY[family].orEmpty(), key = { "skin-${it.name}" }) { skin ->
-                                    val progress = CollectionProgress.skin(skin, stats, month, seasonDays)
+                                    val progress = CollectionProgress.skin(skin, stats, displayMonth, seasonDays)
                                     val available = skinAvailable(skin)
                                     val animated = SkinPaint.isAnimated(skin)
                                     val staticCells = if (animated) {
@@ -671,6 +673,7 @@ private fun Showcase(
                 text = previewLabel,
                 style = ScoreShadowStyle,
                 fontSize = badgeFontSize,
+                lineHeight = proportionalLineHeight(badgeFontSize, factor = 1.12f),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -1074,6 +1077,7 @@ private fun ShowcaseInfo(
                     text = name,
                     style = ScoreShadowStyle,
                     fontSize = nameSize,
+                    lineHeight = proportionalLineHeight(nameSize, factor = 1.12f),
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 1,

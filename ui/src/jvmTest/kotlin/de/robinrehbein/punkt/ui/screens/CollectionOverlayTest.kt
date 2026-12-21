@@ -555,6 +555,24 @@ class CollectionOverlayTest {
                     s.bitmap().getColor(gapX, badgeY),
                     "NOUVEAU-Schild ragt über den rechten Kachelrand hinaus bei ($gapX, $badgeY)"
                 )
+
+                s.tap("MONDE")
+                s.step(0.2)
+                s.tap("VILLE")
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-locked-2x-narrow-fr.png"))
+                }
+                val preview = s.findText("APERÇU") ?: error("Vorschau-Label fehlt in ${s.labels()}")
+                val showcaseName = s.findText("VILLE") ?: error("Showcase-Name 'VILLE' fehlt in ${s.labels()}")
+                assertTrue(
+                    preview.boundsInRoot.height < 28f * 2f,
+                    "Showcase-Vorschau-Label zu hoch bei 2× fontScale: ${preview.boundsInRoot}"
+                )
+                assertTrue(
+                    showcaseName.boundsInRoot.height < 32f * 2f,
+                    "Showcase-Name 'VILLE' zu hoch bei 2× fontScale: ${showcaseName.boundsInRoot}"
+                )
             }
 
             ProbeScene(540, 720, 2f, fontScale = 2.0f) {

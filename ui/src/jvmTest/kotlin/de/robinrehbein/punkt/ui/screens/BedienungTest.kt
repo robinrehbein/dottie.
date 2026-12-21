@@ -4418,6 +4418,84 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun gameOverVollMitZielUndFeiernBleibtBeiDoppelterSchriftKompakt() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            val d = 2f
+            val w = 540
+            val h = 1080
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            val goal = Goal(
+                skin = SkinId.TIGER,
+                scene = null,
+                axis = GoalAxis.RUN_COUNT,
+                current = 50,
+                target = 100
+            )
+
+            ProbeScene(w, h, d, fontScale = 2.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF4EC0CA))) {
+                        GameOverOverlay(
+                            score = 18,
+                            bestScore = 24,
+                            isNewRecord = false,
+                            taunt = "QUASE!",
+                            daily = false,
+                            dailyBest = 0,
+                            dailyStreak = 0,
+                            skinUnlocked = true,
+                            newMedal = true,
+                            newTwist = null,
+                            goal = goal,
+                            onShare = {},
+                            onMenu = {},
+                            cause = { DeathCauseSmall(DeathCause.EARLY, margin = "QUASE! 0,03 S") }
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "gameover-full-2x-narrow-pt.png"))
+                }
+                val causeText = s.findText("CEDO DEMAIS") ?: error("DeathCauseSmall fehlt in ${s.labels()}")
+                val newMedal = s.findText("NOVA MEDALHA") ?: error("newMedal fehlt in ${s.labels()}")
+                val newSkin = s.findText("NOVA SKIN") ?: error("newSkin fehlt in ${s.labels()}")
+                val goalText = s.findText("TIGRE") ?: error("Zieltext 'TIGRE' fehlt in ${s.labels()}")
+                val tapRetry = s.findText("TOQUE") ?: error("tapRetry fehlt in ${s.labels()}")
+                assertTrue(
+                    causeText.boundsInRoot.height < 30f * d,
+                    "DeathCauseSmall zu hoch bei 2× fontScale: ${causeText.boundsInRoot}"
+                )
+                assertTrue(
+                    newMedal.boundsInRoot.height < 30f * d,
+                    "newMedal zu hoch bei 2× fontScale: ${newMedal.boundsInRoot}"
+                )
+                assertTrue(
+                    newSkin.boundsInRoot.height < 30f * d,
+                    "newSkin zu hoch bei 2× fontScale: ${newSkin.boundsInRoot}"
+                )
+                assertTrue(
+                    goalText.boundsInRoot.height < 30f * d,
+                    "goalText zu hoch bei 2× fontScale: ${goalText.boundsInRoot}"
+                )
+                assertTrue(
+                    tapRetry.boundsInRoot.height < 34f * d,
+                    "tapRetry zu hoch bei 2× fontScale: ${tapRetry.boundsInRoot}"
+                )
+                assertTrue(
+                    tapRetry.boundsInRoot.bottom <= h.toFloat(),
+                    "tapRetry außerhalb des Viewports: ${tapRetry.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

@@ -179,16 +179,18 @@ fun GameOverOverlay(
                 val safeFontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
                 val textScale = safeFontScale.coerceAtMost(1.2f) / safeFontScale
                 val gameOverText = stringResource(Res.string.game_over)
+                val titleSize = singleLineFitSize(
+                    availableWidth = availableWidth - 32.dp,
+                    text = gameOverText,
+                    fontScale = rawFontScale,
+                    baseSp = if (compact) 34f else 48f,
+                    minSp = 22f
+                )
                 Text(
                     text = gameOverText,
                     style = ScoreShadowStyle,
-                    fontSize = singleLineFitSize(
-                        availableWidth = availableWidth - 32.dp,
-                        text = gameOverText,
-                        fontScale = rawFontScale,
-                        baseSp = if (compact) 34f else 48f,
-                        minSp = 22f
-                    ),
+                    fontSize = titleSize,
+                    lineHeight = proportionalLineHeight(titleSize, factor = 1.08f),
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -353,16 +355,18 @@ fun GameOverOverlay(
                 if (newMedal) {
                     Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
                     val newMedalText = bindSpacedPunctuation(stringResource(Res.string.new_medal))
+                    val newMedalSize = singleLineFitSize(
+                        availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                        text = newMedalText,
+                        fontScale = rawFontScale,
+                        baseSp = 18f,
+                        minSp = 12f
+                    )
                     Text(
                         text = newMedalText,
                         style = ScoreShadowStyle,
-                        fontSize = singleLineFitSize(
-                            availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
-                            text = newMedalText,
-                            fontScale = rawFontScale,
-                            baseSp = 18f,
-                            minSp = 12f
-                        ),
+                        fontSize = newMedalSize,
+                        lineHeight = proportionalLineHeight(newMedalSize),
                         color = Color(0xFFFFE95E),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -375,16 +379,18 @@ fun GameOverOverlay(
                 if (skinUnlocked) {
                     Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
                     val newSkinText = bindSpacedPunctuation(stringResource(Res.string.new_skin_unlocked))
+                    val newSkinSize = singleLineFitSize(
+                        availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                        text = newSkinText,
+                        fontScale = rawFontScale,
+                        baseSp = 18f,
+                        minSp = 11f
+                    )
                     Text(
                         text = newSkinText,
                         style = ScoreShadowStyle,
-                        fontSize = singleLineFitSize(
-                            availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
-                            text = newSkinText,
-                            fontScale = rawFontScale,
-                            baseSp = 18f,
-                            minSp = 11f
-                        ),
+                        fontSize = newSkinSize,
+                        lineHeight = proportionalLineHeight(newSkinSize),
                         color = Color(0xFFFFE95E),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -417,16 +423,18 @@ fun GameOverOverlay(
                 if (goal != null) {
                     val goalText = bindSpacedPunctuation(goalLabel(goal))
                     Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
+                    val goalSize = singleLineFitSize(
+                        availableWidth = (availableWidth - 60.dp).coerceAtLeast(120.dp),
+                        text = goalText,
+                        fontScale = rawFontScale,
+                        baseSp = 16f,
+                        minSp = 10.5f
+                    )
                     Text(
                         text = goalText,
                         style = ScoreShadowStyle,
-                        fontSize = singleLineFitSize(
-                            availableWidth = (availableWidth - 60.dp).coerceAtLeast(120.dp),
-                            text = goalText,
-                            fontScale = rawFontScale,
-                            baseSp = 16f,
-                            minSp = 10.5f
-                        ),
+                        fontSize = goalSize,
+                        lineHeight = proportionalLineHeight(goalSize),
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -450,16 +458,18 @@ fun GameOverOverlay(
                 // kurzer Wut-Tap-Sperre) — der blinkende Hinweis ist die
                 // einzige Restart-Affordanz und darf deshalb auffallen.
                 val tapRetryText = stringResource(Res.string.tap_retry)
+                val tapRetrySize = singleLineFitSize(
+                    availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
+                    text = tapRetryText,
+                    fontScale = rawFontScale,
+                    baseSp = if (compact) 22f else 26f,
+                    minSp = 14f
+                )
                 Text(
                     text = tapRetryText,
                     style = ScoreShadowStyle,
-                    fontSize = singleLineFitSize(
-                        availableWidth = (availableWidth - 32.dp).coerceAtLeast(24.dp),
-                        text = tapRetryText,
-                        fontScale = rawFontScale,
-                        baseSp = if (compact) 22f else 26f,
-                        minSp = 14f
-                    ),
+                    fontSize = tapRetrySize,
+                    lineHeight = proportionalLineHeight(tapRetrySize),
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
