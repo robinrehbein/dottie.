@@ -425,4 +425,62 @@ class WearDailyLineTest {
             assertTrue(resolved.subtitleLayout != null && resolved.subtitleLayout!!.fontSizeSp.isFinite())
         }
     }
+
+    @Test
+    fun localizedEsFrPtLabelsFitCompactWatchLayouts() {
+        val modeLabels = listOf("CLÁSICO", "DIARIO", "CLASSIQUE", "DÉFI", "CLÁSSICO", "DIÁRIO")
+        for (scale in listOf(1f, 1.15f)) {
+            for (label in modeLabels) {
+                val sizeSp = wearModeHalfFontSp(label, fontScale = scale)
+                assertTrue(
+                    "Unexpected mode label size for '$label' @ $scale: $sizeSp",
+                    sizeSp * scale >= 8.5f - 1e-4f
+                )
+            }
+        }
+
+        val dailyLines = listOf(
+            formatWearDailyLine("HOY: 99", "RACHA: 14"),
+            formatWearDailyLine("JOUR : 99", "SÉRIE : 14"),
+            formatWearDailyLine("HOJE: 99", "SEQ.: 14")
+        )
+        for (line in dailyLines) {
+            val sizeSp = wearFitFontSp(
+                availableWidthDp = wearRingChordWidthDp(192f, 0.70f),
+                text = line,
+                fontScale = 1.15f,
+                baseSp = 14f,
+                minSp = 9.5f
+            )
+            assertTrue(
+                "Unexpected daily line size for '$line': ${sizeSp * 1.15f}",
+                sizeSp * 1.15f >= 9.5f - 1e-4f
+            )
+        }
+
+        val lessons = listOf(
+            "NUEVO: RITMO - RÁPIDO O LENTO",
+            "NOUVEAU : MIROIR - SANS DEMI-TOUR",
+            "NOVO: RITMO - RÁPIDO OU LENTO"
+        )
+        for (lesson in lessons) {
+            val resolved = resolveWearOverLayout(
+                overlayWidthDp = 192f,
+                overlayHeightDp = 192f,
+                fontScale = 1.15f,
+                hasCause = true,
+                hasMedal = true,
+                subtitle = lesson,
+                subtitleWidthDp = 152f,
+                hasDailyLine = true
+            )
+            val sub = checkNotNull(resolved.subtitleLayout)
+            assertTrue("Expected split on ' - ' for '$lesson', got '${sub.text}'", '\n' in sub.text)
+            assertFalse("Trailing hyphen for '$lesson': '${sub.text}'", sub.text.substringBefore('\n').endsWith("-"))
+            assertTrue(
+                "Layout overflows 192dp watch for '$lesson': ${resolved.metrics.estimatedHeightDp} > ${resolved.metrics.maxChordHeightDp}",
+                resolved.metrics.estimatedHeightDp <= resolved.metrics.maxChordHeightDp
+            )
+        }
+    }
 }

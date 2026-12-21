@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tap">TOCA</string>
+    <string name="not_yet">AÚN NO</string>
+    <string name="best">RÉCORD: %1$d</string>
+    <string name="sound_on">SONIDO: SÍ</string>
+    <string name="sound_off">SONIDO: NO</string>
+    <string name="new_record">¡NUEVO RÉCORD!</string>
+    <string name="banner_record">¡NUEVO RÉCORD!</string>
+
+    <string name="classic">CLÁSICO</string>
+    <string name="daily">DIARIO</string>
+    <string name="today_score">HOY: %1$d</string>
+    <string name="streak">RACHA: %1$d</string>
+
+    <string name="skins">SKINS %1$d/%2$d</string>
+    <string name="back">VOLVER</string>
+
+    <string name="medal_bronze">BRONCE</string>
+    <string name="medal_silver">PLATA</string>
+    <string name="medal_gold">ORO</string>
+    <string name="medal_platinum">PLATINO</string>
+
+    <string-array name="taunts_zero">
+        <item>¿EN SERIO?</item>
+        <item>ESO FUE RÁPIDO.</item>
+    </string-array>
+    <string-array name="taunts_close">
+        <item>¡SOLO FALTÓ %1$d!</item>
+        <item>¡CASI!</item>
+    </string-array>
+    <string-array name="taunts_low">
+        <item>ESO NO FUE NADA.</item>
+        <item>PUEDES HACERLO MEJOR.</item>
+    </string-array>
+    <string-array name="taunts_default">
+        <item>¡OTRA VEZ!</item>
+        <item>¡NO TE RINDAS!</item>
+    </string-array>
+
+    <string name="perfect_plus">¡PERFECTO! +%1$d</string>
+    <string name="blind_plus">¡A CIEGAS! +%1$d</string>
+    <string name="banner_chain">¡OTRO MÁS!</string>
+    <string name="death_early">MUY PRONTO</string>
+    <string name="death_late">MUY TARDE</string>
+    <string name="death_missed">FALLADO</string>
+    <string name="death_trap">¡BOOM!</string>
+
+    <string name="lesson_pulse">NUEVO: PULSO - ZONA RESPIRA</string>
+    <string name="lesson_drift">NUEVO: DERIVA - ZONA SE MUEVE</string>
+    <string name="lesson_ghost">NUEVO: NIEBLA - A CIEGAS +1</string>
+    <string name="lesson_fake">BOMBA = NO TOCAR</string>
+    <string name="lesson_chain">NUEVO: CADENA - 2 ZONAS</string>
+    <string name="lesson_mirror">NUEVO: ESPEJO - SIN GIRO</string>
+    <string name="lesson_tempo">NUEVO: RITMO - RÁPIDO O LENTO</string>
+
+    <string name="worlds">MUNDOS %1$d/%2$d</string>
+    <string name="sounds">SONIDOS %1$d/%2$d</string>
+    <string name="scene_wiese">PRADERA</string>
+    <string name="scene_wueste">DESIERTO</string>
+    <string name="scene_meer">MAR</string>
+    <string name="scene_berg">MONTAÑA</string>
+    <string name="scene_stadt">CIUDAD</string>
+    <string name="scene_weltraum">ESPACIO</string>
+    <string name="sound_klassik">CLÁSICO</string>
+    <string name="sound_glocke">CAMPANA</string>
+    <string name="sound_amboss">YUNQUE</string>
+    <string name="sound_trommel">TAMBOR</string>
+    <string name="sound_orgel">ÓRGANO</string>
+    <string name="sound_pfeife">SILBATO</string>
+    <string name="sound_laser">LÁSER</string>
+    <string name="sound_roboter">ROBOT</string>
+    <string name="cd_skins">Skins</string>
+    <string name="cd_worlds">Mundos</string>
+    <string name="cd_sounds">Sonidos</string>
+</resources>

@@ -81,6 +81,11 @@ class LocalizationGlyphTest {
             lang to parseStringsXml(resolveRepoFile("app/src/main/res/$dir/strings.xml"))
         }
 
+    private fun loadWearResources(): Map<String, ParsedStrings> =
+        languages.associate { (lang, dir) ->
+            lang to parseStringsXml(resolveRepoFile("wear/src/main/res/$dir/strings.xml"))
+        }
+
     private fun extractFormatSpecifiers(text: String): List<String> =
         formatRegex.findAll(text).map { it.value }.sorted().toList()
 
@@ -266,6 +271,68 @@ class LocalizationGlyphTest {
             "CURINGA" !in resources.getValue("pt").strings.getValue("rescue_fine"),
             "PT rescue_fine should not mix CURINGA with SALVA-SEQUÊNCIA"
         )
+    }
+
+    @Test
+    fun wearStringKeysArraysPlaceholdersAndGlyphsMatchAcrossAllLanguages() {
+        val resources = loadWearResources()
+        val base = resources.getValue("en")
+        val fontFile = resolveRepoFile("wear/src/main/res/font/bytesized_regular.ttf")
+        val supportedCodePoints = parseTrueTypeCmapCodePoints(fontFile.readBytes())
+        assertTrue(supportedCodePoints.isNotEmpty(), "Failed to parse cmap glyphs from wear bytesized_regular.ttf")
+
+        val glyphFailures = mutableListOf<String>()
+        for ((lang, parsed) in resources) {
+            if (lang != "en") {
+                val missing = base.strings.keys - parsed.strings.keys
+                val extra = parsed.strings.keys - base.strings.keys
+                assertTrue(
+                    missing.isEmpty() && extra.isEmpty(),
+                    "Wear string keys mismatch for '$lang': missing=$missing, extra=$extra"
+                )
+            }
+            for ((key, baseValue) in base.strings) {
+                val value = parsed.strings.getValue(key)
+                assertEquals(
+                    extractFormatSpecifiers(baseValue),
+                    extractFormatSpecifiers(value),
+                    "Format specifiers mismatch for Wear key '$key' in '$lang'"
+                )
+                for (cp in unescapeAndroidXml(value).codePoints().toArray()) {
+                    if (cp < 0x20) continue
+                    if (cp !in supportedCodePoints) {
+                        glyphFailures.add("wear/$lang/$key: '${String(Character.toChars(cp))}' (U+${cp.toString(16).uppercase().padStart(4, '0')})")
+                    }
+                }
+            }
+            assertEquals(
+                base.arrays.keys,
+                parsed.arrays.keys,
+                "Wear string-array keys mismatch for '$lang'"
+            )
+            for ((name, baseItems) in base.arrays) {
+                val items = parsed.arrays.getValue(name)
+                assertEquals(
+                    baseItems.size,
+                    items.size,
+                    "Wear array '$name' length mismatch for '$lang'"
+                )
+                items.forEachIndexed { idx, raw ->
+                    assertEquals(
+                        extractFormatSpecifiers(baseItems[idx]),
+                        extractFormatSpecifiers(raw),
+                        "Format specifiers mismatch in Wear array '$name'[$idx] for '$lang'"
+                    )
+                    for (cp in unescapeAndroidXml(raw).codePoints().toArray()) {
+                        if (cp < 0x20) continue
+                        if (cp !in supportedCodePoints) {
+                            glyphFailures.add("wear/$lang/$name[$idx]: '${String(Character.toChars(cp))}' (U+${cp.toString(16).uppercase().padStart(4, '0')})")
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(glyphFailures.isEmpty(), "Unsupported glyphs in wear bytesized_regular.ttf: ${glyphFailures.joinToString()}")
     }
 
     private fun parseTrueTypeCmapCodePoints(data: ByteArray): Set<Int> {
