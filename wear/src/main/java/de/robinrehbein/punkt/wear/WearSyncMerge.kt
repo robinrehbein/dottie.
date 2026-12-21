@@ -71,8 +71,8 @@ internal object WearSyncMerge {
         localChangedAt: Long = before.skinChangedAt
     ): WearDotSkin? {
         if (incoming.skin.isBlank() || incoming.skinChangedAt <= localChangedAt) return null
+        val skin = WearDotSkin.entries.firstOrNull { it.name == incoming.skin } ?: return null
         val merged = skinStats(before, incoming, patronOwned)
-        val skin = WearDotSkin.fromName(incoming.skin)
         return if (skin.isUnlocked(merged)) skin else null
     }
 
@@ -95,8 +95,8 @@ internal object WearSyncMerge {
         localChangedAt: Long = before.sceneChangedAt
     ): SceneId? {
         if (incoming.scene.isBlank() || incoming.sceneChangedAt <= localChangedAt) return null
+        val scene = SceneId.entries.firstOrNull { it.name == incoming.scene } ?: return null
         val merged = skinStats(before, incoming, patronOwned).toSkinStats()
-        val scene = ScenePaint.fromName(incoming.scene)
         return if (ScenePaint.isUnlocked(scene, merged)) scene else null
     }
 
@@ -113,8 +113,8 @@ internal object WearSyncMerge {
         localChangedAt: Long = before.soundChangedAt
     ): SoundSetId? {
         if (incoming.sound.isBlank() || incoming.soundChangedAt <= localChangedAt) return null
+        val set = SoundSetId.entries.firstOrNull { it.name == incoming.sound } ?: return null
         val merged = skinStats(before, incoming, patronOwned).toSkinStats()
-        val set = SoundBank.fromName(incoming.sound)
         return if (SoundBank.isUnlocked(set, merged)) set else null
     }
 

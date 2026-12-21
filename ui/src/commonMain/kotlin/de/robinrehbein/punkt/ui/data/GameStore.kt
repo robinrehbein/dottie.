@@ -1054,10 +1054,10 @@ class GameStore(private val prefs: KeyValueStore) {
             // hat, teilt diese Wahl zwar nicht mit, soll sie aber auch nicht
             // von einer älteren Wahl der Uhr weggerissen bekommen.
             if (state.skin.isNotBlank() && state.skinChangedAt > prefs.long(KEY_SKIN_CHANGED, 0L)) {
-                val incoming = SkinPaint.fromName(state.skin)
+                val incoming = SkinId.entries.firstOrNull { it.name == state.skin }
                 // stats() liest die Werte, die gerade erst geschrieben werden —
                 // deshalb hier mit den zusammengeführten Zahlen prüfen.
-                if (SkinPaint.isUnlocked(incoming, merged)) {
+                if (incoming != null && SkinPaint.isUnlocked(incoming, merged)) {
                     putString(KEY_SKIN, incoming.name)
                     putLong(KEY_SKIN_CHANGED, state.skinChangedAt)
                     changed = true
@@ -1075,8 +1075,8 @@ class GameStore(private val prefs: KeyValueStore) {
             // Und wie beim Skin bleibt der Zeitstempel stehen, solange nichts
             // übernommen wurde.
             if (state.scene.isNotBlank() && state.sceneChangedAt > prefs.long(KEY_SCENE_CHANGED, 0L)) {
-                val incoming = ScenePaint.fromName(state.scene)
-                if (ScenePaint.isUnlocked(incoming, merged)) {
+                val incoming = SceneId.entries.firstOrNull { it.name == state.scene }
+                if (incoming != null && ScenePaint.isUnlocked(incoming, merged)) {
                     putString(KEY_SCENE, incoming.name)
                     putLong(KEY_SCENE_CHANGED, state.sceneChangedAt)
                     changed = true
@@ -1084,8 +1084,8 @@ class GameStore(private val prefs: KeyValueStore) {
             }
             // Und dieselbe für das Ton-Set.
             if (state.sound.isNotBlank() && state.soundChangedAt > prefs.long(KEY_SOUND_CHANGED, 0L)) {
-                val incoming = SoundBank.fromName(state.sound)
-                if (SoundBank.isUnlocked(incoming, merged)) {
+                val incoming = SoundSetId.entries.firstOrNull { it.name == state.sound }
+                if (incoming != null && SoundBank.isUnlocked(incoming, merged)) {
                     putString(KEY_SOUND, incoming.name)
                     putLong(KEY_SOUND_CHANGED, state.soundChangedAt)
                     changed = true

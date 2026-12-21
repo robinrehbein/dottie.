@@ -455,4 +455,43 @@ class GameStoreSyncTest {
         assertEquals(SkinId.PRISMA, store.selectedSkin)
         assertEquals(9_000L, store.syncState().skinChangedAt)
     }
+
+    @Test
+    fun `unbekannte Namen im Abgleich ueberschreiben Auswahl und Zeitstempel nicht`() {
+        val store = store()
+        store.applySync(
+            SyncState(
+                bestScore = 15,
+                runCount = 100,
+                totalScore = 10_000,
+                skin = SkinId.MINZE.name,
+                skinChangedAt = 1_000L,
+                scene = SceneId.WUESTE.name,
+                sceneChangedAt = 1_000L,
+                sound = SoundSetId.ROBOTER.name,
+                soundChangedAt = 1_000L
+            )
+        )
+        val revBefore = store.syncRevision
+
+        assertFalse(
+            store.applySync(
+                SyncState(
+                    skin = "AUS_NEUERER_VERSION_SKIN",
+                    skinChangedAt = 9_000L,
+                    scene = "AUS_NEUERER_VERSION_WELT",
+                    sceneChangedAt = 9_000L,
+                    sound = "AUS_NEUERER_VERSION_TON",
+                    soundChangedAt = 9_000L
+                )
+            )
+        )
+        assertEquals(revBefore, store.syncRevision)
+        assertEquals(SkinId.MINZE, store.selectedSkin)
+        assertEquals(SceneId.WUESTE, store.selectedScene)
+        assertEquals(SoundSetId.ROBOTER, store.selectedSound)
+        assertEquals(1_000L, store.syncState().skinChangedAt)
+        assertEquals(1_000L, store.syncState().sceneChangedAt)
+        assertEquals(1_000L, store.syncState().soundChangedAt)
+    }
 }
