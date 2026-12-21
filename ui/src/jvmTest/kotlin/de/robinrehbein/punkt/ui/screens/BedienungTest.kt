@@ -5353,6 +5353,88 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun bombenLektionWirdErstBeimAufschlagGespeichert() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val store = GameStore(FakeKeyValueStore()).apply {
+                reminderAsked = true
+                analyticsConsent = false
+            }
+            val game = TimingGame(Random(SEED))
+
+            fun playUntilTrapDeath(s: ProbeScene) {
+                if (game.phase == GamePhase.READY) {
+                    game.start()
+                    s.step(0.016)
+                }
+                var frames = 0
+                while (game.phase == GamePhase.RUNNING && frames++ < 6_000) {
+                    if (
+                        game.hasFakeZone &&
+                        !game.isInZone &&
+                        kotlin.math.abs(TimingGame.wrapToPi(game.angle - game.fakeZoneCenter)) <=
+                        game.fakeZoneHalf() * 0.5f
+                    ) {
+                        s.tapAt(Offset(width / 2f, height / 2f))
+                        break
+                    } else if (game.isInZone) {
+                        s.tapAt(Offset(width / 2f, height / 2f))
+                        s.step(0.016)
+                    } else {
+                        s.step(0.016)
+                    }
+                }
+                s.step(0.016)
+            }
+
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    game = game,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.2)
+                playUntilTrapDeath(s)
+                assertEquals(GamePhase.DYING, game.phase, "DYING-Phase nach Bomben-Treffer nicht erreicht")
+                assertEquals(DeathCause.TRAP, game.lastDeathCause, "Erwartete Todesursache TRAP")
+                assertTrue(
+                    s.findText("BOMBE = NIE TIPPEN") != null,
+                    "Bomben-Lektion muss in DYING sichtbar sein: ${s.labels()}"
+                )
+                assertTrue(
+                    !store.bombLessonSeen,
+                    "bombLessonSeen darf erst bei GameEventSettled gesetzt werden"
+                )
+
+                var settleFrames = 0
+                while (game.phase != GamePhase.OVER && settleFrames++ < 600) {
+                    s.step(0.016)
+                }
+                assertEquals(GamePhase.OVER, game.phase, "OVER-Phase nicht erreicht")
+                assertTrue(store.bombLessonSeen, "bombLessonSeen muss nach GameEventSettled true sein")
+
+                // Zweiter Bomben-Tod: die einmalige Lektion kommt nicht erneut.
+                s.step(0.65)
+                s.tapAt(Offset(width / 2f, height / 2f))
+                playUntilTrapDeath(s)
+                assertEquals(GamePhase.DYING, game.phase, "Zweite DYING-Phase nicht erreicht")
+                assertEquals(DeathCause.TRAP, game.lastDeathCause, "Erwartete zweite Todesursache TRAP")
+                assertEquals(
+                    null,
+                    s.findText("BOMBE = NIE TIPPEN"),
+                    "Bomben-Lektion darf beim zweiten Bomben-Tod nicht wiederholt werden"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

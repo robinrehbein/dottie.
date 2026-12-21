@@ -957,7 +957,7 @@ private fun GameScreenContent(
                     // == AP-11 todesursache ==
                     deathCause = game.lastDeathCause
                     bombLesson = deathCause == de.robinrehbein.punkt.game.DeathCause.TRAP &&
-                        store.takeBombLesson()
+                        !store.bombLessonSeen
                     // == /AP-11 ==
                     deathMissSeconds = game.lastMissSeconds
                     deathMissNear = game.lastMissWasNear
@@ -1075,6 +1075,7 @@ private fun GameScreenContent(
                 }
                 is GameEventSettled -> {
                     twistToExplain?.let { store.markTwistExplained(it) }
+                    if (bombLesson) store.takeBombLesson()
                     if (game.lastDeathCause != de.robinrehbein.punkt.game.DeathCause.TRAP &&
                         scene != SceneId.WELTRAUM
                     ) {
