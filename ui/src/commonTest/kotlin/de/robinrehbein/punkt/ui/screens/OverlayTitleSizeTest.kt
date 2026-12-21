@@ -1081,4 +1081,48 @@ class OverlayTitleSizeTest {
         assertEquals(22.sp, readyBestScoreFontSize(360.dp, compact = false, text = "BEST: 124", fontScale = 0f))
         assertEquals(18.sp, readyBestScoreFontSize(360.dp, compact = true, text = "BEST: 124", fontScale = Float.NaN))
     }
+
+    @Test
+    fun inRunHudAndCalloutSizesRespectPopScaleAndNarrowWidths() {
+        assertEquals(30.sp, scoreHudBannerSize(360.dp, compact = false, text = "NOUVEAU PALIER\u00A0!", fontScale = 1.0f))
+        assertEquals(16.sp, scoreHudRecordHintSize(360.dp, text = "PLUS QUE 3 AVANT RECORD", fontScale = 1.0f))
+        assertEquals(28.sp, perfectCalloutSize(360.dp, text = "PARFAIT\u00A0! +5", fontScale = 1.0f))
+
+        val narrowBanner = scoreHudBannerSize(220.dp, compact = false, text = "NOUVEAU PALIER\u00A0!", fontScale = 1.2f)
+        val narrowHint = scoreHudRecordHintSize(220.dp, text = "PLUS QUE 3 AVANT RECORD", fontScale = 1.2f)
+        val narrowPerfect = perfectCalloutSize(220.dp, text = "PARFAIT\u00A0! +5", fontScale = 1.2f)
+
+        assertTrue(
+            narrowBanner.value * 1.2f < 30f * 1.2f && narrowBanner.value * 1.2f >= 12f,
+            "Unexpected narrow banner size: $narrowBanner"
+        )
+        assertTrue(
+            narrowHint.value * 1.2f < 16f * 1.2f && narrowHint.value * 1.2f >= 9.5f,
+            "Unexpected narrow record hint size: $narrowHint"
+        )
+        assertTrue(
+            narrowPerfect.value * 1.2f < 28f * 1.2f && narrowPerfect.value * 1.2f >= 14f,
+            "Unexpected narrow perfect callout size: $narrowPerfect"
+        )
+
+        assertEquals(30.sp, scoreHudBannerSize(360.dp, compact = false, text = "ENCORE\u00A0!", fontScale = 0f))
+        assertEquals(16.sp, scoreHudRecordHintSize(360.dp, text = "PLUS QUE 3 AVANT RECORD", fontScale = Float.NaN))
+        assertEquals(28.sp, perfectCalloutSize(360.dp, text = "PARFAIT\u00A0! +5", fontScale = -1f))
+
+        assertEquals(28.sp, blindPopFontSize(360.dp, 640.dp, text = "AVEUGLE\u00A0! +1", fontScale = 1.0f))
+        val narrowBlind = blindPopFontSize(270.dp, 600.dp, text = "AVEUGLE\u00A0! +1", fontScale = 1.2f)
+        assertTrue(
+            narrowBlind.value * 1.2f < 28f * 1.2f && narrowBlind.value * 1.2f >= 14f,
+            "Unexpected narrow blind pop size: $narrowBlind"
+        )
+        assertEquals(28.sp, blindPopFontSize(360.dp, 640.dp, text = "BLIND! +1", fontScale = Float.NaN))
+
+        val overhang = kotlin.math.ceil(404 * (1.14f - 1f) / 2f).toInt()
+        val origin = clampPopOrigin(anchor = 400f, size = 404, container = 540, pad = 16, peakScale = 1.14f)
+        assertEquals(91, origin)
+        assertTrue(origin - overhang >= 16 && origin + 404 + overhang <= 540 - 16)
+
+        val oversizedOrigin = clampPopOrigin(anchor = 400f, size = 500, container = 540, pad = 16, peakScale = 1.14f)
+        assertEquals(20, oversizedOrigin)
+    }
 }

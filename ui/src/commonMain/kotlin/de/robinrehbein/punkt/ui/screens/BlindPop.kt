@@ -12,11 +12,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.fog_blind_plus
 import de.robinrehbein.punkt.ui.world.ringGeometry
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -51,6 +55,9 @@ fun calloutMotion(progress: Float): CalloutMotion {
 /** Sichtbarkeitsdauer der Treffer-Rufe in Sekunden. */
 internal const val HIT_CALLOUT_SECONDS = 0.6f
 
+/** Groesste Pop-Skalierung der Treffer-Rufe (`calloutMotion`). */
+internal const val CALLOUT_POP_PEAK_SCALE = 1.14f
+
 /**
  * BLIND! +1 nach einem Treffer, solange der Punkt noch im Nebel steckte
  * (Plan 3.3, 8.6 #1). Der Pop nennt nur den Bonus, nicht den ganzen
@@ -68,6 +75,43 @@ internal const val HIT_CALLOUT_SECONDS = 0.6f
  * @param bonus die Extrapunkte des Blindtreffers ([blindBonusPoints])
  * @param angle der Winkel des Vogels beim Treffer, wie `TimingGame.angle`
  */
+internal fun blindPopFontSize(
+    maxWidth: Dp,
+    maxHeight: Dp,
+    text: String,
+    fontScale: Float
+): TextUnit {
+    val ringDiameter = minOf(maxWidth.value * 0.72f, maxHeight.value * 0.56f).dp
+    val availableWidth = (minOf(maxWidth - 16.dp, ringDiameter) / CALLOUT_POP_PEAK_SCALE)
+        .coerceAtLeast(24.dp)
+    return singleLineFitSize(
+        availableWidth = availableWidth,
+        text = text,
+        fontScale = fontScale,
+        baseSp = 28f,
+        minSp = 14f,
+        maxFontScale = 1.2f
+    )
+}
+
+internal fun clampPopOrigin(
+    anchor: Float,
+    size: Int,
+    container: Int,
+    pad: Int,
+    peakScale: Float = CALLOUT_POP_PEAK_SCALE
+): Int {
+    val scale = if (peakScale.isFinite() && peakScale > 1f) peakScale else 1f
+    val overhang = ceil(size * (scale - 1f) / 2f).toInt()
+    val minPos = pad + overhang
+    val maxPos = container - size - pad - overhang
+    return if (minPos <= maxPos) {
+        (anchor - size / 2f).roundToInt().coerceIn(minPos, maxPos)
+    } else {
+        ((container - size) / 2f).roundToInt()
+    }
+}
+
 @Composable
 fun BlindPop(
     bonus: Int,
@@ -77,15 +121,8 @@ fun BlindPop(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val label = stringResource(Res.string.fog_blind_plus, bonus)
-        val popFontSize = singleLineFitSize(
-            availableWidth = (maxWidth - 16.dp) / 1.14f,
-            text = label,
-            fontScale = density.fontScale,
-            baseSp = 28f,
-            minSp = 16f,
-            maxFontScale = 1.2f
-        )
+        val label = bindSpacedPunctuation(stringResource(Res.string.fog_blind_plus, bonus))
+        val popFontSize = blindPopFontSize(maxWidth, maxHeight, label, density.fontScale)
         val anchor = with(density) {
             blindPopAnchor(Size(maxWidth.toPx(), maxHeight.toPx()), angle)
         }
@@ -95,6 +132,9 @@ fun BlindPop(
             fontSize = popFontSize,
             color = BlindPopColor,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             // Mittig auf den Ankerpunkt setzen, ohne die Breite zu kennen.
             modifier = Modifier
                 .layout { measurable, constraints ->
@@ -107,10 +147,8 @@ fun BlindPop(
                         )
                     )
                     layout(constraints.maxWidth, constraints.maxHeight) {
-                        val placeX = (anchor.x - placeable.width / 2f).roundToInt()
-                            .coerceIn(pad, (constraints.maxWidth - placeable.width - pad).coerceAtLeast(pad))
-                        val placeY = (anchor.y - placeable.height / 2f).roundToInt()
-                            .coerceIn(pad, (constraints.maxHeight - placeable.height - pad).coerceAtLeast(pad))
+                        val placeX = clampPopOrigin(anchor.x, placeable.width, constraints.maxWidth, pad)
+                        val placeY = clampPopOrigin(anchor.y, placeable.height, constraints.maxHeight, pad)
                         placeable.place(placeX, placeY)
                     }
                 }

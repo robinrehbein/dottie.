@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -136,6 +137,33 @@ internal fun singleLineFitSize(
 /** Dauer des weichen Ausblendens der Lauf-Banner am Ende, wie auf der Uhr. */
 internal const val BANNER_FADE_SECONDS = 0.35f
 
+/** Groesste Pop-Skalierung des Lauf-Banners in [ScoreHud]. */
+internal const val SCORE_HUD_BANNER_POP_SCALE = 1.16f
+
+internal fun scoreHudRecordHintSize(hudWidth: Dp, text: String, fontScale: Float): TextUnit =
+    singleLineFitSize(
+        availableWidth = (hudWidth - 48.dp).coerceAtLeast(24.dp),
+        text = text,
+        fontScale = fontScale,
+        baseSp = 16f,
+        minSp = 9.5f,
+        maxFontScale = 1.2f
+    )
+
+internal fun scoreHudBannerSize(
+    hudWidth: Dp,
+    compact: Boolean,
+    text: String,
+    fontScale: Float
+): TextUnit = singleLineFitSize(
+    availableWidth = ((hudWidth - 48.dp) / SCORE_HUD_BANNER_POP_SCALE).coerceAtLeast(24.dp),
+    text = text,
+    fontScale = fontScale,
+    baseSp = if (compact) 20f else 30f,
+    minSp = 12f,
+    maxFontScale = 1.2f
+)
+
 @Composable
 fun ScoreHud(
     score: Int,
@@ -167,7 +195,7 @@ fun ScoreHud(
     val bannerScale = remember { Animatable(1f) }
     LaunchedEffect(banner) {
         if (banner.isNotEmpty()) {
-            bannerScale.snapTo(1.16f)
+            bannerScale.snapTo(SCORE_HUD_BANNER_POP_SCALE)
             bannerScale.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
@@ -208,41 +236,35 @@ fun ScoreHud(
             // Banner und Rekord-Hinweis teilen sich den einen Platz unter dem Score,
             // damit ein Banner auf kleinen Displays nie in den Ring rutscht.
             if (recordHint.isNotEmpty() && banner.isEmpty()) {
-                val hintSize = singleLineFitSize(
-                    availableWidth = hudWidth - 48.dp,
-                    text = recordHint,
-                    fontScale = rawFontScale,
-                    baseSp = 16f,
-                    minSp = 11f,
-                    maxFontScale = 1.2f
-                )
+                val boundHint = bindSpacedPunctuation(recordHint)
+                val hintSize = scoreHudRecordHintSize(hudWidth, boundHint, rawFontScale)
                 Text(
-                    text = recordHint,
+                    text = boundHint,
                     style = ScoreShadowStyle,
                     fontSize = hintSize,
                     color = Color.White.copy(alpha = 0.9f),
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 24.dp)
                 )
             }
             // Twist-Banner direkt unter der Punktzahl statt an einer festen
             // Bildschirmhöhe — so können sich beide nie überlappen.
             if (banner.isNotEmpty()) {
-                val bannerSize = singleLineFitSize(
-                    availableWidth = hudWidth - 48.dp,
-                    text = banner,
-                    fontScale = rawFontScale,
-                    baseSp = if (compact) 20f else 30f,
-                    minSp = 15f,
-                    maxFontScale = 1.2f
-                )
+                val boundBanner = bindSpacedPunctuation(banner)
+                val bannerSize = scoreHudBannerSize(hudWidth, compact, boundBanner, rawFontScale)
                 Spacer(modifier = Modifier.height(if (compact) 2.dp else 6.dp))
                 Text(
-                    text = banner,
+                    text = boundBanner,
                     style = ScoreShadowStyle,
                     fontSize = bannerSize,
                     color = Color(0xFFFF8A3C),
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .padding(horizontal = 24.dp)
                         .graphicsLayer {

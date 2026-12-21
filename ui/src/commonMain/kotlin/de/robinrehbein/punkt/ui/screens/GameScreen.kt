@@ -45,6 +45,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.game.CardStyle
@@ -1153,19 +1156,16 @@ private fun GameScreenContent(
         // 72% der Höhe, der Perfekt-Text sitzt knapp darunter — auf jedem
         // Display, statt auf festen dp-Werten.
         if (showPerfect) {
-            val perfectText = stringResource(Res.string.perfect_plus, perfectPoints)
+            val perfectText = bindSpacedPunctuation(stringResource(Res.string.perfect_plus, perfectPoints))
             Text(
                 text = perfectText,
                 style = ScoreShadowStyle,
-                fontSize = singleLineFitSize(
-                    availableWidth = maxWidth - 32.dp,
-                    text = perfectText,
-                    fontScale = density.fontScale,
-                    baseSp = 28f,
-                    minSp = 18f
-                ),
+                fontSize = perfectCalloutSize(maxWidth, perfectText, density.fontScale),
                 color = Color(0xFFFFE95E),
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = maxHeight * 0.74f)
@@ -1835,6 +1835,15 @@ internal fun clampedNotYetFontSizeSp(fontScale: Float): Float {
     val safe = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
     return 22f * safe.coerceAtMost(1.2f) / safe
 }
+
+internal fun perfectCalloutSize(maxWidth: Dp, text: String, fontScale: Float): TextUnit =
+    singleLineFitSize(
+        availableWidth = ((maxWidth - 32.dp) / CALLOUT_POP_PEAK_SCALE).coerceAtLeast(24.dp),
+        text = text,
+        fontScale = fontScale,
+        baseSp = 28f,
+        minSp = 14f
+    )
 
 @Composable
 internal fun RemoveAdsNudgeBanner(

@@ -3,12 +3,16 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -17,7 +21,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.scene.ComposeSceneContext
@@ -28,11 +34,14 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import de.robinrehbein.punkt.ui.platform.AnalyticsEvent
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.DailyMissions
@@ -3674,6 +3683,133 @@ class BedienungTest {
                 assertTrue(
                     s.findText("SERIE VON 3") == null,
                     "Rettungs-Banner muss nach Daily-Abgleich verschwinden"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun inRunRufeUndHudPassenAufSchmalenFranzoesischenBildschirm() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val narrowW = 540
+        val narrowH = 1200
+        val narrowDensity = 2f
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.FRANCE)
+            val runningGame = TimingGame(Random(SEED)).apply {
+                tap()
+                repeat(40) {
+                    update(1f / 60f)
+                    if (isInZone) tap()
+                }
+            }
+            val ring = ringGeometry(Size(narrowW.toFloat(), narrowH.toFloat()))
+            val ringTop = ring.cy - ring.radius
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val density = LocalDensity.current
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(runningGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    ScoreHud(score = 25, daily = true, banner = "NOUVEAU PALIER !")
+                    BlindPop(bonus = 1, angle = 0f, progress = { 0.16f })
+                    val perfectText = bindSpacedPunctuation("PARFAIT ! +5")
+                    Text(
+                        text = perfectText,
+                        style = ScoreShadowStyle,
+                        fontSize = perfectCalloutSize(maxWidth, perfectText, density.fontScale),
+                        color = Color(0xFFFFE95E),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = maxHeight * 0.74f)
+                            .padding(horizontal = 16.dp)
+                            .graphicsLayer {
+                                val motion = calloutMotion(0.16f)
+                                scaleX = motion.scale
+                                scaleY = motion.scale
+                                alpha = motion.alpha
+                                translationY = -18.dp.toPx() * motion.liftFraction
+                            }
+                    )
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "scorehud-callouts-narrow-fr.png"))
+                }
+                val bannerNode = s.findText("NOUVEAU PALIER")
+                    ?: error("NOUVEAU PALIER fehlt in ${s.labels()}")
+                val bannerText = bannerNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(bannerText.contains("\u00A0!"), "NBSP vor '!' fehlt im Banner: '$bannerText'")
+                assertTrue(
+                    bannerNode.boundsInRoot.height < 34f * narrowDensity,
+                    "Banner umgebrochen: ${bannerNode.boundsInRoot}"
+                )
+                assertTrue(
+                    bannerNode.boundsInRoot.left >= 0f &&
+                        bannerNode.boundsInRoot.right <= narrowW + 1f &&
+                        bannerNode.boundsInRoot.bottom <= ringTop,
+                    "Banner kollidiert mit Rand oder Ring (ringTop=$ringTop): ${bannerNode.boundsInRoot}"
+                )
+
+                val blindNode = s.findText("AVEUGLE")
+                    ?: error("AVEUGLE fehlt in ${s.labels()}")
+                val blindText = blindNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(blindText.contains("\u00A0!"), "NBSP vor '!' fehlt im BlindPop: '$blindText'")
+                assertTrue(
+                    blindNode.boundsInRoot.height < 50f * narrowDensity,
+                    "BlindPop umgebrochen: ${blindNode.boundsInRoot}"
+                )
+                assertTrue(
+                    blindNode.boundsInRoot.left >= 0f && blindNode.boundsInRoot.right <= narrowW + 1f,
+                    "BlindPop außerhalb des Bildschirms: ${blindNode.boundsInRoot}"
+                )
+
+                val perfectNode = s.findText("PARFAIT")
+                    ?: error("PARFAIT fehlt in ${s.labels()}")
+                val perfectText = perfectNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                assertTrue(perfectText.contains("\u00A0!"), "NBSP vor '!' fehlt in PARFAIT: '$perfectText'")
+                assertTrue(
+                    perfectNode.boundsInRoot.height < 50f * narrowDensity,
+                    "PARFAIT umgebrochen: ${perfectNode.boundsInRoot}"
+                )
+                assertTrue(
+                    perfectNode.boundsInRoot.left >= 0f && perfectNode.boundsInRoot.right <= narrowW + 1f,
+                    "PARFAIT außerhalb des Bildschirms: ${perfectNode.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = 1.2f) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawTimingWorld(runningGame, FxState(), SkinId.KLASSIK, SceneId.WIESE, hour = 12, month = 6)
+                    }
+                    ScoreHud(score = 22, daily = true, recordHint = "PLUS QUE 3 AVANT RECORD", banner = "")
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "scorehud-recordhint-narrow-fr.png"))
+                }
+                val hintNode = s.findText("PLUS QUE 3 AVANT RECORD")
+                    ?: error("Record-Hinweis fehlt in ${s.labels()}")
+                assertTrue(
+                    hintNode.boundsInRoot.height < 24f * narrowDensity,
+                    "Record-Hinweis umgebrochen: ${hintNode.boundsInRoot}"
+                )
+                assertTrue(
+                    hintNode.boundsInRoot.left >= 0f &&
+                        hintNode.boundsInRoot.right <= narrowW + 1f &&
+                        hintNode.boundsInRoot.bottom <= ringTop,
+                    "Record-Hinweis kollidiert mit Rand oder Ring (ringTop=$ringTop): ${hintNode.boundsInRoot}"
                 )
             }
         } finally {
