@@ -71,6 +71,11 @@ fun TimingGameScreen(
     // Projekt erst nach der Einwilligung im Spiel (siehe GameAnalytics).
     val analytics = remember { GameAnalytics(context, store) }
     LaunchedEffect(Unit) { analytics.applyStoredConsent() }
+    LaunchedEffect(store.syncRevision) {
+        if (shouldDismissReminderOnSync(store.syncRevision, store.dailyDay, deviceCalendar().epochDay)) {
+            DailyReminder.dismissNotification(context)
+        }
+    }
 
     val leaderboards = remember { Leaderboards(activity) }
     // Werbung, Remote Config, In-App-Review und Kauf haengen an der
@@ -305,6 +310,9 @@ private const val MAX_CONTEXT_UNWRAP_DEPTH = 32
 
 internal fun shouldDismissReminderOnStart(dailyDay: Long, today: Long): Boolean =
     dailyDay >= today
+
+internal fun shouldDismissReminderOnSync(syncRevision: Int, dailyDay: Long, today: Long): Boolean =
+    syncRevision > 0 && shouldDismissReminderOnStart(dailyDay, today)
 
 internal fun reconcileReminderPreference(
     enabled: Boolean,

@@ -542,6 +542,8 @@ private fun GameScreenContent(
         if (rescuable) {
             currentHooks.onRewardedNeeded()
             if (!wasRescuable) track(Telemetry.streakRescue("shown", store.dailyStreak))
+        } else if (prompt == Prompt.RESCUE) {
+            prompt = null
         }
     }
 
@@ -549,9 +551,6 @@ private fun GameScreenContent(
     LaunchedEffect(hooks.adsEnabled) {
         if (lastAdsEnabled == hooks.adsEnabled) return@LaunchedEffect
         lastAdsEnabled = hooks.adsEnabled
-        if (!hooks.adsEnabled && prompt == Prompt.RESCUE) {
-            prompt = null
-        }
         val today = deviceCalendar().epochDay
         val wasRescuable = rescuable
         rescuable = hooks.adsEnabled && store.streakRescuableFor(today)
@@ -560,6 +559,8 @@ private fun GameScreenContent(
             if (!wasRescuable && phase == GamePhase.READY) {
                 track(Telemetry.streakRescue("shown", store.dailyStreak))
             }
+        } else if (prompt == Prompt.RESCUE) {
+            prompt = null
         }
     }
 
@@ -615,6 +616,9 @@ private fun GameScreenContent(
         } else {
             refreshDayPasses(deviceCalendar().epochDay)
             rescuable = currentHooks.adsEnabled && store.streakRescuableFor(deviceCalendar().epochDay)
+            if (!rescuable && prompt == Prompt.RESCUE) {
+                prompt = null
+            }
         }
         refreshCollection()
         if (showStats) {
@@ -1654,6 +1658,9 @@ private fun GameScreenContent(
                     dailyBestToday = store.dailyBestFor(today)
                     dailyStreak = store.dailyStreakPreviewFor(today)
                     rescuable = currentHooks.adsEnabled && store.streakRescuableFor(today)
+                    if (!rescuable && prompt == Prompt.RESCUE) {
+                        prompt = null
+                    }
                 }
                 if (showStats) {
                     val now = deviceCalendar()

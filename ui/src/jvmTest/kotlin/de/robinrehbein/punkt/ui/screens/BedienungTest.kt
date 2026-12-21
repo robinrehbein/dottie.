@@ -67,6 +67,7 @@ import de.robinrehbein.punkt.ui.world.drawTimingWorld
 import de.robinrehbein.punkt.ui.world.ringGeometry
 import de.robinrehbein.punkt.ui.data.FakeKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.platform.GameFeedback
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import org.jetbrains.compose.resources.stringResource
@@ -3617,6 +3618,63 @@ class BedienungTest {
                         "Rekord-Zeile kollidiert mit Einstellungs-Knopf ($locale): best=${bestNode.boundsInRoot}, settings=${settingsNode.boundsInRoot}"
                     )
                 }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun rettungskarteSchliesstSichWennAbgleichHeutigeDailyBringt() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val today = deviceCalendar().epochDay
+            val store = GameStore(FakeKeyValueStore())
+            repeat(6) { store.submitRun(10, today - 2L, 6, 2026) }
+            store.submitDailyRun(today - 4L, 5)
+            store.submitDailyRun(today - 3L, 5)
+            store.submitDailyRun(today - 2L, 5)
+            store.reminderAsked = true
+            store.analyticsConsent = false
+            assertTrue(store.streakRescuableFor(today), "Vorbedingung: Serie muss rettbar sein")
+
+            val game = TimingGame(Random(SEED))
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(adsEnabled = true),
+                    game = game,
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.1)
+                val banner = s.findText("SERIE VON 3")
+                    ?: error("Rettungs-Banner fehlt in ${s.labels()}")
+                s.tapAt(banner.boundsInRoot.center)
+                s.step(0.1)
+                assertTrue(s.findText("SERIE IN GEFAHR") != null, "Rettungs-Karte sollte offen sein")
+
+                store.applySync(
+                    store.syncState().copy(
+                        dailyDay = today,
+                        dailyBest = 12,
+                        dailyStreak = 1,
+                        bestDailyStreak = 3
+                    )
+                )
+                s.step(0.1)
+
+                assertTrue(
+                    s.findText("SERIE IN GEFAHR") == null,
+                    "Veraltete Rettungs-Karte muss sich nach Daily-Abgleich schließen"
+                )
+                assertTrue(
+                    s.findText("SERIE VON 3") == null,
+                    "Rettungs-Banner muss nach Daily-Abgleich verschwinden"
+                )
             }
         } finally {
             Locale.setDefault(prevLocale)

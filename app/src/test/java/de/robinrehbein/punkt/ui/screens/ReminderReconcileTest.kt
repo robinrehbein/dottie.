@@ -91,4 +91,15 @@ class ReminderReconcileTest {
         assertTrue(shouldDismissReminderOnStart(today, today))
         assertTrue(shouldDismissReminderOnStart(today + 1L, today))
     }
+
+    @Test
+    fun shouldDismissReminderOnSyncRequiresRevisionAndTodayOrLaterDaily() {
+        val today = 20_500L
+        assertFalse(shouldDismissReminderOnSync(syncRevision = 0, dailyDay = today, today = today))
+        assertFalse(shouldDismissReminderOnSync(syncRevision = 0, dailyDay = today + 1L, today = today))
+        assertFalse(shouldDismissReminderOnSync(syncRevision = 1, dailyDay = Long.MIN_VALUE, today = today))
+        assertFalse(shouldDismissReminderOnSync(syncRevision = 1, dailyDay = today - 1L, today = today))
+        assertTrue(shouldDismissReminderOnSync(syncRevision = 1, dailyDay = today, today = today))
+        assertTrue(shouldDismissReminderOnSync(syncRevision = 2, dailyDay = today + 1L, today = today))
+    }
 }
