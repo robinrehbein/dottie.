@@ -1,15 +1,25 @@
 package de.robinrehbein.punkt.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.ui.data.CollectionSeen
+import de.robinrehbein.punkt.ui.theme.PunktTheme
+import de.robinrehbein.punkt.ui.world.OutlineColor
 import java.io.File
 import java.util.Locale
 import kotlin.test.AfterTest
@@ -483,6 +493,104 @@ class CollectionOverlayTest {
                 assertTrue(
                     title.boundsInRoot.right <= close.boundsInRoot.left,
                     "COLLECTION kollidiert mit CLOSE: title=${title.boundsInRoot}, close=${close.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun sammlungReiterSchilderUndGoennerBleibenBeiDoppelterSchriftImRahmen() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.FRENCH)
+            val sampleStats = SkinStats(bestScore = 15, bestPerfectStreak = 0, bestDailyStreak = 0, runCount = 20)
+            val newKeys = setOf(CollectionSeen.key(SkinId.MINZE), CollectionSeen.key(SceneId.WUESTE))
+            ProbeScene(540, 1160, 2f, fontScale = 2.0f) {
+                PunktTheme {
+                    CollectionOverlay(
+                        stats = sampleStats,
+                        selected = SkinId.KLASSIK,
+                        onSelect = {},
+                        selectedScene = SceneId.WIESE,
+                        onSelectScene = {},
+                        selectedSound = SoundSetId.KLASSIK,
+                        onSelectSound = {},
+                        onPreviewSound = {},
+                        selectedCardFrame = null,
+                        onSelectCardFrame = {},
+                        onClose = {},
+                        newKeys = newKeys,
+                        patronPrice = "2,99 €"
+                    )
+                }
+            }.use { s ->
+                s.step(0.2)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-2x-narrow-fr.png"))
+                }
+                val tab = s.find("OISEAU") ?: error("OISEAU-Reiter fehlt in ${s.labels()}")
+                val label = s.findText("OISEAU") ?: error("OISEAU-Text fehlt in ${s.labels()}")
+                val count = s.findText("3/49") ?: error("Zähler '3/49' fehlt in ${s.labels()}")
+                assertTrue(
+                    tab.boundsInRoot.height <= 53f * 2f,
+                    "Tab zu hoch bei 2× fontScale: ${tab.boundsInRoot}"
+                )
+                assertTrue(
+                    label.boundsInRoot.top >= tab.boundsInRoot.top - 1f,
+                    "Tab-Label ragt oben heraus: label=${label.boundsInRoot}, tab=${tab.boundsInRoot}"
+                )
+                assertTrue(
+                    count.boundsInRoot.bottom <= tab.boundsInRoot.bottom + 1f,
+                    "Tab-Zähler ragt unten heraus: count=${count.boundsInRoot}, tab=${tab.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(540, 720, 2f, fontScale = 2.0f) {
+                PunktTheme {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(OutlineColor)
+                            .padding(vertical = 24.dp)
+                    ) {
+                        NewWorldsBanner(listOf(SceneId.WUESTE, SceneId.MEER)) {}
+                        NewBadge()
+                        PatronOffer(
+                            owned = false,
+                            price = "2,99 €",
+                            adsAlreadyRemoved = false,
+                            onPatron = {}
+                        )
+                    }
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "collection-badges-patron-2x-narrow-fr.png"))
+                }
+                val bannerText = s.findText("NOUVEAUX MONDES") ?: error("NewWorldsBanner fehlt in ${s.labels()}")
+                val badgeText = s.findText("NOUVEAU") ?: error("NewBadge fehlt in ${s.labels()}")
+                val patronText = s.findText("PACK MÉCÈNE") ?: error("PatronOffer fehlt in ${s.labels()}")
+                assertTrue(
+                    bannerText.boundsInRoot.height < 30f * 2f,
+                    "NewWorldsBanner zu hoch bei 2× fontScale: ${bannerText.boundsInRoot}"
+                )
+                assertTrue(
+                    badgeText.boundsInRoot.height < 22f * 2f,
+                    "NewBadge zu hoch bei 2× fontScale: ${badgeText.boundsInRoot}"
+                )
+                assertTrue(
+                    patronText.boundsInRoot.height < 56f * 2f,
+                    "PatronOffer zu hoch bei 2× fontScale: ${patronText.boundsInRoot}"
+                )
+                assertTrue(
+                    patronText.boundsInRoot.left >= 0f && patronText.boundsInRoot.right <= 540f,
+                    "PatronOffer außerhalb: ${patronText.boundsInRoot}"
                 )
             }
         } finally {

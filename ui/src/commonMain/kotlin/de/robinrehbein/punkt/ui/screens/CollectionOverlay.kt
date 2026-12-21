@@ -1142,6 +1142,7 @@ private fun ShowcaseInfo(
                         text = progressText,
                         fontFamily = Bytesized,
                         fontSize = layout.fontSize,
+                        lineHeight = proportionalLineHeight(layout.fontSize),
                         color = Color.White,
                         maxLines = 1,
                         softWrap = false,
@@ -1330,6 +1331,7 @@ private fun CollectionTabs(
                             text = label,
                             fontFamily = Bytesized,
                             fontSize = labelSize,
+                            lineHeight = proportionalLineHeight(labelSize, factor = 1.08f),
                             color = ink,
                             maxLines = 1,
                             softWrap = false,
@@ -1346,6 +1348,7 @@ private fun CollectionTabs(
                         text = "$count/$total",
                         fontFamily = Bytesized,
                         fontSize = countSize,
+                        lineHeight = proportionalLineHeight(countSize, factor = 1.08f),
                         color = ink.copy(alpha = if (active) 0.7f else 0.6f),
                         maxLines = 1,
                         softWrap = false
@@ -1471,10 +1474,12 @@ internal fun NewBadge(modifier: Modifier = Modifier) {
     ) {
         val rawFontScale = LocalDensity.current.fontScale
         val fontScale = if (rawFontScale.isFinite() && rawFontScale > 0f) rawFontScale else 1f
+        val badgeSize = (10f * fontScale.coerceAtMost(1.15f) / fontScale).sp
         Text(
             text = stringResource(Res.string.collection_new),
             fontFamily = Bytesized,
-            fontSize = (10f * fontScale.coerceAtMost(1.15f) / fontScale).sp,
+            fontSize = badgeSize,
+            lineHeight = proportionalLineHeight(badgeSize, factor = 1.1f),
             color = Color.White,
             maxLines = 1,
             softWrap = false
@@ -1554,6 +1559,7 @@ internal fun PatronOffer(
                     text = layout.text,
                     fontFamily = Bytesized,
                     fontSize = layout.fontSize,
+                    lineHeight = proportionalLineHeight(layout.fontSize),
                     color = DotBody.copy(alpha = if (pressed) 0.65f else 1f),
                     textAlign = TextAlign.Center
                 )
@@ -1563,6 +1569,7 @@ internal fun PatronOffer(
                 text = layout.text,
                 fontFamily = Bytesized,
                 fontSize = layout.fontSize,
+                lineHeight = proportionalLineHeight(layout.fontSize),
                 color = DotBody,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -1628,17 +1635,19 @@ fun NewWorldsBanner(scenes: List<SceneId>, onClick: () -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 4.dp)
         ) {
             val rawFontScale = LocalDensity.current.fontScale
+            val bannerFontSize = singleLineFitSize(
+                availableWidth = bannerMaxWidth - 24.dp,
+                text = text,
+                fontScale = rawFontScale,
+                baseSp = 13f,
+                minSp = 9f,
+                maxFontScale = 1.15f
+            )
             Text(
                 text = text,
                 fontFamily = Bytesized,
-                fontSize = singleLineFitSize(
-                    availableWidth = bannerMaxWidth - 24.dp,
-                    text = text,
-                    fontScale = rawFontScale,
-                    baseSp = 13f,
-                    minSp = 9f,
-                    maxFontScale = 1.15f
-                ),
+                fontSize = bannerFontSize,
+                lineHeight = proportionalLineHeight(bannerFontSize),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
