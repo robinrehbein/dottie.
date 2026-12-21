@@ -328,19 +328,22 @@ private val PANEL_FRAME_CELL = 1.5.dp
  * der WIESE und bei [CardStyle.layout]: Wer nichts gesammelt hat, sieht
  * genau das, was er vorher sah.
  */
+internal fun panelFrameBorderWidth(frame: CardFrame): Dp =
+    if (frame == CardFrame.SCHLICHT) 4.dp else PANEL_FRAME_CELL * CardStyle.thickness(frame)
+
 @Composable
 fun PixelPanel(
     frame: CardFrame = CardFrame.SCHLICHT,
     horizontalPadding: Dp = 32.dp,
     verticalPadding: Dp = 24.dp,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     // Der Bestand hat 4 dp Rand; die verzierten Stufen so viele Felder,
     // wie ihr Muster tief ist.
-    val rand = if (frame == CardFrame.SCHLICHT) 4.dp
-    else PANEL_FRAME_CELL * CardStyle.thickness(frame)
+    val rand = panelFrameBorderWidth(frame)
     val frameCache = remember(frame) { PanelFrameCache() }
-    Box(contentAlignment = Alignment.Center) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier.matchParentSize()
         ) {
@@ -426,7 +429,7 @@ fun medalColors(tier: MedalId): Pair<Color, Color> =
  * Form als Sand-Silhouette — man sieht, dass es hier etwas zu holen gibt.
  */
 @Composable
-fun MedalBadge(score: Int, modifier: Modifier = Modifier) {
+fun MedalBadge(score: Int, modifier: Modifier = Modifier, badgeSize: Dp = 72.dp) {
     val tier = MedalPaint.forScore(score)
     val (body, shade) = tier?.let { medalColors(it) }
         ?: (Color(0xFFBDB48A) to Color(0xFFA89E74))
@@ -435,7 +438,7 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier) {
     val ribbon = if (tier != null) Color(MedalPaint.RIBBON) else Color(0xFFBDB48A)
     val ribbonDark = if (tier != null) Color(MedalPaint.RIBBON_SHADE) else Color(0xFFA89E74)
 
-    Canvas(modifier = modifier.size(72.dp)) {
+    Canvas(modifier = modifier.size(badgeSize)) {
         val u = size.minDimension / 16f
         val outlineSize = Size(3f * u, 2.5f * u)
         val bandSize = Size(2f * u, 1.5f * u)

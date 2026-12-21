@@ -4872,6 +4872,75 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun gameOverPanelMitKronePasstAufSchmaleDisplays() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+            val cases = listOf(
+                Triple(540, 1120, "gameover-krone-270-pt.png"),
+                Triple(640, 1280, "gameover-krone-320-pt.png")
+            )
+            val d = 2f
+            for ((w, h, shotName) in cases) {
+                val outerMarginPx = (if (w / d < 320f) 12f else 16f) * d
+                ProbeScene(w, h, d, fontScale = 1.5f) {
+                    de.robinrehbein.punkt.ui.theme.PunktTheme {
+                        Box(Modifier.fillMaxSize().background(Color(0xFF4EC0CA))) {
+                            GameOverOverlay(
+                                score = 125,
+                                bestScore = 1234,
+                                isNewRecord = false,
+                                taunt = "QUASE!",
+                                daily = false,
+                                dailyBest = 0,
+                                dailyStreak = 0,
+                                skinUnlocked = false,
+                                newMedal = false,
+                                newTwist = null,
+                                goal = null,
+                                onShare = {},
+                                onMenu = {},
+                                cardFrame = CardFrame.KRONE
+                            )
+                        }
+                    }
+                }.use { s ->
+                    s.step(0.1)
+                    if (shotDir != null) {
+                        s.save(File(shotDir, shotName))
+                    }
+                    val platina = s.findText("PLATINA") ?: error("PLATINA fehlt in ${s.labels()}")
+                    val pontos = s.findText("PONTOS") ?: error("PONTOS fehlt in ${s.labels()}")
+                    val score125 = s.findText("125") ?: error("125 fehlt in ${s.labels()}")
+                    val recorde = s.findText("RECORDE") ?: error("RECORDE fehlt in ${s.labels()}")
+                    val best1234 = s.findText("1234") ?: error("1234 fehlt in ${s.labels()}")
+                    for ((label, node) in listOf(
+                        "PLATINA" to platina,
+                        "PONTOS" to pontos,
+                        "125" to score125,
+                        "RECORDE" to recorde,
+                        "1234" to best1234
+                    )) {
+                        assertTrue(
+                            node.boundsInRoot.left >= outerMarginPx - 1f &&
+                                node.boundsInRoot.right <= w - outerMarginPx + 1f,
+                            "$shotName: '$label' ragt aus Panel-Rand: ${node.boundsInRoot}, margin=$outerMarginPx, w=$w"
+                        )
+                    }
+                    assertTrue(
+                        platina.boundsInRoot.right <= pontos.boundsInRoot.left - 1f &&
+                            platina.boundsInRoot.right <= recorde.boundsInRoot.left - 1f,
+                        "$shotName: PLATINA überlappt rechte Spalte: platina=${platina.boundsInRoot}, pontos=${pontos.boundsInRoot}, recorde=${recorde.boundsInRoot}"
+                    )
+                }
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

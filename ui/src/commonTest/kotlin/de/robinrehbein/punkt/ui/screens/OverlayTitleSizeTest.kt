@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.ui.components.PIXEL_BUTTON_LINE_HEIGHT_FACTOR
 import de.robinrehbein.punkt.ui.components.pixelButtonFontSize
 import de.robinrehbein.punkt.ui.components.pixelButtonLineHeight
@@ -1443,6 +1444,76 @@ class OverlayTitleSizeTest {
             bottomInset = 48.dp,
             hint = frHint,
             goalHeadlineText = frGoal,
+            fontScale = Float.NaN
+        )
+        assertEquals(zeroScale, nanScale)
+    }
+
+    @Test
+    fun gameOverPanelMetricsFitsOrnateFramesAcrossNarrowAndStandardWidths() {
+        for (width in listOf(270.dp, 320.dp, 360.dp, 412.dp)) {
+            for (frame in listOf(CardFrame.SCHLICHT, CardFrame.KRONE)) {
+                for (scale in listOf(1.0f, 1.5f, 2.0f)) {
+                    val m = gameOverPanelMetrics(
+                        availableWidth = width,
+                        compact = width < 320.dp,
+                        cardFrame = frame,
+                        medalLabel = "PLATINA",
+                        pointsLabel = "PONTOS",
+                        recordLabel = "RECORDE",
+                        scoreText = "125",
+                        bestText = "1234",
+                        fontScale = scale
+                    )
+                    val total = m.outerMargin * 2 + m.effectiveHorizontalPadding * 2 +
+                        m.leftMaxWidth + m.columnGap + m.rightMaxWidth
+                    assertTrue(
+                        total <= width + 0.1.dp,
+                        "$width $frame @ $scale exceeds width: total=$total"
+                    )
+                    assertTrue(m.medalLabelSize.value * scale >= 8.5f - 0.01f)
+                    assertTrue(m.metricLabelSize.value * scale >= 9.5f - 0.01f)
+                    assertTrue(m.metricScoreSize.value * scale >= 16f - 0.01f)
+                }
+            }
+        }
+
+        val standard = gameOverPanelMetrics(
+            availableWidth = 360.dp,
+            compact = false,
+            cardFrame = CardFrame.SCHLICHT,
+            medalLabel = "GOLD",
+            pointsLabel = "POINTS",
+            recordLabel = "RECORD",
+            scoreText = "24",
+            bestText = "42",
+            fontScale = 1.0f
+        )
+        assertEquals(72.dp, standard.badgeSize)
+        assertEquals(20.dp, standard.columnGap)
+        assertEquals(16.sp, standard.metricLabelSize)
+        assertEquals(40.sp, standard.metricScoreSize)
+
+        val zeroScale = gameOverPanelMetrics(
+            availableWidth = 320.dp,
+            compact = true,
+            cardFrame = CardFrame.KRONE,
+            medalLabel = "PLATINA",
+            pointsLabel = "PONTOS",
+            recordLabel = "RECORDE",
+            scoreText = "125",
+            bestText = "1234",
+            fontScale = 0f
+        )
+        val nanScale = gameOverPanelMetrics(
+            availableWidth = 320.dp,
+            compact = true,
+            cardFrame = CardFrame.KRONE,
+            medalLabel = "PLATINA",
+            pointsLabel = "PONTOS",
+            recordLabel = "RECORDE",
+            scoreText = "125",
+            bestText = "1234",
             fontScale = Float.NaN
         )
         assertEquals(zeroScale, nanScale)
