@@ -58,10 +58,15 @@ import platform.darwin.dispatch_get_main_queue
  */
 class IosReminder(private val store: GameStore) {
 
-    private var setSeq = 0
-    private var pendingSetCount = 0
-    private var refreshInFlight = false
-    private val refreshWaiters = mutableListOf<(Boolean) -> Unit>()
+    private val coordinator = ReminderRefreshCoordinator(
+        isReminderEnabled = { store.reminderEnabled },
+        setReminderEnabled = { store.reminderEnabled = it },
+        hasPlayedDailyToday = { store.hasPlayedDailyOnOrAfter(deviceCalendar().epochDay) },
+        requestAuth = ::arm,
+        schedule = ::schedule,
+        cancel = ::cancel,
+        dismissDelivered = ::dismissDelivered
+    )
 
     /**
      * Der Schalter wurde umgelegt. Beim Einschalten haengt alles an der
@@ -69,23 +74,7 @@ class IosReminder(private val store: GameStore) {
      * Luege, deshalb meldet [onResult] genau das, was iOS erlaubt hat.
      * Beim Ausschalten wird die wartende Anmeldung entfernt.
      */
-    fun set(wanted: Boolean, onResult: (Boolean) -> Unit) {
-        val seq = ++setSeq
-        refreshWaiters.clear()
-        refreshInFlight = false
-        if (!wanted) {
-            cancel()
-            onResult(false)
-            return
-        }
-        pendingSetCount++
-        arm { granted ->
-            pendingSetCount--
-            if (seq != setSeq) return@arm
-            if (granted) schedule() else cancel()
-            onResult(granted)
-        }
-    }
+    fun set(wanted: Boolean, onResult: (Boolean) -> Unit) = coordinator.set(wanted, onResult)
 
     /**
      * Beim Start auffrischen — das Gegenstueck zum idempotenten
@@ -105,36 +94,7 @@ class IosReminder(private val store: GameStore) {
      * dem hier doch einer erscheint, ist ein aus der Sicherung
      * zurueckgeholter Wunsch auf einem Geraet, das nie gefragt wurde.
      */
-    fun refresh(onUpdated: (Boolean) -> Unit = {}) {
-        if (store.hasPlayedDailyOnOrAfter(deviceCalendar().epochDay)) {
-            dismissDelivered()
-        }
-        if (pendingSetCount > 0) return
-        if (!store.reminderEnabled) {
-            // Aufraeumen: Was ohne Wunsch noch wartet, hat hier nichts
-            // mehr zu suchen (z. B. nach einem Abbruch beim Ausschalten).
-            cancel()
-            onUpdated(false)
-            return
-        }
-        refreshWaiters.add(onUpdated)
-        if (refreshInFlight) return
-        refreshInFlight = true
-        val seq = setSeq
-        arm { granted ->
-            val waiters = refreshWaiters.toList()
-            refreshWaiters.clear()
-            refreshInFlight = false
-            if (seq != setSeq || !store.reminderEnabled) return@arm
-            if (granted) {
-                schedule()
-            } else {
-                cancel()
-                store.reminderEnabled = false
-            }
-            waiters.forEach { it(granted) }
-        }
-    }
+    fun refresh(onUpdated: (Boolean) -> Unit = {}) = coordinator.refresh(onUpdated)
 
     /** Entfernt eine bereits zugestellte Erinnerung, ohne den taeglichen Trigger zu loeschen. */
     fun dismissDelivered() {
