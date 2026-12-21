@@ -160,6 +160,7 @@ fun StatsOverlay(
                 text = title,
                 style = ScoreShadowStyle,
                 fontSize = titleSize,
+                lineHeight = proportionalLineHeight(titleSize),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
@@ -249,10 +250,12 @@ private fun StatRow(label: String, value: String, horizontalPadding: Dp = 48.dp)
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 5.dp)
     ) {
+        val labelSize = (16f * textScale).sp
         Text(
             text = label,
             fontFamily = Bytesized,
-            fontSize = (16f * textScale).sp,
+            fontSize = labelSize,
+            lineHeight = proportionalLineHeight(labelSize),
             color = Color.White.copy(alpha = 0.8f),
             modifier = Modifier
                 .weight(1f)
@@ -277,10 +280,12 @@ fun GoalRow(goal: Goal, horizontalPadding: Dp = 48.dp) {
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 6.dp)
     ) {
+        val goalSize = (16f * textScale).sp
         Text(
             text = goalLabel(goal),
             fontFamily = Bytesized,
-            fontSize = (16f * textScale).sp,
+            fontSize = goalSize,
+            lineHeight = proportionalLineHeight(goalSize),
             color = Color.White
         )
         Spacer(modifier = Modifier.height(4.dp))

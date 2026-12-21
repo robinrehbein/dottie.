@@ -2009,6 +2009,7 @@ internal fun RemoveAdsNudgeBanner(
                 text = layout.text,
                 style = ScoreShadowStyle,
                 fontSize = layout.fontSize,
+                lineHeight = proportionalLineHeight(layout.fontSize),
                 color = PanelSand.copy(alpha = if (pressed) 0.65f else 1f),
                 textAlign = TextAlign.Center
             )

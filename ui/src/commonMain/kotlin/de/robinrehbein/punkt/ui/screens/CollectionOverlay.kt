@@ -1104,6 +1104,7 @@ private fun ShowcaseInfo(
                     text = statusText,
                     fontFamily = Bytesized,
                     fontSize = statusSize,
+                    lineHeight = proportionalLineHeight(statusSize),
                     color = when {
                         isSelected -> DotBody
                         onPass -> GrassLight

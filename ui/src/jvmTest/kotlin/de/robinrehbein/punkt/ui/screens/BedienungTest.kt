@@ -4104,6 +4104,74 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun mehrzeiligeOverlaysBleibenBeiDoppelterSchriftKompakt() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("fr-FR"))
+            val d = 2f
+            val w = 540
+            val h = 1040
+
+            ProbeScene(w, h, d, fontScale = 2.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    HelpOverlay(onClose = {})
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "help-2x-narrow-fr.png"))
+                }
+                val line2 = s.findText("TOUCHE DANS LA ZONE") ?: error("help_line2 fehlt")
+                assertTrue(
+                    line2.boundsInRoot.height < 96f * d,
+                    "HelpLine bei 2× fontScale zu hoch (Material3-lineHeight-Leck?): ${line2.boundsInRoot}"
+                )
+                assertTrue(
+                    line2.boundsInRoot.left >= 0f && line2.boundsInRoot.right <= w + 1f,
+                    "HelpLine außerhalb: ${line2.boundsInRoot}"
+                )
+            }
+
+            ProbeScene(w, h, d, fontScale = 2.0f) {
+                de.robinrehbein.punkt.ui.theme.PunktTheme {
+                    PromptCard(
+                        title = stringResource(Res.string.analytics_ask_title),
+                        text = stringResource(Res.string.analytics_ask_text),
+                        fine = stringResource(Res.string.analytics_ask_fine),
+                        yes = stringResource(Res.string.analytics_ask_yes),
+                        onYes = {},
+                        no = stringResource(Res.string.analytics_ask_no),
+                        onNo = {},
+                        onClose = {}
+                    )
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null) {
+                    s.save(File(shotDir, "prompt-2x-narrow-fr.png"))
+                }
+                val body = s.findText("LE JEU PEUT-IL") ?: error("analytics_ask_text fehlt")
+                val fine = s.findText("CELA AIDE") ?: error("analytics_ask_fine fehlt")
+                assertTrue(
+                    body.boundsInRoot.height < 185f * d,
+                    "PromptCard-Body bei 2× fontScale zu hoch: ${body.boundsInRoot}"
+                )
+                assertTrue(
+                    fine.boundsInRoot.height < 130f * d,
+                    "PromptCard-Kleingedrucktes bei 2× fontScale zu hoch: ${fine.boundsInRoot}"
+                )
+                assertTrue(
+                    body.boundsInRoot.left >= 0f && body.boundsInRoot.right <= w + 1f,
+                    "PromptCard-Body außerhalb: ${body.boundsInRoot}"
+                )
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }

@@ -116,6 +116,7 @@ internal fun SettingsOverlay(
                 text = title,
                 style = ScoreShadowStyle,
                 fontSize = titleSize,
+                lineHeight = proportionalLineHeight(titleSize),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
@@ -236,6 +237,7 @@ private fun SettingsLink(text: String, fontSize: Int, alpha: Float, onClick: () 
                 text = layout.text,
                 style = ScoreShadowStyle,
                 fontSize = layout.fontSize,
+                lineHeight = proportionalLineHeight(layout.fontSize),
                 color = Color.White.copy(alpha = if (pressed) alpha * 0.65f else alpha),
                 textAlign = TextAlign.Center
             )

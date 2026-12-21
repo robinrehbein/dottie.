@@ -296,9 +296,11 @@ fun GameOverOverlay(
                     text = headlineLayout.text,
                     style = ScoreShadowStyle,
                     fontSize = headlineLayout.fontSize,
+                    lineHeight = proportionalLineHeight(headlineLayout.fontSize),
                     color = if (isNewRecord) Color(0xFFFFE95E) else Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = if (isNewRecord) 1 else 2,
+                    softWrap = !isNewRecord,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 24.dp)
                 )
@@ -316,6 +318,7 @@ fun GameOverOverlay(
                         text = dailyLayout.text,
                         style = ScoreShadowStyle,
                         fontSize = dailyLayout.fontSize,
+                        lineHeight = proportionalLineHeight(dailyLayout.fontSize),
                         color = DotBody,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -387,7 +390,7 @@ fun GameOverOverlay(
                 // stirbt gerade jemand und will neu starten — der Fortschritt
                 // soll ihn dabei anschieben, nicht aufhalten.
                 if (goal != null) {
-                    val goalText = goalLabel(goal)
+                    val goalText = bindSpacedPunctuation(goalLabel(goal))
                     Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
                     Text(
                         text = goalText,
@@ -402,6 +405,7 @@ fun GameOverOverlay(
                         color = Color.White,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .padding(horizontal = 20.dp)

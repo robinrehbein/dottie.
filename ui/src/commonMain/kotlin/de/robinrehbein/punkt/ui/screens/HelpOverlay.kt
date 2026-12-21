@@ -132,11 +132,13 @@ private fun StopHelpContent(maxWidth: Dp) {
 
     val fontScale = LocalDensity.current.fontScale
     val twistsTitle = stringResource(Res.string.help_twists)
+    val twistsTitleSize = overlayTitleSize(maxWidth, twistsTitle, fontScale, baseSp = 24f)
     Spacer(modifier = Modifier.height(18.dp))
     Text(
         text = twistsTitle,
         style = ScoreShadowStyle,
-        fontSize = overlayTitleSize(maxWidth, twistsTitle, fontScale, baseSp = 24f),
+        fontSize = twistsTitleSize,
+        lineHeight = proportionalLineHeight(twistsTitleSize),
         color = Color(0xFFFF8A3C),
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 24.dp)
@@ -205,6 +207,7 @@ private fun HelpHeading(text: String, maxWidth: Dp) {
         text = bound,
         style = ScoreShadowStyle,
         fontSize = titleSize,
+        lineHeight = proportionalLineHeight(titleSize),
         color = Color.White,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)
@@ -215,10 +218,12 @@ private fun HelpHeading(text: String, maxWidth: Dp) {
 private fun HelpLine(text: String, color: Color = Color.White, horizontalPadding: Dp = 32.dp) {
     val fontScale = safeFontScale(LocalDensity.current.fontScale)
     val textScale = fontScale.coerceAtMost(1.2f) / fontScale
+    val lineSize = (15f * textScale).sp
     Text(
         text = bindSpacedPunctuation(text),
         fontFamily = Bytesized,
-        fontSize = (15f * textScale).sp,
+        fontSize = lineSize,
+        lineHeight = proportionalLineHeight(lineSize),
         color = color,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 4.dp)
@@ -253,16 +258,20 @@ private fun TwistHelpRow(
         val fontScale = safeFontScale(LocalDensity.current.fontScale)
         val textScale = fontScale.coerceAtMost(1.2f) / fontScale
         Column {
+            val titleSize = (15f * textScale).sp
+            val bodySize = (14f * textScale).sp
             Text(
                 text = bindSpacedPunctuation(title),
                 fontFamily = Bytesized,
-                fontSize = (15f * textScale).sp,
+                fontSize = titleSize,
+                lineHeight = proportionalLineHeight(titleSize),
                 color = color
             )
             Text(
                 text = bindSpacedPunctuation(text),
                 fontFamily = Bytesized,
-                fontSize = (14f * textScale).sp,
+                fontSize = bodySize,
+                lineHeight = proportionalLineHeight(bodySize),
                 color = Color.White.copy(alpha = 0.85f)
             )
         }

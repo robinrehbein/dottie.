@@ -121,10 +121,12 @@ fun MissionRows(day: MissionDay, horizontalPadding: Dp = 48.dp) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val rowFontSize = (15f * textScale).sp
                 Text(
                     text = missionLabel(mission),
                     fontFamily = Bytesized,
-                    fontSize = (15f * textScale).sp,
+                    fontSize = rowFontSize,
+                    lineHeight = proportionalLineHeight(rowFontSize),
                     color = if (done) DotBody else Color.White,
                     modifier = Modifier
                         .weight(1f)
@@ -303,33 +305,39 @@ fun PromptCard(
                         )
                 ) {
                     val boundTitle = bindSpacedPunctuation(title)
+                    val titleSize = overlayTitleSize(
+                        maxWidth = cardInnerWidth,
+                        text = boundTitle,
+                        fontScale = rawFontScale,
+                        baseSp = 26f,
+                        horizontalMargin = 0.dp
+                    )
                     Text(
                         text = boundTitle,
                         fontFamily = Bytesized,
-                        fontSize = overlayTitleSize(
-                            maxWidth = cardInnerWidth,
-                            text = boundTitle,
-                            fontScale = rawFontScale,
-                            baseSp = 26f,
-                            horizontalMargin = 0.dp
-                        ),
+                        fontSize = titleSize,
+                        lineHeight = proportionalLineHeight(titleSize),
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(12.dp))
+                    val bodySize = (16f * scale).sp
                     Text(
                         text = bindSpacedPunctuation(text),
                         fontFamily = Bytesized,
-                        fontSize = (16f * scale).sp,
+                        fontSize = bodySize,
+                        lineHeight = proportionalLineHeight(bodySize),
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
                     if (fine != null) {
                         Spacer(modifier = Modifier.height(10.dp))
+                        val fineSize = (12f * scale).sp
                         Text(
                             text = bindSpacedPunctuation(fine),
                             fontFamily = Bytesized,
-                            fontSize = (12f * scale).sp,
+                            fontSize = fineSize,
+                            lineHeight = proportionalLineHeight(fineSize),
                             color = TextDark.copy(alpha = 0.75f),
                             textAlign = TextAlign.Center
                         )
@@ -550,6 +558,7 @@ private fun RewardLine(text: String) {
             text = layout.text,
             style = ScoreShadowStyle,
             fontSize = layout.fontSize,
+            lineHeight = proportionalLineHeight(layout.fontSize),
             color = Color(0xFFFFE95E),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 16.dp)

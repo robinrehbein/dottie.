@@ -147,6 +147,7 @@ internal fun TwistLessonShield(twist: Twist) {
                 text = layout.text,
                 fontFamily = Bytesized,
                 fontSize = layout.fontSize,
+                lineHeight = proportionalLineHeight(layout.fontSize),
                 color = Color(0xFFFFE95E),
                 textAlign = TextAlign.Center
             )

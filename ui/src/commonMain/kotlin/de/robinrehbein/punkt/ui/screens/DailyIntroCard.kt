@@ -130,33 +130,39 @@ fun DailyIntroCard(onStart: () -> Unit, onClose: () -> Unit) {
                             vertical = if (narrow) 8.dp else 20.dp
                         )
                 ) {
-                    val title = stringResource(Res.string.daily_intro_title)
+                    val boundTitle = bindSpacedPunctuation(stringResource(Res.string.daily_intro_title))
+                    val titleSize = overlayTitleSize(
+                        maxWidth = cardInnerWidth,
+                        text = boundTitle,
+                        fontScale = rawFontScale,
+                        baseSp = 26f,
+                        horizontalMargin = 0.dp
+                    )
                     Text(
-                        text = title,
+                        text = boundTitle,
                         fontFamily = Bytesized,
-                        fontSize = overlayTitleSize(
-                            maxWidth = cardInnerWidth,
-                            text = title,
-                            fontScale = rawFontScale,
-                            baseSp = 26f,
-                            horizontalMargin = 0.dp
-                        ),
+                        fontSize = titleSize,
+                        lineHeight = proportionalLineHeight(titleSize),
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(12.dp))
+                    val textSize = (17f * scale).sp
                     Text(
-                        text = stringResource(Res.string.daily_intro_text),
+                        text = bindSpacedPunctuation(stringResource(Res.string.daily_intro_text)),
                         fontFamily = Bytesized,
-                        fontSize = (17f * scale).sp,
+                        fontSize = textSize,
+                        lineHeight = proportionalLineHeight(textSize),
                         color = TextDark,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(10.dp))
+                    val howSize = (13f * scale).sp
                     Text(
-                        text = stringResource(Res.string.daily_intro_how),
+                        text = bindSpacedPunctuation(stringResource(Res.string.daily_intro_how)),
                         fontFamily = Bytesized,
-                        fontSize = (13f * scale).sp,
+                        fontSize = howSize,
+                        lineHeight = proportionalLineHeight(howSize),
                         color = TextDark.copy(alpha = 0.75f),
                         textAlign = TextAlign.Center
                     )
