@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.GamePhase
 import java.time.LocalDate
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
@@ -218,5 +219,24 @@ class WearDailyDisplayTest {
         })
         assertEquals(2, reads)
         assertEquals(11, tracker.hour)
+    }
+
+    @Test
+    fun clockTrackerPollsOnlyInReadyAndOverAndMidnightRunKeepsRunDayDisplay() {
+        assertTrue(WearClockTracker.shouldPoll(GamePhase.READY))
+        assertTrue(WearClockTracker.shouldPoll(GamePhase.OVER))
+        assertFalse(WearClockTracker.shouldPoll(GamePhase.RUNNING))
+        assertFalse(WearClockTracker.shouldPoll(GamePhase.DYING))
+
+        val day1 = LocalDate.of(2026, 6, 15).toEpochDay()
+        val day2 = LocalDate.of(2026, 6, 16).toEpochDay()
+        assertEquals(
+            WearDailyDisplay.State(bestToday = 19, streak = 4),
+            WearDailyDisplay.resolve(storedDay = day1, storedBest = 19, storedStreak = 4, today = day1)
+        )
+        assertEquals(
+            WearDailyDisplay.State(bestToday = 0, streak = 4),
+            WearDailyDisplay.resolve(storedDay = day1, storedBest = 19, storedStreak = 4, today = day2)
+        )
     }
 }

@@ -374,7 +374,8 @@ internal class WearGameController(context: Context) {
      * wie jeder Daily-Versuch des Tages, auch auf dem Phone.
      */
     private fun prepareRun() {
-        runEpochDay = LocalDate.now().toEpochDay()
+        refreshClock(force = true)
+        runEpochDay = clock.epochDay
         if (dailyMode) game.reseed(DailyChallenge.seedFor(runEpochDay)) else game.reseedSystem()
     }
 
@@ -823,7 +824,9 @@ internal class WearGameController(context: Context) {
     fun update(rawDt: Float) {
         val dt = if (rawDt.isFinite()) rawDt.coerceIn(0f, TimingGame.MAX_DELTA) else 0f
         notYetTimeLeft = WearNotYet.after(notYetTimeLeft, dt)
-        refreshClock()
+        if (WearClockTracker.shouldPoll(game.phase)) {
+            refreshClock()
+        }
         recordBannerTimeLeft = (recordBannerTimeLeft - dt).coerceAtLeast(0f)
         chainBannerTimeLeft = (chainBannerTimeLeft - dt).coerceAtLeast(0f)
         fx.step(dt)
@@ -930,7 +933,7 @@ internal class WearGameController(context: Context) {
                         prefsChanged = true
                     }
                     if (prefsChanged) editor.apply()
-                    if (dailyMode) refreshDailyDisplay()
+                    if (dailyMode) refreshDailyDisplay(runEpochDay)
                     // Jeder beendete Lauf ist ein moeglicher neuer Stand
                     // fuers Telefon. Ohne Aenderung ist das ein No-op.
                     onStateChanged?.invoke()
@@ -1274,6 +1277,12 @@ internal class WearClockTracker(private val refreshIntervalMs: Long = 60_000L) {
         epochDay = newDay
         initialized = true
         return dayChanged
+    }
+
+    companion object {
+        /** Uhr/Tageswechsel nur in Ruhephasen prüfen — ein Lauf behält Stunde, Monat und Tag vom Start. */
+        fun shouldPoll(phase: GamePhase): Boolean =
+            phase == GamePhase.READY || phase == GamePhase.OVER
     }
 }
 
