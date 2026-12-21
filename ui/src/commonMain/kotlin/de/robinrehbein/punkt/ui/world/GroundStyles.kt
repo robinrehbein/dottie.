@@ -38,6 +38,21 @@ internal fun DrawScope.drawGroundStyle(cell: Float, top: Float, ground: Ground) 
 /** Auf das Raster der Zelle abrunden, damit Muster nie zwischen Pixeln liegen. */
 private fun snap(v: Float, c: Float): Float = floor(v / c) * c
 
+/** Höhe eines Bodenstreifens ab [bandTop], nie negativ und sicher bei NaN/Infinity. */
+internal fun groundBandHeight(canvasHeight: Float, bandTop: Float): Float {
+    if (!canvasHeight.isFinite() || !bandTop.isFinite()) return 0f
+    return (canvasHeight - bandTop).coerceAtLeast(0f)
+}
+
+/** Y-Lage eines Kiesels im Wiesenboden; `null`, wenn unter der Narbe kein Platz bleibt. */
+internal fun turfPebbleY(top: Float, canvasHeight: Float, cell: Float, index: Int): Float? {
+    if (!top.isFinite() || !canvasHeight.isFinite() || !cell.isFinite() || cell <= 0f) return null
+    val minY = top + cell * 11f
+    if (canvasHeight <= minY) return null
+    val span = (canvasHeight - top - cell * 14f).coerceAtLeast(0f)
+    return snap(minY + ((index * 0.37f) % 1f) * span, cell)
+}
+
 /**
  * WIESE: Grasnarbe als Bevel-Kacheln im Wechsel hell/dunkel, darunter
  * Sand mit Schattenband und ein paar Kieseln. Die Kacheln bekommen nur
@@ -47,7 +62,8 @@ private fun snap(v: Float, c: Float): Float = floor(v / c) * c
 private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
     val w = size.width
     val h = size.height
-    drawRect(Color(ground.sand), Offset(0f, top), Size(w, h - top))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
     drawRect(Color(ground.sandShade), Offset(0f, top + c * 8), Size(w, c * 2))
 
     // Kiesel: ein Lichtpixel über einem flachen Zweierstein. Die Plätze
@@ -58,7 +74,7 @@ private fun DrawScope.drawTurfGround(c: Float, top: Float, ground: Ground) {
     val pebbleDarkSize = Size(c * 2f, c)
     for (i in 0 until 14) {
         val x = snap(((i * 0.618f) % 1f) * w, c)
-        val y = snap(top + c * 11 + ((i * 0.37f) % 1f) * (h - top - c * 14), c)
+        val y = turfPebbleY(top, h, c, i) ?: break
         drawRect(pebbleLight, Offset(x, y - c), cellSize)
         drawRect(pebbleDark, Offset(x, y), pebbleDarkSize)
     }
@@ -167,7 +183,8 @@ private val DunePebbleY = intArrayOf(6, 7, 6, 7)
 private fun DrawScope.drawDuneGround(c: Float, top: Float, ground: Ground) {
     val w = size.width
     val h = size.height
-    drawRect(Color(ground.sand), Offset(0f, top), Size(w, h - top))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
     val joint = Color(GroundPaint.SANDSTONE_JOINT)
     val bandSize = Size(w, c * 4f)
     val bandLightSize = Size(w, c)
@@ -232,9 +249,14 @@ private fun DrawScope.drawWaveGround(c: Float, top: Float, ground: Ground) {
     val crest = Color(ground.turfDark)
     val spray = Color(ground.turfLight)
     val foam = Color(GroundPaint.FOAM)
-    drawRect(Color(ground.sand), Offset(0f, top), Size(w, h - top))
-    drawRect(waterMid, Offset(0f, top + c * 12), Size(w, c * 9))
-    drawRect(Color(ground.sandShade), Offset(0f, top + c * 21), Size(w, h - top - c * 21))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
+    val midTop = top + c * 12f
+    val midH = minOf(c * 9f, groundBandHeight(h, midTop))
+    if (midH > 0f) drawRect(waterMid, Offset(0f, midTop), Size(w, midH))
+    val deepTop = top + c * 21f
+    val deepH = groundBandHeight(h, deepTop)
+    if (deepH > 0f) drawRect(Color(ground.sandShade), Offset(0f, deepTop), Size(w, deepH))
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
     val crestBodySize = Size(c * 12f, c * 4f)
     val outlineTopSize = Size(c * 6f, c)
@@ -282,7 +304,8 @@ private fun DrawScope.drawSnowGround(c: Float, top: Float, ground: Ground) {
     val rock = Color(GroundPaint.ROCK)
     val rockLight = Color(GroundPaint.ROCK_LIGHT)
     val rockDark = Color(GroundPaint.ROCK_DARK)
-    drawRect(Color(GroundPaint.ROCK_JOINT), Offset(0f, top), Size(w, h - top))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(GroundPaint.ROCK_JOINT), Offset(0f, top), Size(w, groundH))
     var y = top + c * 6
     var row = 0
     while (y < h) {
@@ -325,7 +348,8 @@ private fun DrawScope.drawCurbGround(c: Float, top: Float, ground: Ground) {
     val curb = Color(ground.turfLight)
     val curbLight = Color(GroundPaint.CURB_LIGHT)
     val curbDark = Color(ground.turfDark)
-    drawRect(Color(ground.sand), Offset(0f, top), Size(w, h - top))
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
     val curbSize = Size(c * 14f, c * 5f)
     val jointSize = Size(c, c * 5f)

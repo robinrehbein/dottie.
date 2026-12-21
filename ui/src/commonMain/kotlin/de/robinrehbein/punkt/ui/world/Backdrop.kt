@@ -367,10 +367,11 @@ private fun DrawScope.drawTowerRow(
             }
         }
         // Am Tag: senkrechte Fensterbänder. Nachts: einzelne helle Fenster.
-        if (windowDay != null && share < 0.3f) {
+        val winH = bh - cell * 5f
+        if (windowDay != null && share < 0.3f && winH > 0f) {
             var wx = x + cell * 2f
             while (wx < x + bw - lip - cell) {
-                drawRect(windowDay, Offset(wx, top + cell * 3f), Size(cell, bh - cell * 5f))
+                drawRect(windowDay, Offset(wx, top + cell * 3f), Size(cell, winH))
                 wx += cell * 3f
             }
         }

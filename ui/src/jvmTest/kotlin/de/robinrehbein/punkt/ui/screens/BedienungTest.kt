@@ -4831,6 +4831,47 @@ class BedienungTest {
         }
     }
 
+    @Test
+    fun kurzeFlaechenUndSchaufensterZeichnenBodenUndSkylineOhneArtefakte() {
+        val shotDir = System.getenv("SHOTS_DIR")?.let(::File)?.also { it.mkdirs() }
+        ProbeScene(1080, 1920, density = 3f, fontScale = 1.0f) {
+            CollectionOverlay(
+                stats = SkinStats(bestScore = 40, bestPerfectStreak = 0, bestDailyStreak = 0, runCount = 20),
+                selected = SkinId.KLASSIK,
+                onSelect = {},
+                selectedScene = SceneId.MEER,
+                onSelectScene = {},
+                selectedSound = SoundSetId.KLASSIK,
+                onSelectSound = {},
+                onPreviewSound = {},
+                selectedCardFrame = null,
+                onSelectCardFrame = {},
+                onClose = {},
+                initialTab = CollectionTab.WELT
+            )
+        }.use { s ->
+            s.step(0.1)
+            if (shotDir != null) {
+                s.save(File(shotDir, "showcase-meer-3x.png"))
+            }
+            assertTrue(s.findText("MEER") != null || s.findText("SEA") != null, "MEER-Vorschau fehlt in ${s.labels()}")
+        }
+
+        for (sceneId in listOf(SceneId.WIESE, SceneId.MEER, SceneId.STADT)) {
+            val game = TimingGame(Random(SEED))
+            ProbeScene(540, 240, density = 1f, fontScale = 1.0f) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawTimingWorld(game, FxState(), SkinId.KLASSIK, sceneId, hour = 12, month = 6)
+                }
+            }.use { s ->
+                s.step(0.1)
+                if (shotDir != null && sceneId != SceneId.STADT) {
+                    s.save(File(shotDir, "world-${sceneId.name.lowercase()}-short.png"))
+                }
+            }
+        }
+    }
+
     private companion object {
         const val SEED = 20260925L
     }
