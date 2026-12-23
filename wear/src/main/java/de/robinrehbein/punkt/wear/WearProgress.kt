@@ -47,10 +47,10 @@ internal data class WearProgress(
         // Der letzte Tag steht als Marke daneben, damit mehrere Läufe an
         // einem Tag nur einen Tag zählen.
         val newDay = epochDay > lastPlayedDay
-        // Eine Marke aus der Zukunft (die Uhr ging vor) hielte den Zähler
-        // an. Sie rückt auf heute, ohne zu zählen: Ob heute schon gezählt
+        // Eine Marke weit in der Zukunft hielte den Zähler an. WearRunBank
+        // legt sie vorher beiseite; käme doch eine an, rückt sie auf heute, ohne zu zählen: Ob heute schon gezählt
         // ist, weiß niemand mehr.
-        val moveMark = newDay || ClockGuard.isFuture(lastPlayedDay, epochDay)
+        val moveMark = newDay || ClockGuard.isWrongClock(lastPlayedDay, epochDay)
         return copy(
             runCount = (runCount.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
             totalScore = (totalScore.toLong() + safeScore).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),

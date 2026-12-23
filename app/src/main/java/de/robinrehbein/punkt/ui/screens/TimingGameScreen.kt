@@ -98,8 +98,16 @@ fun TimingGameScreen(
     val statsSync = remember {
         StatsSync(
             context = context,
-            read = { store.syncState() },
-            write = { store.applySync(it) }
+            // Erst die Uhr klären: Ein fremder Stand darf sich nie mit einem
+            // mischen, der gleich beiseitegelegt oder zurückgeholt wird.
+            read = {
+                store.settleClock(deviceCalendar().epochDay)
+                store.syncState()
+            },
+            write = {
+                store.settleClock(deviceCalendar().epochDay)
+                store.applySync(it)
+            }
         )
     }
     val billing = remember {

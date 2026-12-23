@@ -627,6 +627,7 @@ private fun GameScreenContent(
         val now = runState.readClock()
         clockTracker.sync(now)
         val today = now.epochDay
+        store.settleClock(today)
         refreshDayPasses(today)
         val wheels = startCoachActive(store.runCount)
         trainingWheels = wheels
@@ -1945,6 +1946,7 @@ private fun GameScreenContent(
                 } else {
                     val now = deviceCalendar()
                     clockTracker.sync(now)
+                    store.settleClock(now.epochDay)
                     refreshDayPasses(now.epochDay)
                     val dailyDay = dailyDisplayEpochDay(phase, dailyMode, runState.epochDay, now.epochDay)
                     dailyBestToday = store.dailyBestFor(dailyDay)

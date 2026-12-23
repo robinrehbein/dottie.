@@ -148,7 +148,60 @@ class WearRunBankTest {
 
         spieleDaily(heute + 1)
         assertEquals(4, prefs.getInt(KEY_DAILY_STREAK, 0))
-        assertEquals(tage + 2, prefs.getInt(KEY_DAYS_PLAYED, 0))
+        // Der falsche Tag war beim ersten Mal schon gezählt, seine Marke
+        // lag bereit: Es kommt nur der neue dazu.
+        assertEquals(tage + 1, prefs.getInt(KEY_DAYS_PLAYED, 0))
+    }
+
+    @Test
+    fun `nach einem Lauf im Januar kommt die Serie vom Juni von selbst zurueck`() {
+        val januar = 20_828L
+        val juni = 20_979L
+        spieleDaily(*(juni - 99..juni).toList().toLongArray())
+        val tage = prefs.getInt(KEY_DAYS_PLAYED, 0)
+        spieleDaily(januar)
+        assertEquals(1, prefs.getInt(KEY_DAILY_STREAK, 0))
+
+        bank.settleClock(juni)
+        assertEquals(juni, prefs.getLong(KEY_DAILY_DAY, 0L))
+        assertEquals(5, prefs.getInt(KEY_DAILY_BEST, 0))
+        spieleDaily(juni + 1)
+        assertEquals(101, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(tage + 1, prefs.getInt(KEY_DAYS_PLAYED, 0))
+    }
+
+    @Test
+    fun `auch ein frisch aktualisierter Bestand verliert seine Serie nicht`() {
+        val juni = 20_979L
+        prefs.edit().putLong(KEY_DAILY_DAY, juni).putInt(KEY_DAILY_STREAK, 100).apply()
+        spieleDaily(juni - 28)
+        assertEquals(1, prefs.getInt(KEY_DAILY_STREAK, 0))
+        spieleDaily(juni + 1)
+        assertEquals(101, prefs.getInt(KEY_DAILY_STREAK, 0))
+    }
+
+    @Test
+    fun `ohne Lauf rueckt der falsche Tag nicht wieder unter die Schwelle`() {
+        val heute = 20_854L
+        spieleDaily(heute - 1, heute, heute + 30)
+        bank.settleClock(heute)
+        assertEquals(heute, prefs.getLong(KEY_DAILY_DAY, 0L))
+        spieleDaily(heute + 4)
+        assertEquals(heute + 4, prefs.getLong(KEY_DAILY_DAY, 0L))
+    }
+
+    @Test
+    fun `eine nachgehende Uhr loescht weder Saison-Tage noch zaehlt sie Tage neu`() {
+        val april = 20_909L
+        for (tag in april..april + 3) bank.bank(5, 0, tag, daily = false)
+        for (tag in april - 2..april + 1) bank.bank(5, 0, tag, daily = false)
+        assertEquals(4, prefs.getInt(KEY_DAYS_PLAYED, 0))
+        // Der Februar ist auch ein Saison-Monat und verdrängte den April.
+        bank.bank(5, 0, april - 40, daily = false)
+        assertEquals(1, bank.seasonProgress().days)
+        bank.settleClock(april + 3)
+        assertEquals(4, bank.seasonProgress().days)
+        assertEquals(4, prefs.getInt(KEY_DAYS_PLAYED, 0))
     }
 
     // ===== Saison-Tage über beide Geräte =====

@@ -95,6 +95,9 @@ internal const val KEY_RUNS = "run_count"
 internal const val KEY_TOTAL_SCORE = "total_score"
 internal const val KEY_DAYS_PLAYED = "days_played"
 internal const val KEY_LAST_PLAYED_DAY = "last_played_day"
+
+// Was nicht zur Uhr passt und wartet (siehe ClockParking in :core).
+internal const val KEY_CLOCK_PARKING = "clock_parking"
 internal const val KEY_MONTHS_PLAYED = "months_played"
 
 /**
@@ -345,6 +348,7 @@ internal class WearGameController(context: Context) {
         audio.muted = !soundOn
         audio.soundSet = soundSet
         refreshClock(force = true)
+        runBank.settleClock(clock.epochDay)
         refreshDailyDisplay(clock.epochDay)
     }
 
@@ -617,6 +621,9 @@ internal class WearGameController(context: Context) {
 
     /** Der lokale Stand als Austauschformat für den Data Layer. */
     fun syncState(): SyncState {
+        // Erst die Uhr klären: Ein fremder Stand darf sich nie mit einem
+        // mischen, der gleich beiseitegelegt oder zurückgeholt wird.
+        runBank.settleClock(LocalDate.now().toEpochDay())
         val stats = skinStats()
         val (shareSkin, shareSkinChangedAt) = WearSyncMerge.shareableSkin(
             skin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null)),
@@ -1037,6 +1044,7 @@ internal class WearGameController(context: Context) {
     fun onAppResumed() {
         audio.resume()
         refreshClock(force = true)
+        runBank.settleClock(clock.epochDay)
         refreshDailyDisplay(
             WearDailyDisplay.displayEpochDay(game.phase, dailyMode, runEpochDay, clock.epochDay)
         )

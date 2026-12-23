@@ -16,9 +16,17 @@ object ClockGuard {
      */
     const val RELEASE_DAY = 20_809L
 
-    /** Mehr als einen Tag voraus; einer ist nur eine andere Zeitzone. */
-    fun isFuture(storedDay: Long, today: Long): Boolean =
-        today >= RELEASE_DAY && storedDay > today + 1L
+    /** Ab so vielen Tagen Abstand ist es die Uhr (ein Monat verstellt). */
+    const val WRONG_CLOCK_DAYS = 28L
+
+    /**
+     * Liegt [storedDay] so weit voraus, dass der Tag und die Uhr nicht
+     * beide stimmen können? Wer von beiden falsch ist, sagt das nicht:
+     * Darum wird ein solcher Tag beiseitegelegt und nie gelöscht (siehe
+     * [ClockState]).
+     */
+    fun isWrongClock(storedDay: Long, today: Long): Boolean =
+        today >= RELEASE_DAY && storedDay >= today + WRONG_CLOCK_DAYS
 }
 
 /**
@@ -35,9 +43,12 @@ data class DailyStand(
 
     /**
      * Der Stand, der am Tag [today] gilt. Liegt der letzte Tag
-     * [WRONG_CLOCK_DAYS] oder mehr voraus, ging die Uhr falsch: Dann gilt
-     * der letzte glaubwürdige Tag aus dem Logbuch samt seiner Serie. Heute
-     * schon gespielt bleibt dabei heute schon gespielt.
+     * [WRONG_CLOCK_DAYS] oder mehr voraus, geht oder ging die Uhr falsch:
+     * Dann gilt der letzte glaubwürdige Tag aus dem Logbuch samt seiner
+     * Serie. Heute schon gespielt bleibt dabei heute schon gespielt.
+     *
+     * Das Ergebnis vergisst die späteren Tage. Wer es speichert, muss den
+     * ganzen Stand vorher beiseitelegen (siehe [ClockState.settle]).
      *
      * Ein näherer Tag in der Zukunft bindet weiter, denn dort lässt sich
      * eine falsche Uhr nicht von einer absichtlich zurückgestellten
@@ -46,13 +57,17 @@ data class DailyStand(
      * und die alte Serie wiederbeleben. So bräuchte er dafür eine Lücke
      * von vier Wochen und müsste jeden Tag davon wirklich spielen. Der
      * Preis: Wer sich um weniger vertut, wartet, bis der Kalender
-     * aufgeholt hat — höchstens [WRONG_CLOCK_DAYS] Tage.
+     * aufgeholt hat — höchstens [WRONG_CLOCK_DAYS] Tage. Bleibt beim
+     * Zurücknehmen so ein näherer Tag übrig, bindet er, aber ohne Serie:
+     * Sonst holte das Zurücknehmen selbst die alte Serie über die Lücke.
      *
      * Der Bestwert der Serie steht bewusst nicht hier: Er fällt nie.
      */
     fun asOf(today: Long): DailyStand {
-        if (today < ClockGuard.RELEASE_DAY || day < today + WRONG_CLOCK_DAYS) return this
-        return notAfter(today + WRONG_CLOCK_DAYS - 1L)
+        if (!ClockGuard.isWrongClock(day, today)) return this
+        val stand = notAfter(today + WRONG_CLOCK_DAYS - 1L)
+        if (stand.day <= today + 1L) return stand
+        return stand.copy(streak = 1, log = DailyLog(mapOf(stand.day to 1)))
     }
 
     /**
@@ -69,7 +84,6 @@ data class DailyStand(
     }
 
     companion object {
-        /** Ab so vielen Tagen Vorsprung ist es die Uhr (ein Monat verstellt). */
-        const val WRONG_CLOCK_DAYS = 28L
+        const val WRONG_CLOCK_DAYS = ClockGuard.WRONG_CLOCK_DAYS
     }
 }

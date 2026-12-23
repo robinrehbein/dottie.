@@ -1,6 +1,8 @@
 package de.robinrehbein.punkt.wear
 
 import android.content.SharedPreferences
+import de.robinrehbein.punkt.game.ClockParking
+import de.robinrehbein.punkt.game.ClockState
 import de.robinrehbein.punkt.game.DailyChallenge
 import de.robinrehbein.punkt.game.DailyLog
 import de.robinrehbein.punkt.game.DailyStand
@@ -21,6 +23,7 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
 
     /** [epochDay] ist der Tag, an dem der Lauf gestartet ist, nicht "jetzt". */
     fun bank(score: Int, maxPerfectStreak: Int, epochDay: Long, daily: Boolean) {
+        settleClock(epochDay)
         val editor = prefs.edit()
         if (score > prefs.getInt(KEY_BEST, 0)) editor.putInt(KEY_BEST, score)
         // Beste Perfekt-Serie fortschreiben (Skin-Freischaltung
@@ -58,14 +61,49 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
     fun dailyLog(): DailyLog = DailyLog.decode(prefs.getString(KEY_DAILY_LOG, null))
         .covering(prefs.getLong(KEY_DAILY_DAY, 0L), prefs.getInt(KEY_DAILY_STREAK, 0), jokerDays())
 
-    /** Der Daily-Stand, wie er am Tag [today] gilt (siehe [DailyStand.asOf]). */
-    fun dailyStand(today: Long): DailyStand = DailyStand(
-        day = prefs.getLong(KEY_DAILY_DAY, 0L),
-        best = prefs.getInt(KEY_DAILY_BEST, 0),
-        streak = prefs.getInt(KEY_DAILY_STREAK, 0),
-        log = dailyLog(),
-        jokerDays = jokerDays()
-    ).asOf(today)
+    /** Der Daily-Stand, wie er am Tag [today] gilt (siehe [ClockState]). */
+    fun dailyStand(today: Long): DailyStand = clockState().settle(today).stand
+
+    private fun clockState() = ClockState(
+        stand = DailyStand(
+            day = prefs.getLong(KEY_DAILY_DAY, 0L),
+            best = prefs.getInt(KEY_DAILY_BEST, 0),
+            streak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            log = dailyLog(),
+            jokerDays = jokerDays()
+        ),
+        season = seasonProgress(),
+        lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE),
+        parking = ClockParking.decode(prefs.getString(KEY_CLOCK_PARKING, null))
+    )
+
+    /**
+     * Bringt Daily, Saison und Tageszähler mit der Uhr in Einklang und
+     * speichert es, wie settleClock im Phone-Store: bei jedem Start, jeder
+     * Rückkehr, vor jedem Lauf und vor jedem Abgleich.
+     */
+    fun settleClock(today: Long) {
+        val before = clockState()
+        val after = before.settle(today)
+        if (after == before) return
+        // Der Bestwert kann noch an der Serie hängen, die gleich weicht.
+        val bestStreak = maxOf(bestDailyStreak(), after.stand.streak)
+        val editor = prefs.edit()
+        if (after.stand != before.stand) {
+            editor.putLong(KEY_DAILY_DAY, after.stand.day)
+            editor.putInt(KEY_DAILY_BEST, after.stand.best)
+            editor.putInt(KEY_DAILY_STREAK, after.stand.streak)
+            editor.putInt(KEY_BEST_DAILY_STREAK, bestStreak)
+            editor.putString(KEY_DAILY_LOG, after.stand.log.encode())
+            editor.putString(KEY_JOKER_DAYS, DailyChallenge.encodeJokerDays(after.stand.jokerDays))
+        }
+        if (after.season != before.season) putSeasonProgress(editor, after.season)
+        if (after.lastPlayedDay != before.lastPlayedDay) {
+            editor.putLong(KEY_LAST_PLAYED_DAY, after.lastPlayedDay)
+        }
+        if (after.parking != before.parking) editor.putString(KEY_CLOCK_PARKING, after.parking.encode())
+        editor.apply()
+    }
 
     fun streakJokers(): Int =
         DailyChallenge.jokerBalance(prefs.getInt(KEY_JOKERS_EARNED, 0), jokerDays())
@@ -209,9 +247,7 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
             score = score,
             jokers = DailyChallenge.jokerBalance(prefs.getInt(KEY_JOKERS_EARNED, 0), stand.jokerDays)
         ) ?: return
-        // Auch ein weiterer Lauf des Tages schreibt alles, wenn er dabei
-        // einen Tag aus der falschen Zukunft ablöst.
-        if (update.writeDay || stand.day != prefs.getLong(KEY_DAILY_DAY, 0L)) {
+        if (update.writeDay) {
             // Im selben Editor wie Tag und Serie, damit nie eine gerettete
             // Serie ohne ausgegebenen Joker dasteht.
             val jokers = stand.jokerDays + update.bridgedDays
