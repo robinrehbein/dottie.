@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.sync
 
+import de.robinrehbein.punkt.game.DailyLog
 import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
 import org.junit.Assert.assertEquals
@@ -251,6 +252,24 @@ class StatsSyncMergeTest {
         val ahead = SyncState(dailyDay = today + 1L, dailyStreak = 6, bestDailyStreak = 6, jokerDays = setOf(today))
         assertEquals(ahead, dropFutureDaily(ahead, today))
         assertEquals(0L, dropFutureDaily(ahead.copy(dailyDay = today + 2L), today).dailyDay)
+    }
+
+    @Test
+    fun aFutureDailyFallsBackToTheLastPlausibleDayOfTheLog() {
+        val today = 20_000L
+        val fromTheFuture = SyncState(
+            dailyDay = today + 400L,
+            dailyBest = 50,
+            dailyStreak = 1,
+            bestDailyStreak = 8,
+            jokerDays = setOf(today - 1L),
+            dailyLog = DailyLog(mapOf(today - 2L to 8, today to 1, today + 400L to 1))
+        )
+        val cleaned = dropFutureDaily(fromTheFuture, today)
+        assertEquals(today, cleaned.dailyDay)
+        assertEquals("der Tagesbest gehoerte zum falschen Tag", 0, cleaned.dailyBest)
+        assertEquals(9, cleaned.dailyStreak)
+        assertEquals(setOf(today - 2L, today), cleaned.dailyLog.streaks.keys)
     }
 
     /** 1. Oktober 2026 als Epoch-Day. */

@@ -583,4 +583,77 @@ class GameStoreSyncTest {
         assertFalse(telefon.applySync(SyncState()))
         assertEquals(2, telefon.oktoberTage())
     }
+
+    // ===== Daily-Tage über beide Geräte =====
+
+    @Test
+    fun `abwechselnd ohne Verbindung gespielt haelt die Serie auf beiden Geraeten`() {
+        val telefon = store()
+        val uhr = store()
+        for (tag in 20_600L..20_609L) telefon.submitDailyRun(tag, 5)
+        uhr.applySync(telefon.syncState())
+
+        uhr.submitDailyRun(20_610L, 5)
+        telefon.submitDailyRun(20_611L, 5)
+        uhr.submitDailyRun(20_612L, 5)
+        telefon.submitDailyRun(20_613L, 5)
+        assertEquals(1, telefon.dailyStreak)
+
+        val vonDerUhr = uhr.syncState()
+        assertTrue(uhr.applySync(telefon.syncState()))
+        assertTrue(telefon.applySync(vonDerUhr))
+        for (geraet in listOf(telefon, uhr)) {
+            assertEquals(20_613L, geraet.dailyDay)
+            assertEquals(14, geraet.dailyStreak)
+            assertEquals(14, geraet.bestDailyStreak)
+        }
+        assertFalse(telefon.applySync(uhr.syncState()), "beide sind am selben Punkt")
+        assertFalse(uhr.applySync(telefon.syncState()), "beide sind am selben Punkt")
+
+        uhr.submitDailyRun(20_614L, 5)
+        assertEquals(15, uhr.dailyStreak)
+        telefon.applySync(uhr.syncState())
+        assertEquals(15, telefon.dailyStreak)
+    }
+
+    @Test
+    fun `ein Bestand ohne Logbuch behaelt seine Serie und haelt sie im Wechsel`() {
+        fun bestand() = GameStore(
+            FakeKeyValueStore().apply {
+                edit {
+                    putLong("daily_day", 20_600L)
+                    putInt("daily_streak", 30)
+                    putInt("best_daily_streak", 30)
+                }
+            }
+        )
+        val telefon = bestand()
+        val uhr = bestand()
+        assertFalse(telefon.applySync(uhr.syncState()), "das Update allein ist keine Neuigkeit")
+
+        telefon.submitDailyRun(20_601L, 5)
+        uhr.submitDailyRun(20_602L, 5)
+        telefon.submitDailyRun(20_603L, 5)
+        assertEquals(1, telefon.dailyStreak)
+        assertTrue(telefon.applySync(uhr.syncState()))
+        assertEquals(33, telefon.dailyStreak)
+        assertEquals(33, telefon.bestDailyStreak)
+    }
+
+    @Test
+    fun `gleiche Serie, aber neue Tage im Logbuch werden trotzdem gemerkt`() {
+        val telefon = store()
+        val uhr = store()
+        telefon.submitDailyRun(20_600L, 5)
+        uhr.submitDailyRun(20_601L, 5)
+        telefon.submitDailyRun(20_603L, 5)
+        // An der laufenden Serie ändert Tag 601 nichts, er fehlte aber beim
+        // nächsten Gerät, das Tag 602 kennt.
+        assertTrue(telefon.applySync(uhr.syncState()))
+        assertEquals(1, telefon.dailyStreak)
+        val drittes = store()
+        drittes.submitDailyRun(20_602L, 5)
+        telefon.applySync(drittes.syncState())
+        assertEquals(4, telefon.dailyStreak)
+    }
 }

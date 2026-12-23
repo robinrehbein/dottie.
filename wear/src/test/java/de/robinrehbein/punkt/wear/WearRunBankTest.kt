@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.wear
 
 import android.content.SharedPreferences
+import de.robinrehbein.punkt.game.DailyLog
 import de.robinrehbein.punkt.game.Season
 import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
@@ -61,6 +62,66 @@ class WearRunBankTest {
         assertEquals(11, prefs.getInt(KEY_DAILY_STREAK, 0))
         assertEquals(setOf(DAY - 1), bank.jokerDays())
         assertEquals(0, bank.streakJokers())
+    }
+
+    // ===== Daily-Tage über beide Geräte =====
+
+    private fun dailyStand() = SyncState(
+        dailyDay = prefs.getLong(KEY_DAILY_DAY, 0L),
+        dailyBest = prefs.getInt(KEY_DAILY_BEST, 0),
+        dailyStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+        bestDailyStreak = bank.bestDailyStreak(),
+        jokersEarned = prefs.getInt(KEY_JOKERS_EARNED, 0),
+        jokerDays = bank.jokerDays(),
+        dailyLog = bank.dailyLog()
+    )
+
+    /** Der Daily-Teil von WearGameController.applySync. */
+    private fun gleicheDailyAb(telefon: SyncState): Boolean {
+        val before = dailyStand()
+        val editor = prefs.edit()
+        val changed = bank.appendDailySync(editor, before, before.mergedWith(telefon))
+        editor.apply()
+        return changed
+    }
+
+    private fun spieleDaily(vararg tage: Long) =
+        tage.forEach { bank.bank(score = 5, maxPerfectStreak = 0, epochDay = it, daily = true) }
+
+    @Test
+    fun `abwechselnd mit dem Telefon gespielt haelt die Uhr die Serie`() {
+        // Bestand ohne Logbuch: beide standen an Tag 0 bei 9.
+        prefs.edit().putLong(KEY_DAILY_DAY, DAY).putInt(KEY_DAILY_STREAK, 9).apply()
+        spieleDaily(DAY + 2, DAY + 4)
+        assertEquals(1, prefs.getInt(KEY_DAILY_STREAK, 0))
+
+        val telefon = SyncState(
+            dailyDay = DAY + 3,
+            dailyBest = 7,
+            dailyStreak = 1,
+            bestDailyStreak = 10,
+            dailyLog = DailyLog(mapOf(DAY to 9, DAY + 1 to 10, DAY + 3 to 1))
+        )
+        assertTrue(gleicheDailyAb(telefon))
+        assertEquals(DAY + 4, prefs.getLong(KEY_DAILY_DAY, 0L))
+        assertEquals(13, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(13, prefs.getInt(KEY_BEST_DAILY_STREAK, 0))
+        assertFalse("ein zweites Mal ist nichts neu", gleicheDailyAb(telefon))
+
+        spieleDaily(DAY + 5)
+        assertEquals(14, prefs.getInt(KEY_DAILY_STREAK, 0))
+    }
+
+    @Test
+    fun `ein Bestand ohne Logbuch meldet beim ersten Abgleich nichts Neues`() {
+        prefs.edit()
+            .putLong(KEY_DAILY_DAY, DAY)
+            .putInt(KEY_DAILY_STREAK, 9)
+            .putInt(KEY_BEST_DAILY_STREAK, 9)
+            .apply()
+        assertFalse(gleicheDailyAb(dailyStand()))
+        assertFalse(gleicheDailyAb(SyncState()))
+        assertEquals(mapOf(DAY to 9), bank.dailyLog().streaks)
     }
 
     // ===== Saison-Tage über beide Geräte =====
