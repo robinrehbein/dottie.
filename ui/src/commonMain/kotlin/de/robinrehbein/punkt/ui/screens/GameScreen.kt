@@ -80,8 +80,12 @@ import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.game.countsWhenPaused
+import de.robinrehbein.punkt.ui.data.BankedRun
 import de.robinrehbein.punkt.ui.data.DeviceCalendar
+import de.robinrehbein.punkt.ui.data.FinishedRun
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.bankRun
 import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.data.deviceHourAndMonth
 import de.robinrehbein.punkt.ui.components.LocalPressFeedback
@@ -823,6 +827,59 @@ private fun GameScreenContent(
     }
     // == /AP-14 ==
 
+    /**
+     * Verbucht den laufenden Versuch — der gemeinsame Weg für den Tod
+     * ([GameEventDied]) und für den Abbruch durch den Hintergrund. Hier
+     * steht, was der Lauf WERT ist: Speicher, Bestenlisten, Abgleich, die
+     * Messung des Fortschritts und die Anzeigen daraus. Was der TOD ist
+     * (Effekte, Spott, Lektionen, Werbung, runEnd), bleibt beim Aufrufer.
+     */
+    fun bankCurrentRun(): BankedRun {
+        val banked = store.bankRun(
+            FinishedRun(
+                epochDay = runState.epochDay,
+                month = runState.month,
+                year = runState.year,
+                facts = RunFacts(
+                    score = game.score,
+                    perfectHits = runState.perfectHits,
+                    maxPerfectStreak = runState.maxPerfect,
+                    blindHits = runState.blindHits,
+                    daily = dailyMode
+                )
+            )
+        )
+        bestScore = store.bestScore
+        missionDay = banked.missions.day
+        jokers = store.streakJokers
+        if (dailyMode) {
+            dailyBestToday = store.dailyBestFor(runState.epochDay)
+            dailyStreak = store.dailyStreakPreviewFor(runState.epochDay)
+            currentHooks.onSubmitDaily(game.score)
+        }
+        currentHooks.onSubmitBest(game.score)
+        if (banked.firstDailyToday) {
+            track(Telemetry.dailyEnd(game.score, store.dailyStreak, banked.dailyJokersUsed))
+        }
+        banked.missions.completed.forEach { i ->
+            track(
+                Telemetry.missionDone(
+                    banked.missions.day.missions[i],
+                    banked.missions.day.tier,
+                    banked.missions.allDoneNow
+                )
+            )
+        }
+        if (banked.missions.jokerEarned) {
+            track(Telemetry.jokerEarned("missions", store.streakJokers))
+        }
+        if (banked.skinUnlocked) track(Telemetry.skinUnlocked(store.runCount))
+        // Jeder verbuchte Lauf ist ein moeglicher neuer Stand fuer die Uhr.
+        // Ohne Aenderung ist der Aufruf ein No-op.
+        currentHooks.onPublishSync()
+        return banked
+    }
+
     // Ein Schritt der Spiel-Loop: bei dt > 0 laufen Physik und Uhren fort,
     // bei dt == 0f wird nur der Event-Puffer geleert — so kommen Ton und
     // Haptik noch im selben Touch-Event statt erst im naechsten Frame
@@ -976,76 +1033,20 @@ private fun GameScreenContent(
                     // == /AP-11 ==
                     deathMissSeconds = game.lastMissSeconds
                     deathMissNear = game.lastMissWasNear
-                    val previousBest = store.bestScore
+                    val banked = bankCurrentRun()
+                    val previousBest = banked.previousBest
                     newMedalThisRun = MedalPaint.isUpgrade(game.score, previousBest)
-                    // Gezählt wird, was VERDIENT ist: Saison zählt
-                    // mit, Gönner nie — ein Kauf ist keine Leistung
-                    // und darf die Feier nicht auslösen.
-                    val earnedBefore = SkinPaint.earnedCount(store.stats())
-                    isNewRecord = store.submitRun(
-                        score = game.score,
-                        epochDay = runState.epochDay,
-                        month = runState.month,
-                        year = runState.year
-                    )
+                    isNewRecord = banked.newRecord
                     if (store.runCount <= 5 && !store.earlyFunnelSent) {
                         store.recordEarlyRun(game.score, game.lastDeathCause)
                     }
-                    store.submitPerfectStreak(runState.maxPerfect)
-                    if (dailyMode) {
-                        val dailyDayBefore = store.dailyDay
-                        store.submitDailyRun(runState.epochDay, game.score)
-                        val firstDailyToday = store.dailyDay == runState.epochDay && dailyDayBefore != runState.epochDay
-                        dailyStreakExtendedThisRun = firstDailyToday
-                        dailyBestToday = store.dailyBestFor(runState.epochDay)
-                        dailyStreak = store.dailyStreakPreviewFor(runState.epochDay)
-                        jokerUsedThisRun = store.lastDailyJokersUsed > 0
-                        currentHooks.onSubmitDaily(game.score)
-                        if (firstDailyToday) {
-                            track(
-                                Telemetry.dailyEnd(
-                                    game.score,
-                                    store.dailyStreak,
-                                    store.lastDailyJokersUsed
-                                )
-                            )
-                        }
-                    } else {
-                        dailyStreakExtendedThisRun = false
-                    }
-                    currentHooks.onSubmitBest(game.score)
-                    // Tagesaufgaben vor der Skin-Prüfung: Die letzte
-                    // Aufgabe kann STERNCHEN, ORDEN oder POKAL
-                    // freischalten, und das soll dieses Game-Over feiern.
-                    val missions = store.submitMissionRun(
-                        runState.epochDay,
-                        RunFacts(
-                            score = game.score,
-                            perfectHits = runState.perfectHits,
-                            maxPerfectStreak = runState.maxPerfect,
-                            blindHits = runState.blindHits,
-                            daily = dailyMode
-                        )
-                    )
-                    missionDay = missions.day
+                    dailyStreakExtendedThisRun = banked.firstDailyToday
+                    jokerUsedThisRun = banked.dailyJokersUsed > 0
+                    val missions = banked.missions
                     missionsDoneThisRun = missions.completed.map { missions.day.missions[it] }
                     missionsAllDoneThisRun = missions.allDoneNow
                     jokerEarnedThisRun = missions.jokerEarned
-                    jokers = store.streakJokers
-                    missions.completed.forEach { i ->
-                        track(
-                            Telemetry.missionDone(
-                                missions.day.missions[i],
-                                missions.day.tier,
-                                missions.allDoneNow
-                            )
-                        )
-                    }
-                    if (missions.jokerEarned) {
-                        track(Telemetry.jokerEarned("missions", store.streakJokers))
-                    }
-                    skinUnlockedThisRun =
-                        SkinPaint.earnedCount(store.stats()) > earnedBefore
+                    skinUnlockedThisRun = banked.skinUnlocked
                     track(
                         Telemetry.runEnd(
                             score = game.score,
@@ -1061,7 +1062,6 @@ private fun GameScreenContent(
                             skin = skin.name
                         )
                     )
-                    if (skinUnlockedThisRun) track(Telemetry.skinUnlocked(store.runCount))
                     // Erst zählen, dann zielen: Der Balken im
                     // Game-Over zeigt den Stand NACH diesem Lauf.
                     trainingWheels = startCoachActive(store.runCount)
@@ -1075,7 +1075,6 @@ private fun GameScreenContent(
                         )
                     }
                     taunt = taunter(game.score, previousBest, isNewRecord)
-                    bestScore = store.bestScore
                     // Einer je Tod, einmal je Twist: der erste in
                     // diesem Lauf freigeschaltete Twist, den noch
                     // nie jemand erklärt bekommen hat. Der Rest
@@ -1086,10 +1085,6 @@ private fun GameScreenContent(
                         runState.unlockedTwists,
                         diedInTrap = game.lastDeathCause == de.robinrehbein.punkt.game.DeathCause.TRAP
                     )
-                    // Jeder beendete Lauf ist ein moeglicher neuer
-                    // Stand fuer die Uhr. Ohne Aenderung ist der
-                    // Aufruf ein No-op.
-                    currentHooks.onPublishSync()
                 }
                 is GameEventSettled -> {
                     twistToExplain?.let { store.markTwistExplained(it) }
@@ -1778,6 +1773,10 @@ private fun GameScreenContent(
             onPause = {
                 sounds.pause()
                 if (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) {
+                    // Eine Pause gibt es bewusst nicht, der Lauf ist zu
+                    // Ende. Aber ein Anruf beim Rekord darf den Rekord
+                    // nicht kosten: Erst verbuchen, dann abbrechen.
+                    if (countsWhenPaused(game.phase, game.score)) bankCurrentRun()
                     game.reset()
                     fx.reset()
                     phase = GamePhase.READY

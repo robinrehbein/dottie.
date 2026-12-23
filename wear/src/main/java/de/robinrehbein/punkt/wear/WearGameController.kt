@@ -27,12 +27,13 @@ import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.game.countsWhenPaused
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** SharedPreferences-Datei und -Schlüssel für den lokalen Uhren-Rekord. */
 private const val PREFS_NAME = "punkt_wear"
-private const val KEY_BEST = "best"
+internal const val KEY_BEST = "best"
 
 /** Ton an/aus — gleicher Mechanismus wie der Rekord, gleiche Prefs-Datei. */
 private const val KEY_SOUND_MUTED = "sound_muted"
@@ -43,11 +44,11 @@ private const val KEY_SOUND_MUTED = "sound_muted"
  * Daily-Stand der Uhr ist bewusst lokal und unabhängig vom Phone, genau
  * wie der Rekord.
  */
-private const val KEY_BEST_PERFECT = "best_perfect_streak"
+internal const val KEY_BEST_PERFECT = "best_perfect_streak"
 private const val KEY_SKIN = "selected_skin"
-private const val KEY_DAILY_BEST = "daily_best"
-private const val KEY_DAILY_DAY = "daily_day"
-private const val KEY_DAILY_STREAK = "daily_streak"
+internal const val KEY_DAILY_BEST = "daily_best"
+internal const val KEY_DAILY_DAY = "daily_day"
+internal const val KEY_DAILY_STREAK = "daily_streak"
 
 /**
  * Bestwert der Daily-Serie — der Wert, an dem die Freischaltungen hängen
@@ -55,7 +56,7 @@ private const val KEY_DAILY_STREAK = "daily_streak"
  * laufende Serie fällt nach einer Lücke auf 1 zurück und würde bereits
  * gefeierte Skins wieder zusperren. Verdient bleibt verdient.
  */
-private const val KEY_BEST_DAILY_STREAK = "best_daily_streak"
+internal const val KEY_BEST_DAILY_STREAK = "best_daily_streak"
 
 /** Wann der Skin zuletzt bewusst gewechselt wurde — nur für den Abgleich. */
 private const val KEY_SKIN_CHANGED = "skin_changed_at"
@@ -87,11 +88,11 @@ private const val KEY_SOUND_CHANGED = "sound_changed_at"
  * [KEY_MONTHS_PLAYED] ist eine 12-Bit-Maske (Bit 0 = Januar): Derselbe
  * Monat in zwei Jahren darf nicht doppelt zählen.
  */
-private const val KEY_RUNS = "run_count"
-private const val KEY_TOTAL_SCORE = "total_score"
-private const val KEY_DAYS_PLAYED = "days_played"
-private const val KEY_LAST_PLAYED_DAY = "last_played_day"
-private const val KEY_MONTHS_PLAYED = "months_played"
+internal const val KEY_RUNS = "run_count"
+internal const val KEY_TOTAL_SCORE = "total_score"
+internal const val KEY_DAYS_PLAYED = "days_played"
+internal const val KEY_LAST_PLAYED_DAY = "last_played_day"
+internal const val KEY_MONTHS_PLAYED = "months_played"
 
 /**
  * Saison: [KEY_SEASON_EARNED] ist die dauerhafte Maske (Season.bit) und
@@ -99,10 +100,10 @@ private const val KEY_MONTHS_PLAYED = "months_played"
  * laufenden Fenster — Schlüssel Jahr*100+Monat, damit der Zähler im
  * nächsten Oktober von vorn anfängt.
  */
-private const val KEY_SEASON_EARNED = "season_earned"
-private const val KEY_SEASON_WINDOW = "season_window"
-private const val KEY_SEASON_DAYS = "season_days"
-private const val KEY_SEASON_LAST_DAY = "season_last_day"
+internal const val KEY_SEASON_EARNED = "season_earned"
+internal const val KEY_SEASON_WINDOW = "season_window"
+internal const val KEY_SEASON_DAYS = "season_days"
+internal const val KEY_SEASON_LAST_DAY = "season_last_day"
 
 /**
  * Lokaler Spiegel des Gönner-Kaufs. Die Wahrheit ist Play (siehe
@@ -154,6 +155,7 @@ internal class WearGameController(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val initialSoundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
+    private val runBank = WearRunBank(prefs)
     private val haptics = WearHaptics(appContext)
     private val audio = WearAudio(appContext, initialSet = initialSoundSet)
 
@@ -408,17 +410,6 @@ internal class WearGameController(context: Context) {
     // ===== Skin-Wahl =====
 
     /**
-     * Beste je erreichte Daily-Serie, wie bestDailyStreak im Phone-Store.
-     * Der Vergleich mit der gespeicherten Serie ist zugleich die
-     * Migration: Wer vor v2.23 eine Serie aufgebaut hat, hat den
-     * Schlüssel noch nicht — dann ist sie der beste bekannte Wert.
-     */
-    private fun bestDailyStreak(): Int = maxOf(
-        prefs.getInt(KEY_BEST_DAILY_STREAK, 0),
-        prefs.getInt(KEY_DAILY_STREAK, 0)
-    )
-
-    /**
      * Alle Stände, aus denen sich Freischaltungen ableiten — wie stats()
      * im Phone-Store. Für die Daily-Serie zählt der Bestwert, nicht die
      * Anzeige-Vorschau (die fällt nach einer Lücke auf 0) und auch nicht
@@ -431,7 +422,7 @@ internal class WearGameController(context: Context) {
     private fun skinStats(): WearDotSkin.Stats = WearDotSkin.Stats(
         bestScore = bestScore,
         bestPerfectStreak = bestPerfectStreak,
-        bestDailyStreak = bestDailyStreak(),
+        bestDailyStreak = runBank.bestDailyStreak(),
         runCount = prefs.getInt(KEY_RUNS, 0),
         totalScore = prefs.getInt(KEY_TOTAL_SCORE, 0),
         daysPlayed = prefs.getInt(KEY_DAYS_PLAYED, 0),
@@ -633,7 +624,7 @@ internal class WearGameController(context: Context) {
             dailyDay = prefs.getLong(KEY_DAILY_DAY, 0L),
             dailyBest = prefs.getInt(KEY_DAILY_BEST, 0),
             dailyStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
-            bestDailyStreak = bestDailyStreak(),
+            bestDailyStreak = runBank.bestDailyStreak(),
             totalScore = prefs.getInt(KEY_TOTAL_SCORE, 0),
             daysPlayed = prefs.getInt(KEY_DAYS_PLAYED, 0),
             lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, 0L),
@@ -905,42 +896,12 @@ internal class WearGameController(context: Context) {
                     fx.died()
                     deathCause = game.lastDeathCause
                     val previousBest = bestScore
-                    val newBest = game.score > previousBest
-                    isNewRecord = newBest
+                    isNewRecord = game.score > previousBest
                     // Spott-Text vor dem Rekord-Update wählen — die Pools
                     // hängen am Abstand zum ALTEN Bestwert (wie am Phone).
                     taunt = pickTaunt(game.score, previousBest)
-                    val editor = prefs.edit()
-                    var prefsChanged = false
                     lesson = selectPendingLesson(game.lastDeathCause == DeathCause.TRAP)
-                    if (newBest) {
-                        bestScore = game.score
-                        editor.putInt(KEY_BEST, bestScore)
-                        prefsChanged = true
-                    }
-                    // Beste Perfekt-Serie fortschreiben (Skin-Freischaltung
-                    // SCHATTEN), wie submitPerfectStreak im Phone-Store.
-                    if (runMaxPerfect > bestPerfectStreak) {
-                        bestPerfectStreak = runMaxPerfect
-                        editor.putInt(KEY_BEST_PERFECT, bestPerfectStreak)
-                        prefsChanged = true
-                    }
-                    // Ausdauer-Zähler fortschreiben (Läufe, Punktesumme,
-                    // Tage, Monate, Saison) — sie tragen die Skins, die
-                    // nicht am Rekord hängen.
-                    val beforeProgress = readProgress()
-                    val afterProgress = beforeProgress.afterRun(game.score, LocalDate.ofEpochDay(runEpochDay))
-                    if (appendProgress(editor, beforeProgress, afterProgress)) {
-                        prefsChanged = true
-                    }
-                    if (dailyMode && appendDailyRun(editor, runEpochDay, game.score)) {
-                        prefsChanged = true
-                    }
-                    if (prefsChanged) editor.apply()
-                    if (dailyMode) refreshDailyDisplay(runEpochDay)
-                    // Jeder beendete Lauf ist ein moeglicher neuer Stand
-                    // fuers Telefon. Ohne Aenderung ist das ein No-op.
-                    onStateChanged?.invoke()
+                    bankRun()
                 }
                 GameEventSettled -> {
                     persistSettledLesson(lesson, isNewRecord)
@@ -1020,6 +981,11 @@ internal class WearGameController(context: Context) {
      * Bei ON_PAUSE während eines laufenden Versuchs: Lauf hart abbrechen
      * statt ihn im Hintergrund weiterlaufen zu lassen — sonst kreist die
      * Bahn blind weiter und man stirbt unsichtbar, bis man zurückkommt.
+     *
+     * Abgebrochen heißt nicht verloren: Was bis hier erspielt ist, wird
+     * vorher verbucht (Rekord, Zähler, Daily) — nur eben ohne Tod, also
+     * ohne Haptik, Ton, Spott und Lektion. In DYING ist der Lauf schon
+     * verbucht (siehe [countsWhenPaused]).
      */
     fun onAppPaused() {
         audio.pause()
@@ -1028,6 +994,7 @@ internal class WearGameController(context: Context) {
         // gespeichert).
         if (pickerOpen) closePicker()
         if (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) {
+            if (countsWhenPaused(game.phase, game.score)) bankRun()
             game.reset()
             phase = GamePhase.READY
             score = 0
@@ -1050,89 +1017,32 @@ internal class WearGameController(context: Context) {
         notYetTimeLeft = 0f
     }
 
+    /**
+     * Verbucht den laufenden Versuch — der gemeinsame Weg für den Tod und
+     * für den Abbruch durch ON_PAUSE, damit beide dieselben Zähler und
+     * dieselbe Tagesregel ([runEpochDay]) benutzen.
+     */
+    private fun bankRun() {
+        runBank.bank(
+            score = game.score,
+            maxPerfectStreak = runMaxPerfect,
+            epochDay = runEpochDay,
+            daily = dailyMode
+        )
+        bestScore = prefs.getInt(KEY_BEST, 0)
+        bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
+        if (dailyMode) refreshDailyDisplay(runEpochDay)
+        // Jeder verbuchte Lauf ist ein moeglicher neuer Stand
+        // fuers Telefon. Ohne Aenderung ist das ein No-op.
+        onStateChanged?.invoke()
+    }
+
     fun onAppResumed() {
         audio.resume()
         refreshClock(force = true)
         refreshDailyDisplay(
             WearDailyDisplay.displayEpochDay(game.phase, dailyMode, runEpochDay, clock.epochDay)
         )
-    }
-
-    /** Der gespeicherte Ausdauer-Stand als reine Zahlen. */
-    private fun readProgress(): WearProgress = WearProgress(
-        runCount = prefs.getInt(KEY_RUNS, 0),
-        totalScore = prefs.getInt(KEY_TOTAL_SCORE, 0),
-        daysPlayed = prefs.getInt(KEY_DAYS_PLAYED, 0),
-        lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE),
-        monthsPlayed = prefs.getInt(KEY_MONTHS_PLAYED, 0),
-        seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
-        seasonWindow = prefs.getInt(KEY_SEASON_WINDOW, 0),
-        seasonDays = prefs.getInt(KEY_SEASON_DAYS, 0),
-        seasonLastDay = prefs.getLong(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
-    )
-
-    /** Nur schreiben, was sich geändert hat — der Rest ist schon da. */
-    private fun appendProgress(
-        editor: android.content.SharedPreferences.Editor,
-        before: WearProgress,
-        after: WearProgress
-    ): Boolean {
-        if (after == before) return false
-        if (after.runCount != before.runCount) editor.putInt(KEY_RUNS, after.runCount)
-        if (after.totalScore != before.totalScore) {
-            editor.putInt(KEY_TOTAL_SCORE, after.totalScore)
-        }
-        if (after.daysPlayed != before.daysPlayed) {
-            editor.putInt(KEY_DAYS_PLAYED, after.daysPlayed)
-        }
-        if (after.lastPlayedDay != before.lastPlayedDay) {
-            editor.putLong(KEY_LAST_PLAYED_DAY, after.lastPlayedDay)
-        }
-        if (after.monthsPlayed != before.monthsPlayed) {
-            editor.putInt(KEY_MONTHS_PLAYED, after.monthsPlayed)
-        }
-        if (after.seasonEarned != before.seasonEarned) {
-            editor.putInt(KEY_SEASON_EARNED, after.seasonEarned)
-        }
-        if (after.seasonWindow != before.seasonWindow) {
-            editor.putInt(KEY_SEASON_WINDOW, after.seasonWindow)
-        }
-        if (after.seasonDays != before.seasonDays) {
-            editor.putInt(KEY_SEASON_DAYS, after.seasonDays)
-        }
-        if (after.seasonLastDay != before.seasonLastDay) {
-            editor.putLong(KEY_SEASON_LAST_DAY, after.seasonLastDay)
-        }
-        return true
-    }
-
-    /**
-     * Beendeter Daily-Lauf, gleiche Regeln wie submitDailyRun im
-     * Phone-Store: Nur der erste Lauf des Tages schreibt die Tages-Serie
-     * fort (DailyChallenge.nextStreak aus :core — eine Lücke reißt sie)
-     * und setzt den Tagesbest neu; danach zählt für den Tag nur noch ein
-     * besserer Tagesbest.
-     */
-    private fun appendDailyRun(
-        editor: android.content.SharedPreferences.Editor,
-        epochDay: Long,
-        score: Int
-    ): Boolean {
-        val update = WearDailyRun.compute(
-            storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
-            storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
-            storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
-            storedBestStreak = bestDailyStreak(),
-            epochDay = epochDay,
-            score = score
-        ) ?: return false
-        if (update.writeDay) {
-            editor.putInt(KEY_DAILY_STREAK, update.streak)
-            editor.putInt(KEY_BEST_DAILY_STREAK, update.bestStreak)
-            editor.putLong(KEY_DAILY_DAY, update.day)
-        }
-        editor.putInt(KEY_DAILY_BEST, update.best)
-        return true
     }
 
     /**
