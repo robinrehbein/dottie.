@@ -164,7 +164,15 @@ class StatsSync(
         if (state == lastPublished) return
         lastPublished = state
         try {
-            val request = PutDataMapRequest.create(PATH).apply { dataMap.putState(state) }
+            val request = PutDataMapRequest.create(PATH).apply {
+                dataMap.putState(state)
+                // Ohne das darf Play die Übertragung bis zu 30 Minuten
+                // sammeln. Wer am Telefon gerade die Daily gespielt hat und
+                // zur Uhr greift, soll die Serie dort schon vorfinden.
+                // Geschrieben wird nur bei echter Änderung (siehe oben),
+                // der Akku merkt davon also wenig.
+                setUrgent()
+            }
             client.putDataItem(request.asPutDataRequest())
                 .addOnFailureListener { t ->
                     runOnMain { if (lastPublished == state) lastPublished = null }
