@@ -86,6 +86,7 @@ import de.robinrehbein.punkt.ui.data.BankedRun
 import de.robinrehbein.punkt.ui.data.DeviceCalendar
 import de.robinrehbein.punkt.ui.data.FinishedRun
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.RunUnlock
 import de.robinrehbein.punkt.ui.data.bankRun
 import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.data.deviceHourAndMonth
@@ -479,7 +480,10 @@ private fun GameScreenContent(
     var nextGoal by remember { mutableStateOf<Goal?>(null) }
     // Versteckte Diagnose-Zeile (langer Druck auf den Titel).
     var showDiagnostics by remember { mutableStateOf(false) }
-    var skinUnlockedThisRun by remember { mutableStateOf(false) }
+    // Was der letzte Lauf geöffnet hat, mit Namen; der Saison-Skin steht
+    // für sich, weil ihn die NEU-Markierung nicht kennt.
+    var unlocksThisRun by remember { mutableStateOf(emptyList<RunUnlock>()) }
+    var seasonSkinThisRun by remember { mutableStateOf(false) }
     var newMedalThisRun by remember { mutableStateOf(false) }
     // Der Twist, den dieses Game-Over erklärt — null, wenn der Lauf
     // nichts Neues gebracht hat oder alles Neue schon einmal erklärt
@@ -950,7 +954,8 @@ private fun GameScreenContent(
                     jokerUsedThisRun = false
                     dailyStreakExtendedThisRun = false
                     runState.unlockedTwists.clear()
-                    skinUnlockedThisRun = false
+                    unlocksThisRun = emptyList()
+                    seasonSkinThisRun = false
                     newMedalThisRun = false
                     isNewRecord = false
                     taunt = ""
@@ -1051,7 +1056,8 @@ private fun GameScreenContent(
                     missionsDoneThisRun = missions.completed.map { missions.day.missions[it] }
                     missionsAllDoneThisRun = missions.allDoneNow
                     jokerEarnedThisRun = missions.jokerEarned
-                    skinUnlockedThisRun = banked.skinUnlocked
+                    unlocksThisRun = banked.unlocks
+                    seasonSkinThisRun = banked.seasonSkinUnlocked
                     track(
                         Telemetry.runEnd(
                             score = game.score,
@@ -1534,7 +1540,8 @@ private fun GameScreenContent(
                     daily = dailyMode,
                     dailyBest = dailyBestToday,
                     dailyStreak = dailyStreak,
-                    skinUnlocked = skinUnlockedThisRun,
+                    skinUnlocked = seasonSkinThisRun,
+                    unlocks = unlocksThisRun,
                     newMedal = newMedalThisRun,
                     newTwist = twistToExplain,
                     goal = nextGoal,
@@ -1838,7 +1845,8 @@ private fun GameScreenContent(
                     jokerEarnedThisRun = false
                     jokerUsedThisRun = false
                     dailyStreakExtendedThisRun = false
-                    skinUnlockedThisRun = false
+                    unlocksThisRun = emptyList()
+                    seasonSkinThisRun = false
                     newMedalThisRun = false
                     twistToExplain = null
                     runState.maxPerfect = 0

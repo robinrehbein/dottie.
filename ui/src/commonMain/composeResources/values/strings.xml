@@ -72,6 +72,9 @@
     <string name="record_label">BEST</string>
     <string name="new_record">NEW RECORD!</string>
     <string name="new_skin_unlocked">NEW SKIN UNLOCKED!</string>
+    <string name="unlock_skin">NEW SKIN: %1$s</string>
+    <string name="unlock_sound">NEW SOUND: %1$s</string>
+    <string name="unlock_frame">NEW FRAME: %1$s</string>
     <!--
       The one-time twist explanation on the game over screen (see
       TwistLessons): short enough for a single glance — whoever reads it

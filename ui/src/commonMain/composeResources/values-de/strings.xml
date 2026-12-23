@@ -72,6 +72,9 @@
     <string name="record_label">REKORD</string>
     <string name="new_record">NEUER REKORD!</string>
     <string name="new_skin_unlocked">NEUER SKIN FREIGESCHALTET!</string>
+    <string name="unlock_skin">NEUER SKIN: %1$s</string>
+    <string name="unlock_sound">NEUER TON: %1$s</string>
+    <string name="unlock_frame">NEUER RAHMEN: %1$s</string>
     <!--
       Die einmalige Twist-Erklaerung im Game-Over (siehe TwistLessons):
       kurz genug fuer einen Blick, denn hier will jemand neu starten. Die

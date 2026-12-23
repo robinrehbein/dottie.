@@ -53,6 +53,9 @@
     <string name="record_label">RECORD</string>
     <string name="new_record">NOUVEAU RECORD !</string>
     <string name="new_skin_unlocked">NOUVEAU SKIN DÉBLOQUÉ !</string>
+    <string name="unlock_skin">NOUVEAU SKIN : %1$s</string>
+    <string name="unlock_sound">NOUVEAU SON : %1$s</string>
+    <string name="unlock_frame">NOUVEAU CADRE : %1$s</string>
     <string name="twist_learned_pulse">NOUVEAU : POULS — LA ZONE RESPIRE</string>
     <string name="twist_learned_drift">NOUVEAU : DÉRIVE — LA ZONE GLISSE</string>
     <string name="twist_learned_ghost">NOUVEAU : BRUME — LE POINT DISPARAÎT</string>

@@ -53,6 +53,9 @@
     <string name="record_label">RÉCORD</string>
     <string name="new_record">¡NUEVO RÉCORD!</string>
     <string name="new_skin_unlocked">¡NUEVA SKIN DESBLOQUEADA!</string>
+    <string name="unlock_skin">NUEVA SKIN: %1$s</string>
+    <string name="unlock_sound">NUEVO SONIDO: %1$s</string>
+    <string name="unlock_frame">NUEVO MARCO: %1$s</string>
     <string name="twist_learned_pulse">NUEVO AQUÍ: PULSO — LA ZONA RESPIRA</string>
     <string name="twist_learned_drift">NUEVO AQUÍ: DERIVA — LA ZONA SE MUEVE</string>
     <string name="twist_learned_ghost">NUEVO AQUÍ: NIEBLA — EL PUNTO SE OCULTA</string>
