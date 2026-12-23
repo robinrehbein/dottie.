@@ -26,12 +26,12 @@
         <item>ESSA FOI RÁPIDA.</item>
     </string-array>
     <string-array name="taunts_close">
-        <item>SÓ FALTOU %1$d!</item>
+        <item>FOI POR %1$d!</item>
         <item>QUASE!</item>
     </string-array>
     <string-array name="taunts_low">
         <item>ISSO NÃO FOI NADA.</item>
-        <item>VOCÊ CONSEGUE MELHOR.</item>
+        <item>VOCÊ PODE MAIS.</item>
     </string-array>
     <string-array name="taunts_default">
         <item>DE NOVO!</item>

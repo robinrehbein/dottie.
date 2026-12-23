@@ -147,7 +147,7 @@ class ScoreCardRendererTest {
                 epithet = "STAMMGAST",
                 pointsLine = "POINTS",
                 sceneLine = "MONDE : MONTAGNE",
-                recordLine = "SÉRIE DU JOUR : 14 JOURS",
+                recordLine = "SÉRIE DE DÉFIS : 14 JOURS",
                 recordHighlighted = true,
                 challengeLine = "PEUX-TU FAIRE MIEUX ?"
             )

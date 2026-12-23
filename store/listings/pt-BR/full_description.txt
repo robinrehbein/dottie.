@@ -13,11 +13,11 @@ SETE REVIRAVOLTAS NO CAMINHO
 ▪ CORRENTE — duas zonas seguidas na mesma direção
 ▪ ESPELHO — sem virar após o acerto, a próxima zona fica do outro lado
 ▪ RITMO — a velocidade muda antes da zona (laranja rápido, azul lento)
-No máximo dois desafios ao mesmo tempo, sempre legíveis e justos.
+No máximo duas reviravoltas ao mesmo tempo, sempre legíveis e justas.
 
 DESAFIO DIÁRIO, MISSÕES E COLEÇÃO
-▪ Desafio Diário (Daily Challenge): o mesmo trajeto todo dia para todo mundo — mantenha sua sequência diária e proteja com salva-sequências.
-▪ Missões diárias: 3 objetivos novos por dia para ganhar curingas e skins exclusivas.
+▪ Desafio Diário (Daily Challenge): um trajeto novo por dia, igual para todo mundo — mantenha sua sequência diária e proteja-a com salva-sequências.
+▪ Missões diárias: 3 objetivos novos por dia para ganhar salva-sequências e skins exclusivas.
 ▪ Coleção desbloqueável: 49 skins em pixel art em 7 famílias, 6 mundos dinâmicos, 8 conjuntos de som chiptune estilo NES e 7 molduras de cartão.
 ▪ Wear OS incluído: partidas rápidas de reflexo direto no seu smartwatch.
 

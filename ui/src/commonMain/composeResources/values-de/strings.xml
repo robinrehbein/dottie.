@@ -126,7 +126,7 @@
         <item>DAS KAM AUS DEM NICHTS.</item>
         <item>NICHT AUFGEBEN!</item>
     </string-array>
-    <string name="help_title">SO GEHT STOPP</string>
+    <string name="help_title">SO GEHT'S</string>
     <string name="help_line1">DER PUNKT KREIST VON ALLEIN.</string>
     <string name="help_line2">TIPPE, WENN ER IN DER GRÜNEN ZONE IST — DANEBEN GETIPPT ODER ZONE VERPASST = AUS.</string>
     <string name="help_line3">HELLE MITTE DER ZONE = PERFEKT: +2 PUNKTE.</string>
@@ -349,17 +349,17 @@
     <string name="missions_title">HEUTE</string>
     <string name="mission_runs">%1$d LÄUFE SPIELEN</string>
     <string name="mission_points_today">%1$d PUNKTE SAMMELN</string>
-    <string name="mission_daily_run">TAGESLAUF SPIELEN</string>
+    <string name="mission_daily_run">DAILY SPIELEN</string>
     <string name="mission_perfects_today">%1$dX PERFEKT TREFFEN</string>
     <string name="mission_perfect_streak">%1$dX PERFEKT IN FOLGE</string>
     <string name="mission_blind_hits">%1$dX BLIND TREFFEN</string>
     <string name="mission_score_in_run">%1$d PUNKTE IN EINEM LAUF</string>
-    <string name="mission_daily_score">%1$d PUNKTE IM TAGESLAUF</string>
+    <string name="mission_daily_score">%1$d PUNKTE IN DER DAILY</string>
     <string name="mission_progress">%1$d/%2$d</string>
     <string name="mission_done_line">AUFGABE ERLEDIGT: %1$s</string>
     <string name="missions_all_done">ALLE 3 GESCHAFFT!</string>
     <string name="missions_all_done_joker">ALLE 3 GESCHAFFT! +1 JOKER</string>
-    <string name="missions_badge_cd">Heute %1$d Aufgaben offen</string>
+    <string name="missions_badge_cd">Offene Aufgaben heute: %1$d</string>
 
     <string name="stats_jokers">SERIEN-JOKER</string>
     <string name="stats_missions">AUFGABEN ERLEDIGT</string>
@@ -367,7 +367,7 @@
     <string name="rescue_banner">SERIE VON %1$d TAGEN RETTEN?</string>
     <string name="rescue_title">SERIE IN GEFAHR</string>
     <string name="rescue_text">DU HAST DIE DAILY VERPASST. EIN JOKER DECKT DEN TAG, UND DEINE SERIE VON %1$d TAGEN LÄUFT WEITER.</string>
-    <string name="rescue_fine">DER JOKER WIRD BEIM NÄCHSTEN TAGESLAUF EINGESETZT. EINEN GIBT ES AUCH FÜR ALLE 3 TAGESAUFGABEN.</string>
+    <string name="rescue_fine">DER JOKER WIRD BEI DER NÄCHSTEN DAILY EINGESETZT. EINEN GIBT ES AUCH FÜR ALLE 3 TAGESAUFGABEN.</string>
     <string name="rescue_watch">SPOT ANSEHEN</string>
     <string name="rescue_no">NEIN DANKE</string>
 

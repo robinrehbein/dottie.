@@ -66,7 +66,7 @@ class WearDailyLineTest {
             "NEW: PULSE - ZONE BREATHES",
             "NEU: SPIEGEL - KEINE WENDE",
             "NEW: DRIFT - ZONE WANDERS",
-            "NEU: TEMPO - AUF DAS BAND"
+            "NEU: TEMPO - SCHNELL/LANGSAM"
         )
         for (lesson in longLessons) {
             for (scale in listOf(1f, 1.15f)) {
@@ -327,7 +327,7 @@ class WearDailyLineTest {
             "NEW RECORD!",
             "NEU: SPIEGEL - KEINE WENDE",
             "NEW: PULSE - ZONE BREATHES",
-            "NEU: TEMPO - AUF DAS BAND"
+            "NEU: TEMPO - SCHNELL/LANGSAM"
         )
         for (diameter in listOf(192f, 200f, 213f, 227f)) {
             val subtitleWidthDp = diameter - 40f

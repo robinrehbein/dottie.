@@ -443,7 +443,7 @@ class CardStyleTest {
         }
         assertEquals("TENTETIESO", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "es"))
         assertEquals("NUNCA DESISTE", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "pt"))
-        assertEquals("CULBUTO", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "fr"))
+        assertEquals("INCREVABLE", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "fr"))
     }
 
     @Test

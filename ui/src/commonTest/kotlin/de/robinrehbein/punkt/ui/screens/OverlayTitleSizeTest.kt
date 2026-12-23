@@ -36,7 +36,7 @@ class OverlayTitleSizeTest {
         assertTrue(pt.value < maxCappedSp, "Expected CONFIGURAÇÕES to shrink below $maxCappedSp, got $pt")
         assertTrue(abs(de.value - pt.value) < 0.01f)
 
-        val help = overlayTitleSize(maxWidth = 270.dp, text = "SO GEHT STOPP", fontScale = 1.3f)
+        val help = overlayTitleSize(maxWidth = 270.dp, text = "SO GEHT'S", fontScale = 1.3f)
         val stats = overlayTitleSize(maxWidth = 270.dp, text = "STATS", fontScale = 1.3f)
         assertTrue(abs(help.value - maxCappedSp) < 0.01f, "Multi-word title should keep capped size: $help")
         assertTrue(abs(stats.value - maxCappedSp) < 0.01f, "Short title should keep capped size: $stats")
@@ -1025,10 +1025,10 @@ class OverlayTitleSizeTest {
         val frLocked = collectionLockedStatusLayout(
             availableWidth = 222.dp,
             locked = "VERROUILLÉ",
-            hint = "SÉRIE DU JOUR : 14 JOURS",
+            hint = "SÉRIE DE DÉFIS : 14 JOURS",
             fontScale = 1.2f
         )
-        assertEquals("VERROUILLÉ\nSÉRIE DU JOUR\u00A0: 14 JOURS", frLocked.text)
+        assertEquals("VERROUILLÉ\nSÉRIE DE DÉFIS\u00A0: 14 JOURS", frLocked.text)
 
         val frPatronFit = emDashSplitLayout(
             availableWidth = 214.dp,
@@ -1128,8 +1128,9 @@ class OverlayTitleSizeTest {
         assertEquals(16.sp, scoreHudRecordHintSize(360.dp, text = "PLUS QUE 3 AVANT RECORD", fontScale = Float.NaN))
         assertEquals(28.sp, perfectCalloutSize(360.dp, text = "PARFAIT\u00A0! +5", fontScale = -1f))
 
-        assertEquals(28.sp, blindPopFontSize(360.dp, 640.dp, text = "AVEUGLE\u00A0! +1", fontScale = 1.0f))
-        val narrowBlind = blindPopFontSize(270.dp, 600.dp, text = "AVEUGLE\u00A0! +1", fontScale = 1.2f)
+        val frBlind = blindPopFontSize(360.dp, 640.dp, text = "À L'AVEUGLE\u00A0! +1", fontScale = 1.0f)
+        assertTrue(frBlind.value in 26f..28f, "Unexpected FR blind pop size: $frBlind")
+        val narrowBlind = blindPopFontSize(270.dp, 600.dp, text = "À L'AVEUGLE\u00A0! +1", fontScale = 1.2f)
         assertTrue(
             narrowBlind.value * 1.2f < 28f * 1.2f && narrowBlind.value * 1.2f >= 14f,
             "Unexpected narrow blind pop size: $narrowBlind"
