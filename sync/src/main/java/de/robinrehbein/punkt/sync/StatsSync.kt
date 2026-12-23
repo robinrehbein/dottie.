@@ -11,6 +11,7 @@ import com.google.android.gms.wearable.DataMap
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
+import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
 import java.time.LocalDate
 
@@ -295,6 +296,15 @@ class StatsSync(
         const val KEY_JOKER_EARNED = "joker_earned"
         const val KEY_JOKER_DAYS = "joker_days"
 
+        /**
+         * Laufendes Saison-Fenster, seine Tagesmaske und der Altbestand
+         * (siehe [SeasonProgress]). Eine ältere Gegenseite schickt nichts
+         * davon — dann ist es leer, und jedes eigene Fenster gewinnt.
+         */
+        const val KEY_SEASON_WINDOW = "season_window"
+        const val KEY_SEASON_MASK = "season_mask"
+        const val KEY_SEASON_LEGACY = "season_legacy"
+
         fun DataMap.putState(s: SyncState) {
             putInt(KEY_BEST, s.bestScore)
             putInt(KEY_RUNS, s.runCount)
@@ -308,6 +318,9 @@ class StatsSync(
             putLong(KEY_LAST_PLAYED_DAY, s.lastPlayedDay)
             putInt(KEY_MONTHS_PLAYED, s.monthsPlayed)
             putInt(KEY_SEASON_EARNED, s.seasonEarned)
+            putInt(KEY_SEASON_WINDOW, s.season.window)
+            putInt(KEY_SEASON_MASK, s.season.dayMask)
+            putIntegerArrayList(KEY_SEASON_LEGACY, ArrayList(s.season.legacy.sorted()))
             putString(KEY_SKIN, s.skin)
             putLong(KEY_SKIN_CHANGED, s.skinChangedAt)
             putString(KEY_SCENE, s.scene)
@@ -340,6 +353,11 @@ class StatsSync(
                 lastPlayedDay = getLong(KEY_LAST_PLAYED_DAY, 0L),
                 monthsPlayed = getInt(KEY_MONTHS_PLAYED, 0),
                 seasonEarned = getInt(KEY_SEASON_EARNED, 0),
+                season = SeasonProgress(
+                    window = getInt(KEY_SEASON_WINDOW, 0),
+                    dayMask = getInt(KEY_SEASON_MASK, 0),
+                    legacy = getIntegerArrayList(KEY_SEASON_LEGACY)?.toSet() ?: emptySet()
+                ),
                 skin = getString(KEY_SKIN, ""),
                 skinChangedAt = getLong(KEY_SKIN_CHANGED, 0L),
                 scene = getString(KEY_SCENE, ""),
@@ -375,6 +393,7 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
         lastPlayedDay = state.lastPlayedDay.coerceAtLeast(0L),
         monthsPlayed = state.monthsPlayed and 0xFFF,
         seasonEarned = state.seasonEarned.coerceAtLeast(0),
+        season = state.season.sanitized(),
         skin = safeSkin,
         skinChangedAt = if (safeSkin.isEmpty()) 0L else state.skinChangedAt.coerceAtLeast(0L),
         scene = safeScene,
@@ -408,6 +427,14 @@ internal fun dropFutureDaily(state: SyncState, today: Long): SyncState {
     return plausible.copy(dailyDay = 0L, dailyBest = 0, dailyStreak = 0)
 }
 
+/**
+ * Dasselbe für das Saison-Fenster: Das neuere gewinnt, ein Oktober aus dem
+ * nächsten Jahr löschte sonst die echten Tage dieses Monats. Auch hier ist
+ * ein Tag Vorsprung erlaubt.
+ */
+internal fun dropFutureSeason(state: SyncState, today: Long): SyncState =
+    state.copy(season = state.season.notAfter(today + 1L))
+
 internal fun mergeIncomingStates(
     local: SyncState,
     incoming: List<SyncState>,
@@ -415,7 +442,7 @@ internal fun mergeIncomingStates(
 ): SyncState {
     var merged = local
     for (i in incoming.indices) {
-        merged = merged.mergedWith(dropFutureDaily(incoming[i], today))
+        merged = merged.mergedWith(dropFutureSeason(dropFutureDaily(incoming[i], today), today))
     }
     return merged
 }

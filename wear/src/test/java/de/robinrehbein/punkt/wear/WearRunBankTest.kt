@@ -1,7 +1,12 @@
 package de.robinrehbein.punkt.wear
 
 import android.content.SharedPreferences
+import de.robinrehbein.punkt.game.Season
+import de.robinrehbein.punkt.game.SeasonProgress
+import de.robinrehbein.punkt.game.SyncState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -58,6 +63,73 @@ class WearRunBankTest {
         assertEquals(0, bank.streakJokers())
     }
 
+    // ===== Saison-Tage über beide Geräte =====
+
+    private fun spieleOktober(vararg tage: Int) = tage.forEach {
+        bank.bank(score = 1, maxPerfectStreak = 0, epochDay = OKT_1 + it - 1, daily = false)
+    }
+
+    private fun saisonStand() = SyncState(
+        seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
+        season = bank.seasonProgress()
+    )
+
+    /** Der Saison-Teil von WearGameController.applySync. */
+    private fun gleicheAb(telefon: SyncState): Boolean {
+        val before = saisonStand()
+        val editor = prefs.edit()
+        val changed = bank.appendSeasonSync(editor, before, before.mergedWith(telefon))
+        editor.apply()
+        return changed
+    }
+
+    @Test
+    fun `zwei Tage auf der Uhr und drei vom Telefon verdienen den Kuerbis`() {
+        spieleOktober(2, 4)
+        val telefon = SyncState(season = SeasonProgress(202_610, 0b10101))
+        assertTrue(gleicheAb(telefon))
+        assertEquals(5, bank.seasonProgress().days)
+        assertEquals(Season.KUERBIS.bit, prefs.getInt(KEY_SEASON_EARNED, 0))
+        assertFalse("ein zweites Mal ist nichts neu", gleicheAb(telefon))
+    }
+
+    @Test
+    fun `derselbe Tag auf Uhr und Telefon zaehlt einmal, der naechste Lauf rechnet weiter`() {
+        spieleOktober(1, 2)
+        assertTrue(gleicheAb(SyncState(season = SeasonProgress(202_610, 0b1110))))
+        assertEquals(4, bank.seasonProgress().days)
+        spieleOktober(4)
+        assertEquals(4, bank.seasonProgress().days)
+        assertEquals(0, prefs.getInt(KEY_SEASON_EARNED, 0))
+        spieleOktober(5)
+        assertEquals(Season.KUERBIS.bit, prefs.getInt(KEY_SEASON_EARNED, 0))
+    }
+
+    @Test
+    fun `ein Bestand mit blossem Zaehler behaelt seine Tage`() {
+        prefs.edit()
+            .putInt(KEY_SEASON_WINDOW, 202_610)
+            .putInt(KEY_SEASON_DAYS, 3)
+            .putLong(KEY_SEASON_LAST_DAY, OKT_1 + 9)
+            .apply()
+        assertEquals(3, bank.seasonProgress().days)
+        spieleOktober(10)
+        assertEquals("der letzte Tag war schon gezaehlt", 3, bank.seasonProgress().days)
+        // Die Tage des Telefons koennen dieselben sein: keiner kommt dazu.
+        gleicheAb(SyncState(season = SeasonProgress(202_610, 0b110000000)))
+        assertEquals(3, bank.seasonProgress().days)
+        spieleOktober(11, 12)
+        assertEquals(5, bank.seasonProgress().days)
+        assertEquals(Season.KUERBIS.bit, prefs.getInt(KEY_SEASON_EARNED, 0))
+    }
+
+    @Test
+    fun `ein aelteres Telefon ohne Saison-Tage aendert nichts`() {
+        spieleOktober(1, 2)
+        assertFalse(gleicheAb(SyncState()))
+        assertEquals(2, bank.seasonProgress().days)
+    }
+
     /** Prefs im Arbeitsspeicher; geschrieben wird wie am Gerät erst mit apply(). */
     private class FakePrefs : SharedPreferences {
         private val werte = mutableMapOf<String, Any?>()
@@ -103,5 +175,8 @@ class WearRunBankTest {
 
     private companion object {
         const val DAY = 20_300L
+
+        /** 1. Oktober 2026 als Epoch-Day. */
+        const val OKT_1 = 20_727L
     }
 }

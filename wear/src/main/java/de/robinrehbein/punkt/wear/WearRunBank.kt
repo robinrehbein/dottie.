@@ -2,6 +2,8 @@ package de.robinrehbein.punkt.wear
 
 import android.content.SharedPreferences
 import de.robinrehbein.punkt.game.DailyChallenge
+import de.robinrehbein.punkt.game.SeasonProgress
+import de.robinrehbein.punkt.game.SyncState
 import java.time.LocalDate
 
 /**
@@ -50,6 +52,38 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
     fun streakJokers(): Int =
         DailyChallenge.jokerBalance(prefs.getInt(KEY_JOKERS_EARNED, 0), jokerDays())
 
+    /**
+     * Die gespielten Tage im laufenden Saison-Fenster, wie im Phone-Store:
+     * Fehlt die Maske, stammt der Stand aus einer Version, die nur zählte,
+     * und wird beim Lesen übernommen.
+     */
+    fun seasonProgress(): SeasonProgress {
+        val window = prefs.getInt(KEY_SEASON_WINDOW, 0)
+        val mask = prefs.getInt(KEY_SEASON_MASK, -1)
+        return if (mask >= 0) {
+            SeasonProgress(window, mask, SeasonProgress.decodeLegacy(prefs.getString(KEY_SEASON_LEGACY, null)))
+        } else {
+            SeasonProgress.fromLegacy(
+                window,
+                prefs.getInt(KEY_SEASON_DAYS, 0),
+                prefs.getLong(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
+            )
+        }
+    }
+
+    /**
+     * Schreibt den Saison-Teil eines Abgleichs und meldet, ob sich etwas
+     * geändert hat. [merged] ist der zusammengeführte Stand: Erst die Tage
+     * beider Geräte zusammen können den Skin verdienen.
+     */
+    fun appendSeasonSync(editor: SharedPreferences.Editor, before: SyncState, merged: SyncState): Boolean {
+        val earned = merged.seasonEarned != before.seasonEarned
+        if (earned) editor.putInt(KEY_SEASON_EARNED, merged.seasonEarned)
+        val days = merged.season != before.season
+        if (days) putSeasonProgress(editor, merged.season)
+        return earned || days
+    }
+
     /** Der gespeicherte Ausdauer-Stand als reine Zahlen. */
     private fun readProgress(): WearProgress = WearProgress(
         runCount = prefs.getInt(KEY_RUNS, 0),
@@ -58,9 +92,7 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
         lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE),
         monthsPlayed = prefs.getInt(KEY_MONTHS_PLAYED, 0),
         seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
-        seasonWindow = prefs.getInt(KEY_SEASON_WINDOW, 0),
-        seasonDays = prefs.getInt(KEY_SEASON_DAYS, 0),
-        seasonLastDay = prefs.getLong(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
+        season = seasonProgress()
     )
 
     /** Nur schreiben, was sich geändert hat — der Rest ist schon da. */
@@ -85,15 +117,14 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
         if (after.seasonEarned != before.seasonEarned) {
             editor.putInt(KEY_SEASON_EARNED, after.seasonEarned)
         }
-        if (after.seasonWindow != before.seasonWindow) {
-            editor.putInt(KEY_SEASON_WINDOW, after.seasonWindow)
-        }
-        if (after.seasonDays != before.seasonDays) {
-            editor.putInt(KEY_SEASON_DAYS, after.seasonDays)
-        }
-        if (after.seasonLastDay != before.seasonLastDay) {
-            editor.putLong(KEY_SEASON_LAST_DAY, after.seasonLastDay)
-        }
+        if (after.season != before.season) putSeasonProgress(editor, after.season)
+    }
+
+    /** Immer alle drei zusammen: Eine Maske ohne ihr Fenster wäre wertlos. */
+    private fun putSeasonProgress(editor: SharedPreferences.Editor, season: SeasonProgress) {
+        editor.putInt(KEY_SEASON_WINDOW, season.window)
+        editor.putInt(KEY_SEASON_MASK, season.dayMask)
+        editor.putString(KEY_SEASON_LEGACY, SeasonProgress.encodeLegacy(season.legacy))
     }
 
     /**

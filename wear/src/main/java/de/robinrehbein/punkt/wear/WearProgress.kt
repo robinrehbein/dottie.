@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.wear
 
 import de.robinrehbein.punkt.game.Season
+import de.robinrehbein.punkt.game.SeasonProgress
 import java.time.LocalDate
 
 /**
@@ -23,13 +24,15 @@ internal data class WearProgress(
     val monthsPlayed: Int = 0,
     /** Dauerhafte Maske der verdienten Saison-Skins (Season.bit). */
     val seasonEarned: Int = 0,
-    /** Laufendes Saison-Fenster als Jahr*100+Monat, 0 = keins. */
-    val seasonWindow: Int = 0,
-    /** Tage mit Lauf im laufenden Fenster. */
-    val seasonDays: Int = 0,
-    /** Letzter für die Saison gezählte Tag; MIN_VALUE = noch keiner. */
-    val seasonLastDay: Long = Long.MIN_VALUE
+    /** Die gespielten Tage im laufenden Saison-Fenster. */
+    val season: SeasonProgress = SeasonProgress()
 ) {
+
+    /** Laufendes Saison-Fenster als Jahr*100+Monat, 0 = keins. */
+    val seasonWindow: Int get() = season.window
+
+    /** Tage mit Lauf im laufenden Fenster. */
+    val seasonDays: Int get() = season.days
 
     /**
      * Ein beendeter Lauf. [date] ist der Tag, dem der Lauf zugerechnet
@@ -69,20 +72,7 @@ internal data class WearProgress(
         if (seasonEarned and season.bit != 0) return this
         // Fenster-Schlüssel: Derselbe Monat im nächsten Jahr fängt bei
         // null an, sonst ließe sich der Skin über Jahre zusammenstückeln.
-        val window = date.year * 100 + date.monthValue
-        if (window < seasonWindow) return this
-        val freshWindow = seasonWindow != window
-        if (!freshWindow && epochDay <= seasonLastDay) return this
-        val days = if (freshWindow) 1 else seasonDays + 1
-        return copy(
-            seasonWindow = window,
-            seasonDays = days,
-            seasonLastDay = epochDay,
-            seasonEarned = if (days >= season.requiredDays) {
-                seasonEarned or season.bit
-            } else {
-                seasonEarned
-            }
-        )
+        val after = this.season.played(epochDay, date.year * 100 + date.monthValue)
+        return copy(season = after, seasonEarned = seasonEarned or after.earnedBit)
     }
 }

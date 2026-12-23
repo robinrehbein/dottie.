@@ -13,6 +13,7 @@ import de.robinrehbein.punkt.game.CardStyle
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.Season
+import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinStats
@@ -642,7 +643,8 @@ class GameStore(private val prefs: KeyValueStore) {
      * Saison-Fortschritt: Tage mit Lauf im laufenden Saison-Monat. Der
      * Fensterschlüssel (Jahr*100+Monat) setzt den Zähler beim Wechsel des
      * Fensters zurück — der Oktober 2026 fängt wieder bei null an, sonst
-     * bekäme man den Kürbis über Jahre zusammengestückelt.
+     * bekäme man den Kürbis über Jahre zusammengestückelt. Die Regel
+     * selbst steht in [SeasonProgress], gemeinsam mit der Uhr.
      *
      * Das erreichte Bit wird dagegen NIE zurückgenommen: Verdient ist
      * verdient, auch im November.
@@ -654,25 +656,40 @@ class GameStore(private val prefs: KeyValueStore) {
     ) {
         val season = Season.forMonth(month) ?: return
         if (seasonEarned and season.bit != 0) return
-        val window = year * 100 + month
-        val storedWindow = prefs.int(KEY_SEASON_WINDOW, 0)
-        if (window < storedWindow) return
-        val sameWindow = storedWindow == window
-        val daysSoFar = if (sameWindow) prefs.int(KEY_SEASON_DAYS, 0) else 0
-        val lastDay = if (sameWindow) {
-            prefs.long(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
-        } else {
-            Long.MIN_VALUE
+        val before = seasonProgress
+        val after = before.played(epochDay, year * 100 + month)
+        if (after == before) return
+        putSeasonProgress(after)
+        if (after.earnedBit != 0) {
+            putInt(KEY_SEASON_EARNED, seasonEarned or after.earnedBit)
         }
-        if (sameWindow && epochDay <= lastDay) return
-        val days = daysSoFar + 1
+    }
 
-        putInt(KEY_SEASON_WINDOW, window)
-        putInt(KEY_SEASON_DAYS, days)
-        putLong(KEY_SEASON_LAST_DAY, epochDay)
-        if (days >= season.requiredDays) {
-            putInt(KEY_SEASON_EARNED, seasonEarned or season.bit)
+    /**
+     * Die gespielten Tage im laufenden Saison-Fenster. Fehlt die Maske,
+     * stammt der Stand aus einer Version, die nur zählte; er wird beim
+     * Lesen übernommen und mit dem nächsten Saison-Tag neu geschrieben.
+     */
+    private val seasonProgress: SeasonProgress
+        get() {
+            val window = prefs.int(KEY_SEASON_WINDOW, 0)
+            val mask = prefs.int(KEY_SEASON_MASK, -1)
+            return if (mask >= 0) {
+                SeasonProgress(window, mask, SeasonProgress.decodeLegacy(prefs.string(KEY_SEASON_LEGACY)))
+            } else {
+                SeasonProgress.fromLegacy(
+                    window,
+                    prefs.int(KEY_SEASON_DAYS, 0),
+                    prefs.long(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
+                )
+            }
         }
+
+    /** Immer alle drei zusammen: Eine Maske ohne ihr Fenster wäre wertlos. */
+    private fun KeyValueEditor.putSeasonProgress(season: SeasonProgress) {
+        putInt(KEY_SEASON_WINDOW, season.window)
+        putInt(KEY_SEASON_MASK, season.dayMask)
+        putString(KEY_SEASON_LEGACY, SeasonProgress.encodeLegacy(season.legacy))
     }
 
     /** Meldet die höchste Perfekt-Serie eines Laufs. */
@@ -730,11 +747,7 @@ class GameStore(private val prefs: KeyValueStore) {
      * nur für die Anzeige des Saison-Ziels (siehe Progress in :core).
      */
     fun seasonDaysFor(month: Int, year: Int): Int =
-        if (prefs.int(KEY_SEASON_WINDOW, 0) == year * 100 + month) {
-            prefs.int(KEY_SEASON_DAYS, 0)
-        } else {
-            0
-        }
+        seasonProgress.let { if (it.window == year * 100 + month) it.days else 0 }
 
     // ===== Tagesaufgaben (ab v2.36) =====
 
@@ -974,6 +987,7 @@ class GameStore(private val prefs: KeyValueStore) {
             lastPlayedDay = prefs.long(KEY_LAST_PLAYED_DAY, 0L),
             monthsPlayed = monthsPlayedMask,
             seasonEarned = seasonEarned,
+            season = seasonProgress,
             // Der Gönner-Kauf wird bewusst NICHT geteilt: Er hängt am
             // Google-Konto, und die Uhr stellt ihn über Play selbst wieder
             // her. Ein mitgeteiltes Flag wäre nur eine zweite, schlechtere
@@ -1023,7 +1037,7 @@ class GameStore(private val prefs: KeyValueStore) {
         if (before == state) return false
         var changed = false
         val mergedDaily = before.mergedWith(state)
-        val merged = mergedStats(state, before, mergedDaily.bestDailyStreak)
+        val merged = mergedStats(state, before, mergedDaily)
         prefs.edit {
             if (state.bestScore > before.bestScore) {
                 putInt(KEY_BEST, state.bestScore)
@@ -1057,9 +1071,14 @@ class GameStore(private val prefs: KeyValueStore) {
                 putInt(KEY_MONTHS_PLAYED, months)
                 changed = true
             }
-            val seasons = before.seasonEarned or state.seasonEarned
-            if (seasons != before.seasonEarned) {
-                putInt(KEY_SEASON_EARNED, seasons)
+            // Aus dem Zusammengeführten, nicht aus den beiden Masken: Erst
+            // die Tage beider Geräte zusammen können den Skin verdienen.
+            if (mergedDaily.seasonEarned != before.seasonEarned) {
+                putInt(KEY_SEASON_EARNED, mergedDaily.seasonEarned)
+                changed = true
+            }
+            if (mergedDaily.season != before.season) {
+                putSeasonProgress(mergedDaily.season)
                 changed = true
             }
             if (state.missionsDone > before.missionsDone) {
@@ -1162,15 +1181,15 @@ class GameStore(private val prefs: KeyValueStore) {
      * geschrieben werden — Skin- und Kulissen-Prüfung liefen sonst gegen
      * den alten Stand und lehnten eine soeben verdiente Wahl ab.
      */
-    private fun mergedStats(state: SyncState, before: SyncState, mergedDailyBestStreak: Int) = SkinStats(
+    private fun mergedStats(state: SyncState, before: SyncState, merged: SyncState) = SkinStats(
         bestScore = maxOf(state.bestScore, before.bestScore),
         bestPerfectStreak = maxOf(state.bestPerfectStreak, before.bestPerfectStreak),
-        bestDailyStreak = maxOf(state.bestDailyStreak, before.bestDailyStreak, mergedDailyBestStreak),
+        bestDailyStreak = maxOf(state.bestDailyStreak, before.bestDailyStreak, merged.bestDailyStreak),
         runCount = maxOf(state.runCount, before.runCount),
         totalScore = maxOf(state.totalScore, before.totalScore),
         daysPlayed = maxOf(state.daysPlayed, before.daysPlayed),
         monthsPlayed = (state.monthsPlayed or before.monthsPlayed).countOneBits(),
-        seasonEarned = state.seasonEarned or before.seasonEarned,
+        seasonEarned = merged.seasonEarned,
         // Der Kauf steht nicht im Austauschformat, also gilt hier der
         // lokale Spiegel — sonst fiele ein Gönner-Skin beim Abgleich
         // stumm auf KLASSIK zurück.
@@ -1256,13 +1275,16 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_DAYS_PLAYED = "days_played"
         const val KEY_LAST_PLAYED_DAY = "last_played_day"
         const val KEY_MONTHS_PLAYED = "months_played"
-        // Fenster, Tageszähler und letzter gezählter Tag der laufenden
-        // Saison; nur KEY_SEASON_EARNED überlebt den Monat.
+        // Fenster, Tagesmaske und Altbestand der laufenden Saison (siehe
+        // SeasonProgress); nur KEY_SEASON_EARNED überlebt den Monat.
         const val KEY_SEASON_WINDOW = "season_window"
         // == AP-22 start ==
         /** Die DAILY-Karte wurde gezeigt (lokal, nicht im Abgleich). */
         const val KEY_DAILY_INTRO_SEEN = "daily_intro_seen"
         // == /AP-22 ==
+        const val KEY_SEASON_MASK = "season_mask"
+        const val KEY_SEASON_LEGACY = "season_legacy"
+        // Nur noch gelesen, für Bestände ohne Tagesmaske.
         const val KEY_SEASON_DAYS = "season_days"
         const val KEY_SEASON_LAST_DAY = "season_last_day"
         const val KEY_SEASON_EARNED = "season_earned"
