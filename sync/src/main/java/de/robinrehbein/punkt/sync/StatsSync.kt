@@ -12,6 +12,7 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import de.robinrehbein.punkt.game.SyncState
+import java.time.LocalDate
 
 /**
  * Gleicht den Spielstand zwischen Telefon und Uhr ab.
@@ -389,10 +390,32 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
 
 internal fun shouldPullSync(active: Boolean): Boolean = active
 
-internal fun mergeIncomingStates(local: SyncState, incoming: List<SyncState>): SyncState {
+/**
+ * Nimmt einem empfangenen Stand den Daily-Teil, wenn er aus der Zukunft
+ * kommt: Beim Zusammenführen gewinnt der jüngere Tag, ein Gerät mit
+ * verstellter Uhr sperrte sonst auf beiden jede Daily, bis der Kalender es
+ * eingeholt hat. Alles andere an dem Stand bleibt gültig, auch der
+ * Bestwert der Serie — er hängt an keinem Datum.
+ *
+ * Ein Tag Vorsprung ist erlaubt: Die Geräte können in verschiedenen
+ * Zeitzonen stehen. Joker-Tage gelten nach derselben Grenze, sonst
+ * kostete ein nie dagewesener Tag dauerhaft einen Joker.
+ */
+internal fun dropFutureDaily(state: SyncState, today: Long): SyncState {
+    val latest = today + 1L
+    val plausible = state.copy(jokerDays = state.jokerDays.filterTo(LinkedHashSet()) { it <= latest })
+    if (state.dailyDay <= latest) return plausible
+    return plausible.copy(dailyDay = 0L, dailyBest = 0, dailyStreak = 0)
+}
+
+internal fun mergeIncomingStates(
+    local: SyncState,
+    incoming: List<SyncState>,
+    today: Long = LocalDate.now().toEpochDay()
+): SyncState {
     var merged = local
     for (i in incoming.indices) {
-        merged = merged.mergedWith(incoming[i])
+        merged = merged.mergedWith(dropFutureDaily(incoming[i], today))
     }
     return merged
 }
