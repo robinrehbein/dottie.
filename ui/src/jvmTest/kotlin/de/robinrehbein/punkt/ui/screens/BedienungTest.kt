@@ -1397,7 +1397,7 @@ class BedienungTest {
                     }
                 }.use { s ->
                     s.step(0.1)
-                    val label = s.findText("AVEUGLE") ?: s.findText("BLIND")
+                    val label = s.findText("À L'AVEUGLE") ?: s.findText("BLIND")
                         ?: error("BlindPop-Text fehlt")
                     assertTrue(
                         label.boundsInRoot.left >= 0f && label.boundsInRoot.right <= width + 1f,
@@ -2837,7 +2837,7 @@ class BedienungTest {
                 if (shotDir != null) {
                     s.save(File(shotDir, "gameover-krone-narrow-pt.png"))
                 }
-                for (label in listOf("PONTOS", "36", "100", "FALTAM 4 PARA PLATINA", "REMOVER ANÚNCIOS — R$ 4,99")) {
+                for (label in listOf("PONTOS", "36", "100", "MAIS 4 PARA PLATINA", "REMOVER ANÚNCIOS — R$ 4,99")) {
                     val node = s.findText(label) ?: error("'$label' fehlt in ${s.labels()}")
                     assertTrue(
                         node.boundsInRoot.left >= 0f && node.boundsInRoot.right <= narrowW + 1f,
@@ -3763,8 +3763,8 @@ class BedienungTest {
                     "Banner kollidiert mit Rand oder Ring (ringTop=$ringTop): ${bannerNode.boundsInRoot}"
                 )
 
-                val blindNode = s.findText("AVEUGLE")
-                    ?: error("AVEUGLE fehlt in ${s.labels()}")
+                val blindNode = s.findText("À L'AVEUGLE")
+                    ?: error("À L'AVEUGLE fehlt in ${s.labels()}")
                 val blindText = blindNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
                 assertTrue(blindText.contains("\u00A0!"), "NBSP vor '!' fehlt im BlindPop: '$blindText'")
                 assertTrue(
@@ -4125,7 +4125,7 @@ class BedienungTest {
                 if (shotDir != null) {
                     s.save(File(shotDir, "help-2x-narrow-fr.png"))
                 }
-                val line2 = s.findText("TOUCHE DANS LA ZONE") ?: error("help_line2 fehlt")
+                val line2 = s.findText("TOUCHE QUAND IL EST") ?: error("help_line2 fehlt")
                 assertTrue(
                     line2.boundsInRoot.height < 96f * d,
                     "HelpLine bei 2× fontScale zu hoch (Material3-lineHeight-Leck?): ${line2.boundsInRoot}"
@@ -4211,7 +4211,7 @@ class BedienungTest {
                 }
                 val pontos = s.findText("PONTOS") ?: error("PONTOS fehlt")
                 val recorde = s.findText("RECORDE") ?: error("RECORDE fehlt")
-                val faltam = s.findText("FALTAM") ?: error("medal_next (FALTAM) fehlt")
+                val faltam = s.findText("MAIS ") ?: error("medal_next (MAIS) fehlt")
                 val toque = s.findText("TOQUE") ?: error("tap_retry (TOQUE) fehlt")
                 assertTrue(
                     pontos.boundsInRoot.height < 28f * d,

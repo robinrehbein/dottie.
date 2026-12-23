@@ -5,7 +5,7 @@
     <string name="start_daily_armed">DÉFI : OUI</string>
     <string name="daily_intro_title">DÉFI DU JOUR</string>
     <string name="daily_intro_text">LE MÊME POUR TOUS AUJOURD'HUI. TON MEILLEUR ESSAI COMPTE.</string>
-    <string name="daily_intro_how">ÇA PART AU PREMIER APPUI DANS LE VERT. RETOUCHE DÉFI POUR COUPER.</string>
+    <string name="daily_intro_how">ÇA PART AU PREMIER APPUI DANS LE VERT. APPUIE DE NOUVEAU SUR DÉFI POUR DÉSACTIVER.</string>
     <string name="daily_intro_start">JOUER</string>
     <string name="sound_on">SON : OUI</string>
     <string name="sound_off">SON : NON</string>
@@ -88,7 +88,7 @@
     <string-array name="taunts_low">
         <item>CE N'ÉTAIT RIEN.</item>
         <item>TU PEUX FAIRE MIEUX.</item>
-        <item>DÉJÀ OUBLIÉ COMMENT ?</item>
+        <item>TU AS DÉJÀ OUBLIÉ ?</item>
     </string-array>
     <string-array name="taunts_default">
         <item>ENCORE !</item>
@@ -98,7 +98,7 @@
     </string-array>
     <string name="help_title">COMMENT JOUER</string>
     <string name="help_line1">LE POINT TOURNE TOUT SEUL.</string>
-    <string name="help_line2">TOUCHE DANS LA ZONE VERTE — DEHORS OU DÉPASSÉ = PERDU.</string>
+    <string name="help_line2">TOUCHE QUAND IL EST DANS LA ZONE VERTE — DEHORS OU DÉPASSÉ = PERDU.</string>
     <string name="help_line3">CENTRE CLAIR = PARFAIT : +2 POINTS.</string>
     <string name="help_line4">SÉRIE PARFAITE ? +3, +4, JUSQU'À +5 PAR COUP !</string>
     <string name="help_line5">MÉDAILLES : BRONZE À 10, ARGENT À 20, OR À 30, PLATINE À 40.</string>
@@ -109,7 +109,7 @@
     <string name="twist_drift_text">LA ZONE GLISSE DOUCEMENT SUR LA PISTE.</string>
     <string name="twist_ghost_title">BRUME (À 15)</string>
     <string name="twist_ghost_text">UN NUAGE CACHE LA ZONE — LE POINT FILE INVISIBLE. À L'AVEUGLE : +1.</string>
-    <string name="fog_blind_plus">AVEUGLE ! +%1$d</string>
+    <string name="fog_blind_plus">À L'AVEUGLE ! +%1$d</string>
     <string name="twist_fake_title">BOMBES (À 20)</string>
     <string name="twist_fake_text">UNE CHAÎNE DE BOMBES À CÔTÉ DE LA ZONE : NE TOUCHE JAMAIS !</string>
     <string name="twist_chain_title">CHAÎNE (À 25)</string>
@@ -144,7 +144,7 @@
     <string name="skin_hint_gold">RECORD 30 (OR)</string>
     <string name="skin_hint_frost">RECORD 40 (PLATINE)</string>
     <string name="skin_hint_schatten">4 PARFAITS DE SUITE</string>
-    <string name="skin_hint_prisma">SÉRIE DU JOUR : 3 JOURS</string>
+    <string name="skin_hint_prisma">SÉRIE DE DÉFIS : 3 JOURS</string>
     <string name="skin_hint_matcha">5 PARTIES</string>
     <string name="skin_biene">ABEILLE</string>
     <string name="skin_melone">PASTÈQUE</string>
@@ -163,11 +163,11 @@
     <string name="skin_hint_biene">6 PARFAITS DE SUITE</string>
     <string name="skin_hint_melone">RECORD 25</string>
     <string name="skin_hint_pilz">RECORD 35</string>
-    <string name="skin_hint_koi">SÉRIE DU JOUR : 7 JOURS</string>
+    <string name="skin_hint_koi">SÉRIE DE DÉFIS : 7 JOURS</string>
     <string name="skin_hint_galaxie">RECORD 50</string>
     <string name="skin_hint_karo">10 PARFAITS DE SUITE</string>
-    <string name="skin_hint_regenbogen">COLLECTIONNE TOUS LES SKINS</string>
-    <string name="skin_hint_aurora">SÉRIE DU JOUR : 14 JOURS</string>
+    <string name="skin_hint_regenbogen">OBTIENS TOUS LES AUTRES SKINS</string>
+    <string name="skin_hint_aurora">SÉRIE DE DÉFIS : 14 JOURS</string>
     <string name="skin_hint_magma">RECORD 60</string>
     <string name="skin_hint_neon">12 PARFAITS DE SUITE</string>
     <string name="skin_hint_chrom">RECORD 45</string>
@@ -194,7 +194,7 @@
     <string name="skin_kuerbis">CITROUILLE</string>
     <string name="skin_zuckerstange">SUCRE D'ORGE</string>
     <string name="skin_herz">CŒUR</string>
-    <string name="skin_osterei">ŒUF PÂQUES</string>
+    <string name="skin_osterei">ŒUF DE PÂQUES</string>
     <string name="skin_diamant">DIAMANT</string>
     <string name="skin_phoenix">PHÉNIX</string>
     <string name="skin_onyx">ONYX</string>
@@ -209,7 +209,7 @@
     <string name="skin_hint_welle">RECORD 70</string>
     <string name="skin_hint_gewitter">15 PARFAITS DE SUITE</string>
     <string name="skin_hint_konfetti">5 000 POINTS AU TOTAL</string>
-    <string name="skin_hint_disco">SÉRIE DU JOUR : 21 JOURS</string>
+    <string name="skin_hint_disco">SÉRIE DE DÉFIS : 21 JOURS</string>
     <string name="skin_hint_holo">RECORD 80</string>
     <string name="skin_hint_thermo">RECORD 75</string>
     <string name="skin_hint_medaille">200 PARTIES</string>
@@ -231,7 +231,7 @@
     <string name="scene_hint_meer">2 500 POINTS AU TOTAL</string>
     <string name="scene_hint_berg">1 DÉFI DU JOUR JOUÉ</string>
     <string name="scene_hint_stadt">RECORD 100</string>
-    <string name="scene_hint_weltraum">TOUS LES MONDES</string>
+    <string name="scene_hint_weltraum">LES AUTRES MONDES</string>
     <string name="sounds">SONS</string>
     <string name="sound_klassik">CLASSIQUE</string>
     <string name="sound_glocke">CLOCHE</string>
@@ -244,7 +244,7 @@
     <string name="sound_hint_glocke">SÉRIE PARFAITE : 20</string>
     <string name="sound_hint_amboss">25 000 POINTS AU TOTAL</string>
     <string name="sound_hint_trommel">150 PARTIES</string>
-    <string name="sound_hint_orgel">SÉRIE DU JOUR : 10 JOURS</string>
+    <string name="sound_hint_orgel">SÉRIE DE DÉFIS : 10 JOURS</string>
     <string name="sound_hint_pfeife">RECORD 90</string>
     <string name="sound_hint_laser">JOUÉ SUR 30 JOURS</string>
     <string name="sound_hint_roboter">10 000 POINTS AU TOTAL</string>
@@ -254,19 +254,19 @@
     <string name="stats_days">JOURS JOUÉS</string>
     <string name="stats_months">MOIS JOUÉS</string>
     <string name="stats_perfect">MEILLEURE SÉRIE PARFAITE</string>
-    <string name="stats_daily_streak">SÉRIE DU JOUR</string>
-    <string name="stats_goals">PROCHAINS BUTS</string>
+    <string name="stats_daily_streak">SÉRIE DE DÉFIS</string>
+    <string name="stats_goals">PROCHAINS OBJECTIFS</string>
     <string name="goal_progress">%1$s %2$d/%3$d</string>
     <string name="frame_doppellinie">DOUBLE TRAIT</string>
     <string name="frame_hint_doppellinie">OBTIENS 10 SKINS</string>
-    <string name="frame_hint_kaskade">FASTES ET CHAQUE MONDE</string>
-    <string name="frame_hint_krone">PERLES ET CHAQUE SKIN</string>
-    <string name="frame_hint_perlenkranz">CASCADE ET CHAQUE SON</string>
+    <string name="frame_hint_kaskade">FASTES ET TOUS LES MONDES</string>
+    <string name="frame_hint_krone">PERLES ET TOUS LES SKINS</string>
+    <string name="frame_hint_perlenkranz">CASCADE ET TOUS LES SONS</string>
     <string name="frame_hint_pracht">OBTIENS 33 SKINS</string>
     <string name="frame_hint_zinnen">OBTIENS 20 SKINS</string>
     <string name="frame_kaskade">CASCADE</string>
     <string name="frame_krone">COURONNE</string>
-    <string name="frame_on_card">AFFICHE SUR CARTE ET FIN</string>
+    <string name="frame_on_card">VISIBLE SUR CARTE ET GAME OVER</string>
     <string name="frame_perlenkranz">PERLES</string>
     <string name="frame_pracht">FASTES</string>
     <string name="frame_schlicht">SIMPLE</string>
@@ -287,7 +287,7 @@
     <string name="card_daily">DÉFI DU JOUR</string>
     <string name="card_points">POINTS</string>
     <string name="card_scene">MONDE : %1$s</string>
-    <string name="card_daily_streak">SÉRIE DU JOUR : %1$d JOURS</string>
+    <string name="card_daily_streak">SÉRIE DE DÉFIS : %1$d JOURS</string>
     <string name="card_record">RECORD : %1$d</string>
     <string name="card_challenge">PEUX-TU FAIRE MIEUX ?</string>
     <string name="share_text">%1$d points sur DOTTIE. — peux-tu battre ça ?</string>
@@ -296,7 +296,7 @@
     <string name="share_text_daily_one">Défi du jour sur DOTTIE. : 1 point — peux-tu battre ça ?</string>
     <string name="share_chooser">Partager le score</string>
     <string name="skin_family_aufgaben">MISSIONS</string>
-    <string name="skin_sternchen">ÉTOILETTE</string>
+    <string name="skin_sternchen">ÉTOILE</string>
     <string name="skin_orden">RUBAN</string>
     <string name="skin_pokal">TROPHÉE</string>
     <string name="skin_hint_sternchen">10 MISSIONS DU JOUR</string>
@@ -316,7 +316,7 @@
     <string name="mission_done_line">MISSION RÉUSSIE : %1$s</string>
     <string name="missions_all_done">LES 3 RÉUSSIES !</string>
     <string name="missions_all_done_joker">LES 3 RÉUSSIES ! +1 JOKER</string>
-    <string name="missions_badge_cd">%1$d missions ouvertes aujourd'hui</string>
+    <string name="missions_badge_cd">Missions restantes aujourd'hui : %1$d</string>
     <string name="stats_jokers">JOKERS DE SÉRIE</string>
     <string name="stats_missions">MISSIONS RÉUSSIES</string>
     <string name="joker_used_line">JOKER UTILISÉ — SÉRIE SAUVÉE !</string>
@@ -329,20 +329,20 @@
     <string name="death_near">SI PRÈS !</string>
     <string name="death_margin">0,%1$s S</string>
     <string name="death_cause_margin">%1$s · %2$s</string>
-    <string name="hud_record_in">PLUS QUE %1$d AVANT RECORD</string>
+    <string name="hud_record_in">À %1$d DU RECORD</string>
     <string name="reminder_ask_title">RAPPEL ?</string>
     <string name="reminder_ask_text">VEUX-TU UN RAPPEL LE SOIR SI TU N'AS PAS ENCORE JOUÉ LE DÉFI ? TA SÉRIE RESTE INTACTE.</string>
     <string name="reminder_ask_yes">OUI, VOLONTIERS</string>
     <string name="reminder_ask_no">NON</string>
     <string name="analytics_ask_title">AIDER DOTTIE ?</string>
     <string name="analytics_ask_text">LE JEU PEUT-IL ENVOYER DES STATS ANONYMES ? SCORES, FINS DE PARTIE, ÉCRANS OUVERTS. SANS ID PUB NI NOM.</string>
-    <string name="analytics_ask_fine">CELA AIDE UN STUDIO SOLO À ÉQUILIBRER LE JEU. DÉSACTIVABLE À TOUT MOMENT DANS RÉGLAGES.</string>
+    <string name="analytics_ask_fine">CELA AIDE UN STUDIO SOLO À ÉQUILIBRER LE JEU. DÉSACTIVABLE À TOUT MOMENT DANS LES RÉGLAGES.</string>
     <string name="analytics_ask_yes">OK, D'ACCORD</string>
     <string name="analytics_ask_no">NON</string>
     <string name="ctl_analytics">PARTAGER STATS</string>
     <string name="share_daily_streak">Série : %1$d jours</string>
     <string name="share_daily_streak_one">Série : 1 jour</string>
-    <string name="share_near_miss">Raté à 0,%1$s s</string>
+    <string name="share_near_miss">Raté à 0,%1$s s près</string>
     <string name="share_play_cta">Joue à DOTTIE. : %1$s</string>
     <string name="scene_pass_offer">ESSAYER CE MONDE (PUB)</string>
     <string name="scene_pass_today">PASS MONDE ACTIF AUJOURD'HUI</string>

@@ -236,6 +236,7 @@ class DailyReminderWorker(
         if (!store.reminderEnabled) return Result.success()
 
         val today = LocalDate.now().toEpochDay()
+        store.settleClock(today)
         val kind = inputData.getString(DailyReminder.KEY_KIND) ?: DailyReminder.KIND_DAILY
         val streak = store.dailyStreakPreviewFor(today)
         val show = DailyReminder.decide(

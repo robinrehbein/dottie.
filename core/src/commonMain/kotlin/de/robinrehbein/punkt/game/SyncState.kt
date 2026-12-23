@@ -121,8 +121,20 @@ data class SyncState(
      * gekürzt: Überbrücken beide Geräte dieselbe Lücke, steht der Tag nur
      * einmal darin und kostet nur einen Joker. Ein vergessener Tag käme
      * dagegen als Joker zurück in den Vorrat.
+     *
+     * Hat das andere Gerät an einem überbrückten Tag doch gespielt, bleibt
+     * der Joker ausgegeben. Eine Erstattung hinge am [dailyLog], und das
+     * wird gekürzt: Mit dem Tag verschwände auch sie, und der Vorrat hinge
+     * davon ab, wer wann wen getroffen hat.
      */
-    val jokerDays: Set<Long> = emptySet()
+    val jokerDays: Set<Long> = emptySet(),
+    /**
+     * Die gespielten Daily-Tage (siehe [DailyLog]). Beide App-Speicher
+     * liefern es immer mit; leer heißt: noch nie Daily gespielt, oder die
+     * Gegenseite fährt eine ältere App und kennt nur [dailyDay] und
+     * [dailyStreak].
+     */
+    val dailyLog: DailyLog = DailyLog()
 ) {
 
     /**
@@ -174,7 +186,7 @@ data class SyncState(
             // mit: Wer gestern auf der Uhr und heute am Telefon gespielt
             // hat, steht danach bei einer Serie, die keine der beiden
             // Seiten für sich je gesehen hat.
-            bestDailyStreak = maxOf(bestDailyStreak, other.bestDailyStreak, daily.dailyStreak),
+            bestDailyStreak = maxOf(bestDailyStreak, other.bestDailyStreak, daily.bestDailyStreak),
             totalScore = maxOf(totalScore, other.totalScore),
             daysPlayed = maxOf(daysPlayed, other.daysPlayed),
             lastPlayedDay = maxOf(lastPlayedDay, other.lastPlayedDay),
@@ -195,7 +207,8 @@ data class SyncState(
             ownedScenes = ownedScenes + other.ownedScenes,
             missionsDone = maxOf(missionsDone, other.missionsDone),
             jokersEarned = maxOf(jokersEarned, other.jokersEarned),
-            jokerDays = jokerDays + other.jokerDays
+            jokerDays = jokerDays + other.jokerDays,
+            dailyLog = daily.dailyLog
         )
     }
 
@@ -204,9 +217,54 @@ data class SyncState(
      * nehmen darf: Die Serie beschreibt eine Kette von Tagen, und die
      * kann über beide Geräte verteilt entstanden sein.
      *
-     * Drei Fälle:
-     *  - **Gleicher Tag**: beide zählen denselben Tag, also das jeweils
-     *    Bessere nehmen.
+     * Der jüngere Tag gewinnt, seine Serie ist das Größte, was sich sicher
+     * sagen lässt:
+     *  - was dort ohnehin steht (am selben Tag das Bessere von beiden),
+     *  - was das vereinigte [dailyLog] belegt,
+     *  - was aus den bloßen Zählern folgt ([joinedByCounters]) — für
+     *    Bestände und Gegenseiten ohne Logbuch.
+     *
+     * Jede der drei ist eine wahre Untergrenze, also auch ihr Maximum.
+     *
+     * Joker ausgegeben werden hier nie, auch wenn der Vorrat die Lücke
+     * decken würde: Ein veralteter Stand könnte sonst eine längst
+     * gerissene Serie wiederbeleben.
+     *
+     * Der Tag einer Gegenseite ohne Logbuch kommt nicht hinein, solange er
+     * der ältere ist: Für ihn gilt weiter allein die vorsichtigere
+     * Zähler-Regel, denn ihre Joker sind womöglich nirgends notiert.
+     */
+    private fun mergeDaily(other: SyncState): SyncState {
+        val newer = if (dailyDay >= other.dailyDay) this else other
+        val older = if (dailyDay >= other.dailyDay) other else this
+        val sameDay = dailyDay == other.dailyDay
+        val covered = jokerDays + other.jokerDays
+        val joined = ownLog().mergedWith(other.ownLog())
+        val proven = joined.proven(covered)
+        val streak = maxOf(
+            proven[newer.dailyDay] ?: 0,
+            if (sameDay) maxOf(dailyStreak, other.dailyStreak) else joinedByCounters(newer, older, covered, joined)
+        )
+        return newer.copy(
+            dailyBest = if (sameDay) maxOf(dailyBest, other.dailyBest) else newer.dailyBest,
+            dailyStreak = streak,
+            // Auch eine Kette, die inzwischen gerissen ist, kann erst
+            // zusammen ihre wahre Länge zeigen — und die war erreicht.
+            bestDailyStreak = maxOf(streak, proven.values.maxOrNull() ?: 0),
+            dailyLog = if (joined.isEmpty) joined else joined.covering(newer.dailyDay, streak, covered)
+        )
+    }
+
+    /**
+     * Das eigene Logbuch, das auch [dailyStreak] belegt. Ohne Logbuch
+     * bleibt es leer, damit ein alter Stand als solcher erkennbar ist.
+     */
+    private fun ownLog(): DailyLog =
+        if (dailyLog.isEmpty) dailyLog else dailyLog.covering(dailyDay, dailyStreak, jokerDays)
+
+    /**
+     * Die Serie am jüngeren Tag, nur aus je einem Tag und einer Zahl.
+     *
      *  - **Lückenlos**: Die Serie des jüngeren Stands deckt die Tage bis
      *    zu ihrem Anfang, und jeder Tag davor bis zum älteren Stand ist
      *    per Joker überbrückt (oder es gibt keinen). Dann ist es eine
@@ -216,10 +274,6 @@ data class SyncState(
      *  - **Lücke**: Ein Tag ohne Lauf und ohne Joker reißt die Serie.
      *    Dann zählt allein der jüngere Tag mit dem, was dort steht.
      *
-     * Joker ausgegeben werden hier nie, auch wenn der Vorrat die Lücke
-     * decken würde: Ein veralteter Stand könnte sonst eine längst
-     * gerissene Serie wiederbeleben.
-     *
      * Der Anfang der jüngeren Serie ist bewusst der SPÄTESTMÖGLICHE.
      * Liegen in ihr überbrückte Tage, begann sie früher — aber ob ein
      * Joker-Tag in der Serie steckt, ohne gezählt zu sein, weiß man nicht:
@@ -227,21 +281,16 @@ data class SyncState(
      * bei der Serie, die sicher ist; eine geschenkte wäre die schlechtere
      * Wahl.
      */
-    private fun mergeDaily(other: SyncState): SyncState {
-        if (dailyDay == 0L) return other
-        if (other.dailyDay == 0L) return this
-        if (dailyDay == other.dailyDay) {
-            return copy(
-                dailyBest = maxOf(dailyBest, other.dailyBest),
-                dailyStreak = maxOf(dailyStreak, other.dailyStreak)
-            )
-        }
-        val newer = if (dailyDay > other.dailyDay) this else other
-        val older = if (dailyDay > other.dailyDay) other else this
-        val covered = jokerDays + other.jokerDays
+    private fun joinedByCounters(newer: SyncState, older: SyncState, covered: Set<Long>, joined: DailyLog): Int {
+        if (older.dailyDay == 0L) return newer.dailyStreak
+        // Kennen beide ein Logbuch und der ältere Tag ist aus dem
+        // gemeinsamen herausgefallen, zählt er nicht mehr — sonst hinge
+        // das Ergebnis daran, wer sich zuerst getroffen hat.
+        val bothLogged = !newer.dailyLog.isEmpty && !older.dailyLog.isEmpty
+        if (bothLogged && older.dailyDay !in joined.streaks) return newer.dailyStreak
         // Am jüngeren Tag wurde gespielt, die Serie ist also mindestens 1.
         val lastOpenDay = newer.dailyDay - newer.dailyStreak.coerceAtLeast(1)
-        if (!allCovered(older.dailyDay, lastOpenDay, covered)) return newer
+        if (!DailyLog.allCovered(older.dailyDay, lastOpenDay + 1L, covered)) return newer.dailyStreak
         // Ältere Versionen haben Joker ausgegeben, ohne den Tag zu notieren.
         // Ist die jüngere Serie länger als die ältere, kann sie deren
         // Fortsetzung mit so einem Joker sein; Aufaddieren zählte dann den
@@ -249,18 +298,12 @@ data class SyncState(
         // höchstens die Tage dazwischen, nie die Serie. Ausgeschlossen ist
         // der Fall, wenn der ältere Tag selbst überbrückt wurde: Dann
         // kannte die jüngere Seite ihn nicht und setzt ihn nicht fort.
-        if (newer.dailyStreak > older.dailyStreak && older.dailyDay !in covered) return newer
+        if (newer.dailyStreak > older.dailyStreak && older.dailyDay !in covered) return newer.dailyStreak
         val span = newer.dailyDay - older.dailyDay
         val played = span - covered.count { it > older.dailyDay && it <= newer.dailyDay }
-        val joined = (older.dailyStreak + played).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        return newer.copy(dailyStreak = maxOf(newer.dailyStreak, joined))
+        return maxOf(
+            newer.dailyStreak,
+            (older.dailyStreak + played).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        )
     }
-
-    /**
-     * Ist jeder Tag nach [after] bis einschließlich [until] überbrückt?
-     * Gezählt statt abgelaufen: Ein kaputter Tag am anderen Ende des
-     * Zahlenraums darf den Abgleich nicht aufhängen.
-     */
-    private fun allCovered(after: Long, until: Long, covered: Set<Long>): Boolean =
-        until <= after || covered.count { it > after && it <= until }.toLong() == until - after
 }

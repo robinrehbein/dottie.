@@ -26,7 +26,7 @@
         <item>ESO FUE RÁPIDO.</item>
     </string-array>
     <string-array name="taunts_close">
-        <item>¡SOLO FALTÓ %1$d!</item>
+        <item>¡A SOLO %1$d!</item>
         <item>¡CASI!</item>
     </string-array>
     <string-array name="taunts_low">
@@ -40,10 +40,10 @@
 
     <string name="perfect_plus">¡PERFECTO! +%1$d</string>
     <string name="blind_plus">¡A CIEGAS! +%1$d</string>
-    <string name="banner_chain">¡OTRO MÁS!</string>
+    <string name="banner_chain">¡OTRA MÁS!</string>
     <string name="death_early">MUY PRONTO</string>
     <string name="death_late">MUY TARDE</string>
-    <string name="death_missed">FALLADO</string>
+    <string name="death_missed">FALLO</string>
     <string name="death_trap">¡BOOM!</string>
 
     <string name="lesson_pulse">NUEVO: PULSO - ZONA RESPIRA</string>

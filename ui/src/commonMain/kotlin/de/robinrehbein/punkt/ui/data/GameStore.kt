@@ -3,8 +3,12 @@ package de.robinrehbein.punkt.ui.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import de.robinrehbein.punkt.game.ClockParking
+import de.robinrehbein.punkt.game.ClockState
 import de.robinrehbein.punkt.game.DailyChallenge
+import de.robinrehbein.punkt.game.DailyLog
 import de.robinrehbein.punkt.game.DailyMissions
+import de.robinrehbein.punkt.game.DailyStand
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.MissionDay
 import de.robinrehbein.punkt.game.RunFacts
@@ -498,16 +502,69 @@ class GameStore(private val prefs: KeyValueStore) {
     val bestDailyStreak: Int
         get() = maxOf(prefs.int(KEY_BEST_DAILY_STREAK, 0), dailyStreak)
 
+    /**
+     * Die gespielten Daily-Tage. Ein Bestand ohne Logbuch beginnt es mit
+     * dem, was er weiß: dem letzten Tag und der Serie an ihm.
+     */
+    private val dailyLog: DailyLog
+        get() = DailyLog.decode(prefs.string(KEY_DAILY_LOG)).covering(dailyDay, dailyStreak, jokerDays)
+
+    /**
+     * Der Daily-Stand, wie er am Tag [epochDay] gilt: Ein Tag, den eine
+     * falsch gestellte Uhr weit in die Zukunft gelegt hat, zählt nicht
+     * (siehe [ClockState]). Hier wird nur gelesen; gespeichert wird das in
+     * [settleClock].
+     */
+    private fun dailyStand(epochDay: Long): DailyStand = clockState().settle(epochDay).stand
+
+    private fun clockState() = ClockState(
+        stand = DailyStand(dailyDay, dailyBest, dailyStreak, dailyLog, jokerDays),
+        season = seasonProgress,
+        lastPlayedDay = prefs.long(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE),
+        parking = ClockParking.decode(prefs.string(KEY_CLOCK_PARKING))
+    )
+
+    /**
+     * Bringt Daily, Saison und Tageszähler mit der Uhr in Einklang und
+     * speichert es. Gehört an jeden Start, jede Rückkehr und vor jeden
+     * Lauf: Bliebe es beim Lesen, rückte ein falscher Tag mit der Zeit
+     * unter die Schwelle und sperrte wieder.
+     */
+    fun settleClock(epochDay: Long) {
+        val before = clockState()
+        val after = before.settle(epochDay)
+        if (after == before) return
+        // Der Bestwert kann noch an der Serie hängen, die gleich weicht.
+        val bestStreak = bestDailyStreak
+        val earned = jokersEarned
+        prefs.edit {
+            if (after.stand != before.stand) {
+                putJokers(earned, after.stand.jokerDays)
+                putInt(KEY_DAILY_STREAK, after.stand.streak)
+                putInt(KEY_BEST_DAILY_STREAK, maxOf(bestStreak, after.stand.streak))
+                putLong(KEY_DAILY_DAY, after.stand.day)
+                putInt(KEY_DAILY_BEST, after.stand.best)
+                putString(KEY_DAILY_LOG, after.stand.log.encode())
+            }
+            if (after.season != before.season) putSeasonProgress(after.season)
+            if (after.lastPlayedDay != before.lastPlayedDay) putLong(KEY_LAST_PLAYED_DAY, after.lastPlayedDay)
+            if (after.parking != before.parking) putString(KEY_CLOCK_PARKING, after.parking.encode())
+        }
+    }
+
+    /** Der letzte Daily-Tag, wie er am Tag [epochDay] gilt; 0 = keiner. */
+    fun dailyDayAsOf(epochDay: Long): Long = dailyStand(epochDay).day
+
     /** Tagesbest für einen konkreten Tag — 0, wenn der Tag nicht passt. */
     fun dailyBestFor(epochDay: Long): Int =
-        if (dailyDay == epochDay) dailyBest else 0
+        dailyStand(epochDay).let { if (it.day == epochDay) it.best else 0 }
 
     /**
      * Hat der Spieler die heutige (oder bei rückwärts gestellter Uhr eine
      * spätere) Daily schon gespielt? Einheitlicher Schutz für Erinnerungen
      * gegen Uhrsprünge.
      */
-    fun hasPlayedDailyOnOrAfter(epochDay: Long): Boolean = dailyDay >= epochDay
+    fun hasPlayedDailyOnOrAfter(epochDay: Long): Boolean = dailyDayAsOf(epochDay) >= epochDay
 
     // == AP-22 start ==
     /**
@@ -532,7 +589,9 @@ class GameStore(private val prefs: KeyValueStore) {
     fun dailyStreakPreviewFor(epochDay: Long): Int =
         // Seit v2.36 lebt eine Serie auch über eine Lücke, die die Joker
         // decken: Sie wird beim nächsten Tageslauf fortgeschrieben.
-        if (DailyChallenge.isStreakAlive(dailyDay, epochDay, streakJokers)) dailyStreak else 0
+        dailyStand(epochDay).let {
+            if (DailyChallenge.isStreakAlive(it.day, epochDay, streakJokers)) it.streak else 0
+        }
 
     // ===== Serien-Joker (ab v2.36) =====
 
@@ -591,7 +650,9 @@ class GameStore(private val prefs: KeyValueStore) {
      */
     fun streakRescuableFor(epochDay: Long): Boolean =
         prefs.long(KEY_RESCUE_DECLINED_DAY, Long.MIN_VALUE) != epochDay &&
-            DailyChallenge.isRescuable(dailyDay, dailyStreak, epochDay, streakJokers)
+            dailyStand(epochDay).let {
+                DailyChallenge.isRescuable(it.day, it.streak, epochDay, streakJokers)
+            }
 
     /** Das Rettungs-Angebot für heute ausschlagen. */
     fun declineStreakRescue(epochDay: Long) {
@@ -618,13 +679,15 @@ class GameStore(private val prefs: KeyValueStore) {
     fun submitRun(score: Int, epochDay: Long, month: Int, year: Int): Boolean {
         val safeScore = score.coerceAtLeast(0)
         val record = safeScore > bestScore
+        settleClock(epochDay)
         prefs.edit {
                 putInt(KEY_RUNS, (runCount.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 putInt(KEY_TOTAL_SCORE, (totalScore.toLong() + safeScore).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
 
                 // Ein neuer Kalendertag zählt genau einmal — gespeichert wird
                 // deshalb der Zähler UND der Tag, an dem er zuletzt stieg.
-                if (epochDay > prefs.long(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE)) {
+                val lastPlayedDay = prefs.long(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE)
+                if (epochDay > lastPlayedDay) {
                     putInt(KEY_DAYS_PLAYED, (daysPlayed.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                     putLong(KEY_LAST_PLAYED_DAY, epochDay)
                 }
@@ -707,9 +770,12 @@ class GameStore(private val prefs: KeyValueStore) {
     fun submitDailyRun(epochDay: Long, score: Int): Boolean {
         val safeScore = score.coerceAtLeast(0)
         lastDailyJokersUsed = 0
+        settleClock(epochDay)
         val storedDay = dailyDay
         if (storedDay > 0L && epochDay < storedDay) return false
         val firstRunToday = storedDay != epochDay
+        val earned = jokersEarned
+        val bestStreak = bestDailyStreak
         if (firstRunToday) {
             val step = DailyChallenge.nextStreak(
                 lastPlayedEpochDay = storedDay,
@@ -719,17 +785,18 @@ class GameStore(private val prefs: KeyValueStore) {
             )
             val streak = step.streak
             lastDailyJokersUsed = step.jokersUsed
-            val earned = jokersEarned
             val days = jokerDays + DailyChallenge.bridgedDays(storedDay, epochDay, step.jokersUsed)
+            val log = dailyLog.with(epochDay, streak)
             prefs.edit {
                 if (step.jokersUsed > 0) putJokers(earned, days)
                 putInt(KEY_DAILY_STREAK, streak)
                 // Der Bestwert wandert bei jedem Schreiben der Serie mit:
                 // Fällt sie gleich hier auf 1 zurück, bleibt oben stehen,
                 // was einmal erreicht war.
-                putInt(KEY_BEST_DAILY_STREAK, maxOf(bestDailyStreak, streak))
+                putInt(KEY_BEST_DAILY_STREAK, maxOf(bestStreak, streak))
                 putLong(KEY_DAILY_DAY, epochDay)
                 putInt(KEY_DAILY_BEST, safeScore)
+                putString(KEY_DAILY_LOG, log.encode())
             }
             return safeScore > 0
         }
@@ -1015,6 +1082,7 @@ class GameStore(private val prefs: KeyValueStore) {
             missionsDone = missionsDone,
             jokersEarned = jokersEarned,
             jokerDays = jokerDays,
+            dailyLog = dailyLog,
         )
     }
 
@@ -1100,6 +1168,10 @@ class GameStore(private val prefs: KeyValueStore) {
                 putLong(KEY_DAILY_DAY, mergedDaily.dailyDay)
                 putInt(KEY_DAILY_BEST, mergedDaily.dailyBest)
                 putInt(KEY_DAILY_STREAK, mergedDaily.dailyStreak)
+                changed = true
+            }
+            if (mergedDaily.dailyLog != before.dailyLog) {
+                putString(KEY_DAILY_LOG, mergedDaily.dailyLog.encode())
                 changed = true
             }
             // Der Bestwert steht bewusst außerhalb dieses Blocks: Die aktuelle
@@ -1256,6 +1328,8 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_DAILY_BEST = "daily_best"
         const val KEY_DAILY_DAY = "daily_day"
         const val KEY_DAILY_STREAK = "daily_streak"
+        // Die gespielten Daily-Tage ("20001:5,20002:6"), siehe DailyLog.
+        const val KEY_DAILY_LOG = "daily_log"
         // Der Bestwert der Daily-Serie (ab v2.23). Bestände ohne diesen
         // Schlüssel starten mit der laufenden Serie, siehe bestDailyStreak.
         const val KEY_BEST_DAILY_STREAK = "best_daily_streak"
@@ -1274,6 +1348,9 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_TOTAL_SCORE = "total_score"
         const val KEY_DAYS_PLAYED = "days_played"
         const val KEY_LAST_PLAYED_DAY = "last_played_day"
+
+        /** Was nicht zur Uhr passt und wartet (siehe ClockParking). */
+        const val KEY_CLOCK_PARKING = "clock_parking"
         const val KEY_MONTHS_PLAYED = "months_played"
         // Fenster, Tagesmaske und Altbestand der laufenden Saison (siehe
         // SeasonProgress); nur KEY_SEASON_EARNED überlebt den Monat.

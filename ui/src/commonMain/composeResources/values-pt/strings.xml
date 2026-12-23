@@ -9,8 +9,8 @@
     <string name="daily_intro_start">JOGAR</string>
     <string name="sound_on">SOM: SIM</string>
     <string name="sound_off">SOM: NÃO</string>
-    <string name="reminder_on">AVISO: SIM</string>
-    <string name="reminder_off">AVISO: NÃO</string>
+    <string name="reminder_on">LEMBRETE: SIM</string>
+    <string name="reminder_off">LEMBRETE: NÃO</string>
     <string name="best_score">RECORDE: %1$d</string>
     <string name="leaderboard">PLACAR</string>
     <string name="daily">DIÁRIO</string>
@@ -48,7 +48,7 @@
     <string name="medal_silver">PRATA</string>
     <string name="medal_gold">OURO</string>
     <string name="medal_platinum">PLATINA</string>
-    <string name="medal_next">FALTAM %1$d PARA %2$s</string>
+    <string name="medal_next">MAIS %1$d PARA %2$s</string>
     <string name="new_daily_best">NOVO RECORDE DO DIA!</string>
     <string name="new_medal">NOVA MEDALHA!</string>
     <string name="points_label">PONTOS</string>
@@ -70,7 +70,7 @@
     <string name="menu">MENU</string>
     <string name="ctl_sound">SOM</string>
     <string name="ctl_vibration">VIBRAÇÃO</string>
-    <string name="ctl_reminder">AVISO</string>
+    <string name="ctl_reminder">LEMBRETE</string>
     <string name="ctl_close">FECHAR</string>
     <string name="remove_ads">REMOVER ANÚNCIOS — %1$s</string>
     <string name="ad_privacy">PRIVACIDADE DE ANÚNCIOS</string>
@@ -81,13 +81,13 @@
         <item>AQUECIMENTO NÃO VALE.</item>
     </string-array>
     <string-array name="taunts_close">
-        <item>QUASE! SÓ FALTOU %1$d!</item>
+        <item>QUASE! FOI POR %1$d!</item>
         <item>POR POUCO! MAIS %1$d!</item>
         <item>AAARGH! %1$d A MENOS!</item>
     </string-array>
     <string-array name="taunts_low">
         <item>ISSO NÃO FOI NADA.</item>
-        <item>VOCÊ CONSEGUE MELHOR.</item>
+        <item>VOCÊ PODE MAIS.</item>
         <item>JÁ ESQUECEU COMO SE JOGA?</item>
     </string-array>
     <string-array name="taunts_default">
@@ -98,7 +98,7 @@
     </string-array>
     <string name="help_title">COMO JOGAR</string>
     <string name="help_line1">O PONTO GIRA SOZINHO.</string>
-    <string name="help_line2">TOQUE NA ZONA VERDE — FORA OU PASSOU = FIM DE JOGO.</string>
+    <string name="help_line2">TOQUE QUANDO ELE ESTIVER NA ZONA VERDE — FORA OU PASSOU = FIM DE JOGO.</string>
     <string name="help_line3">CENTRO BRILHANTE = PERFEITO: +2 PONTOS.</string>
     <string name="help_line4">SEQUÊNCIA PERFEITA? +3, +4, ATÉ +5 POR ACERTO!</string>
     <string name="help_line5">MEDALHAS: BRONZE EM 10, PRATA EM 20, OURO EM 30, PLATINA EM 40.</string>
@@ -118,7 +118,7 @@
     <string name="twist_mirror_text">SETAS BRANCAS ATRÁS DA ZONA: SEM VIRADA NO ACERTO — A PRÓXIMA FICA DO OUTRO LADO.</string>
     <string name="twist_tempo_title">RITMO (EM 45)</string>
     <string name="twist_tempo_text">ANTES DA ZONA O PONTO MUDA O RITMO: SETAS LARANJAS RÁPIDO, BARRAS AZUIS LENTO.</string>
-    <string name="help_max_twists">NO MÁXIMO DOIS DESAFIOS JUNTOS — MISTURADOS AO ACASO.</string>
+    <string name="help_max_twists">NO MÁXIMO DUAS REVIRAVOLTAS JUNTAS — MISTURADAS AO ACASO.</string>
     <string name="skin_selected">SELECIONADO</string>
     <string name="skin_family_einfarbig">LISOS</string>
     <string name="skin_family_gemustert">ESTAMPADOS</string>
@@ -187,14 +187,14 @@
     <string name="skin_konfetti">CONFETE</string>
     <string name="skin_disco">DISCO</string>
     <string name="skin_holo">HOLO</string>
-    <string name="skin_thermo">TERMO</string>
+    <string name="skin_thermo">TÉRMICO</string>
     <string name="skin_medaille">MEDALHA</string>
     <string name="skin_tageszeit">HORA DO DIA</string>
     <string name="skin_jahreszeit">ESTAÇÃO</string>
     <string name="skin_kuerbis">ABÓBORA</string>
     <string name="skin_zuckerstange">BENGALA DOCE</string>
     <string name="skin_herz">CORAÇÃO</string>
-    <string name="skin_osterei">OVO PÁSCOA</string>
+    <string name="skin_osterei">OVO DE PÁSCOA</string>
     <string name="skin_diamant">DIAMANTE</string>
     <string name="skin_phoenix">FÊNIX</string>
     <string name="skin_onyx">ÔNIX</string>
@@ -231,7 +231,7 @@
     <string name="scene_hint_meer">2.500 PONTOS NO TOTAL</string>
     <string name="scene_hint_berg">1 DIÁRIO JOGADO</string>
     <string name="scene_hint_stadt">RECORDE 100</string>
-    <string name="scene_hint_weltraum">TODOS OS MUNDOS</string>
+    <string name="scene_hint_weltraum">OS OUTROS MUNDOS</string>
     <string name="sounds">SONS</string>
     <string name="sound_klassik">CLÁSSICO</string>
     <string name="sound_glocke">SINO</string>
@@ -259,14 +259,14 @@
     <string name="goal_progress">%1$s %2$d/%3$d</string>
     <string name="frame_doppellinie">LINHA DUPLA</string>
     <string name="frame_hint_doppellinie">COLECIONE 10 SKINS</string>
-    <string name="frame_hint_kaskade">ESPLENDOR E CADA MUNDO</string>
-    <string name="frame_hint_krone">PÉROLAS E CADA SKIN</string>
-    <string name="frame_hint_perlenkranz">CASCATA E CADA SOM</string>
+    <string name="frame_hint_kaskade">ESPLENDOR E TODOS OS MUNDOS</string>
+    <string name="frame_hint_krone">PÉROLAS E TODAS AS SKINS</string>
+    <string name="frame_hint_perlenkranz">CASCATA E TODOS OS SONS</string>
     <string name="frame_hint_pracht">COLECIONE 33 SKINS</string>
     <string name="frame_hint_zinnen">COLECIONE 20 SKINS</string>
     <string name="frame_kaskade">CASCATA</string>
     <string name="frame_krone">COROA</string>
-    <string name="frame_on_card">APARECE NO CARTÃO E NO FIM</string>
+    <string name="frame_on_card">APARECE NO CARTÃO E GAME OVER</string>
     <string name="frame_perlenkranz">PÉROLAS</string>
     <string name="frame_pracht">ESPLENDOR</string>
     <string name="frame_schlicht">SIMPLES</string>
@@ -297,7 +297,7 @@
     <string name="share_chooser">Compartilhar pontuação</string>
     <string name="skin_family_aufgaben">MISSÕES</string>
     <string name="skin_sternchen">ESTRELINHA</string>
-    <string name="skin_orden">MEDALHA FITA</string>
+    <string name="skin_orden">INSÍGNIA</string>
     <string name="skin_pokal">TROFÉU</string>
     <string name="skin_hint_sternchen">10 MISSÕES DIÁRIAS</string>
     <string name="skin_hint_orden">40 MISSÕES DIÁRIAS</string>
@@ -316,20 +316,20 @@
     <string name="mission_done_line">MISSÃO CONCLUÍDA: %1$s</string>
     <string name="missions_all_done">TODAS AS 3 FEITAS!</string>
     <string name="missions_all_done_joker">TODAS AS 3 FEITAS! +1 SALVA-SEQUÊNCIA</string>
-    <string name="missions_badge_cd">%1$d missões abertas hoje</string>
+    <string name="missions_badge_cd">Missões pendentes hoje: %1$d</string>
     <string name="stats_jokers">SALVA-SEQUÊNCIAS</string>
     <string name="stats_missions">MISSÕES FEITAS</string>
     <string name="joker_used_line">SALVA-SEQUÊNCIA USADO — SEQUÊNCIA MANTIDA!</string>
     <string name="rescue_banner">SALVAR SEQUÊNCIA DE %1$d DIAS?</string>
     <string name="rescue_title">SEQUÊNCIA EM PERIGO</string>
-    <string name="rescue_text">VOCÊ PERDEU O DIÁRIO. UM SALVA-SEQUÊNCIA COBRE O DIA E SUA SEQUÊNCIA DE %1$d DIAS CONTINUA.</string>
+    <string name="rescue_text">VOCÊ NÃO JOGOU O DIÁRIO. UM SALVA-SEQUÊNCIA COBRE O DIA E SUA SEQUÊNCIA DE %1$d DIAS CONTINUA.</string>
     <string name="rescue_fine">O SALVA-SEQUÊNCIA É USADO NO PRÓXIMO DIÁRIO. VOCÊ TAMBÉM GANHA UM AO COMPLETAR AS 3 MISSÕES.</string>
     <string name="rescue_watch">VER ANÚNCIO</string>
     <string name="rescue_no">NÃO, OBRIGADO</string>
     <string name="death_near">POR POUCO!</string>
     <string name="death_margin">0,%1$s S</string>
     <string name="death_cause_margin">%1$s · %2$s</string>
-    <string name="hud_record_in">FALTAM %1$d PARA O RECORDE</string>
+    <string name="hud_record_in">A %1$d DO RECORDE</string>
     <string name="reminder_ask_title">LEMBRETE?</string>
     <string name="reminder_ask_text">POSSO TE AVISAR À NOITE SE VOCÊ AINDA NÃO JOGOU O DIÁRIO? ASSIM SUA SEQUÊNCIA NÃO QUEBRA.</string>
     <string name="reminder_ask_yes">SIM, POR FAVOR</string>
@@ -342,7 +342,7 @@
     <string name="ctl_analytics">COMPARTILHAR DADOS</string>
     <string name="share_daily_streak">Sequência: %1$d dias</string>
     <string name="share_daily_streak_one">Sequência: 1 dia</string>
-    <string name="share_near_miss">Errou por 0,%1$s s</string>
+    <string name="share_near_miss">Errei por 0,%1$s s</string>
     <string name="share_play_cta">Jogue DOTTIE.: %1$s</string>
     <string name="scene_pass_offer">TESTAR MUNDO HOJE (ANÚNCIO)</string>
     <string name="scene_pass_today">PASSE DE MUNDO ATIVO HOJE</string>

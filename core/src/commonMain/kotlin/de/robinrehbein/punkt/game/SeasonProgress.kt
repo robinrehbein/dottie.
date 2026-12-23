@@ -45,6 +45,9 @@ data class SeasonProgress(
             legacy.maxOfOrNull { it % LEGACY_BASE + (dayMask ushr (it / LEGACY_BASE)).countOneBits() } ?: 0
         )
 
+    /** Der erste Tag des Fensters, 0 ohne Fenster. */
+    val firstDay: Long get() = if (window == 0) 0L else firstDay(window)
+
     /** Das Bit des Saison-Skins, wenn die Tage dafür reichen, sonst 0. */
     val earnedBit: Int
         get() = Season.forMonth(window % 100)?.takeIf { days >= it.requiredDays }?.bit ?: 0
@@ -52,10 +55,13 @@ data class SeasonProgress(
     /**
      * Ein Lauf am Tag [epochDay] im Fenster [window]. Ein älteres Fenster
      * ändert nichts, ein neueres fängt von vorn an — sonst ließe sich ein
-     * Skin über Jahre zusammenstückeln.
+     * Skin über Jahre zusammenstückeln. Nur ein gespeichertes Fenster weit in
+     * der Zukunft weicht: Es sperrte die Saison sonst womöglich ein Jahr.
+     * Die Speicher legen es vorher beiseite (siehe [ClockState]).
      */
     fun played(epochDay: Long, window: Int): SeasonProgress {
-        if (window < this.window) return this
+        val stale = this.window > window && ClockGuard.isWrongClock(firstDay(this.window), epochDay)
+        if (window < this.window && !stale) return this
         val day = epochDay - firstDay(window) + 1L
         if (day !in 1L..monthLength(window).toLong()) return this
         val base = if (window == this.window) this else SeasonProgress(window)

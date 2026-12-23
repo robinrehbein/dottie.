@@ -58,7 +58,7 @@ internal fun GameStore.bankRun(run: FinishedRun): BankedRun {
     var dailyJokersUsed = 0
     var dailyBestBeaten = false
     if (facts.daily) {
-        val dailyDayBefore = dailyDay
+        val dailyDayBefore = dailyDayAsOf(run.epochDay)
         val newDayBest = submitDailyRun(run.epochDay, facts.score)
         dailyBestBeaten = newDayBest && dailyDayBefore == run.epochDay
         firstDailyToday = dailyDay == run.epochDay && dailyDayBefore != run.epochDay

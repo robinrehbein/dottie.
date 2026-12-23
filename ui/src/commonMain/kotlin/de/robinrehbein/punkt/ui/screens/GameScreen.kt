@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -119,6 +120,7 @@ import de.robinrehbein.punkt.ui.resources.card_points
 import de.robinrehbein.punkt.ui.resources.card_record
 import de.robinrehbein.punkt.ui.resources.card_scene
 import de.robinrehbein.punkt.ui.resources.ctl_close
+import de.robinrehbein.punkt.ui.resources.daily_intro_start
 import de.robinrehbein.punkt.ui.resources.new_record
 import de.robinrehbein.punkt.ui.resources.perfect_plus
 import de.robinrehbein.punkt.ui.resources.ready_hint
@@ -132,6 +134,7 @@ import de.robinrehbein.punkt.ui.resources.share_text_daily
 import de.robinrehbein.punkt.ui.resources.share_text_daily_one
 import de.robinrehbein.punkt.ui.resources.share_text_one
 import de.robinrehbein.punkt.ui.resources.start_not_yet
+import de.robinrehbein.punkt.ui.resources.tap_retry
 import de.robinrehbein.punkt.ui.resources.analytics_ask_fine
 import de.robinrehbein.punkt.ui.resources.analytics_ask_no
 import de.robinrehbein.punkt.ui.resources.analytics_ask_text
@@ -624,6 +627,7 @@ private fun GameScreenContent(
         val now = runState.readClock()
         clockTracker.sync(now)
         val today = now.epochDay
+        store.settleClock(today)
         refreshDayPasses(today)
         val wheels = startCoachActive(store.runCount)
         trainingWheels = wheels
@@ -1268,6 +1272,25 @@ private fun GameScreenContent(
             showDailyIntro || (prompt != null && phase == GamePhase.READY)
     )
 
+    /** Ein Tap auf die Spielfläche — vom Finger wie von der Bedienungshilfe. */
+    fun tapSurface(position: Offset) {
+        // == AP-22 start ==
+        // Jeder freie Tap hinterlässt ein Echo, in allen Phasen.
+        fx.addTapEcho(position)
+        // == /AP-22 ==
+        // Seed und Tag für den aktuellen Modus setzen, bevor ein
+        // Tap einen Lauf startet: in READY nur, wenn er im Grün
+        // liegt (sonst kommt NOCH NICHT, und der Lauf beginnt
+        // erst später), aus OVER immer (Sofort-Neustart).
+        if ((game.phase == GamePhase.READY && game.isInZone) ||
+            (game.phase == GamePhase.OVER && game.elapsed >= TimingGame.RESTART_LOCK_SECONDS)
+        ) {
+            currentPrepareRun()
+        }
+        game.tap()
+        currentStepFrame(0f)
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -1309,21 +1332,7 @@ private fun GameScreenContent(
                             }
                             lastTapFinger = down.id
                             lastTapMillis = down.uptimeMillis
-                            // == AP-22 start ==
-                            // Jeder freie Tap hinterlässt ein Echo, in allen Phasen.
-                            fx.addTapEcho(down.position)
-                            // == /AP-22 ==
-                            // Seed und Tag für den aktuellen Modus setzen, bevor ein
-                            // Tap einen Lauf startet: in READY nur, wenn er im Grün
-                            // liegt (sonst kommt NOCH NICHT, und der Lauf beginnt
-                            // erst später), aus OVER immer (Sofort-Neustart).
-                            if ((game.phase == GamePhase.READY && game.isInZone) ||
-                                (game.phase == GamePhase.OVER && game.elapsed >= TimingGame.RESTART_LOCK_SECONDS)
-                            ) {
-                                currentPrepareRun()
-                            }
-                            game.tap()
-                            currentStepFrame(0f)
+                            tapSurface(down.position)
                             down.consume()
                         }
                     }
@@ -1346,7 +1355,28 @@ private fun GameScreenContent(
                 maxLines = 1
             )
         }
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Für TalkBack und VoiceOver ist das Spielfeld ein Knopf: Sie melden
+        // keinen Finger, sondern rufen die Aktion auf. Sie hängt an der
+        // Zeichenfläche und nicht am Rahmen darum, damit die Knöpfe daneben
+        // stehen und nicht darin. Unter einem offenen Overlay gibt es sie
+        // nicht — dort gilt auch kein Finger.
+        val surfaceText = stringResource(if (phase == GamePhase.OVER) Res.string.tap_retry else Res.string.ready_hint)
+        val startText = stringResource(Res.string.daily_intro_start)
+        val surfaceActionText = if (phase == GamePhase.READY || phase == GamePhase.OVER) startText else null
+        val surfaceCenter = Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f)
+        val surfaceSemantics = if (overlayOpen) {
+            Modifier
+        } else {
+            Modifier.semantics {
+                contentDescription = surfaceText
+                onClick(label = surfaceActionText) {
+                    if (overlayOpen) return@onClick false
+                    tapSurface(surfaceCenter)
+                    true
+                }
+            }
+        }
+        Canvas(modifier = Modifier.fillMaxSize().then(surfaceSemantics)) {
             frameTick // Frame-Abhängigkeit: erzwingt Neuzeichnen pro Tick.
             // Stunde und Monat kommen aus dem Lauf-Zustand, nicht frisch
             // von der Uhr — sie werden je Lauf einmal abgelesen.
@@ -1356,6 +1386,7 @@ private fun GameScreenContent(
             drawTapEchoes(fx)
             // == /AP-22 ==
         }
+        GameOverAnnouncement(over = phase == GamePhase.OVER, score = { score }, cause = deathCause)
 
         // == AP-23 nebel ==
         // BLIND! +1 am Ring, an der Trefferstelle (Plan 8.6 #1).
@@ -1915,6 +1946,7 @@ private fun GameScreenContent(
                 } else {
                     val now = deviceCalendar()
                     clockTracker.sync(now)
+                    store.settleClock(now.epochDay)
                     refreshDayPasses(now.epochDay)
                     val dailyDay = dailyDisplayEpochDay(phase, dailyMode, runState.epochDay, now.epochDay)
                     dailyBestToday = store.dailyBestFor(dailyDay)

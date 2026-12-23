@@ -209,7 +209,7 @@ class IosReminder(private val store: GameStore) {
         const val TITLE_DE = "Deine Daily Challenge wartet!"
         const val TITLE_EN = "Your Daily Challenge is waiting!"
         const val TITLE_ES = "¡Tu Reto Diario te espera!"
-        const val TITLE_FR = "Votre Défi du jour vous attend !"
+        const val TITLE_FR = "Ton Défi du jour t'attend !"
         const val TITLE_PT = "Seu Desafio Diário está esperando!"
         const val BODY_DE = "Die heutige Abfolge ist bereit. Ein Tap entscheidet."
         const val BODY_EN = "Today's pattern is ready. One tap decides."

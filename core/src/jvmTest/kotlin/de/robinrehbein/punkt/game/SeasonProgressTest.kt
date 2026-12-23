@@ -161,4 +161,20 @@ class SeasonProgressTest {
             }
         }
     }
+
+    @Test
+    fun `ein Fenster aus der falschen Zukunft weicht dem echten`() {
+        // 5. Februar 2027; gespeichert ist der Oktober danach.
+        val heute = java.time.LocalDate.of(2027, 2, 5).toEpochDay()
+        val falsch = SeasonProgress(202_710, 0b111)
+        assertEquals(SeasonProgress(202_702, 0b10000), falsch.played(heute, 202_702))
+
+        // Der Monat danach ist um Mitternacht schon die andere Zeitzone.
+        val silvester = java.time.LocalDate.of(2027, 9, 30).toEpochDay()
+        assertEquals(falsch, falsch.played(silvester, 202_709))
+
+        // Vor dem Erscheinen dieser Regel geht die Uhr nach: nichts verlieren.
+        val alt = java.time.LocalDate.of(2020, 2, 5).toEpochDay()
+        assertEquals(falsch, falsch.played(alt, 202_002))
+    }
 }
