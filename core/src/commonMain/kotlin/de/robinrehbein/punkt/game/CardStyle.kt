@@ -181,7 +181,7 @@ enum class Epithet(
     UNBEIRRBAR("UNBEIRRBAR", "UNSHAKEN", "IMPARABLE", "IMPARÁVEL", "INÉBRANLABLE"),
 
     /** Fünfhundert Läufe heißt vor allem: fünfhundert Mal wieder aufgestanden. */
-    STEHAUFMAENNCHEN("STEHAUFMAENNCHEN", "COMEBACK KID", "TENTETIESO", "JOÃO BOBO", "CULBUTO"),
+    STEHAUFMAENNCHEN("STEHAUFMAENNCHEN", "COMEBACK KID", "TENTETIESO", "NUNCA DESISTE", "CULBUTO"),
 
     /** Zehntausend Punkte, zusammengetragen aus allen Läufen. */
     PUNKTESAMMLER("PUNKTESAMMLER", "POINT COLLECTOR", "CAZAPUNTOS", "CAÇA-PONTOS", "CHASSEUR DE POINTS"),

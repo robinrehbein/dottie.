@@ -442,7 +442,7 @@ class CardStyleTest {
             }
         }
         assertEquals("TENTETIESO", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "es"))
-        assertEquals("JOÃO BOBO", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "pt"))
+        assertEquals("NUNCA DESISTE", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "pt"))
         assertEquals("CULBUTO", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "fr"))
     }
 
