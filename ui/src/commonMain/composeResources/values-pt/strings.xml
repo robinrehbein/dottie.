@@ -48,6 +48,7 @@
     <string name="medal_gold">OURO</string>
     <string name="medal_platinum">PLATINA</string>
     <string name="medal_next">FALTAM %1$d PARA %2$s</string>
+    <string name="new_daily_best">NOVO RECORDE DO DIA!</string>
     <string name="new_medal">NOVA MEDALHA!</string>
     <string name="points_label">PONTOS</string>
     <string name="record_label">RECORDE</string>

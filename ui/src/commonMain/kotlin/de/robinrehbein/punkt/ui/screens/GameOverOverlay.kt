@@ -67,6 +67,7 @@ import de.robinrehbein.punkt.ui.resources.game_over
 import de.robinrehbein.punkt.ui.resources.medal
 import de.robinrehbein.punkt.ui.resources.medal_next
 import de.robinrehbein.punkt.ui.resources.menu
+import de.robinrehbein.punkt.ui.resources.new_daily_best
 import de.robinrehbein.punkt.ui.resources.new_medal
 import de.robinrehbein.punkt.ui.resources.new_record
 import de.robinrehbein.punkt.ui.resources.new_skin_unlocked
@@ -131,6 +132,8 @@ fun GameOverOverlay(
      * bekommt das Panel von vorher.
      */
     cardFrame: CardFrame = CardFrame.SCHLICHT,
+    /** Bester Daily-Lauf des Tages, siehe [showsNewDailyBest]. */
+    newDailyBest: Boolean = false,
     /** Welten, Skins, Töne und Rahmen, die dieser Lauf geöffnet hat. */
     unlocks: List<RunUnlock> = emptyList(),
     /**
@@ -400,6 +403,10 @@ fun GameOverOverlay(
                             )
                         }
 
+                        if (newDailyBest) {
+                            CelebrationLine(stringResource(Res.string.new_daily_best), availableWidth, compact)
+                        }
+
                         if (newMedal) {
                             CelebrationLine(stringResource(Res.string.new_medal), availableWidth, compact, minSp = 12f)
                         }
@@ -528,6 +535,14 @@ fun GameOverOverlay(
         }
     }
 }
+
+/**
+ * Steht „NEUER TAGESREKORD!“ da? Nicht neben „NEUER REKORD!“: Der
+ * größere Titel schließt den kleineren ein. Und nicht, wenn ein Abgleich
+ * mit der Uhr im Game-Over einen besseren Lauf von heute nachgereicht hat.
+ */
+internal fun showsNewDailyBest(beaten: Boolean, isNewRecord: Boolean, score: Int, dailyBest: Int): Boolean =
+    beaten && !isNewRecord && score >= dailyBest
 
 /**
  * Verkleinert den Inhalt als Ganzes, bis er in [room] passt, höchstens auf
@@ -781,7 +796,7 @@ private val GAME_OVER_TOP = 72.dp
 private val GAME_OVER_COMPACT_HEIGHT = 620.dp
 
 /** Kleiner wird das Game-Over nie, auch wenn alle Zeilen auf einmal kommen. */
-private const val GAME_OVER_MIN_SCALE = 0.74f
+private const val GAME_OVER_MIN_SCALE = 0.7f
 
 /** Höhe der Leiste ohne Systemleiste, wie die Taster-Leiste im Start. */
 private val GAME_OVER_BAR_HEIGHT = 64.dp

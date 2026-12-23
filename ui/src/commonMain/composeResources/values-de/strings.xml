@@ -67,6 +67,7 @@
     <string name="medal_gold">GOLD</string>
     <string name="medal_platinum">PLATIN</string>
     <string name="medal_next">NOCH %1$d BIS %2$s</string>
+    <string name="new_daily_best">NEUER TAGESREKORD!</string>
     <string name="new_medal">NEUE MEDAILLE!</string>
     <string name="points_label">PUNKTE</string>
     <string name="record_label">REKORD</string>

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.GamePhase
@@ -17,9 +18,11 @@ import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.ui.data.DeviceCalendar
 import de.robinrehbein.punkt.ui.data.FakeKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.RunUnlock
+import de.robinrehbein.punkt.ui.data.fixedCalendarForTools
 import de.robinrehbein.punkt.ui.platform.GameFeedback
 import de.robinrehbein.punkt.ui.platform.GameSounds
 import de.robinrehbein.punkt.ui.theme.PunktTheme
@@ -47,11 +50,11 @@ class GameOverFullTest {
     )
 
     private val sprachen = listOf(
-        Sprache("en", "TAP = RETRY", "GOLD 23/50", listOf("NEW WORLD: DESERT", "NEW SKIN: BASKETBALL  +1")),
-        Sprache("de", "TIPPEN = NOCHMAL", "GOLD 23/50", listOf("NEUE WELT: WÜSTE", "NEUER SKIN: BASKETBALL  +1")),
-        Sprache("es", "TOCA = REINTENTAR", "ORO 23/50", listOf("NUEVO MUNDO: DESIERTO", "NUEVA SKIN: BALONCESTO  +1")),
-        Sprache("pt-BR", "TOQUE = TENTAR DE NOVO", "OURO 23/50", listOf("NOVO MUNDO: DESERTO", "NOVA SKIN: BASQUETE  +1")),
-        Sprache("fr", "TOUCHER = REJOUER", "OR 23/50", listOf("NOUVEAU MONDE\u00A0: DÉSERT", "NOUVEAU SKIN\u00A0: BASKET  +1"))
+        Sprache("en", "TAP = RETRY", "GOLD 23/50", listOf("NEW DAILY BEST!", "NEW WORLD: DESERT", "NEW SKIN: BASKETBALL  +1")),
+        Sprache("de", "TIPPEN = NOCHMAL", "GOLD 23/50", listOf("NEUER TAGESREKORD!", "NEUE WELT: WÜSTE", "NEUER SKIN: BASKETBALL  +1")),
+        Sprache("es", "TOCA = REINTENTAR", "ORO 23/50", listOf("¡NUEVO RÉCORD DEL DÍA!", "NUEVO MUNDO: DESIERTO", "NUEVA SKIN: BALONCESTO  +1")),
+        Sprache("pt-BR", "TOQUE = TENTAR DE NOVO", "OURO 23/50", listOf("NOVO RECORDE DO DIA!", "NOVO MUNDO: DESERTO", "NOVA SKIN: BASQUETE  +1")),
+        Sprache("fr", "TOUCHER = REJOUER", "OR 23/50", listOf("NOUVEAU RECORD DU JOUR\u00A0!", "NOUVEAU MONDE\u00A0: DÉSERT", "NOUVEAU SKIN\u00A0: BASKET  +1"))
     )
 
     @Composable
@@ -71,6 +74,7 @@ class GameOverFullTest {
                 goal = Goal(skin = SkinId.GOLD, scene = null, axis = GoalAxis.BEST_SCORE, current = 23, target = 50),
                 onShare = {},
                 onMenu = {},
+                newDailyBest = true,
                 unlocks = listOf(
                     RunUnlock.Scene(SceneId.WUESTE),
                     RunUnlock.Skin(SkinId.BASKETBALL),
@@ -126,7 +130,14 @@ class GameOverFullTest {
         // Das Ziel ist die letzte Zeile vor dem Balken: Ist sie samt Balken
         // über „NOCHMAL“, ist nichts hinausgerollt (Bounds sind beschnitten).
         assertTrue(goal.height > 8f * DENSITY && goal.top > oben, "${sprache.tag}: Ziel abgeschnitten: $goal")
-        assertTrue(goal.bottom + 16f * DENSITY <= retry.top, "${sprache.tag}: Ziel-Balken fehlt: $goal, $retry")
+        assertTrue(goal.bottom <= retry.top, "${sprache.tag}: Ziel unter NOCHMAL: $goal, $retry")
+        // Der Balken selbst hat keine Semantik, also am Bild: Unter seiner
+        // Füllung muss noch sein unterer Rand stehen, sonst ist er angeschnitten.
+        val bild = bitmap()
+        val spalte = (goal.bottom.toInt() until retry.top.toInt()).map { bild.getColor(width / 2, it) }
+        val fuellung = spalte.indexOfLast { it == GOAL_TRACK || it == GOAL_FILL }
+        assertTrue(fuellung >= 0, "${sprache.tag}: Ziel-Balken fehlt")
+        assertTrue(OUTLINE in spalte.drop(fuellung), "${sprache.tag}: Ziel-Balken angeschnitten")
         assertTrue(retry.bottom <= nudge.top, "${sprache.tag}: NOCHMAL $retry unter dem Hinweis $nudge")
     }
 
@@ -170,6 +181,46 @@ class GameOverFullTest {
         }
     }
 
+    @Test
+    fun derBessereZweiteDailyLaufWirdGefeiertAberNichtNebenDemRekord() {
+        val vorher = Locale.getDefault()
+        val uhr = fixedCalendarForTools
+        Locale.setDefault(Locale.GERMANY)
+        fixedCalendarForTools = HEUTE
+        try {
+            // Rekord schon höher (Feier), Rekord gleich mit überboten (keine),
+            // erste Daily des Tages (keine).
+            for ((rekord, letzterTag, erwartet) in listOf(
+                Triple(40, HEUTE.epochDay, true),
+                Triple(0, HEUTE.epochDay, false),
+                Triple(40, HEUTE.epochDay - 1, false)
+            )) {
+                val store = GameStore(FakeKeyValueStore().apply { edit { putInt("best_score_timing", rekord) } })
+                store.markDailyIntroSeen()
+                store.submitDailyRun(letzterTag, 0)
+                val game = TimingGame(Random(SEED))
+                ProbeScene(720, 1280, DENSITY) {
+                    GameScreen(store, NoSounds, NoFeedback, game = game, runSeed = SEED)
+                }.use { s ->
+                    s.step(0.3)
+                    s.tap("DAILY")
+                    s.step(0.3)
+                    var frames = 0
+                    while (!game.isInZone && frames++ < 1_000) s.step(0.016)
+                    s.tapAt(Offset(360f, 640f))
+                    while (game.phase != GamePhase.OVER && frames++ < 2_000) s.step(0.016)
+                    assertTrue(game.score > 0)
+                    s.step(0.1)
+                    val zeile = s.findText("NEUER TAGESREKORD!")
+                    assertEquals(erwartet, zeile != null, "Rekord $rekord, letzte Daily $letzterTag")
+                }
+            }
+        } finally {
+            fixedCalendarForTools = uhr
+            Locale.setDefault(vorher)
+        }
+    }
+
     private object NoSounds : GameSounds {
         override var muted = false
         override var soundSet = SoundSetId.KLASSIK
@@ -196,6 +247,10 @@ class GameOverFullTest {
 
     private companion object {
         const val SEED = 42L
+        const val GOAL_TRACK = 0xFFD3C87E.toInt()
+        const val GOAL_FILL = 0xFFFFD847.toInt()
+        const val OUTLINE = 0xFF543847.toInt()
+        val HEUTE = DeviceCalendar(epochDay = 20_300L, hour = 12, month = 8, year = 2025)
         const val DENSITY = 2f
         const val NUDGE = "WERBUNG ENTFERNEN — 2,99 €"
     }

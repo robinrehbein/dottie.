@@ -21,6 +21,11 @@ internal data class BankedRun(
     /** War das der erste Daily-Lauf seines Tages (und zählt die Serie weiter)? */
     val firstDailyToday: Boolean,
     val dailyJokersUsed: Int,
+    /**
+     * Hat der Lauf eine frühere Daily desselben Tages übertroffen? Der
+     * erste Lauf des Tages ist immer der beste — das ist keine Feier wert.
+     */
+    val dailyBestBeaten: Boolean,
     val missions: GameStore.MissionUpdate,
     /** Irgendein verdienter Skin, Saison eingeschlossen — für die Messung. */
     val skinUnlocked: Boolean,
@@ -51,9 +56,11 @@ internal fun GameStore.bankRun(run: FinishedRun): BankedRun {
     submitPerfectStreak(facts.maxPerfectStreak)
     var firstDailyToday = false
     var dailyJokersUsed = 0
+    var dailyBestBeaten = false
     if (facts.daily) {
         val dailyDayBefore = dailyDay
-        submitDailyRun(run.epochDay, facts.score)
+        val newDayBest = submitDailyRun(run.epochDay, facts.score)
+        dailyBestBeaten = newDayBest && dailyDayBefore == run.epochDay
         firstDailyToday = dailyDay == run.epochDay && dailyDayBefore != run.epochDay
         dailyJokersUsed = lastDailyJokersUsed
     }
@@ -69,6 +76,7 @@ internal fun GameStore.bankRun(run: FinishedRun): BankedRun {
         newRecord = newRecord,
         firstDailyToday = firstDailyToday,
         dailyJokersUsed = dailyJokersUsed,
+        dailyBestBeaten = dailyBestBeaten,
         missions = missions,
         skinUnlocked = newlyEarned > 0,
         unlocks = unlocks,

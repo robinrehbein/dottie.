@@ -527,6 +527,7 @@ private fun GameScreenContent(
     var jokerEarnedThisRun by remember { mutableStateOf(false) }
     var jokerUsedThisRun by remember { mutableStateOf(false) }
     var dailyStreakExtendedThisRun by remember { mutableStateOf(false) }
+    var dailyBestBeatenThisRun by remember { mutableStateOf(false) }
     var jokers by remember { mutableIntStateOf(store.streakJokers) }
     // Kann ein Spot die Daily-Serie heute noch retten? Nachgezogen bei
     // jedem Eintritt in den Startbildschirm.
@@ -810,6 +811,7 @@ private fun GameScreenContent(
     fun backToMenu() {
         dailyMode = false
         dailyStreakExtendedThisRun = false
+        dailyBestBeatenThisRun = false
         if (currentHooks.showRemoveAdsNudge) currentHooks.onDismissRemoveAdsNudge()
         game.reset()
         // Auch die Effekte zurücksetzen — sonst läuft die
@@ -953,6 +955,7 @@ private fun GameScreenContent(
                     jokerEarnedThisRun = false
                     jokerUsedThisRun = false
                     dailyStreakExtendedThisRun = false
+                    dailyBestBeatenThisRun = false
                     runState.unlockedTwists.clear()
                     unlocksThisRun = emptyList()
                     seasonSkinThisRun = false
@@ -1051,6 +1054,7 @@ private fun GameScreenContent(
                         store.recordEarlyRun(game.score, game.lastDeathCause)
                     }
                     dailyStreakExtendedThisRun = banked.firstDailyToday
+                    dailyBestBeatenThisRun = banked.dailyBestBeaten
                     jokerUsedThisRun = banked.dailyJokersUsed > 0
                     val missions = banked.missions
                     missionsDoneThisRun = missions.completed.map { missions.day.missions[it] }
@@ -1542,6 +1546,12 @@ private fun GameScreenContent(
                     dailyStreak = dailyStreak,
                     skinUnlocked = seasonSkinThisRun,
                     unlocks = unlocksThisRun,
+                    newDailyBest = showsNewDailyBest(
+                        beaten = dailyBestBeatenThisRun,
+                        isNewRecord = isNewRecord,
+                        score = score,
+                        dailyBest = dailyBestToday
+                    ),
                     newMedal = newMedalThisRun,
                     newTwist = twistToExplain,
                     goal = nextGoal,
@@ -1845,6 +1855,7 @@ private fun GameScreenContent(
                     jokerEarnedThisRun = false
                     jokerUsedThisRun = false
                     dailyStreakExtendedThisRun = false
+                    dailyBestBeatenThisRun = false
                     unlocksThisRun = emptyList()
                     seasonSkinThisRun = false
                     newMedalThisRun = false
