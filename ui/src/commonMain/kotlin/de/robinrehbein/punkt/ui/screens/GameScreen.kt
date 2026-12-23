@@ -616,7 +616,8 @@ private fun GameScreenContent(
             Progress.nextGoal(
                 stats = store.stats(),
                 month = runState.month,
-                seasonDays = store.seasonDaysFor(runState.month, runState.year)
+                seasonDays = store.seasonDaysFor(runState.month, runState.year),
+                currentDailyStreak = store.dailyStreakPreviewFor(runState.epochDay)
             )
         }
         refreshStreakRescue(today)
@@ -693,7 +694,8 @@ private fun GameScreenContent(
             statsGoals = Progress.nextGoals(
                 stats = statsSnapshot,
                 month = now.month,
-                seasonDays = store.seasonDaysFor(now.month, now.year)
+                seasonDays = store.seasonDaysFor(now.month, now.year),
+                currentDailyStreak = store.dailyStreakPreviewFor(now.epochDay)
             )
         }
     }
@@ -733,7 +735,8 @@ private fun GameScreenContent(
             Progress.nextGoal(
                 stats = store.stats(),
                 month = now.month,
-                seasonDays = store.seasonDaysFor(now.month, now.year)
+                seasonDays = store.seasonDaysFor(now.month, now.year),
+                currentDailyStreak = store.dailyStreakPreviewFor(now.epochDay)
             )
         }
         if (showStats) {
@@ -741,7 +744,8 @@ private fun GameScreenContent(
             statsGoals = Progress.nextGoals(
                 stats = statsSnapshot,
                 month = now.month,
-                seasonDays = store.seasonDaysFor(now.month, now.year)
+                seasonDays = store.seasonDaysFor(now.month, now.year),
+                currentDailyStreak = store.dailyStreakPreviewFor(now.epochDay)
             )
             missionDay = store.missionDayFor(now.epochDay)
             jokers = store.streakJokers
@@ -1072,7 +1076,8 @@ private fun GameScreenContent(
                         Progress.nextGoal(
                             stats = store.stats(),
                             month = runState.month,
-                            seasonDays = store.seasonDaysFor(runState.month, runState.year)
+                            seasonDays = store.seasonDaysFor(runState.month, runState.year),
+                            currentDailyStreak = store.dailyStreakPreviewFor(runState.epochDay)
                         )
                     }
                     taunt = taunter(game.score, previousBest, isNewRecord)
@@ -1201,7 +1206,8 @@ private fun GameScreenContent(
                     statsGoals = Progress.nextGoals(
                         stats = statsSnapshot,
                         month = now.month,
-                        seasonDays = store.seasonDaysFor(now.month, now.year)
+                        seasonDays = store.seasonDaysFor(now.month, now.year),
+                        currentDailyStreak = store.dailyStreakPreviewFor(now.epochDay)
                     )
                     missionDay = store.missionDayFor(now.epochDay)
                     jokers = store.streakJokers
@@ -1413,7 +1419,8 @@ private fun GameScreenContent(
                     statsGoals = Progress.nextGoals(
                         stats = statsSnapshot,
                         month = now.month,
-                        seasonDays = store.seasonDaysFor(now.month, now.year)
+                        seasonDays = store.seasonDaysFor(now.month, now.year),
+                        currentDailyStreak = store.dailyStreakPreviewFor(now.epochDay)
                     )
                     showStats = true
                 },
@@ -1697,7 +1704,13 @@ private fun GameScreenContent(
                                 val heute = deviceCalendar().epochDay
                                 jokers = store.streakJokers
                                 dailyStreak = store.dailyStreakPreviewFor(heute)
-                                refreshStreakRescue(heute)
+                                // Mit dem Joker lebt die Serie wieder — die
+                                // Ziel-Zeile rechnet mit ihr, also mitziehen.
+                                if (phase == GamePhase.READY) {
+                                    refreshReadyDayState()
+                                } else {
+                                    refreshStreakRescue(heute)
+                                }
                             }
                         } else {
                             refreshStreakRescue(deviceCalendar().epochDay)
@@ -1858,7 +1871,8 @@ private fun GameScreenContent(
                     statsGoals = Progress.nextGoals(
                         stats = statsSnapshot,
                         month = now.month,
-                        seasonDays = store.seasonDaysFor(now.month, now.year)
+                        seasonDays = store.seasonDaysFor(now.month, now.year),
+                        currentDailyStreak = store.dailyStreakPreviewFor(now.epochDay)
                     )
                     missionDay = store.missionDayFor(now.epochDay)
                     jokers = store.streakJokers
@@ -1918,6 +1932,7 @@ private fun GameScreenContent(
                 hour = collectionCalendar.hour,
                 month = collectionCalendar.month,
                 seasonDays = store.seasonDaysFor(collectionCalendar.month, collectionCalendar.year),
+                currentDailyStreak = store.dailyStreakPreviewFor(collectionCalendar.epochDay),
                 newKeys = collectionNew,
                 onSeen = { key ->
                     store.markCollectionSeen(listOf(key))

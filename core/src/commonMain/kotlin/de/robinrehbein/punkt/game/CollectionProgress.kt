@@ -87,11 +87,21 @@ object CollectionProgress {
      * Ein Skin. [month] und [seasonDays] tragen das laufende Saison-Fenster
      * (siehe GameStore.seasonDaysFor): Außerhalb des eigenen Monats steht
      * ein Saison-Skin auf 0, das Fenster ist zu.
+     *
+     * [currentDailyStreak] ist die Serie von heute und füllt nur den
+     * Balken, wie in [Progress.goals]; null = der Bestwert. Offen ist eine
+     * Kachel in jedem Fall nach dem Bestwert.
      */
-    fun skin(id: SkinId, stats: SkinStats, month: Int, seasonDays: Int): CollectionItemProgress {
+    fun skin(
+        id: SkinId,
+        stats: SkinStats,
+        month: Int,
+        seasonDays: Int,
+        currentDailyStreak: Int? = null
+    ): CollectionItemProgress {
         val unlocked = SkinPaint.isUnlocked(id, stats)
         Progress.SKIN_THRESHOLDS.firstOrNull { it.first == id }?.let { (_, axis, target) ->
-            return item(axis.toCollectionAxis(), value(axis, stats), target, unlocked)
+            return item(axis.toCollectionAxis(), value(axis, stats, currentDailyStreak), target, unlocked)
         }
         Season.forSkin(id)?.let { season ->
             val days = if (season.month == month) seasonDays.coerceAtLeast(0) else 0
@@ -113,10 +123,10 @@ object CollectionProgress {
     }
 
     /** Eine Welt, samt Besitz-Menge (über [ScenePaint.isUnlocked]). */
-    fun scene(id: SceneId, stats: SkinStats): CollectionItemProgress {
+    fun scene(id: SceneId, stats: SkinStats, currentDailyStreak: Int? = null): CollectionItemProgress {
         val unlocked = ScenePaint.isUnlocked(id, stats)
         Progress.SCENE_THRESHOLDS.firstOrNull { it.first == id }?.let { (_, axis, target) ->
-            return item(axis.toCollectionAxis(), value(axis, stats), target, unlocked)
+            return item(axis.toCollectionAxis(), value(axis, stats, currentDailyStreak), target, unlocked)
         }
         return if (id == SceneId.WELTRAUM) {
             item(
@@ -131,10 +141,10 @@ object CollectionProgress {
     }
 
     /** Ein Ton-Set. */
-    fun sound(id: SoundSetId, stats: SkinStats): CollectionItemProgress {
+    fun sound(id: SoundSetId, stats: SkinStats, currentDailyStreak: Int? = null): CollectionItemProgress {
         val unlocked = SoundBank.isUnlocked(id, stats)
         Progress.SOUND_THRESHOLDS.firstOrNull { it.first == id }?.let { (_, axis, target) ->
-            return item(axis.toCollectionAxis(), value(axis, stats), target, unlocked)
+            return item(axis.toCollectionAxis(), value(axis, stats, currentDailyStreak), target, unlocked)
         }
         return item(CollectionAxis.NONE, 1, 1, unlocked)
     }
@@ -179,10 +189,10 @@ object CollectionProgress {
     }
 
     /** Der Rohwert auf einer Achse der Tabellen. */
-    private fun value(axis: GoalAxis, stats: SkinStats): Int = when (axis) {
+    private fun value(axis: GoalAxis, stats: SkinStats, currentDailyStreak: Int?): Int = when (axis) {
         GoalAxis.BEST_SCORE -> stats.bestScore
         GoalAxis.PERFECT_STREAK -> stats.bestPerfectStreak
-        GoalAxis.DAILY_STREAK -> stats.bestDailyStreak
+        GoalAxis.DAILY_STREAK -> currentDailyStreak?.coerceAtLeast(0) ?: stats.bestDailyStreak
         GoalAxis.RUN_COUNT -> stats.runCount
         GoalAxis.TOTAL_SCORE -> stats.totalScore
         GoalAxis.DAYS_PLAYED -> stats.daysPlayed

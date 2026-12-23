@@ -283,4 +283,42 @@ class ProgressTest {
         assertEquals(1, Progress.nextGoals(leer, limit = 1).size)
         assertEquals(Progress.goals(leer).take(2), Progress.nextGoals(leer, limit = 2))
     }
+
+    @Test
+    fun `nach gerissener Serie zeigt das Ziel den neuen Weg`() {
+        // Bestwert 6, Serie gerissen: Bis zum KOI (7 Tage) fehlen wieder
+        // alle sieben Tage. "6/7" wäre gelogen.
+        val stats = leer.copy(bestDailyStreak = 6)
+        fun koi(current: Int?) =
+            Progress.goals(stats, currentDailyStreak = current).first { it.skin == SkinId.KOI }
+        assertEquals(0, koi(0).current)
+        assertEquals(7, koi(0).remaining)
+        assertEquals(1, koi(1).current)
+        assertEquals("ohne Angabe wie bisher", 6, koi(null).current)
+        assertEquals(
+            "dieselbe Regel für die Ton-Sets", 1,
+            Progress.goals(stats, currentDailyStreak = 1).first { it.sound == SoundSetId.ORGEL }.current
+        )
+    }
+
+    @Test
+    fun `die gerissene Serie steht nicht mehr vorn`() {
+        val stats = leer.copy(bestDailyStreak = 6, bestScore = 5)
+        assertEquals(SkinId.KOI, Progress.nextGoal(stats)!!.skin)
+        assertEquals("MINZE 5/10 ist jetzt näher", SkinId.MINZE, Progress.nextGoal(stats, currentDailyStreak = 1)!!.skin)
+        assertEquals(SkinId.MINZE, Progress.nextGoals(stats, currentDailyStreak = 1).first().skin)
+    }
+
+    @Test
+    fun `die laufende Serie sperrt nichts wieder zu`() {
+        val stats = leer.copy(bestDailyStreak = 7)
+        val offen = Progress.goals(stats, currentDailyStreak = 0)
+        assertTrue("KOI ist verdient", offen.none { it.skin == SkinId.KOI })
+        assertTrue("PRISMA ist verdient", offen.none { it.skin == SkinId.PRISMA })
+        assertEquals(
+            "sonst ändert sich an der Auswahl nichts",
+            Progress.goals(stats).map { Triple(it.skin, it.scene, it.sound) }.toSet(),
+            offen.map { Triple(it.skin, it.scene, it.sound) }.toSet()
+        )
+    }
 }
