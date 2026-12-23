@@ -72,7 +72,8 @@ fun TimingGameScreen(
     val analytics = remember { GameAnalytics(context, store) }
     LaunchedEffect(Unit) { analytics.applyStoredConsent() }
     LaunchedEffect(store.syncRevision) {
-        if (shouldDismissReminderOnSync(store.syncRevision, store.dailyDay, deviceCalendar().epochDay)) {
+        val today = deviceCalendar().epochDay
+        if (shouldDismissReminderOnSync(store.syncRevision, store.dailyDayAsOf(today), today)) {
             DailyReminder.dismissNotification(context)
         }
     }
@@ -176,7 +177,8 @@ fun TimingGameScreen(
                             store.reminderEnabled = false
                         }
                     )
-                    if (shouldDismissReminderOnStart(store.dailyDay, deviceCalendar().epochDay)) {
+                    val today = deviceCalendar().epochDay
+                    if (shouldDismissReminderOnStart(store.dailyDayAsOf(today), today)) {
                         DailyReminder.dismissNotification(context)
                     }
                 }

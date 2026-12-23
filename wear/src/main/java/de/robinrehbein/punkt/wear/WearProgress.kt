@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.wear
 
+import de.robinrehbein.punkt.game.ClockGuard
 import de.robinrehbein.punkt.game.Season
 import de.robinrehbein.punkt.game.SeasonProgress
 import java.time.LocalDate
@@ -46,6 +47,10 @@ internal data class WearProgress(
         // Der letzte Tag steht als Marke daneben, damit mehrere Läufe an
         // einem Tag nur einen Tag zählen.
         val newDay = epochDay > lastPlayedDay
+        // Eine Marke aus der Zukunft (die Uhr ging vor) hielte den Zähler
+        // an. Sie rückt auf heute, ohne zu zählen: Ob heute schon gezählt
+        // ist, weiß niemand mehr.
+        val moveMark = newDay || ClockGuard.isFuture(lastPlayedDay, epochDay)
         return copy(
             runCount = (runCount.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
             totalScore = (totalScore.toLong() + safeScore).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
@@ -54,7 +59,7 @@ internal data class WearProgress(
             } else {
                 daysPlayed
             },
-            lastPlayedDay = if (newDay) epochDay else lastPlayedDay,
+            lastPlayedDay = if (moveMark) epochDay else lastPlayedDay,
             monthsPlayed = monthsPlayed or (1 shl (date.monthValue - 1))
         ).withSeasonProgress(date, epochDay)
     }

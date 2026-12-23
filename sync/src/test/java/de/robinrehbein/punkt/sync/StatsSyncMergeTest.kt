@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.sync
 
+import de.robinrehbein.punkt.game.DailyLog
 import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
 import org.junit.Assert.assertEquals
@@ -253,6 +254,24 @@ class StatsSyncMergeTest {
         assertEquals(0L, dropFutureDaily(ahead.copy(dailyDay = today + 2L), today).dailyDay)
     }
 
+    @Test
+    fun aFutureDailyFallsBackToTheLastPlausibleDayOfTheLog() {
+        val today = 20_000L
+        val fromTheFuture = SyncState(
+            dailyDay = today + 400L,
+            dailyBest = 50,
+            dailyStreak = 1,
+            bestDailyStreak = 8,
+            jokerDays = setOf(today - 1L),
+            dailyLog = DailyLog(mapOf(today - 2L to 8, today to 1, today + 400L to 1))
+        )
+        val cleaned = dropFutureDaily(fromTheFuture, today)
+        assertEquals(today, cleaned.dailyDay)
+        assertEquals("der Tagesbest gehoerte zum falschen Tag", 0, cleaned.dailyBest)
+        assertEquals(9, cleaned.dailyStreak)
+        assertEquals(setOf(today - 2L, today), cleaned.dailyLog.streaks.keys)
+    }
+
     /** 1. Oktober 2026 als Epoch-Day. */
     private val oct1 = 20_727L
 
@@ -280,5 +299,23 @@ class StatsSyncMergeTest {
         assertEquals(SeasonProgress(202_610, 0b01111, setOf(402)), dropFutureSeason(ahead, today).season)
         assertEquals(ahead, dropFutureSeason(ahead, today + 1L))
         assertEquals(SeasonProgress(), dropFutureSeason(ahead, oct1 - 2L).season)
+    }
+
+    @Test
+    fun aFutureLastPlayedDayDoesNotStopTheDayCounter() {
+        val today = 20_000L
+        val local = SyncState(daysPlayed = 4, lastPlayedDay = today)
+        val merged = mergeIncomingStates(
+            local,
+            listOf(SyncState(daysPlayed = 9, lastPlayedDay = today + 400L)),
+            today
+        )
+        assertEquals(today, merged.lastPlayedDay)
+        assertEquals(9, merged.daysPlayed)
+        assertEquals(
+            "ein Tag voraus ist eine Zeitzone",
+            today + 1L,
+            mergeIncomingStates(local, listOf(SyncState(lastPlayedDay = today + 1L)), today).lastPlayedDay
+        )
     }
 }

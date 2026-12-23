@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.sync
 
 import com.google.android.gms.wearable.DataMap
+import de.robinrehbein.punkt.game.DailyLog
 import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
 import org.junit.Assert.assertEquals
@@ -52,6 +53,43 @@ class StatsSyncWireTest {
         val incoming = read(map)
         assertEquals(0, incoming.jokersEarned)
         assertEquals(setOf(7L), incoming.jokerDays)
+    }
+
+    @Test
+    fun dailyLogSurvivesTheRoundTrip() {
+        val state = SyncState(
+            dailyDay = 20_012L,
+            dailyStreak = 11,
+            bestDailyStreak = 11,
+            dailyLog = DailyLog(mapOf(20_010L to 10, 20_012L to 11))
+        )
+        assertEquals(state, read(write(state)))
+    }
+
+    @Test
+    fun missingDailyLogFromAnOlderPeerChangesNothingLocally() {
+        val map = write(SyncState(dailyDay = 99L, dailyStreak = 1, bestDailyStreak = 1))
+        map.remove("daily_log")
+        val incoming = read(map)
+        assertEquals(DailyLog(), incoming.dailyLog)
+
+        val local = SyncState(
+            dailyDay = 101L, dailyStreak = 2, bestDailyStreak = 2,
+            dailyLog = DailyLog(mapOf(100L to 1, 101L to 2))
+        )
+        assertEquals(local, mergeIncomingStates(local, listOf(incoming), today = 101L))
+    }
+
+    @Test
+    fun corruptDailyLogEntriesAreDropped() {
+        val map = DataMap().apply {
+            putLong("daily_day", 50L)
+            putInt("daily_streak", 3)
+            putString("daily_log", "49:2,x,-1:4,48:0,50:3,51:9")
+        }
+        // Tag 51 läge nach dem letzten Daily-Tag, das gibt es nicht.
+        assertEquals(DailyLog(mapOf(49L to 2, 50L to 3)), read(map).dailyLog)
+        assertEquals(DailyLog(), read(DataMap().apply { putString("daily_log", "49:2") }).dailyLog)
     }
 
     @Test

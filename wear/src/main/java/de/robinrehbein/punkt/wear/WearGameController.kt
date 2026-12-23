@@ -50,6 +50,9 @@ internal const val KEY_DAILY_BEST = "daily_best"
 internal const val KEY_DAILY_DAY = "daily_day"
 internal const val KEY_DAILY_STREAK = "daily_streak"
 
+/** Die gespielten Daily-Tage als Text (siehe DailyLog in :core). */
+internal const val KEY_DAILY_LOG = "daily_log"
+
 /**
  * Bestwert der Daily-Serie — der Wert, an dem die Freischaltungen hängen
  * (PRISMA, KOI, AURORA, DISCO). [KEY_DAILY_STREAK] taugt dafür nicht: Die
@@ -662,7 +665,8 @@ internal class WearGameController(context: Context) {
             // des Telefons zurück — sonst hielte sie sie jedes Mal für neu.
             missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0),
             jokersEarned = prefs.getInt(KEY_JOKERS_EARNED, 0),
-            jokerDays = runBank.jokerDays()
+            jokerDays = runBank.jokerDays(),
+            dailyLog = runBank.dailyLog()
         )
     }
 
@@ -690,34 +694,7 @@ internal class WearGameController(context: Context) {
             editor.putInt(KEY_BEST_PERFECT, state.bestPerfectStreak)
             changed = true
         }
-        if (mergedDaily.dailyDay != before.dailyDay ||
-            mergedDaily.dailyBest != before.dailyBest ||
-            mergedDaily.dailyStreak != before.dailyStreak
-        ) {
-            editor.putLong(KEY_DAILY_DAY, mergedDaily.dailyDay)
-            editor.putInt(KEY_DAILY_BEST, mergedDaily.dailyBest)
-            editor.putInt(KEY_DAILY_STREAK, mergedDaily.dailyStreak)
-            changed = true
-        }
-        if (mergedDaily.jokersEarned != before.jokersEarned) {
-            editor.putInt(KEY_JOKERS_EARNED, mergedDaily.jokersEarned)
-            changed = true
-        }
-        if (mergedDaily.jokerDays != before.jokerDays) {
-            editor.putString(KEY_JOKER_DAYS, DailyChallenge.encodeJokerDays(mergedDaily.jokerDays))
-            changed = true
-        }
-        // Getrennt vom Block mit Tag und Serie: Die laufende Serie darf beim
-        // Abgleich auch kleiner werden (eine Lücke reißt sie), der
-        // Bestwert nie. Verglichen wird mit dem ROHEN Wert aus den Prefs:
-        // Ein Bestand ohne den Schlüssel leiht sich seinen Bestwert von
-        // der laufenden Serie — genau die wird hier gerade womöglich
-        // kleiner geschrieben.
-        val bestDaily = maxOf(mergedDaily.bestDailyStreak, before.bestDailyStreak)
-        if (bestDaily > prefs.getInt(KEY_BEST_DAILY_STREAK, 0)) {
-            editor.putInt(KEY_BEST_DAILY_STREAK, bestDaily)
-            changed = true
-        }
+        if (runBank.appendDailySync(editor, before, mergedDaily)) changed = true
         if (state.totalScore > before.totalScore) {
             editor.putInt(KEY_TOTAL_SCORE, state.totalScore)
             changed = true
@@ -1073,10 +1050,11 @@ internal class WearGameController(context: Context) {
      * die Lücke decken, sonst als gerissen (angezeigt wird dann 0).
      */
     private fun refreshDailyDisplay(today: Long = LocalDate.now().toEpochDay()) {
+        val stand = runBank.dailyStand(today)
         val state = WearDailyDisplay.resolve(
-            storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
-            storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
-            storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            storedDay = stand.day,
+            storedBest = stand.best,
+            storedStreak = stand.streak,
             today = today,
             jokers = runBank.streakJokers()
         )

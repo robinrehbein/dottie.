@@ -52,10 +52,13 @@ data class SeasonProgress(
     /**
      * Ein Lauf am Tag [epochDay] im Fenster [window]. Ein älteres Fenster
      * ändert nichts, ein neueres fängt von vorn an — sonst ließe sich ein
-     * Skin über Jahre zusammenstückeln.
+     * Skin über Jahre zusammenstückeln. Nur ein gespeichertes Fenster, das
+     * noch gar nicht begonnen hat, weicht dem echten: Es stammt von einer
+     * vorgehenden Uhr und sperrte die Saison sonst womöglich ein Jahr.
      */
     fun played(epochDay: Long, window: Int): SeasonProgress {
-        if (window < this.window) return this
+        val stale = this.window > window && ClockGuard.isFuture(firstDay(this.window), epochDay)
+        if (window < this.window && !stale) return this
         val day = epochDay - firstDay(window) + 1L
         if (day !in 1L..monthLength(window).toLong()) return this
         val base = if (window == this.window) this else SeasonProgress(window)

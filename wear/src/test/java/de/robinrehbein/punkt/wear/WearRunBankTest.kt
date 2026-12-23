@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.wear
 
 import android.content.SharedPreferences
+import de.robinrehbein.punkt.game.DailyLog
 import de.robinrehbein.punkt.game.Season
 import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
@@ -61,6 +62,93 @@ class WearRunBankTest {
         assertEquals(11, prefs.getInt(KEY_DAILY_STREAK, 0))
         assertEquals(setOf(DAY - 1), bank.jokerDays())
         assertEquals(0, bank.streakJokers())
+    }
+
+    // ===== Daily-Tage über beide Geräte =====
+
+    private fun dailyStand() = SyncState(
+        dailyDay = prefs.getLong(KEY_DAILY_DAY, 0L),
+        dailyBest = prefs.getInt(KEY_DAILY_BEST, 0),
+        dailyStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+        bestDailyStreak = bank.bestDailyStreak(),
+        jokersEarned = prefs.getInt(KEY_JOKERS_EARNED, 0),
+        jokerDays = bank.jokerDays(),
+        dailyLog = bank.dailyLog()
+    )
+
+    /** Der Daily-Teil von WearGameController.applySync. */
+    private fun gleicheDailyAb(telefon: SyncState): Boolean {
+        val before = dailyStand()
+        val editor = prefs.edit()
+        val changed = bank.appendDailySync(editor, before, before.mergedWith(telefon))
+        editor.apply()
+        return changed
+    }
+
+    private fun spieleDaily(vararg tage: Long) =
+        tage.forEach { bank.bank(score = 5, maxPerfectStreak = 0, epochDay = it, daily = true) }
+
+    @Test
+    fun `abwechselnd mit dem Telefon gespielt haelt die Uhr die Serie`() {
+        // Bestand ohne Logbuch: beide standen an Tag 0 bei 9.
+        prefs.edit().putLong(KEY_DAILY_DAY, DAY).putInt(KEY_DAILY_STREAK, 9).apply()
+        spieleDaily(DAY + 2, DAY + 4)
+        assertEquals(1, prefs.getInt(KEY_DAILY_STREAK, 0))
+
+        val telefon = SyncState(
+            dailyDay = DAY + 3,
+            dailyBest = 7,
+            dailyStreak = 1,
+            bestDailyStreak = 10,
+            dailyLog = DailyLog(mapOf(DAY to 9, DAY + 1 to 10, DAY + 3 to 1))
+        )
+        assertTrue(gleicheDailyAb(telefon))
+        assertEquals(DAY + 4, prefs.getLong(KEY_DAILY_DAY, 0L))
+        assertEquals(13, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(13, prefs.getInt(KEY_BEST_DAILY_STREAK, 0))
+        assertFalse("ein zweites Mal ist nichts neu", gleicheDailyAb(telefon))
+
+        spieleDaily(DAY + 5)
+        assertEquals(14, prefs.getInt(KEY_DAILY_STREAK, 0))
+    }
+
+    @Test
+    fun `ein Bestand ohne Logbuch meldet beim ersten Abgleich nichts Neues`() {
+        prefs.edit()
+            .putLong(KEY_DAILY_DAY, DAY)
+            .putInt(KEY_DAILY_STREAK, 9)
+            .putInt(KEY_BEST_DAILY_STREAK, 9)
+            .apply()
+        assertFalse(gleicheDailyAb(dailyStand()))
+        assertFalse(gleicheDailyAb(SyncState()))
+        assertEquals(mapOf(DAY to 9), bank.dailyLog().streaks)
+    }
+
+    // ===== Die Uhr ging einmal vor =====
+
+    @Test
+    fun `nach einem Lauf im falschen Jahr geht es heute normal weiter`() {
+        val heute = 20_854L
+        spieleDaily(heute - 2, heute - 1, heute + 365)
+        assertEquals(heute - 1, bank.dailyStand(heute).day)
+        val tage = prefs.getInt(KEY_DAYS_PLAYED, 0)
+
+        spieleDaily(heute)
+        assertEquals(heute, prefs.getLong(KEY_DAILY_DAY, 0L))
+        assertEquals(3, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(3, bank.bestDailyStreak())
+        assertEquals(heute, prefs.getLong(KEY_LAST_PLAYED_DAY, 0L))
+        assertEquals("nur die Marke rueckt", tage, prefs.getInt(KEY_DAYS_PLAYED, 0))
+
+        // Noch einmal hin und her: heute zaehlt nicht doppelt.
+        spieleDaily(heute + 365, heute)
+        assertEquals(heute, prefs.getLong(KEY_DAILY_DAY, 0L))
+        assertEquals(3, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(mapOf(heute - 2 to 1, heute - 1 to 2, heute to 3), bank.dailyLog().streaks)
+
+        spieleDaily(heute + 1)
+        assertEquals(4, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(tage + 2, prefs.getInt(KEY_DAYS_PLAYED, 0))
     }
 
     // ===== Saison-Tage über beide Geräte =====

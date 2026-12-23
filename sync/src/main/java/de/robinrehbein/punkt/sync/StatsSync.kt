@@ -11,6 +11,8 @@ import com.google.android.gms.wearable.DataMap
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
+import de.robinrehbein.punkt.game.DailyLog
+import de.robinrehbein.punkt.game.DailyStand
 import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
 import java.time.LocalDate
@@ -297,6 +299,13 @@ class StatsSync(
         const val KEY_JOKER_DAYS = "joker_days"
 
         /**
+         * Die gespielten Daily-Tage samt Serie als Text (siehe [DailyLog]).
+         * Eine ältere Gegenseite schickt nichts — dann ist das Logbuch
+         * leer, und es gilt die vorsichtigere Regel aus Tag und Serie.
+         */
+        const val KEY_DAILY_LOG = "daily_log"
+
+        /**
          * Laufendes Saison-Fenster, seine Tagesmaske und der Altbestand
          * (siehe [SeasonProgress]). Eine ältere Gegenseite schickt nichts
          * davon — dann ist es leer, und jedes eigene Fenster gewinnt.
@@ -331,6 +340,7 @@ class StatsSync(
             putInt(KEY_MISSIONS_DONE, s.missionsDone)
             putInt(KEY_JOKER_EARNED, s.jokersEarned)
             putLongArray(KEY_JOKER_DAYS, s.jokerDays.sorted().toLongArray())
+            putString(KEY_DAILY_LOG, s.dailyLog.encode())
         }
 
         fun DataMap.toState() = sanitizeSyncState(
@@ -367,7 +377,8 @@ class StatsSync(
                 ownedScenes = getStringArrayList(KEY_OWNED_SCENES)?.toSet() ?: emptySet(),
                 missionsDone = getInt(KEY_MISSIONS_DONE, 0),
                 jokersEarned = getInt(KEY_JOKER_EARNED, 0),
-                jokerDays = getLongArray(KEY_JOKER_DAYS)?.toSet() ?: emptySet()
+                jokerDays = getLongArray(KEY_JOKER_DAYS)?.toSet() ?: emptySet(),
+                dailyLog = DailyLog.decode(getString(KEY_DAILY_LOG, ""))
             )
         )
     }
@@ -403,7 +414,10 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
         ownedScenes = safeOwnedScenes,
         missionsDone = state.missionsDone.coerceAtLeast(0),
         jokersEarned = state.jokersEarned.coerceAtLeast(0),
-        jokerDays = state.jokerDays.filterTo(LinkedHashSet()) { it > 0L }
+        jokerDays = state.jokerDays.filterTo(LinkedHashSet()) { it > 0L },
+        // Kein Eintrag kann nach dem letzten Daily-Tag liegen.
+        dailyLog = DailyLog(state.dailyLog.streaks.filter { (day, streak) -> day > 0L && streak > 0 })
+            .notAfter(state.dailyDay)
     )
 }
 
@@ -419,12 +433,21 @@ internal fun shouldPullSync(active: Boolean): Boolean = active
  * Ein Tag Vorsprung ist erlaubt: Die Geräte können in verschiedenen
  * Zeitzonen stehen. Joker-Tage gelten nach derselben Grenze, sonst
  * kostete ein nie dagewesener Tag dauerhaft einen Joker.
+ *
+ * Was im Logbuch vor dieser Grenze steht, ist trotzdem gespielt worden:
+ * Sein letzter glaubwürdiger Tag tritt an die Stelle des falschen. Der
+ * Tagesbest gehörte zum falschen Tag und zählt nicht.
  */
 internal fun dropFutureDaily(state: SyncState, today: Long): SyncState {
-    val latest = today + 1L
-    val plausible = state.copy(jokerDays = state.jokerDays.filterTo(LinkedHashSet()) { it <= latest })
-    if (state.dailyDay <= latest) return plausible
-    return plausible.copy(dailyDay = 0L, dailyBest = 0, dailyStreak = 0)
+    val stand = with(state) { DailyStand(dailyDay, dailyBest, dailyStreak, dailyLog, jokerDays) }
+        .notAfter(today + 1L)
+    return state.copy(
+        dailyDay = stand.day,
+        dailyBest = stand.best,
+        dailyStreak = stand.streak,
+        dailyLog = stand.log,
+        jokerDays = stand.jokerDays
+    )
 }
 
 /**
@@ -435,6 +458,17 @@ internal fun dropFutureDaily(state: SyncState, today: Long): SyncState {
 internal fun dropFutureSeason(state: SyncState, today: Long): SyncState =
     state.copy(season = state.season.notAfter(today + 1L))
 
+/**
+ * Und für den letzten gespielten Tag: Ein Datum aus der Zukunft hielte
+ * hier den Zähler der gespielten Tage an. Der Zähler selbst bleibt.
+ */
+internal fun dropFutureLastPlayed(state: SyncState, today: Long): SyncState =
+    if (state.lastPlayedDay <= today + 1L) state else state.copy(lastPlayedDay = 0L)
+
+/** Alles an einem empfangenen Stand, was ein falsches Datum verdirbt. */
+private fun dropFuture(state: SyncState, today: Long): SyncState =
+    dropFutureLastPlayed(dropFutureSeason(dropFutureDaily(state, today), today), today)
+
 internal fun mergeIncomingStates(
     local: SyncState,
     incoming: List<SyncState>,
@@ -442,7 +476,7 @@ internal fun mergeIncomingStates(
 ): SyncState {
     var merged = local
     for (i in incoming.indices) {
-        merged = merged.mergedWith(dropFutureSeason(dropFutureDaily(incoming[i], today), today))
+        merged = merged.mergedWith(dropFuture(incoming[i], today))
     }
     return merged
 }
