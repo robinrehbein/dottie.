@@ -1,13 +1,17 @@
 package de.robinrehbein.punkt.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.scene.ComposeSceneContext
+import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -157,6 +161,21 @@ internal class ProbeScene(
         step(0.05)
         scene.sendPointerEvent(PointerEventType.Release, position)
         step(0.05)
+    }
+
+    /**
+     * Rohe Finger: der vollständige Stand aller Kontakte zu einem Zeitpunkt,
+     * wie ihn ein MotionEvent trägt. Für Gesten mit mehr als einem Finger.
+     */
+    @OptIn(ExperimentalComposeUiApi::class)
+    fun touch(type: PointerEventType, timeMillis: Long, vararg fingers: Triple<Long, Offset, Boolean>) {
+        scene.sendPointerEvent(
+            eventType = type,
+            pointers = fingers.map { (id, position, pressed) ->
+                ComposeScenePointer(PointerId(id), position, pressed, PointerType.Touch)
+            },
+            timeMillis = timeMillis
+        )
     }
 
     /** Nur drücken und halten, etwa für Bilder eines gedrückten Knopfs. */

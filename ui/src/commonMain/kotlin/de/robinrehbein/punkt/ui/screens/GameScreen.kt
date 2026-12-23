@@ -3,8 +3,6 @@ package de.robinrehbein.punkt.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -37,6 +35,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -80,6 +80,7 @@ import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.game.countsAsOwnTap
 import de.robinrehbein.punkt.game.countsWhenPaused
 import de.robinrehbein.punkt.ui.data.BankedRun
 import de.robinrehbein.punkt.ui.data.DeviceCalendar
@@ -1238,30 +1239,53 @@ private fun GameScreenContent(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                // Bewusst awaitFirstDown statt detectTapGestures(onPress):
+                // Bewusst rohe Events statt detectTapGestures(onPress):
                 // onPress startet eine Coroutine, die oft erst im naechsten
                 // UI-Tick laeuft — wie auf der Uhr (WearGameScreen) werten
                 // wir synchron im Touch-Event selbst. Knoepfe und Overlays
-                // verbrauchen ihr Aufsetzen im Main-Pass zuerst.
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    if (overlayOpen) return@awaitEachGesture
-                    // == AP-22 start ==
-                    // Jeder freie Tap hinterlässt ein Echo, in allen Phasen.
-                    fx.addTapEcho(down.position)
-                    // == /AP-22 ==
-                    // Seed und Tag für den aktuellen Modus setzen, bevor ein
-                    // Tap einen Lauf startet: in READY nur, wenn er im Grün
-                    // liegt (sonst kommt NOCH NICHT, und der Lauf beginnt
-                    // erst später), aus OVER immer (Sofort-Neustart).
-                    if ((game.phase == GamePhase.READY && game.isInZone) ||
-                        (game.phase == GamePhase.OVER && game.elapsed >= TimingGame.RESTART_LOCK_SECONDS)
-                    ) {
-                        currentPrepareRun()
+                // verbrauchen ihr Aufsetzen im Main-Pass zuerst, und
+                // changedToDown überspringt Verbrauchtes.
+                //
+                // Und bewusst nicht awaitEachGesture: Das wartet, bis ALLE
+                // Finger oben sind. Wer mit zwei Daumen spielt oder einen
+                // Finger liegen lässt, dessen nächster Tap fiele lautlos
+                // weg. Jedes Aufsetzen zählt für sich — bis auf den zweiten
+                // Kontakt eines dicken Daumens (countsAsOwnTap).
+                awaitPointerEventScope {
+                    var lastTapFinger: PointerId? = null
+                    var lastTapMillis = 0L
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { down ->
+                            if (!down.changedToDown() || overlayOpen) return@forEach
+                            // Nur ein ANDERER Zeiger: Eine Maus behält ihre Kennung.
+                            val fingerStillDown = event.changes.any {
+                                it.id == lastTapFinger && it.id != down.id && it.pressed
+                            }
+                            if (!countsAsOwnTap(down.uptimeMillis, lastTapMillis, fingerStillDown)) {
+                                down.consume()
+                                return@forEach
+                            }
+                            lastTapFinger = down.id
+                            lastTapMillis = down.uptimeMillis
+                            // == AP-22 start ==
+                            // Jeder freie Tap hinterlässt ein Echo, in allen Phasen.
+                            fx.addTapEcho(down.position)
+                            // == /AP-22 ==
+                            // Seed und Tag für den aktuellen Modus setzen, bevor ein
+                            // Tap einen Lauf startet: in READY nur, wenn er im Grün
+                            // liegt (sonst kommt NOCH NICHT, und der Lauf beginnt
+                            // erst später), aus OVER immer (Sofort-Neustart).
+                            if ((game.phase == GamePhase.READY && game.isInZone) ||
+                                (game.phase == GamePhase.OVER && game.elapsed >= TimingGame.RESTART_LOCK_SECONDS)
+                            ) {
+                                currentPrepareRun()
+                            }
+                            game.tap()
+                            currentStepFrame(0f)
+                            down.consume()
+                        }
                     }
-                    game.tap()
-                    currentStepFrame(0f)
-                    down.consume()
                 }
             }
     ) {
