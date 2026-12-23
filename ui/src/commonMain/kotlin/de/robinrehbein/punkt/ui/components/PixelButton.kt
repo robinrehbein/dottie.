@@ -205,7 +205,9 @@ internal fun DrawScope.drawPressedFrame(
 }
 
 /** Icon motifs for [PixelIconButton], drawn as blocky shapes on a 16-unit grid. */
-enum class PixelIcon { SPEAKER_ON, SPEAKER_OFF, BELL_ON, BELL_OFF, STATS_ON, STATS_OFF, SLIDERS, CLOSE }
+enum class PixelIcon {
+    SPEAKER_ON, SPEAKER_OFF, VIBRATION_ON, VIBRATION_OFF, BELL_ON, BELL_OFF, STATS_ON, STATS_OFF, SLIDERS, CLOSE
+}
 
 /**
  * A square pixel art button showing an icon instead of text — same border
@@ -299,6 +301,18 @@ internal fun DrawScope.drawPixelIcon(
                 drawIconBlock(u, 12f, 4.5f, 1.2f, 7f, color)
             }
         }
+        PixelIcon.VIBRATION_ON, PixelIcon.VIBRATION_OFF -> {
+            // Telefon mit ausgespartem Bildschirm
+            drawIconBlock(u, 5f, 3f, 6f, 1.5f, color)
+            drawIconBlock(u, 5f, 10.5f, 6f, 2.5f, color)
+            drawIconBlock(u, 5f, 4.5f, 1.2f, 6f, color)
+            drawIconBlock(u, 9.8f, 4.5f, 1.2f, 6f, color)
+            if (icon == PixelIcon.VIBRATION_ON) {
+                // Zwei Striche links und rechts, wie die Wellen am Lautsprecher
+                drawIconBlock(u, 2.4f, 5.5f, 1.2f, 5f, color)
+                drawIconBlock(u, 12.4f, 5.5f, 1.2f, 5f, color)
+            }
+        }
         PixelIcon.BELL_ON, PixelIcon.BELL_OFF -> {
             // Knob, dome, body, lip, clapper
             drawIconBlock(u, 7.2f, 2.5f, 1.6f, 1.5f, color)
@@ -337,7 +351,9 @@ internal fun DrawScope.drawPixelIcon(
             }
         }
     }
-    if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.BELL_OFF || icon == PixelIcon.STATS_OFF) {
+    if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.VIBRATION_OFF ||
+        icon == PixelIcon.BELL_OFF || icon == PixelIcon.STATS_OFF
+    ) {
         // Stepped diagonal strike, top-left to bottom-right
         val strikeSize = Size(2.2f * u, 2.2f * u)
         for (i in 0 until 6) {

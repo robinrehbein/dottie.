@@ -100,6 +100,57 @@ class WearDailyDisplayTest {
     }
 
     @Test
+    fun jokerBridgesMissedDayOnTheWatchAndNamesTheDay() {
+        val bridged = WearDailyRun.compute(
+            storedDay = 100L,
+            storedBest = 12,
+            storedStreak = 6,
+            storedBestStreak = 6,
+            epochDay = 102L,
+            score = 9,
+            jokers = 1
+        )
+        assertEquals(
+            WearDailyRun.Update(
+                writeDay = true,
+                day = 102L,
+                best = 9,
+                streak = 7,
+                bestStreak = 7,
+                bridgedDays = setOf(101L)
+            ),
+            bridged
+        )
+
+        // Zwei verpasste Tage, ein Joker: Die Serie reißt, der Joker bleibt.
+        val broken = WearDailyRun.compute(
+            storedDay = 100L,
+            storedBest = 12,
+            storedStreak = 6,
+            storedBestStreak = 6,
+            epochDay = 103L,
+            score = 9,
+            jokers = 1
+        )
+        assertEquals(1, broken?.streak)
+        assertEquals(emptySet<Long>(), broken?.bridgedDays)
+    }
+
+    @Test
+    fun displayedStreakStaysAliveWhileJokersCoverTheGap() {
+        fun streak(today: Long, jokers: Int) = WearDailyDisplay.resolve(
+            storedDay = 100L,
+            storedBest = 24,
+            storedStreak = 5,
+            today = today,
+            jokers = jokers
+        ).streak
+        assertEquals(5, streak(today = 102L, jokers = 1))
+        assertEquals(0, streak(today = 103L, jokers = 1))
+        assertEquals(5, streak(today = 103L, jokers = 2))
+    }
+
+    @Test
     fun dailyRunSameDayUpdatesOnlyWhenScoreImproves() {
         assertNull(
             WearDailyRun.compute(

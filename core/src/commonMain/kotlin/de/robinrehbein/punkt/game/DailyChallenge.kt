@@ -24,7 +24,8 @@ object DailyChallenge {
      * nichts, eine Lücke setzt auf 1 zurück. `lastPlayedEpochDay <= 0`
      * heißt: noch nie gespielt.
      *
-     * Die Regel ohne Joker — die Uhr kennt keine und rechnet weiter so.
+     * Die Regel ohne Joker. Im Spiel rechnen Telefon und Uhr mit der
+     * Fassung darunter, die den Vorrat kennt.
      */
     fun nextStreak(lastPlayedEpochDay: Long, currentStreak: Int, todayEpochDay: Long): Int =
         nextStreak(lastPlayedEpochDay, currentStreak, todayEpochDay, jokers = 0).streak
@@ -73,6 +74,46 @@ object DailyChallenge {
             else -> StreakStep(1, 0)
         }
     }
+
+    /**
+     * Der Vorrat wird nie gespeichert, sondern abgeleitet: je verdiente
+     * Joker minus überbrückte Tage. Ein abgeglichener Vorrat ließe sich
+     * nur per Maximum zusammenführen, und das holte jeden ausgegebenen
+     * Joker vom anderen Gerät zurück.
+     *
+     * Haben beide Geräte ohne Verbindung denselben letzten Joker für
+     * verschiedene Tage ausgegeben, sind mehr Tage überbrückt als Joker
+     * verdient. Dann ist der Vorrat leer, nicht negativ.
+     */
+    fun jokerBalance(jokersEarned: Int, jokerDays: Set<Long>): Int =
+        (jokersEarned.toLong() - jokerDays.size).coerceIn(0L, MAX_JOKERS.toLong()).toInt()
+
+    /**
+     * Der Zähler nach einem neu verdienten Joker. Er setzt mindestens bei
+     * der Zahl der überbrückten Tage an: Nach einer doppelten Ausgabe
+     * (siehe [jokerBalance]) tilgte der neue Joker sonst nur die alte
+     * Schuld, und im Vorrat käme nichts an.
+     */
+    fun jokersEarnedAfterReward(jokersEarned: Int, jokerDays: Set<Long>): Int =
+        (maxOf(jokersEarned, jokerDays.size).toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+    /**
+     * Die Tage, die ein Schritt mit [jokersUsed] Jokern überbrückt hat:
+     * alle zwischen dem letzten Daily-Tag und heute.
+     */
+    fun bridgedDays(lastPlayedEpochDay: Long, todayEpochDay: Long, jokersUsed: Int): Set<Long> =
+        if (jokersUsed <= 0) emptySet()
+        else ((lastPlayedEpochDay + 1L)..(todayEpochDay - 1L)).toSet()
+
+    /**
+     * Joker-Tage als Text ("20001,20005") — beide Geräte speichern sie
+     * so, denn der gemeinsame Speicher kennt keine Mengen.
+     */
+    fun encodeJokerDays(days: Set<Long>): String = days.sorted().joinToString(",")
+
+    /** Gegenstück zu [encodeJokerDays]; Unlesbares fällt still heraus. */
+    fun decodeJokerDays(raw: String?): Set<Long> =
+        raw?.split(',')?.mapNotNull { it.trim().toLongOrNull() }?.filter { it > 0L }?.toSet() ?: emptySet()
 
     /**
      * Lebt die Serie heute noch — also würde ein Daily-Lauf sie

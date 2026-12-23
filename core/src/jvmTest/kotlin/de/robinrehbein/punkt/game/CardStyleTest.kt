@@ -432,12 +432,34 @@ class CardStyleTest {
     // ===== Texte =====
 
     @Test
+    fun `es, pt und fr haben eigene Titel`() {
+        Epithet.entries.forEach { beiname ->
+            listOf("es" to beiname.es, "pt" to beiname.pt, "fr" to beiname.fr).forEach { (sprache, titel) ->
+                assertEquals(titel, CardStyle.label(beiname, sprache))
+                assertTrue("$beiname ohne Titel für $sprache", titel.isNotBlank())
+                assertTrue("$beiname ist für $sprache nur Englisch", titel != beiname.en)
+                assertEquals("$beiname steht nicht in Kapitälchen", titel.uppercase(), titel)
+            }
+        }
+        assertEquals("TENTETIESO", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "es"))
+        assertEquals("NUNCA DESISTE", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "pt"))
+        assertEquals("CULBUTO", CardStyle.label(Epithet.STEHAUFMAENNCHEN, "fr"))
+    }
+
+    @Test
+    fun `eine Sprache ohne Titel faellt auf Englisch zurueck`() {
+        Epithet.entries.forEach { beiname ->
+            listOf("it", "ja", "").forEach { assertEquals(beiname.en, CardStyle.label(beiname, it)) }
+        }
+    }
+
+    @Test
     fun `jeder Beiname hat einen deutschen und einen englischen Namen`() {
         Epithet.entries.forEach { beiname ->
             assertTrue("$beiname ohne deutschen Namen", beiname.de.isNotBlank())
             assertTrue("$beiname ohne englischen Namen", beiname.en.isNotBlank())
-            assertEquals(beiname.de, CardStyle.label(beiname, german = true))
-            assertEquals(beiname.en, CardStyle.label(beiname, german = false))
+            assertEquals(beiname.de, CardStyle.label(beiname, "de"))
+            assertEquals(beiname.en, CardStyle.label(beiname, "en"))
         }
         assertEquals(
             "zwei Beinamen teilen sich einen deutschen Namen",

@@ -11,7 +11,9 @@ import com.google.android.gms.wearable.DataMap
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
+import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
+import java.time.LocalDate
 
 /**
  * Gleicht den Spielstand zwischen Telefon und Uhr ab.
@@ -164,7 +166,15 @@ class StatsSync(
         if (state == lastPublished) return
         lastPublished = state
         try {
-            val request = PutDataMapRequest.create(PATH).apply { dataMap.putState(state) }
+            val request = PutDataMapRequest.create(PATH).apply {
+                dataMap.putState(state)
+                // Ohne das darf Play die Übertragung bis zu 30 Minuten
+                // sammeln. Wer am Telefon gerade die Daily gespielt hat und
+                // zur Uhr greift, soll die Serie dort schon vorfinden.
+                // Geschrieben wird nur bei echter Änderung (siehe oben),
+                // der Akku merkt davon also wenig.
+                setUrgent()
+            }
             client.putDataItem(request.asPutDataRequest())
                 .addOnFailureListener { t ->
                     runOnMain { if (lastPublished == state) lastPublished = null }
@@ -210,7 +220,8 @@ class StatsSync(
         }
     }
 
-    private companion object {
+    // internal statt private, damit der Test das Austauschformat selbst prüft.
+    internal companion object {
         const val TAG = "StatsSync"
 
         /**
@@ -277,6 +288,23 @@ class StatsSync(
          */
         const val KEY_MISSIONS_DONE = "missions_done"
 
+        /**
+         * Serien-Joker: je verdiente Joker und die überbrückten Tage. Eine
+         * ältere Gegenseite schickt beides nicht — dann 0 und leer, und
+         * Maximum und Vereinigung lassen den eigenen Stand stehen.
+         */
+        const val KEY_JOKER_EARNED = "joker_earned"
+        const val KEY_JOKER_DAYS = "joker_days"
+
+        /**
+         * Laufendes Saison-Fenster, seine Tagesmaske und der Altbestand
+         * (siehe [SeasonProgress]). Eine ältere Gegenseite schickt nichts
+         * davon — dann ist es leer, und jedes eigene Fenster gewinnt.
+         */
+        const val KEY_SEASON_WINDOW = "season_window"
+        const val KEY_SEASON_MASK = "season_mask"
+        const val KEY_SEASON_LEGACY = "season_legacy"
+
         fun DataMap.putState(s: SyncState) {
             putInt(KEY_BEST, s.bestScore)
             putInt(KEY_RUNS, s.runCount)
@@ -290,6 +318,9 @@ class StatsSync(
             putLong(KEY_LAST_PLAYED_DAY, s.lastPlayedDay)
             putInt(KEY_MONTHS_PLAYED, s.monthsPlayed)
             putInt(KEY_SEASON_EARNED, s.seasonEarned)
+            putInt(KEY_SEASON_WINDOW, s.season.window)
+            putInt(KEY_SEASON_MASK, s.season.dayMask)
+            putIntegerArrayList(KEY_SEASON_LEGACY, ArrayList(s.season.legacy.sorted()))
             putString(KEY_SKIN, s.skin)
             putLong(KEY_SKIN_CHANGED, s.skinChangedAt)
             putString(KEY_SCENE, s.scene)
@@ -298,6 +329,8 @@ class StatsSync(
             putLong(KEY_SOUND_CHANGED, s.soundChangedAt)
             putStringArrayList(KEY_OWNED_SCENES, ArrayList(s.ownedScenes.sorted()))
             putInt(KEY_MISSIONS_DONE, s.missionsDone)
+            putInt(KEY_JOKER_EARNED, s.jokersEarned)
+            putLongArray(KEY_JOKER_DAYS, s.jokerDays.sorted().toLongArray())
         }
 
         fun DataMap.toState() = sanitizeSyncState(
@@ -320,6 +353,11 @@ class StatsSync(
                 lastPlayedDay = getLong(KEY_LAST_PLAYED_DAY, 0L),
                 monthsPlayed = getInt(KEY_MONTHS_PLAYED, 0),
                 seasonEarned = getInt(KEY_SEASON_EARNED, 0),
+                season = SeasonProgress(
+                    window = getInt(KEY_SEASON_WINDOW, 0),
+                    dayMask = getInt(KEY_SEASON_MASK, 0),
+                    legacy = getIntegerArrayList(KEY_SEASON_LEGACY)?.toSet() ?: emptySet()
+                ),
                 skin = getString(KEY_SKIN, ""),
                 skinChangedAt = getLong(KEY_SKIN_CHANGED, 0L),
                 scene = getString(KEY_SCENE, ""),
@@ -327,7 +365,9 @@ class StatsSync(
                 sound = getString(KEY_SOUND, ""),
                 soundChangedAt = getLong(KEY_SOUND_CHANGED, 0L),
                 ownedScenes = getStringArrayList(KEY_OWNED_SCENES)?.toSet() ?: emptySet(),
-                missionsDone = getInt(KEY_MISSIONS_DONE, 0)
+                missionsDone = getInt(KEY_MISSIONS_DONE, 0),
+                jokersEarned = getInt(KEY_JOKER_EARNED, 0),
+                jokerDays = getLongArray(KEY_JOKER_DAYS)?.toSet() ?: emptySet()
             )
         )
     }
@@ -353,6 +393,7 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
         lastPlayedDay = state.lastPlayedDay.coerceAtLeast(0L),
         monthsPlayed = state.monthsPlayed and 0xFFF,
         seasonEarned = state.seasonEarned.coerceAtLeast(0),
+        season = state.season.sanitized(),
         skin = safeSkin,
         skinChangedAt = if (safeSkin.isEmpty()) 0L else state.skinChangedAt.coerceAtLeast(0L),
         scene = safeScene,
@@ -360,16 +401,48 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
         sound = safeSound,
         soundChangedAt = if (safeSound.isEmpty()) 0L else state.soundChangedAt.coerceAtLeast(0L),
         ownedScenes = safeOwnedScenes,
-        missionsDone = state.missionsDone.coerceAtLeast(0)
+        missionsDone = state.missionsDone.coerceAtLeast(0),
+        jokersEarned = state.jokersEarned.coerceAtLeast(0),
+        jokerDays = state.jokerDays.filterTo(LinkedHashSet()) { it > 0L }
     )
 }
 
 internal fun shouldPullSync(active: Boolean): Boolean = active
 
-internal fun mergeIncomingStates(local: SyncState, incoming: List<SyncState>): SyncState {
+/**
+ * Nimmt einem empfangenen Stand den Daily-Teil, wenn er aus der Zukunft
+ * kommt: Beim Zusammenführen gewinnt der jüngere Tag, ein Gerät mit
+ * verstellter Uhr sperrte sonst auf beiden jede Daily, bis der Kalender es
+ * eingeholt hat. Alles andere an dem Stand bleibt gültig, auch der
+ * Bestwert der Serie — er hängt an keinem Datum.
+ *
+ * Ein Tag Vorsprung ist erlaubt: Die Geräte können in verschiedenen
+ * Zeitzonen stehen. Joker-Tage gelten nach derselben Grenze, sonst
+ * kostete ein nie dagewesener Tag dauerhaft einen Joker.
+ */
+internal fun dropFutureDaily(state: SyncState, today: Long): SyncState {
+    val latest = today + 1L
+    val plausible = state.copy(jokerDays = state.jokerDays.filterTo(LinkedHashSet()) { it <= latest })
+    if (state.dailyDay <= latest) return plausible
+    return plausible.copy(dailyDay = 0L, dailyBest = 0, dailyStreak = 0)
+}
+
+/**
+ * Dasselbe für das Saison-Fenster: Das neuere gewinnt, ein Oktober aus dem
+ * nächsten Jahr löschte sonst die echten Tage dieses Monats. Auch hier ist
+ * ein Tag Vorsprung erlaubt.
+ */
+internal fun dropFutureSeason(state: SyncState, today: Long): SyncState =
+    state.copy(season = state.season.notAfter(today + 1L))
+
+internal fun mergeIncomingStates(
+    local: SyncState,
+    incoming: List<SyncState>,
+    today: Long = LocalDate.now().toEpochDay()
+): SyncState {
     var merged = local
     for (i in incoming.indices) {
-        merged = merged.mergedWith(incoming[i])
+        merged = merged.mergedWith(dropFutureSeason(dropFutureDaily(incoming[i], today), today))
     }
     return merged
 }

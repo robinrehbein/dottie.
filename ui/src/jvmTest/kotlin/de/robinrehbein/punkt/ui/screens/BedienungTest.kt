@@ -339,9 +339,9 @@ class BedienungTest {
                 reminderSupported = true
             )
         }
-        // TON, ERINNERUNG, HILFE, Werbung, Datenschutz, X
-        assertButtonsOrSwitches(roles, expected = 6)
-        assertEquals(2, roles.count { it.second == Role.Switch }, "$roles")
+        // TON, VIBRATION, ERINNERUNG, HILFE, Werbung, Datenschutz, X
+        assertButtonsOrSwitches(roles, expected = 7)
+        assertEquals(3, roles.count { it.second == Role.Switch }, "$roles")
     }
 
     @Test
@@ -945,10 +945,10 @@ class BedienungTest {
             s.tapAt(settingsButton.boundsInRoot.center)
             s.step(0.2)
             val switches = s.clickables().filter { it.second == Role.Switch }
-            assertEquals(2, switches.size, "Erwartet TON- und ERINNERUNG-Schalter: ${s.labels()}")
+            assertEquals(3, switches.size, "Erwartet TON-, VIBRATION- und ERINNERUNG-Schalter: ${s.labels()}")
             assertEquals(
                 ToggleableState.Off,
-                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                switches[2].third.config.getOrNull(SemanticsProperties.ToggleableState),
                 "Erinnerungsschalter blieb nach externem Widerruf an"
             )
         }
@@ -980,10 +980,10 @@ class BedienungTest {
             s.tapAt(settingsButton.boundsInRoot.center)
             s.step(0.2)
             var switches = s.clickables().filter { it.second == Role.Switch }
-            assertEquals(2, switches.size, "Erwartet TON- und ERINNERUNG-Schalter: ${s.labels()}")
+            assertEquals(3, switches.size, "Erwartet TON-, VIBRATION- und ERINNERUNG-Schalter: ${s.labels()}")
             assertEquals(
                 ToggleableState.On,
-                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                switches[2].third.config.getOrNull(SemanticsProperties.ToggleableState),
                 "Erinnerungsschalter sollte anfangs an sein"
             )
             val sync = pendingSync ?: error("onSyncReminder wurde nicht aufgerufen")
@@ -993,7 +993,7 @@ class BedienungTest {
             switches = s.clickables().filter { it.second == Role.Switch }
             assertEquals(
                 ToggleableState.Off,
-                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                switches[2].third.config.getOrNull(SemanticsProperties.ToggleableState),
                 "Erinnerungsschalter blieb nach asynchronem Widerruf an"
             )
         }
@@ -5255,6 +5255,51 @@ class BedienungTest {
                 assertEquals(null, s.findText("SPOT ANSEHEN"), "SPOT ANSEHEN muss ohne Spot verschwinden")
                 assertEquals(null, s.findText("SERIE VON 3 TAGEN RETTEN?"), "Banner muss ohne Spot verschwinden")
                 assertTrue(rewardedRequests >= 2, "Ersatz-Spot sollte erneut angefordert werden ($rewardedRequests)")
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun jokerAusDemSpotGehtSofortZurUhr() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val today = deviceCalendar().epochDay
+            val store = GameStore(FakeKeyValueStore()).apply {
+                analyticsConsent = true
+                reminderAsked = true
+                applySync(SyncState(dailyDay = today - 2L, dailyStreak = 3, bestDailyStreak = 3))
+            }
+            val veroeffentlicht = mutableListOf<SyncState>()
+
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(
+                        adsEnabled = true,
+                        rewardedReady = true,
+                        onWatchAdForJoker = { onEarned -> onEarned() },
+                        onPublishSync = { veroeffentlicht += store.syncState() }
+                    ),
+                    game = TimingGame(Random(SEED)),
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.1)
+                val banner = s.find("SERIE VON 3 TAGEN RETTEN?")
+                    ?: error("Rettungs-Banner fehlt in ${s.labels()}")
+                s.tapAt(banner.boundsInRoot.center)
+                s.step(0.1)
+                assertEquals(emptyList<SyncState>(), veroeffentlicht)
+                val spot = s.find("SPOT ANSEHEN") ?: error("SPOT ANSEHEN fehlt in ${s.labels()}")
+                s.tapAt(spot.boundsInRoot.center)
+                s.step(0.1)
+                assertEquals(1, store.streakJokers)
+                assertEquals(listOf(1), veroeffentlicht.map { it.jokersEarned })
             }
         } finally {
             Locale.setDefault(prevLocale)

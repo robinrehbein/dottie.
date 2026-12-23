@@ -14,6 +14,7 @@
     <string name="best_score">RÉCORD: %1$d</string>
     <string name="leaderboard">CLASIFICACIÓN</string>
     <string name="daily">DIARIO</string>
+    <string name="daily_done_cd">DIARIO DE HOY JUGADO</string>
     <string name="skins">SKINS</string>
     <string name="collection">COLECCIÓN</string>
     <string name="tab_bird">PÁJARO</string>
@@ -48,11 +49,15 @@
     <string name="medal_gold">ORO</string>
     <string name="medal_platinum">PLATINO</string>
     <string name="medal_next">%1$d MÁS PARA %2$s</string>
+    <string name="new_daily_best">¡NUEVO RÉCORD DEL DÍA!</string>
     <string name="new_medal">¡NUEVA MEDALLA!</string>
     <string name="points_label">PUNTOS</string>
     <string name="record_label">RÉCORD</string>
     <string name="new_record">¡NUEVO RÉCORD!</string>
     <string name="new_skin_unlocked">¡NUEVA SKIN DESBLOQUEADA!</string>
+    <string name="unlock_skin">NUEVA SKIN: %1$s</string>
+    <string name="unlock_sound">NUEVO SONIDO: %1$s</string>
+    <string name="unlock_frame">NUEVO MARCO: %1$s</string>
     <string name="twist_learned_pulse">NUEVO AQUÍ: PULSO — LA ZONA RESPIRA</string>
     <string name="twist_learned_drift">NUEVO AQUÍ: DERIVA — LA ZONA SE MUEVE</string>
     <string name="twist_learned_ghost">NUEVO AQUÍ: NIEBLA — EL PUNTO SE OCULTA</string>
@@ -64,6 +69,7 @@
     <string name="share">COMPARTIR</string>
     <string name="menu">MENÚ</string>
     <string name="ctl_sound">SONIDO</string>
+    <string name="ctl_vibration">VIBRACIÓN</string>
     <string name="ctl_reminder">AVISO</string>
     <string name="ctl_close">CERRAR</string>
     <string name="remove_ads">QUITAR ANUNCIOS — %1$s</string>

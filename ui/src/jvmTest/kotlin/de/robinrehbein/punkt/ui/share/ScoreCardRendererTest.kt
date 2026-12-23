@@ -4,12 +4,15 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.use
 import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.CardPlan
 import de.robinrehbein.punkt.game.CardStyle
+import de.robinrehbein.punkt.game.Epithet
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinState
@@ -74,6 +77,43 @@ class ScoreCardRendererTest {
         }
         val bitmap = checkNotNull(rendered)
         assertTrue(bitmap.width == 1080 && bitmap.height == 1350)
+    }
+
+    /**
+     * Ein Beiname darf nicht verkleinert werden müssen: Auch der längste
+     * steht im breitesten Rahmen in voller Größe auf seinem Schild.
+     */
+    @Test
+    fun everyEpithetFitsTheOrnatestCardAtFullSize() {
+        var widths = emptyMap<String, Int>()
+        ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
+            val measurer = rememberTextMeasurer()
+            val font = Bytesized
+            SideEffect {
+                widths = Epithet.entries
+                    .flatMap { e -> listOf("de", "en", "es", "pt", "fr").map { CardStyle.label(e, it) } }
+                    .associateWith {
+                        measurer.measure(
+                            text = it,
+                            style = TextStyle(fontFamily = font, fontSize = CardPlan.EPITHET_SIZE.sp),
+                            softWrap = false,
+                            maxLines = 1,
+                            density = Density(1f)
+                        ).size.width
+                    }
+            }
+        }.use { scene ->
+            scene.render(0L).close()
+            scene.render(16_000_000L).close()
+        }
+        val thickest = CardFrame.entries.maxOf { CardStyle.thickness(it) }
+        // Dieselbe Rechnung wie in renderScoreCard: Rahmen, Luft, Schildrand.
+        val room = CardPlan.WIDTH - 2f * (thickest * CardPlan.CELL + CardPlan.CELL * 4f) -
+            CardPlan.CELL * 10f
+        assertTrue(widths.isNotEmpty())
+        widths.forEach { (title, width) ->
+            assertTrue(width <= room, "$title ist $width px breit, Platz ist $room")
+        }
     }
 
     @Test

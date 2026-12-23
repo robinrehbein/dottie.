@@ -13,6 +13,7 @@ import de.robinrehbein.punkt.game.CardStyle
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.Season
+import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinStats
@@ -114,6 +115,13 @@ class GameStore(private val prefs: KeyValueStore) {
         get() = prefs.boolean(KEY_MUTED, false)
         set(value) {
             prefs.edit { putBoolean(KEY_MUTED, value) }
+        }
+
+    /** Vibriert das Spiel? Standard an; gilt nur auf diesem Gerät. */
+    var vibrationOn: Boolean
+        get() = prefs.boolean(KEY_VIBRATION, true)
+        set(value) {
+            prefs.edit { putBoolean(KEY_VIBRATION, value) }
         }
 
     /** Tägliche Daily-Challenge-Erinnerung (Opt-in, lokal). */
@@ -534,18 +542,45 @@ class GameStore(private val prefs: KeyValueStore) {
      * Tagesaufgaben eines Tages oder per freiwilligem Spot, wenn die Serie
      * sonst reißen würde.
      *
-     * Rein lokal und bewusst nicht im Abgleich: Die Uhr rechnet ihre Serie
-     * ohne Joker. Eine auf dem Telefon gerettete Serie übersteht den
-     * Abgleich trotzdem, weil der jüngere Tag gewinnt (SyncState.mergeDaily).
+     * Abgeleitet, nicht gespeichert: Mit der Uhr abgeglichen werden nur
+     * [jokersEarned] und [jokerDays] (siehe DailyChallenge.jokerBalance).
      */
     val streakJokers: Int
-        get() = prefs.int(KEY_STREAK_JOKERS, 0).coerceIn(0, DailyChallenge.MAX_JOKERS)
+        get() = DailyChallenge.jokerBalance(jokersEarned, jokerDays)
+
+    /**
+     * Je verdiente Joker. Fehlt der Schlüssel, stammt der Bestand aus
+     * einer Version, die nur den Vorrat kannte: Dann gilt der alte Vorrat
+     * als verdient, dazu die schon überbrückten Tage, damit unterm Strich
+     * genau dieser Vorrat übrig bleibt.
+     */
+    private val jokersEarned: Int
+        get() {
+            val stored = prefs.int(KEY_JOKERS_EARNED, -1)
+            if (stored >= 0) return stored
+            return prefs.int(KEY_STREAK_JOKERS, 0).coerceIn(0, DailyChallenge.MAX_JOKERS) + jokerDays.size
+        }
+
+    /** Tage, die ein Joker überbrückt hat — hier oder auf der Uhr. */
+    private val jokerDays: Set<Long>
+        get() = DailyChallenge.decodeJokerDays(prefs.string(KEY_JOKER_DAYS))
+
+    /**
+     * Beide Werte immer zusammen: Steht der neue Zähler einmal da, wird
+     * der alte Vorrat nie wieder gelesen, und die Übernahme kann keinen
+     * ausgegebenen Joker zurückbringen.
+     */
+    private fun KeyValueEditor.putJokers(earned: Int, days: Set<Long>) {
+        putInt(KEY_JOKERS_EARNED, earned)
+        putString(KEY_JOKER_DAYS, DailyChallenge.encodeJokerDays(days))
+    }
 
     /** Einen Joker gutschreiben; false, wenn der Vorrat schon voll ist. */
     fun addStreakJoker(): Boolean {
-        val now = streakJokers
-        if (now >= DailyChallenge.MAX_JOKERS) return false
-        prefs.edit { putInt(KEY_STREAK_JOKERS, now + 1) }
+        if (streakJokers >= DailyChallenge.MAX_JOKERS) return false
+        val days = jokerDays
+        val earned = DailyChallenge.jokersEarnedAfterReward(jokersEarned, days)
+        prefs.edit { putJokers(earned, days) }
         return true
     }
 
@@ -608,7 +643,8 @@ class GameStore(private val prefs: KeyValueStore) {
      * Saison-Fortschritt: Tage mit Lauf im laufenden Saison-Monat. Der
      * Fensterschlüssel (Jahr*100+Monat) setzt den Zähler beim Wechsel des
      * Fensters zurück — der Oktober 2026 fängt wieder bei null an, sonst
-     * bekäme man den Kürbis über Jahre zusammengestückelt.
+     * bekäme man den Kürbis über Jahre zusammengestückelt. Die Regel
+     * selbst steht in [SeasonProgress], gemeinsam mit der Uhr.
      *
      * Das erreichte Bit wird dagegen NIE zurückgenommen: Verdient ist
      * verdient, auch im November.
@@ -620,25 +656,40 @@ class GameStore(private val prefs: KeyValueStore) {
     ) {
         val season = Season.forMonth(month) ?: return
         if (seasonEarned and season.bit != 0) return
-        val window = year * 100 + month
-        val storedWindow = prefs.int(KEY_SEASON_WINDOW, 0)
-        if (window < storedWindow) return
-        val sameWindow = storedWindow == window
-        val daysSoFar = if (sameWindow) prefs.int(KEY_SEASON_DAYS, 0) else 0
-        val lastDay = if (sameWindow) {
-            prefs.long(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
-        } else {
-            Long.MIN_VALUE
+        val before = seasonProgress
+        val after = before.played(epochDay, year * 100 + month)
+        if (after == before) return
+        putSeasonProgress(after)
+        if (after.earnedBit != 0) {
+            putInt(KEY_SEASON_EARNED, seasonEarned or after.earnedBit)
         }
-        if (sameWindow && epochDay <= lastDay) return
-        val days = daysSoFar + 1
+    }
 
-        putInt(KEY_SEASON_WINDOW, window)
-        putInt(KEY_SEASON_DAYS, days)
-        putLong(KEY_SEASON_LAST_DAY, epochDay)
-        if (days >= season.requiredDays) {
-            putInt(KEY_SEASON_EARNED, seasonEarned or season.bit)
+    /**
+     * Die gespielten Tage im laufenden Saison-Fenster. Fehlt die Maske,
+     * stammt der Stand aus einer Version, die nur zählte; er wird beim
+     * Lesen übernommen und mit dem nächsten Saison-Tag neu geschrieben.
+     */
+    private val seasonProgress: SeasonProgress
+        get() {
+            val window = prefs.int(KEY_SEASON_WINDOW, 0)
+            val mask = prefs.int(KEY_SEASON_MASK, -1)
+            return if (mask >= 0) {
+                SeasonProgress(window, mask, SeasonProgress.decodeLegacy(prefs.string(KEY_SEASON_LEGACY)))
+            } else {
+                SeasonProgress.fromLegacy(
+                    window,
+                    prefs.int(KEY_SEASON_DAYS, 0),
+                    prefs.long(KEY_SEASON_LAST_DAY, Long.MIN_VALUE)
+                )
+            }
         }
+
+    /** Immer alle drei zusammen: Eine Maske ohne ihr Fenster wäre wertlos. */
+    private fun KeyValueEditor.putSeasonProgress(season: SeasonProgress) {
+        putInt(KEY_SEASON_WINDOW, season.window)
+        putInt(KEY_SEASON_MASK, season.dayMask)
+        putString(KEY_SEASON_LEGACY, SeasonProgress.encodeLegacy(season.legacy))
     }
 
     /** Meldet die höchste Perfekt-Serie eines Laufs. */
@@ -660,17 +711,18 @@ class GameStore(private val prefs: KeyValueStore) {
         if (storedDay > 0L && epochDay < storedDay) return false
         val firstRunToday = storedDay != epochDay
         if (firstRunToday) {
-            val jokers = streakJokers
             val step = DailyChallenge.nextStreak(
-                lastPlayedEpochDay = dailyDay,
+                lastPlayedEpochDay = storedDay,
                 currentStreak = dailyStreak,
                 todayEpochDay = epochDay,
-                jokers = jokers
+                jokers = streakJokers
             )
             val streak = step.streak
             lastDailyJokersUsed = step.jokersUsed
+            val earned = jokersEarned
+            val days = jokerDays + DailyChallenge.bridgedDays(storedDay, epochDay, step.jokersUsed)
             prefs.edit {
-                if (step.jokersUsed > 0) putInt(KEY_STREAK_JOKERS, jokers - step.jokersUsed)
+                if (step.jokersUsed > 0) putJokers(earned, days)
                 putInt(KEY_DAILY_STREAK, streak)
                 // Der Bestwert wandert bei jedem Schreiben der Serie mit:
                 // Fällt sie gleich hier auf 1 zurück, bleibt oben stehen,
@@ -695,11 +747,7 @@ class GameStore(private val prefs: KeyValueStore) {
      * nur für die Anzeige des Saison-Ziels (siehe Progress in :core).
      */
     fun seasonDaysFor(month: Int, year: Int): Int =
-        if (prefs.int(KEY_SEASON_WINDOW, 0) == year * 100 + month) {
-            prefs.int(KEY_SEASON_DAYS, 0)
-        } else {
-            0
-        }
+        seasonProgress.let { if (it.window == year * 100 + month) it.days else 0 }
 
     // ===== Tagesaufgaben (ab v2.36) =====
 
@@ -754,8 +802,7 @@ class GameStore(private val prefs: KeyValueStore) {
         val after = DailyMissions.apply(before, facts)
         val completed = before.missions.indices.filter { !before.isDone(it) && after.isDone(it) }
         val allDoneNow = !before.allDone && after.allDone
-        val currentJokers = streakJokers
-        val joker = allDoneNow && currentJokers < DailyChallenge.MAX_JOKERS
+        val joker = allDoneNow && streakJokers < DailyChallenge.MAX_JOKERS
         val writeDay = needsWrite || after != before
         if (writeDay || completed.isNotEmpty() || joker) {
             prefs.edit {
@@ -771,7 +818,8 @@ class GameStore(private val prefs: KeyValueStore) {
                     )
                 }
                 if (joker) {
-                    putInt(KEY_STREAK_JOKERS, currentJokers + 1)
+                    val days = jokerDays
+                    putJokers(DailyChallenge.jokersEarnedAfterReward(jokersEarned, days), days)
                 }
             }
         }
@@ -939,6 +987,7 @@ class GameStore(private val prefs: KeyValueStore) {
             lastPlayedDay = prefs.long(KEY_LAST_PLAYED_DAY, 0L),
             monthsPlayed = monthsPlayedMask,
             seasonEarned = seasonEarned,
+            season = seasonProgress,
             // Der Gönner-Kauf wird bewusst NICHT geteilt: Er hängt am
             // Google-Konto, und die Uhr stellt ihn über Play selbst wieder
             // her. Ein mitgeteiltes Flag wäre nur eine zweite, schlechtere
@@ -964,6 +1013,8 @@ class GameStore(private val prefs: KeyValueStore) {
             // Die Uhr erledigt keine Aufgaben, bekommt die Zahl aber, damit
             // sie die Aufgaben-Skins als verdient erkennt.
             missionsDone = missionsDone,
+            jokersEarned = jokersEarned,
+            jokerDays = jokerDays,
         )
     }
 
@@ -986,7 +1037,7 @@ class GameStore(private val prefs: KeyValueStore) {
         if (before == state) return false
         var changed = false
         val mergedDaily = before.mergedWith(state)
-        val merged = mergedStats(state, before, mergedDaily.bestDailyStreak)
+        val merged = mergedStats(state, before, mergedDaily)
         prefs.edit {
             if (state.bestScore > before.bestScore) {
                 putInt(KEY_BEST, state.bestScore)
@@ -1020,13 +1071,26 @@ class GameStore(private val prefs: KeyValueStore) {
                 putInt(KEY_MONTHS_PLAYED, months)
                 changed = true
             }
-            val seasons = before.seasonEarned or state.seasonEarned
-            if (seasons != before.seasonEarned) {
-                putInt(KEY_SEASON_EARNED, seasons)
+            // Aus dem Zusammengeführten, nicht aus den beiden Masken: Erst
+            // die Tage beider Geräte zusammen können den Skin verdienen.
+            if (mergedDaily.seasonEarned != before.seasonEarned) {
+                putInt(KEY_SEASON_EARNED, mergedDaily.seasonEarned)
+                changed = true
+            }
+            if (mergedDaily.season != before.season) {
+                putSeasonProgress(mergedDaily.season)
                 changed = true
             }
             if (state.missionsDone > before.missionsDone) {
                 putInt(KEY_MISSIONS_DONE, state.missionsDone)
+                changed = true
+            }
+            // Im selben Schreibblock wie Tag und Serie: Eine Serie, die ein
+            // Joker der Uhr gerettet hat, darf hier nie ohne dessen Tag stehen.
+            if (mergedDaily.jokersEarned != before.jokersEarned ||
+                mergedDaily.jokerDays != before.jokerDays
+            ) {
+                putJokers(mergedDaily.jokersEarned, mergedDaily.jokerDays)
                 changed = true
             }
             if (mergedDaily.dailyDay != before.dailyDay ||
@@ -1117,15 +1181,15 @@ class GameStore(private val prefs: KeyValueStore) {
      * geschrieben werden — Skin- und Kulissen-Prüfung liefen sonst gegen
      * den alten Stand und lehnten eine soeben verdiente Wahl ab.
      */
-    private fun mergedStats(state: SyncState, before: SyncState, mergedDailyBestStreak: Int) = SkinStats(
+    private fun mergedStats(state: SyncState, before: SyncState, merged: SyncState) = SkinStats(
         bestScore = maxOf(state.bestScore, before.bestScore),
         bestPerfectStreak = maxOf(state.bestPerfectStreak, before.bestPerfectStreak),
-        bestDailyStreak = maxOf(state.bestDailyStreak, before.bestDailyStreak, mergedDailyBestStreak),
+        bestDailyStreak = maxOf(state.bestDailyStreak, before.bestDailyStreak, merged.bestDailyStreak),
         runCount = maxOf(state.runCount, before.runCount),
         totalScore = maxOf(state.totalScore, before.totalScore),
         daysPlayed = maxOf(state.daysPlayed, before.daysPlayed),
         monthsPlayed = (state.monthsPlayed or before.monthsPlayed).countOneBits(),
-        seasonEarned = state.seasonEarned or before.seasonEarned,
+        seasonEarned = merged.seasonEarned,
         // Der Kauf steht nicht im Austauschformat, also gilt hier der
         // lokale Spiegel — sonst fiele ein Gönner-Skin beim Abgleich
         // stumm auf KLASSIK zurück.
@@ -1179,6 +1243,7 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_BEST = "best_score_timing"
         const val KEY_RUNS = "run_count_timing"
         const val KEY_MUTED = "sound_muted"
+        const val KEY_VIBRATION = "vibration_on"
         const val KEY_REMINDER = "daily_reminder"
         const val KEY_BEST_PERFECT = "best_perfect_streak"
         const val KEY_SKIN = "selected_skin"
@@ -1210,13 +1275,16 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_DAYS_PLAYED = "days_played"
         const val KEY_LAST_PLAYED_DAY = "last_played_day"
         const val KEY_MONTHS_PLAYED = "months_played"
-        // Fenster, Tageszähler und letzter gezählter Tag der laufenden
-        // Saison; nur KEY_SEASON_EARNED überlebt den Monat.
+        // Fenster, Tagesmaske und Altbestand der laufenden Saison (siehe
+        // SeasonProgress); nur KEY_SEASON_EARNED überlebt den Monat.
         const val KEY_SEASON_WINDOW = "season_window"
         // == AP-22 start ==
         /** Die DAILY-Karte wurde gezeigt (lokal, nicht im Abgleich). */
         const val KEY_DAILY_INTRO_SEEN = "daily_intro_seen"
         // == /AP-22 ==
+        const val KEY_SEASON_MASK = "season_mask"
+        const val KEY_SEASON_LEGACY = "season_legacy"
+        // Nur noch gelesen, für Bestände ohne Tagesmaske.
         const val KEY_SEASON_DAYS = "season_days"
         const val KEY_SEASON_LAST_DAY = "season_last_day"
         const val KEY_SEASON_EARNED = "season_earned"
@@ -1248,7 +1316,11 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_MISSION_DAY = "mission_day"
         const val KEY_MISSION_TIER = "mission_tier"
         const val KEY_MISSION_PROGRESS = "mission_progress"
-        // Serien-Joker auf Vorrat. Lokal, nicht im Abgleich.
+        // Serien-Joker: je verdient und überbrückte Tage ("20001,20005"),
+        // beides im Abgleich. Der Vorrat ergibt sich daraus.
+        const val KEY_JOKERS_EARNED = "jokers_earned"
+        const val KEY_JOKER_DAYS = "joker_days"
+        // Der Vorrat alter Bestände. Nur noch gelesen, siehe jokersEarned.
         const val KEY_STREAK_JOKERS = "streak_jokers"
         // Tag, an dem das Rettungs-Angebot ausgeschlagen wurde.
         const val KEY_RESCUE_DECLINED_DAY = "rescue_declined_day"

@@ -1,5 +1,7 @@
 package de.robinrehbein.punkt.ui.text
 
+import de.robinrehbein.punkt.game.CardStyle
+import de.robinrehbein.punkt.game.Epithet
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
@@ -187,6 +189,21 @@ class LocalizationGlyphTest {
             }
         }
         assertTrue(failures.isEmpty(), "Unsupported glyphs in bytesized_regular.ttf: ${failures.joinToString()}")
+    }
+
+    /** Die Beinamen stehen in :core und nicht in den Ressourcen — dieselbe Schrift malt sie. */
+    @Test
+    fun allCardEpithetsUseSupportedFontGlyphs() {
+        val fontFile = resolveRepoFile("ui/src/commonMain/composeResources/font/bytesized_regular.ttf")
+        val supportedCodePoints = parseTrueTypeCmapCodePoints(fontFile.readBytes())
+        val failures = Epithet.entries.flatMap { epithet ->
+            languages.flatMap { (lang, _) ->
+                CardStyle.label(epithet, lang).codePoints().toArray()
+                    .filter { it !in supportedCodePoints }
+                    .map { "$lang/$epithet: '${String(Character.toChars(it))}'" }
+            }
+        }
+        assertTrue(failures.isEmpty(), "Unsupported glyphs in card titles: ${failures.joinToString()}")
     }
 
     @Test

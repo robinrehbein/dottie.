@@ -192,13 +192,25 @@ object Progress {
      * [month] ist der Kalendermonat 1-12 (0 = kein Kalender bekannt, dann
      * fallen die Saison-Ziele weg), [seasonDays] der Tageszähler des
      * laufenden Saison-Fensters.
+     *
+     * [currentDailyStreak] ist die Serie, wie sie HEUTE steht (0 =
+     * gerissen). Ob ein Ziel offen ist, hängt weiter am Bestwert —
+     * verdient bleibt verdient. Der Weg zum nächsten beginnt nach einer
+     * Lücke aber von vorn: Mit Bestwert 6 und gerissener Serie fehlen zu
+     * 7 Tagen sieben und nicht einer. null = unbekannt, dann zählt wie
+     * bisher der Bestwert.
      */
-    fun goals(stats: SkinStats, month: Int = 0, seasonDays: Int = 0): List<Goal> {
+    fun goals(
+        stats: SkinStats,
+        month: Int = 0,
+        seasonDays: Int = 0,
+        currentDailyStreak: Int? = null
+    ): List<Goal> {
         val open = ArrayList<Goal>()
 
         SKIN_THRESHOLDS.forEach { (id, axis, target) ->
             if (!SkinPaint.isUnlocked(id, stats)) {
-                open += goal(skin = id, axis = axis, stats = stats, target = target)
+                open += goal(skin = id, axis = axis, stats = stats, target = target, currentDailyStreak = currentDailyStreak)
             }
         }
 
@@ -229,7 +241,7 @@ object Progress {
 
         SCENE_THRESHOLDS.forEach { (id, axis, target) ->
             if (!ScenePaint.isUnlocked(id, stats)) {
-                open += goal(scene = id, axis = axis, stats = stats, target = target)
+                open += goal(scene = id, axis = axis, stats = stats, target = target, currentDailyStreak = currentDailyStreak)
             }
         }
 
@@ -250,7 +262,7 @@ object Progress {
         // nur auf die anderen wartet, wäre keiner.
         SOUND_THRESHOLDS.forEach { (id, axis, target) ->
             if (!SoundBank.isUnlocked(id, stats)) {
-                open += goal(sound = id, axis = axis, stats = stats, target = target)
+                open += goal(sound = id, axis = axis, stats = stats, target = target, currentDailyStreak = currentDailyStreak)
             }
         }
 
@@ -262,12 +274,17 @@ object Progress {
         stats: SkinStats,
         month: Int = 0,
         seasonDays: Int = 0,
-        limit: Int = PAGE_GOALS
-    ): List<Goal> = goals(stats, month, seasonDays).take(limit.coerceAtLeast(0))
+        limit: Int = PAGE_GOALS,
+        currentDailyStreak: Int? = null
+    ): List<Goal> = goals(stats, month, seasonDays, currentDailyStreak).take(limit.coerceAtLeast(0))
 
     /** Das eine Ziel für die Zeile im Game-Over — null, wenn alles offen ist. */
-    fun nextGoal(stats: SkinStats, month: Int = 0, seasonDays: Int = 0): Goal? =
-        goals(stats, month, seasonDays).firstOrNull()
+    fun nextGoal(
+        stats: SkinStats,
+        month: Int = 0,
+        seasonDays: Int = 0,
+        currentDailyStreak: Int? = null
+    ): Goal? = goals(stats, month, seasonDays, currentDailyStreak).firstOrNull()
 
     /**
      * Nähe zum Ziel zuerst: Oben steht, was als Nächstes fällt. Der Anteil
@@ -301,7 +318,8 @@ object Progress {
         sound: SoundSetId? = null,
         axis: GoalAxis,
         stats: SkinStats,
-        target: Int
+        target: Int,
+        currentDailyStreak: Int?
     ) = Goal(
         skin = skin,
         scene = scene,
@@ -309,15 +327,20 @@ object Progress {
         axis = axis,
         // Ein Balken zeigt nie mehr als voll: Der Rohwert kann die
         // Schwelle nur überholen, wenn das Ziel längst offen ist.
-        current = min(value(axis, stats, seasonDays = 0), target),
+        current = min(value(axis, stats, seasonDays = 0, currentDailyStreak), target),
         target = target
     )
 
     /** Der aktuelle Stand auf einer Achse. */
-    private fun value(axis: GoalAxis, stats: SkinStats, seasonDays: Int): Int = when (axis) {
+    private fun value(
+        axis: GoalAxis,
+        stats: SkinStats,
+        seasonDays: Int,
+        currentDailyStreak: Int?
+    ): Int = when (axis) {
         GoalAxis.BEST_SCORE -> stats.bestScore
         GoalAxis.PERFECT_STREAK -> stats.bestPerfectStreak
-        GoalAxis.DAILY_STREAK -> stats.bestDailyStreak
+        GoalAxis.DAILY_STREAK -> currentDailyStreak?.coerceAtLeast(0) ?: stats.bestDailyStreak
         GoalAxis.RUN_COUNT -> stats.runCount
         GoalAxis.TOTAL_SCORE -> stats.totalScore
         GoalAxis.DAYS_PLAYED -> stats.daysPlayed

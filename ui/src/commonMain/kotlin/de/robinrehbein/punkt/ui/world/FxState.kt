@@ -19,6 +19,13 @@ import de.robinrehbein.punkt.game.SkinState
  * liest.
  */
 class FxState {
+    /**
+     * Weniger Bewegung (Systemeinstellung)? Kein Effekt, sondern
+     * Einstellung wie [trainingWheels]: [reset] lässt sie stehen. Nur die
+     * Zeichnung fragt danach — Uhren und Physik laufen gleich weiter.
+     */
+    var reducedMotion = false
+
     var flashAlpha = 0f
     // == AP-11 todesursache ==
     // == /AP-11 ==

@@ -233,4 +233,14 @@ class CollectionProgressTest {
             SoundSetId.entries.forEach { assertTrue(CollectionProgress.sound(it, s).current <= CollectionProgress.sound(it, s).target) }
         }
     }
+
+    @Test
+    fun `die Serien-Kacheln zaehlen die laufende Serie, offen macht der Bestwert`() {
+        val stats = leer.copy(bestDailyStreak = 6)
+        assertEquals(1, CollectionProgress.skin(SkinId.KOI, stats, 0, 0, currentDailyStreak = 1).current)
+        assertEquals(1, CollectionProgress.sound(SoundSetId.ORGEL, stats, currentDailyStreak = 1).current)
+        assertEquals("ohne Angabe wie bisher", 6, CollectionProgress.skin(SkinId.KOI, stats, 0, 0).current)
+        assertFullAndOpen("PRISMA", CollectionProgress.skin(SkinId.PRISMA, stats, 0, 0, currentDailyStreak = 0))
+        assertFullAndOpen("BERG", CollectionProgress.scene(SceneId.BERG, stats, currentDailyStreak = 0))
+    }
 }

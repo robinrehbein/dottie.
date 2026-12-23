@@ -67,7 +67,7 @@ Checkliste in [LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md), Teil A):
 | Remote-Config- & KPI-Tuning | Nach Aktivierung von `analytics.xml` (P1) greift `RemoteAdConfig`. Sobald `D1 >= 35 %` und `>= 1.000 DAU` stehen, ersten A/B-Test (`interstitial_min_deaths` / `interstitial_min_interval_sec`) nach [LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md) Teil C fahren. |
 | Aufgaben-Ziele nachziehen | Die Ziele in `DailyMissions` sind Startwerte. Sobald `mission_done` je `type` und `tier` ein paar Wochen läuft, gehören sie an die echte Erfüllungsquote angepasst (Ziel: die meisten Aufgaben fallen in einer Sitzung, alle drei an etwa jedem zweiten Tag). |
 | iOS: Aufgaben ja, Messung nein | iOS hat Aufgaben und Joker aus Aufgaben, aber weder Rettungs-Spot (keine Werbung) noch Messung noch die zweite Erinnerung um 21 Uhr (iOS plant im Voraus und kann nicht nachsehen, ob heute gespielt wurde). |
-| Uhr: Joker | Die Uhr rechnet die Serie ohne Joker. Wer an einem Tag mit fälligem Joker zuerst auf der Uhr spielt, verliert die Serie beim Abgleich. Selten, aber möglich — Joker in den `SyncState` aufzunehmen, wäre der nächste Schritt. |
+| Uhr: Joker | Joker stehen im Abgleich (verdiente Joker und überbrückte Tage), und auch die Uhr gibt sie aus. Verdient werden sie weiter nur am Telefon, und einen Vorrat zeigt die Uhr nicht. Offen: Wer ganz ohne Verbindung Tag für Tag zwischen den Geräten wechselt, verliert die Serie weiterhin, denn jedes Gerät kennt nur seinen letzten Daily-Tag. |
 
 ## Entscheidungen, die noch offen sind
 

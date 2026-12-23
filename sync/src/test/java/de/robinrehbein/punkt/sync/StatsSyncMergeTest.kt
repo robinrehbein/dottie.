@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.sync
 
+import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -218,5 +219,66 @@ class StatsSyncMergeTest {
     fun shouldPullSyncMatchesActiveState() {
         assertEquals(true, shouldPullSync(active = true))
         assertEquals(false, shouldPullSync(active = false))
+    }
+
+    @Test
+    fun futureDailyFromAWrongClockIsDroppedButTheRestIsKept() {
+        val today = 20_000L
+        val local = SyncState(dailyDay = today, dailyBest = 9, dailyStreak = 5, bestDailyStreak = 5, jokersEarned = 1)
+        val fromTheFuture = SyncState(
+            bestScore = 77,
+            dailyDay = today + 400L,
+            dailyBest = 50,
+            dailyStreak = 1,
+            bestDailyStreak = 8,
+            jokersEarned = 2,
+            jokerDays = setOf(today - 3L, today + 399L)
+        )
+
+        val merged = mergeIncomingStates(local, listOf(fromTheFuture), today)
+        assertEquals(today, merged.dailyDay)
+        assertEquals(9, merged.dailyBest)
+        assertEquals(5, merged.dailyStreak)
+        assertEquals(77, merged.bestScore)
+        assertEquals(8, merged.bestDailyStreak)
+        assertEquals(2, merged.jokersEarned)
+        assertEquals(setOf(today - 3L), merged.jokerDays)
+    }
+
+    @Test
+    fun oneDayAheadIsATimeZoneAndIsAccepted() {
+        val today = 20_000L
+        val ahead = SyncState(dailyDay = today + 1L, dailyStreak = 6, bestDailyStreak = 6, jokerDays = setOf(today))
+        assertEquals(ahead, dropFutureDaily(ahead, today))
+        assertEquals(0L, dropFutureDaily(ahead.copy(dailyDay = today + 2L), today).dailyDay)
+    }
+
+    /** 1. Oktober 2026 als Epoch-Day. */
+    private val oct1 = 20_727L
+
+    @Test
+    fun futureSeasonWindowFromAWrongClockDoesNotWipeRealProgress() {
+        val today = oct1 + 9L
+        val local = SyncState(season = SeasonProgress(202_610, 0b1011))
+        val fromTheFuture = SyncState(
+            bestScore = 77,
+            seasonEarned = 0b0100,
+            season = SeasonProgress(202_710, 0b11111)
+        )
+
+        val merged = mergeIncomingStates(local, listOf(fromTheFuture), today)
+        assertEquals(local.season, merged.season)
+        assertEquals(77, merged.bestScore)
+        assertEquals("nur das mitgeschickte Bit, kein KUERBIS", 0b0100, merged.seasonEarned)
+    }
+
+    @Test
+    fun futureDaysOfTheCurrentSeasonDoNotCount() {
+        val today = oct1 + 2L
+        val ahead = SyncState(season = SeasonProgress(202_610, 0b11111, setOf(402, 503)))
+        // Der Vierte ist eine Zeitzone, der Fünfte eine falsche Uhr.
+        assertEquals(SeasonProgress(202_610, 0b01111, setOf(402)), dropFutureSeason(ahead, today).season)
+        assertEquals(ahead, dropFutureSeason(ahead, today + 1L))
+        assertEquals(SeasonProgress(), dropFutureSeason(ahead, oct1 - 2L).season)
     }
 }

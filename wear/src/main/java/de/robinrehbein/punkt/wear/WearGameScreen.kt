@@ -6,8 +6,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -71,6 +72,7 @@ import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.countsAsOwnTap
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -552,7 +554,7 @@ internal fun WearGameScreen(controller: WearGameController) {
                     // Hardware-Tasten: onTap käme erst beim Loslassen, also
                     // je nach Finger 50-150 ms zu spät.
                     //
-                    // Bewusst awaitFirstDown statt detectTapGestures(onPress):
+                    // Bewusst rohe Events statt detectTapGestures(onPress):
                     // onPress startet dort per launch{} eine eigene
                     // Coroutine, die erst mit der nächsten Runde des
                     // UI-Dispatchers läuft — oft ein ganzer Frame später.
@@ -561,13 +563,43 @@ internal fun WearGameScreen(controller: WearGameController) {
                     // synchron im Touch-Event selbst.
                     //
                     // Die Knöpfe der Overlays verbrauchen ihr Aufsetzen
-                    // selbst (Main-Pass: Kinder vor Eltern), awaitFirstDown
+                    // selbst (Main-Pass: Kinder vor Eltern), changedToDown
                     // überspringt verbrauchte Downs — dort startet also
                     // weiterhin kein Lauf mit.
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        if (!controller.pickerOpen) controller.tap()
-                        down.consume()
+                    //
+                    // Und wie am Telefon nicht awaitEachGesture: Das wartet,
+                    // bis alle Finger oben sind, und verschluckt so lange
+                    // jeden weiteren Tap. Verworfen wird nur der zweite
+                    // Kontakt desselben Taps (countsAsOwnTap).
+                    awaitPointerEventScope {
+                        var lastTapFinger: PointerId? = null
+                        var lastTapMillis = 0L
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { down ->
+                                // Ein Knopf hat dieses Aufsetzen schon genommen. Gemerkt wird
+                                // es trotzdem: Der zweite Kontakt desselben Daumens landet
+                                // oft knapp neben dem Knopf und startete sonst einen Lauf.
+                                if (down.isConsumed && down.changedToDownIgnoreConsumed()) {
+                                    lastTapFinger = down.id
+                                    lastTapMillis = down.uptimeMillis
+                                    return@forEach
+                                }
+                                if (!down.changedToDown()) return@forEach
+                                // Nur ein ANDERER Zeiger: Eine Maus behält ihre Kennung.
+                                val fingerStillDown = event.changes.any {
+                                    it.id == lastTapFinger && it.id != down.id && it.pressed
+                                }
+                                if (!controller.pickerOpen &&
+                                    countsAsOwnTap(down.uptimeMillis, lastTapMillis, fingerStillDown)
+                                ) {
+                                    lastTapFinger = down.id
+                                    lastTapMillis = down.uptimeMillis
+                                    controller.tap()
+                                }
+                                down.consume()
+                            }
+                        }
                     }
                 }
         ) {

@@ -205,6 +205,9 @@ fun CollectionOverlay(
     month: Int = 0,
     hour: Int = -1,
     seasonDays: Int = 0,
+    // Die Daily-Serie von heute für die Balken der Serien-Kacheln; null =
+    // der Bestwert (siehe CollectionProgress.skin).
+    currentDailyStreak: Int? = null,
     newKeys: Set<String> = emptySet(),
     onSeen: (String) -> Unit = {},
     initialTab: CollectionTab = CollectionTab.VOGEL,
@@ -374,6 +377,7 @@ fun CollectionOverlay(
                     stats = stats,
                     month = displayMonth,
                     seasonDays = seasonDays,
+                    currentDailyStreak = currentDailyStreak,
                     viewSkin = viewSkin,
                     viewScene = viewScene,
                     viewSound = viewSound,
@@ -438,7 +442,7 @@ fun CollectionOverlay(
                                     }
                                 }
                                 items(SKINS_BY_FAMILY[family].orEmpty(), key = { "skin-${it.name}" }) { skin ->
-                                    val progress = CollectionProgress.skin(skin, stats, displayMonth, seasonDays)
+                                    val progress = CollectionProgress.skin(skin, stats, displayMonth, seasonDays, currentDailyStreak)
                                     val available = skinAvailable(skin)
                                     val animated = SkinPaint.isAnimated(skin)
                                     val staticCells = if (animated) {
@@ -497,7 +501,7 @@ fun CollectionOverlay(
                             }
                         }
                         CollectionTab.WELT -> items(ScenePaint.ORDER, key = { "scene-${it.name}" }) { scene ->
-                            val progress = CollectionProgress.scene(scene, stats)
+                            val progress = CollectionProgress.scene(scene, stats, currentDailyStreak)
                             val available = sceneAvailable(scene)
                             CollectionTile(
                                 label = sceneTitle(scene),
@@ -516,7 +520,7 @@ fun CollectionOverlay(
                             }
                         }
                         CollectionTab.TON -> items(SoundBank.ORDER, key = { "sound-${it.name}" }) { sound ->
-                            val progress = CollectionProgress.sound(sound, stats)
+                            val progress = CollectionProgress.sound(sound, stats, currentDailyStreak)
                             val available = soundAvailable(sound)
                             CollectionTile(
                                 label = soundTitle(sound),
@@ -1038,6 +1042,7 @@ private fun ShowcaseInfo(
     stats: SkinStats,
     month: Int,
     seasonDays: Int,
+    currentDailyStreak: Int?,
     viewSkin: SkinId,
     viewScene: SceneId,
     viewSound: SoundSetId,
@@ -1064,21 +1069,21 @@ private fun ShowcaseInfo(
         CollectionTab.VOGEL -> {
             name = skinTitle(viewSkin)
             hint = skinHint(viewSkin)
-            progress = CollectionProgress.skin(viewSkin, stats, month, seasonDays)
+            progress = CollectionProgress.skin(viewSkin, stats, month, seasonDays, currentDailyStreak)
             isSelected = viewSkin == selectedSkin
             onPass = viewSkin == skinPass && !progress.unlocked
         }
         CollectionTab.WELT -> {
             name = sceneTitle(viewScene)
             hint = sceneHint(viewScene)
-            progress = CollectionProgress.scene(viewScene, stats)
+            progress = CollectionProgress.scene(viewScene, stats, currentDailyStreak)
             isSelected = viewScene == selectedScene
             onPass = viewScene == scenePass && !progress.unlocked
         }
         CollectionTab.TON -> {
             name = soundTitle(viewSound)
             hint = soundHint(viewSound)
-            progress = CollectionProgress.sound(viewSound, stats)
+            progress = CollectionProgress.sound(viewSound, stats, currentDailyStreak)
             isSelected = viewSound == selectedSound
             onPass = viewSound == soundPass && !progress.unlocked
         }

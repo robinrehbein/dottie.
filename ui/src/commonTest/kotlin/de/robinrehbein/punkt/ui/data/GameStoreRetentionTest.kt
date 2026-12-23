@@ -86,6 +86,72 @@ class GameStoreRetentionTest {
         assertEquals(0, store.streakJokers)
     }
 
+    /** Ein Bestand aus einer Version, die nur den Vorrat kannte. */
+    private fun altbestand(joker: Int) = GameStore(
+        FakeKeyValueStore().apply {
+            edit {
+                putInt("streak_jokers", joker)
+                putLong("daily_day", tag)
+                putInt("daily_streak", 6)
+            }
+        }
+    )
+
+    @Test
+    fun `der alte Joker-Vorrat geht beim Update nicht verloren`() {
+        for (joker in 0..2) assertEquals(joker, altbestand(joker).streakJokers)
+        assertEquals(DailyChallenge.MAX_JOKERS, altbestand(7).streakJokers)
+
+        // Ausgeben: genau einer weg, und der alte Schlüssel holt ihn nicht zurück.
+        val store = altbestand(2)
+        store.submitDailyRun(tag + 2, 5)
+        assertEquals(7, store.dailyStreak)
+        assertEquals(1, store.streakJokers)
+        // Dazuverdienen setzt auf dem alten Vorrat auf.
+        assertTrue(store.addStreakJoker())
+        assertEquals(2, store.streakJokers)
+
+        val viaAufgaben = altbestand(1)
+        assertTrue(viaAufgaben.submitMissionRun(tag, alles).jokerEarned)
+        assertEquals(2, viaAufgaben.streakJokers)
+    }
+
+    @Test
+    fun `der alte Vorrat uebersteht den ersten Abgleich`() {
+        val store = altbestand(2)
+        // Die Uhr hat Tag +1 schon überbrückt.
+        assertTrue(store.applySync(SyncState(dailyDay = tag + 2, dailyStreak = 7, jokerDays = setOf(tag + 1))))
+        assertEquals(7, store.dailyStreak)
+        assertEquals(1, store.streakJokers)
+    }
+
+    @Test
+    fun `ein auf der Uhr ausgegebener Joker rettet die Serie am Telefon`() {
+        val telefon = altbestand(1)
+        // Dieselben Regeln, dieselben Felder: Ein zweiter Store ist die Uhr.
+        val uhr = store()
+        assertTrue(uhr.applySync(uhr.syncState().mergedWith(telefon.syncState())))
+        assertEquals(6, uhr.dailyStreakPreviewFor(tag + 2))
+
+        uhr.submitDailyRun(tag + 2, 5)
+        assertTrue(telefon.applySync(telefon.syncState().mergedWith(uhr.syncState())))
+        assertEquals(7, telefon.dailyStreak)
+        assertEquals(0, telefon.streakJokers)
+
+        // Danach ist Ruhe: Kein Gerät hat dem anderen noch etwas zu sagen.
+        assertFalse(uhr.applySync(uhr.syncState().mergedWith(telefon.syncState())))
+        assertFalse(telefon.applySync(telefon.syncState().mergedWith(uhr.syncState())))
+    }
+
+    @Test
+    fun `allein neue Joker gelten als Aenderung`() {
+        val store = store()
+        assertTrue(store.applySync(SyncState(jokersEarned = 1)))
+        assertEquals(1, store.streakJokers)
+        assertTrue(store.applySync(SyncState(jokerDays = setOf(tag))))
+        assertEquals(0, store.streakJokers)
+    }
+
     @Test
     fun `ohne Joker reisst die Serie wie bisher`() {
         val store = store()
