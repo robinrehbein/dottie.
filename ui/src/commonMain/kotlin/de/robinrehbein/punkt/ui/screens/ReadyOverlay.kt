@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.punkt.game.FrameTone
 import de.robinrehbein.punkt.game.Goal
 import de.robinrehbein.punkt.ui.components.PixelIcon
 import de.robinrehbein.punkt.ui.components.PIXEL_SHADOW
@@ -62,6 +63,7 @@ import de.robinrehbein.punkt.ui.resources.best_score
 import de.robinrehbein.punkt.ui.resources.collection
 import de.robinrehbein.punkt.ui.resources.collection_new
 import de.robinrehbein.punkt.ui.resources.daily
+import de.robinrehbein.punkt.ui.resources.daily_done_cd
 import de.robinrehbein.punkt.ui.resources.settings
 import de.robinrehbein.punkt.ui.resources.start_daily_armed
 import de.robinrehbein.punkt.ui.resources.stats
@@ -370,6 +372,9 @@ fun ReadyOverlay(
     bestScore: Int,
     hint: String,
     dailyStreak: Int,
+    // Ist der Tageslauf von heute schon gespielt? Daran hängt die Serie,
+    // also muss man es dem DAILY-Taster ansehen.
+    dailyDone: Boolean = false,
     // Das nächstliegende offene Ziel — null, wenn alles gesammelt ist.
     // Dann fällt die Zeile ersatzlos weg: Es gibt nichts mehr zu zeigen.
     goal: Goal?,
@@ -565,6 +570,7 @@ fun ReadyOverlay(
         // der Grund, den nächsten Lauf zu starten.
         TasterBar(
             dailyStreak = dailyStreak,
+            dailyDone = dailyDone,
             dailyArmed = dailyArmed,
             collectionHasNew = collectionHasNew,
             missionsOpen = missionsOpen,
@@ -588,6 +594,7 @@ fun ReadyOverlay(
 @Composable
 private fun TasterBar(
     dailyStreak: Int,
+    dailyDone: Boolean,
     dailyArmed: Boolean,
     collectionHasNew: Boolean,
     missionsOpen: Int,
@@ -614,9 +621,12 @@ private fun TasterBar(
             // gehört. Sie rückt in die Ecke hinein: Am Bildschirmrand gibt
             // es kein Außen mehr, über das sie wie früher hinausragen
             // könnte, ohne abgeschnitten zu werden.
-            if (dailyStreak >= 1) {
+            // Rot heißt „heute noch offen“, Gold mit Haken „erledigt“.
+            // Ohne Serie steht nur etwas da, wenn es den Haken gibt.
+            if (dailyStreak >= 1 || dailyDone) {
                 StreakBadge(
                     days = dailyStreak,
+                    done = dailyDone,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 5.dp, end = 5.dp)
@@ -805,20 +815,52 @@ private fun ReadyHint(
 private const val TASTER_PRESSED_SHADE = 0.14f
 
 /**
- * Das rote Serien-Abzeichen an der Ecke des DAILY-Knopfs: dunkler
- * Pixelrahmen, roter Kern, die Zahl der Tage. Dreistellige Serien gibt es
- * praktisch nicht, deshalb reicht ein quadratisches Feld.
+ * Das Serien-Abzeichen an der Ecke des DAILY-Knopfs: dunkler Pixelrahmen,
+ * darin die Zahl der Tage. Rot, solange der heutige Lauf offen ist; golden
+ * mit Haken, sobald er gespielt ist. Der Haken trägt den Unterschied auch
+ * für alle, die Rot und Gold schlecht auseinanderhalten. Dreistellige
+ * Serien gibt es praktisch nicht, deshalb reicht ein kleines Feld.
  */
 @Composable
-private fun StreakBadge(days: Int, modifier: Modifier = Modifier) {
-    CountBadge(count = days, description = streakLabel(days), modifier = modifier)
+private fun StreakBadge(days: Int, done: Boolean, modifier: Modifier = Modifier) {
+    if (!done) {
+        CountBadge(count = days, description = streakLabel(days), modifier = modifier)
+        return
+    }
+    val doneText = stringResource(Res.string.daily_done_cd)
+    BadgeBox(color = DailyDoneColor, modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (days >= 1) {
+                val description = streakLabel(days)
+                BadgeNumber(
+                    count = days,
+                    color = TextDark,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = description }
+                )
+            }
+            PixelCheck(
+                modifier = Modifier
+                    .padding(start = if (days >= 1) 0.dp else 5.dp, end = 5.dp)
+                    .semantics { contentDescription = doneText }
+            )
+        }
+    }
 }
 
 /** Das rote Zahlen-Abzeichen am Taster — für Serie und offene Aufgaben. */
 @Composable
 private fun CountBadge(count: Int, description: String, modifier: Modifier = Modifier) {
-    val fontScale = safeFontScale(LocalDensity.current.fontScale)
-    val countSize = (12f * fontScale.coerceAtMost(1.15f) / fontScale).sp
+    BadgeBox(
+        color = RecordRed,
+        modifier = modifier.clearAndSetSemantics { contentDescription = description }
+    ) {
+        BadgeNumber(count = count, color = Color.White)
+    }
+}
+
+/** Das Feld der Abzeichen: Pixelrahmen in der Konturfarbe, Kern in [color]. */
+@Composable
+private fun BadgeBox(color: Color, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(
         modifier = modifier
             .height(20.dp)
@@ -830,24 +872,57 @@ private fun CountBadge(count: Int, description: String, modifier: Modifier = Mod
                 val innerH = size.height - 2 * border
                 if (innerW > 0f && innerH > 0f) {
                     drawRect(
-                        color = RecordRed,
+                        color = color,
                         topLeft = Offset(border, border),
                         size = Size(innerW, innerH)
                     )
                 }
+            },
+        contentAlignment = Alignment.Center,
+        content = content
+    )
+}
+
+@Composable
+private fun BadgeNumber(count: Int, color: Color, modifier: Modifier = Modifier) {
+    val fontScale = safeFontScale(LocalDensity.current.fontScale)
+    val countSize = (12f * fontScale.coerceAtMost(1.15f) / fontScale).sp
+    Text(
+        text = count.toString(),
+        fontFamily = Bytesized,
+        fontSize = countSize,
+        lineHeight = proportionalLineHeight(countSize, factor = 1.08f),
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.padding(horizontal = 4.dp)
+    )
+}
+
+/** Ein Haken aus ganzen Blöcken — die Pixelschrift hat kein Häkchen. */
+@Composable
+private fun PixelCheck(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(width = 10.dp, height = 8.dp)) {
+        val block = 2.dp.toPx()
+        PIXEL_CHECK.forEachIndexed { row, line ->
+            line.forEachIndexed { col, mark ->
+                if (mark == '#') {
+                    drawRect(
+                        color = TextDark,
+                        topLeft = Offset(col * block, row * block),
+                        size = Size(block, block)
+                    )
+                }
             }
-            .clearAndSetSemantics { contentDescription = description },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = count.toString(),
-            fontFamily = Bytesized,
-            fontSize = countSize,
-            lineHeight = proportionalLineHeight(countSize, factor = 1.08f),
-            color = Color.White,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
+        }
     }
 }
+
+private val PIXEL_CHECK = listOf(
+    "....#",
+    "...##",
+    "#.##.",
+    ".##.."
+)
+
+private val DailyDoneColor = Color(FrameTone.GOLD.argb)

@@ -14,6 +14,7 @@
     <string name="best_score">RECORDE: %1$d</string>
     <string name="leaderboard">PLACAR</string>
     <string name="daily">DIÁRIO</string>
+    <string name="daily_done_cd">DIÁRIO DE HOJE JOGADO</string>
     <string name="skins">SKINS</string>
     <string name="collection">COLEÇÃO</string>
     <string name="tab_bird">PÁSSARO</string>

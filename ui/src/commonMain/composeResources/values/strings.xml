@@ -29,6 +29,7 @@
     <string name="best_score">BEST: %1$d</string>
     <string name="leaderboard">LEADERBOARD</string>
     <string name="daily">DAILY</string>
+    <string name="daily_done_cd">TODAY'S DAILY PLAYED</string>
     <string name="skins">SKINS</string>
     <string name="collection">COLLECTION</string>
     <!-- == AP-15 sammlung == -->

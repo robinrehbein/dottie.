@@ -512,6 +512,13 @@ private fun GameScreenContent(
     var dailyStreak by remember {
         mutableIntStateOf(store.dailyStreakPreviewFor(deviceCalendar().epochDay))
     }
+    // Der heutige Tageslauf ist gespielt: Der DAILY-Taster wird golden.
+    // Nachgezogen in refreshReadyDayState — also nach Lauf, Mitternacht,
+    // Rückkehr in die App und Abgleich. „Ab heute“ statt „heute“ wie bei
+    // den Erinnerungen: Mit zurückgestellter Uhr zählt kein neuer Lauf.
+    var dailyDone by remember {
+        mutableStateOf(store.hasPlayedDailyOnOrAfter(deviceCalendar().epochDay))
+    }
     var reminderOn by remember { mutableStateOf(store.reminderEnabled) }
 
     // ===== Wiederkehr (ab v2.36) =====
@@ -622,6 +629,7 @@ private fun GameScreenContent(
         trainingWheels = wheels
         dailyBestToday = store.dailyBestFor(today)
         dailyStreak = store.dailyStreakPreviewFor(today)
+        dailyDone = store.hasPlayedDailyOnOrAfter(today)
         missionDay = store.missionDayFor(today)
         jokers = store.streakJokers
         nextGoal = if (wheels) {
@@ -1398,6 +1406,7 @@ private fun GameScreenContent(
                 bestScore = bestScore,
                 hint = stringResource(Res.string.ready_hint),
                 dailyStreak = dailyStreak,
+                dailyDone = dailyDone,
                 goal = nextGoal,
                 // == AP-22 start ==
                 // DAILY schaltet nur noch um (Plan 8.6 #4): beim ersten Mal

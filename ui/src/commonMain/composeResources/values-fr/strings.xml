@@ -14,6 +14,7 @@
     <string name="best_score">RECORD : %1$d</string>
     <string name="leaderboard">CLASSEMENT</string>
     <string name="daily">DÉFI</string>
+    <string name="daily_done_cd">DÉFI DU JOUR JOUÉ</string>
     <string name="skins">SKINS</string>
     <string name="collection">COLLECTION</string>
     <string name="tab_bird">OISEAU</string>
