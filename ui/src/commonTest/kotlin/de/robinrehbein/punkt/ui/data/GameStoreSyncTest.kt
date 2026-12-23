@@ -2,6 +2,7 @@ package de.robinrehbein.punkt.ui.data
 
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
+import de.robinrehbein.punkt.game.Season
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
@@ -493,5 +494,93 @@ class GameStoreSyncTest {
         assertEquals(1_000L, store.syncState().skinChangedAt)
         assertEquals(1_000L, store.syncState().sceneChangedAt)
         assertEquals(1_000L, store.syncState().soundChangedAt)
+    }
+
+    // ===== Saison-Tage über beide Geräte =====
+
+    /** 1. Oktober 2026 als Epoch-Day. */
+    private val okt1 = 20_727L
+
+    private fun GameStore.spieleOktober(vararg tage: Int) = tage.forEach {
+        submitRun(score = 1, epochDay = okt1 + it - 1, month = 10, year = 2026)
+    }
+
+    private fun GameStore.oktoberTage() = seasonDaysFor(month = 10, year = 2026)
+
+    @Test
+    fun `drei Tage am Telefon und zwei auf der Uhr verdienen den Kuerbis auf beiden`() {
+        val telefon = store()
+        val uhr = store()
+        telefon.spieleOktober(1, 3, 5)
+        uhr.spieleOktober(2, 4)
+        assertEquals(0, telefon.seasonEarned)
+
+        assertTrue(telefon.applySync(telefon.syncState().mergedWith(uhr.syncState())))
+        assertEquals(5, telefon.oktoberTage())
+        assertEquals(Season.KUERBIS.bit, telefon.seasonEarned)
+
+        assertTrue(uhr.applySync(uhr.syncState().mergedWith(telefon.syncState())))
+        assertEquals(Season.KUERBIS.bit, uhr.seasonEarned)
+
+        // Danach ist Ruhe: Beide tragen denselben Stand.
+        assertFalse(telefon.applySync(telefon.syncState().mergedWith(uhr.syncState())))
+    }
+
+    @Test
+    fun `derselbe Tag auf beiden Geraeten zaehlt einmal`() {
+        val telefon = store()
+        val uhr = store()
+        telefon.spieleOktober(1, 2, 3)
+        uhr.spieleOktober(2, 3, 4)
+        telefon.applySync(uhr.syncState())
+        assertEquals(4, telefon.oktoberTage())
+        assertEquals(0, telefon.seasonEarned)
+        telefon.spieleOktober(4)
+        assertEquals(4, telefon.oktoberTage(), "den Vierten hat schon die Uhr gebracht")
+        telefon.spieleOktober(5)
+        assertEquals(Season.KUERBIS.bit, telefon.seasonEarned)
+    }
+
+    @Test
+    fun `ein durch den Abgleich verdienter Saison-Skin kann im selben Zug gewaehlt werden`() {
+        val telefon = store()
+        val uhr = store()
+        telefon.spieleOktober(1, 2, 3)
+        uhr.spieleOktober(4, 5)
+        telefon.applySync(uhr.syncState().copy(skin = SkinId.KUERBIS.name, skinChangedAt = 5L))
+        assertEquals(SkinId.KUERBIS, telefon.selectedSkin)
+    }
+
+    @Test
+    fun `ein Bestand mit blossem Zaehler behaelt seine Tage`() {
+        val prefs = FakeKeyValueStore()
+        prefs.edit {
+            putInt("season_window", 202_610)
+            putInt("season_days", 3)
+            putLong("season_last_day", okt1 + 9)
+        }
+        val telefon = GameStore(prefs)
+        assertEquals(3, telefon.oktoberTage())
+        telefon.spieleOktober(10)
+        assertEquals(3, telefon.oktoberTage(), "der letzte Tag war schon gezählt")
+
+        // Die Uhr hat vielleicht dieselben Tage gesehen: keiner kommt dazu.
+        val uhr = store()
+        uhr.spieleOktober(8, 9)
+        telefon.applySync(uhr.syncState())
+        assertEquals(3, telefon.oktoberTage())
+
+        telefon.spieleOktober(11)
+        assertEquals(4, GameStore(prefs).oktoberTage(), "übersteht das Speichern")
+        telefon.spieleOktober(12)
+        assertEquals(Season.KUERBIS.bit, telefon.seasonEarned)
+    }
+
+    @Test
+    fun `eine aeltere Gegenseite ohne Saison-Tage aendert nichts`() {
+        val telefon = store()
+        telefon.spieleOktober(1, 2)
+        assertFalse(telefon.applySync(SyncState()))
+        assertEquals(2, telefon.oktoberTage())
     }
 }

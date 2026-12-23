@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.wear
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.Season
+import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
 import org.junit.Assert.assertEquals
@@ -336,5 +337,16 @@ class WearSyncMergeTest {
             isNewRecord = true
         )
         assertEquals(WearSyncMerge.RecordReconciliation(false, false, false), ready)
+    }
+
+    @Test
+    fun `ein durch den Abgleich verdienter Saison-Skin kann im selben Zug gewaehlt werden`() {
+        val uhr = SyncState(season = SeasonProgress(202_610, 0b01010))
+        val telefon = SyncState(
+            season = SeasonProgress(202_610, 0b10101),
+            skin = WearDotSkin.KUERBIS.name,
+            skinChangedAt = 5L
+        )
+        assertEquals(WearDotSkin.KUERBIS, WearSyncMerge.skinToAdopt(uhr, telefon, patronOwned = false))
     }
 }

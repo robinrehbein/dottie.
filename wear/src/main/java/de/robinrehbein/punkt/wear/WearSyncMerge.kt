@@ -53,7 +53,9 @@ internal object WearSyncMerge {
             // Stats will die ANZAHL verschiedener Monate, gespeichert ist die
             // Maske — also erst verodern, dann die Bits zählen.
             monthsPlayed = Integer.bitCount(before.monthsPlayed or incoming.monthsPlayed),
-            seasonEarned = before.seasonEarned or incoming.seasonEarned,
+            // Aus dem Zusammengeführten: Die Tage beider Geräte zusammen
+            // können den Saison-Skin gerade erst verdient haben.
+            seasonEarned = dailyMerged.seasonEarned,
             patronOwned = patronOwned,
             // Die Besitz-Menge der Welten wird vereinigt, wie in
             // SyncState.mergedWith: Eine STADT, die das Telefon aus dem

@@ -96,12 +96,17 @@ internal const val KEY_MONTHS_PLAYED = "months_played"
 
 /**
  * Saison: [KEY_SEASON_EARNED] ist die dauerhafte Maske (Season.bit) und
- * wird nie wieder gelöscht. Die drei anderen sind nur der Fortschritt im
- * laufenden Fenster — Schlüssel Jahr*100+Monat, damit der Zähler im
- * nächsten Oktober von vorn anfängt.
+ * wird nie wieder gelöscht. Fenster, Tagesmaske und Altbestand sind nur
+ * der Fortschritt im laufenden Fenster (siehe SeasonProgress) — Schlüssel
+ * Jahr*100+Monat, damit der Zähler im nächsten Oktober von vorn anfängt.
+ *
+ * [KEY_SEASON_DAYS] und [KEY_SEASON_LAST_DAY] werden nur noch gelesen, für
+ * Bestände ohne Tagesmaske.
  */
 internal const val KEY_SEASON_EARNED = "season_earned"
 internal const val KEY_SEASON_WINDOW = "season_window"
+internal const val KEY_SEASON_MASK = "season_mask"
+internal const val KEY_SEASON_LEGACY = "season_legacy"
 internal const val KEY_SEASON_DAYS = "season_days"
 internal const val KEY_SEASON_LAST_DAY = "season_last_day"
 
@@ -640,6 +645,7 @@ internal class WearGameController(context: Context) {
             // des Telefons, damit kein Monat verlorengeht (siehe SyncState).
             monthsPlayed = prefs.getInt(KEY_MONTHS_PLAYED, 0),
             seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
+            season = runBank.seasonProgress(),
             // Gemeldet wird die GESPEICHERTE und lokal gedeckte Wahl, nicht die
             // angezeigte Vorschau eines offenen Wählers.
             skin = shareSkin,
@@ -731,11 +737,7 @@ internal class WearGameController(context: Context) {
             editor.putInt(KEY_MONTHS_PLAYED, months)
             changed = true
         }
-        val seasons = before.seasonEarned or state.seasonEarned
-        if (seasons != before.seasonEarned) {
-            editor.putInt(KEY_SEASON_EARNED, seasons)
-            changed = true
-        }
+        if (runBank.appendSeasonSync(editor, before, mergedDaily)) changed = true
         // Die Besitz-Menge der Welten wird vereinigt wie in
         // SyncState.mergedWith: Eine Welt, die eine Seite besitzt, bleibt.
         val owned = before.ownedScenes + state.ownedScenes

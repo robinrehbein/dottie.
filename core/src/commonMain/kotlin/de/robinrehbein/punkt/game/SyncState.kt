@@ -57,6 +57,13 @@ data class SyncState(
     val monthsPlayed: Int = 0,
     /** Bitmaske der verdienten Saison-Skins (siehe Season.bit). */
     val seasonEarned: Int = 0,
+    /**
+     * Die gespielten Tage im laufenden Saison-Fenster. Ohne sie zählte
+     * jedes Gerät für sich, und drei Tage am Telefon plus zwei auf der Uhr
+     * ergäben nie den Fünf-Tage-Skin. Fehlt das Feld (ältere Gegenseite),
+     * bleibt es leer und ändert nichts.
+     */
+    val season: SeasonProgress = SeasonProgress(),
     /** Name des gewählten Skins; leer = nie bewusst gewählt. */
     val skin: String = "",
     /**
@@ -130,6 +137,7 @@ data class SyncState(
      */
     fun mergedWith(other: SyncState): SyncState {
         val daily = mergeDaily(other)
+        val mergedSeason = season.mergedWith(other.season)
         // Gleichstand beim Zeitstempel: Der alphabetisch kleinere Name
         // gewinnt. Willkürlich, aber auf beiden Geräten dieselbe Regel —
         // sonst behielte jede Seite ihren eigenen Skin und die beiden
@@ -174,7 +182,10 @@ data class SyncState(
             // Saison-Erfolge, die die andere nie gesehen hat. Oder ist
             // kommutativ und idempotent, genau wie Maximum.
             monthsPlayed = monthsPlayed or other.monthsPlayed,
-            seasonEarned = seasonEarned or other.seasonEarned,
+            // Reichen erst die Tage beider Seiten zusammen, ist der Skin
+            // damit verdient, genau wie nach einem Lauf.
+            seasonEarned = seasonEarned or other.seasonEarned or mergedSeason.earnedBit,
+            season = mergedSeason,
             skin = if (skinFromOther) other.skin else skin,
             skinChangedAt = maxOf(skinChangedAt, other.skinChangedAt),
             scene = if (sceneFromOther) other.scene else scene,
