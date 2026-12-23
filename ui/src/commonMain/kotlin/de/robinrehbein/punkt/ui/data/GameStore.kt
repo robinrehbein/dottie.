@@ -534,18 +534,45 @@ class GameStore(private val prefs: KeyValueStore) {
      * Tagesaufgaben eines Tages oder per freiwilligem Spot, wenn die Serie
      * sonst reißen würde.
      *
-     * Rein lokal und bewusst nicht im Abgleich: Die Uhr rechnet ihre Serie
-     * ohne Joker. Eine auf dem Telefon gerettete Serie übersteht den
-     * Abgleich trotzdem, weil der jüngere Tag gewinnt (SyncState.mergeDaily).
+     * Abgeleitet, nicht gespeichert: Mit der Uhr abgeglichen werden nur
+     * [jokersEarned] und [jokerDays] (siehe DailyChallenge.jokerBalance).
      */
     val streakJokers: Int
-        get() = prefs.int(KEY_STREAK_JOKERS, 0).coerceIn(0, DailyChallenge.MAX_JOKERS)
+        get() = DailyChallenge.jokerBalance(jokersEarned, jokerDays)
+
+    /**
+     * Je verdiente Joker. Fehlt der Schlüssel, stammt der Bestand aus
+     * einer Version, die nur den Vorrat kannte: Dann gilt der alte Vorrat
+     * als verdient, dazu die schon überbrückten Tage, damit unterm Strich
+     * genau dieser Vorrat übrig bleibt.
+     */
+    private val jokersEarned: Int
+        get() {
+            val stored = prefs.int(KEY_JOKERS_EARNED, -1)
+            if (stored >= 0) return stored
+            return prefs.int(KEY_STREAK_JOKERS, 0).coerceIn(0, DailyChallenge.MAX_JOKERS) + jokerDays.size
+        }
+
+    /** Tage, die ein Joker überbrückt hat — hier oder auf der Uhr. */
+    private val jokerDays: Set<Long>
+        get() = DailyChallenge.decodeJokerDays(prefs.string(KEY_JOKER_DAYS))
+
+    /**
+     * Beide Werte immer zusammen: Steht der neue Zähler einmal da, wird
+     * der alte Vorrat nie wieder gelesen, und die Übernahme kann keinen
+     * ausgegebenen Joker zurückbringen.
+     */
+    private fun KeyValueEditor.putJokers(earned: Int, days: Set<Long>) {
+        putInt(KEY_JOKERS_EARNED, earned)
+        putString(KEY_JOKER_DAYS, DailyChallenge.encodeJokerDays(days))
+    }
 
     /** Einen Joker gutschreiben; false, wenn der Vorrat schon voll ist. */
     fun addStreakJoker(): Boolean {
-        val now = streakJokers
-        if (now >= DailyChallenge.MAX_JOKERS) return false
-        prefs.edit { putInt(KEY_STREAK_JOKERS, now + 1) }
+        if (streakJokers >= DailyChallenge.MAX_JOKERS) return false
+        val days = jokerDays
+        val earned = DailyChallenge.jokersEarnedAfterReward(jokersEarned, days)
+        prefs.edit { putJokers(earned, days) }
         return true
     }
 
@@ -660,17 +687,18 @@ class GameStore(private val prefs: KeyValueStore) {
         if (storedDay > 0L && epochDay < storedDay) return false
         val firstRunToday = storedDay != epochDay
         if (firstRunToday) {
-            val jokers = streakJokers
             val step = DailyChallenge.nextStreak(
-                lastPlayedEpochDay = dailyDay,
+                lastPlayedEpochDay = storedDay,
                 currentStreak = dailyStreak,
                 todayEpochDay = epochDay,
-                jokers = jokers
+                jokers = streakJokers
             )
             val streak = step.streak
             lastDailyJokersUsed = step.jokersUsed
+            val earned = jokersEarned
+            val days = jokerDays + DailyChallenge.bridgedDays(storedDay, epochDay, step.jokersUsed)
             prefs.edit {
-                if (step.jokersUsed > 0) putInt(KEY_STREAK_JOKERS, jokers - step.jokersUsed)
+                if (step.jokersUsed > 0) putJokers(earned, days)
                 putInt(KEY_DAILY_STREAK, streak)
                 // Der Bestwert wandert bei jedem Schreiben der Serie mit:
                 // Fällt sie gleich hier auf 1 zurück, bleibt oben stehen,
@@ -754,8 +782,7 @@ class GameStore(private val prefs: KeyValueStore) {
         val after = DailyMissions.apply(before, facts)
         val completed = before.missions.indices.filter { !before.isDone(it) && after.isDone(it) }
         val allDoneNow = !before.allDone && after.allDone
-        val currentJokers = streakJokers
-        val joker = allDoneNow && currentJokers < DailyChallenge.MAX_JOKERS
+        val joker = allDoneNow && streakJokers < DailyChallenge.MAX_JOKERS
         val writeDay = needsWrite || after != before
         if (writeDay || completed.isNotEmpty() || joker) {
             prefs.edit {
@@ -771,7 +798,8 @@ class GameStore(private val prefs: KeyValueStore) {
                     )
                 }
                 if (joker) {
-                    putInt(KEY_STREAK_JOKERS, currentJokers + 1)
+                    val days = jokerDays
+                    putJokers(DailyChallenge.jokersEarnedAfterReward(jokersEarned, days), days)
                 }
             }
         }
@@ -964,6 +992,8 @@ class GameStore(private val prefs: KeyValueStore) {
             // Die Uhr erledigt keine Aufgaben, bekommt die Zahl aber, damit
             // sie die Aufgaben-Skins als verdient erkennt.
             missionsDone = missionsDone,
+            jokersEarned = jokersEarned,
+            jokerDays = jokerDays,
         )
     }
 
@@ -1027,6 +1057,14 @@ class GameStore(private val prefs: KeyValueStore) {
             }
             if (state.missionsDone > before.missionsDone) {
                 putInt(KEY_MISSIONS_DONE, state.missionsDone)
+                changed = true
+            }
+            // Im selben Schreibblock wie Tag und Serie: Eine Serie, die ein
+            // Joker der Uhr gerettet hat, darf hier nie ohne dessen Tag stehen.
+            if (mergedDaily.jokersEarned != before.jokersEarned ||
+                mergedDaily.jokerDays != before.jokerDays
+            ) {
+                putJokers(mergedDaily.jokersEarned, mergedDaily.jokerDays)
                 changed = true
             }
             if (mergedDaily.dailyDay != before.dailyDay ||
@@ -1248,7 +1286,11 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_MISSION_DAY = "mission_day"
         const val KEY_MISSION_TIER = "mission_tier"
         const val KEY_MISSION_PROGRESS = "mission_progress"
-        // Serien-Joker auf Vorrat. Lokal, nicht im Abgleich.
+        // Serien-Joker: je verdient und überbrückte Tage ("20001,20005"),
+        // beides im Abgleich. Der Vorrat ergibt sich daraus.
+        const val KEY_JOKERS_EARNED = "jokers_earned"
+        const val KEY_JOKER_DAYS = "joker_days"
+        // Der Vorrat alter Bestände. Nur noch gelesen, siehe jokersEarned.
         const val KEY_STREAK_JOKERS = "streak_jokers"
         // Tag, an dem das Rettungs-Angebot ausgeschlagen wurde.
         const val KEY_RESCUE_DECLINED_DAY = "rescue_declined_day"

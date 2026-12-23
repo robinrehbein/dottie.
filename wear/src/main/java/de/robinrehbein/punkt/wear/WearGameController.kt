@@ -128,6 +128,14 @@ private const val KEY_OWNED_SCENES = "owned_scenes"
 private const val KEY_MISSIONS_DONE = "missions_done"
 
 /**
+ * Serien-Joker wie am Telefon: je verdient und die überbrückten Tage,
+ * der Vorrat ergibt sich daraus (DailyChallenge.jokerBalance). Verdient
+ * werden sie nur am Telefon, ausgeben kann sie auch die Uhr.
+ */
+private const val KEY_JOKERS_EARNED = "jokers_earned"
+private const val KEY_JOKER_DAYS = "joker_days"
+
+/**
  * Welche Twists die Uhr schon im Game-Over erklärt hat — gleicher
  * Schlüssel und gleiche Schreibweise wie am Telefon (GameStore), aber in
  * der Uhren-Prefs-Datei und bewusst NICHT im Abgleich: Didaktik ist je
@@ -447,6 +455,13 @@ internal class WearGameController(context: Context) {
     private fun ownedScenes(): Set<String> =
         prefs.getStringSet(KEY_OWNED_SCENES, null)?.toSet() ?: emptySet()
 
+    /** Tage, die ein Serien-Joker überbrückt hat (siehe [KEY_JOKER_DAYS]). */
+    private fun jokerDays(): Set<Long> =
+        DailyChallenge.decodeJokerDays(prefs.getString(KEY_JOKER_DAYS, null))
+
+    private fun streakJokers(): Int =
+        DailyChallenge.jokerBalance(prefs.getInt(KEY_JOKERS_EARNED, 0), jokerDays())
+
     /**
      * Öffnet einen Wähler. Die Liste wird hier einmal frisch aus den
      * Ständen abgeleitet — ein neuer Rekord macht einen Skin, eine Welt
@@ -655,7 +670,9 @@ internal class WearGameController(context: Context) {
             ownedScenes = ownedScenes(),
             // Die Uhr erledigt selbst keine Aufgaben, sie spiegelt die Zahl
             // des Telefons zurück — sonst hielte sie sie jedes Mal für neu.
-            missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0)
+            missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0),
+            jokersEarned = prefs.getInt(KEY_JOKERS_EARNED, 0),
+            jokerDays = jokerDays()
         )
     }
 
@@ -692,7 +709,15 @@ internal class WearGameController(context: Context) {
             editor.putInt(KEY_DAILY_STREAK, mergedDaily.dailyStreak)
             changed = true
         }
-        // Getrennt vom Block darüber: Die laufende Serie darf beim
+        if (mergedDaily.jokersEarned != before.jokersEarned) {
+            editor.putInt(KEY_JOKERS_EARNED, mergedDaily.jokersEarned)
+            changed = true
+        }
+        if (mergedDaily.jokerDays != before.jokerDays) {
+            editor.putString(KEY_JOKER_DAYS, DailyChallenge.encodeJokerDays(mergedDaily.jokerDays))
+            changed = true
+        }
+        // Getrennt vom Block mit Tag und Serie: Die laufende Serie darf beim
         // Abgleich auch kleiner werden (eine Lücke reißt sie), der
         // Bestwert nie. Verglichen wird mit dem ROHEN Wert aus den Prefs:
         // Ein Bestand ohne den Schlüssel leiht sich seinen Bestwert von
@@ -1109,7 +1134,7 @@ internal class WearGameController(context: Context) {
     /**
      * Beendeter Daily-Lauf, gleiche Regeln wie submitDailyRun im
      * Phone-Store: Nur der erste Lauf des Tages schreibt die Tages-Serie
-     * fort (DailyChallenge.nextStreak aus :core — eine Lücke reißt sie)
+     * fort (DailyChallenge.nextStreak aus :core, samt Serien-Jokern)
      * und setzt den Tagesbest neu; danach zählt für den Tag nur noch ein
      * besserer Tagesbest.
      */
@@ -1124,9 +1149,18 @@ internal class WearGameController(context: Context) {
             storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
             storedBestStreak = bestDailyStreak(),
             epochDay = epochDay,
-            score = score
+            score = score,
+            jokers = streakJokers()
         ) ?: return false
         if (update.writeDay) {
+            // Im selben Editor wie Tag und Serie, damit nie eine gerettete
+            // Serie ohne ausgegebenen Joker dasteht.
+            if (update.bridgedDays.isNotEmpty()) {
+                editor.putString(
+                    KEY_JOKER_DAYS,
+                    DailyChallenge.encodeJokerDays(jokerDays() + update.bridgedDays)
+                )
+            }
             editor.putInt(KEY_DAILY_STREAK, update.streak)
             editor.putInt(KEY_BEST_DAILY_STREAK, update.bestStreak)
             editor.putLong(KEY_DAILY_DAY, update.day)
@@ -1139,15 +1173,16 @@ internal class WearGameController(context: Context) {
      * Anzeige-Stände fürs Overlay aus den Prefs ableiten — wie
      * dailyBestFor/dailyStreakPreviewFor im Phone-Store: Der Tagesbest
      * gilt nur für den gespeicherten Tag; die Serie gilt als laufend,
-     * wenn der letzte Daily-Lauf heute oder gestern war, sonst als
-     * gerissen (angezeigt wird dann 0).
+     * wenn der letzte Daily-Lauf heute oder gestern war oder die Joker
+     * die Lücke decken, sonst als gerissen (angezeigt wird dann 0).
      */
     private fun refreshDailyDisplay(today: Long = LocalDate.now().toEpochDay()) {
         val state = WearDailyDisplay.resolve(
             storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
             storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
             storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
-            today = today
+            today = today,
+            jokers = streakJokers()
         )
         dailyBestToday = state.bestToday
         dailyStreak = state.streak
@@ -1306,9 +1341,10 @@ internal object WearDailyDisplay {
         currentEpochDay
     }
 
-    fun resolve(storedDay: Long, storedBest: Int, storedStreak: Int, today: Long): State {
+    fun resolve(storedDay: Long, storedBest: Int, storedStreak: Int, today: Long, jokers: Int = 0): State {
         val bestToday = if (storedDay == today) storedBest.coerceAtLeast(0) else 0
-        val streak = if (storedDay == today || storedDay == today - 1) storedStreak.coerceAtLeast(0) else 0
+        val alive = DailyChallenge.isStreakAlive(storedDay, today, jokers)
+        val streak = if (alive) storedStreak.coerceAtLeast(0) else 0
         return State(bestToday = bestToday, streak = streak)
     }
 }
@@ -1319,7 +1355,9 @@ internal object WearDailyRun {
         val day: Long,
         val best: Int,
         val streak: Int,
-        val bestStreak: Int
+        val bestStreak: Int,
+        /** Tage, für die dieser Lauf Serien-Joker ausgegeben hat. */
+        val bridgedDays: Set<Long> = emptySet()
     )
 
     fun compute(
@@ -1328,23 +1366,27 @@ internal object WearDailyRun {
         storedStreak: Int,
         storedBestStreak: Int,
         epochDay: Long,
-        score: Int
+        score: Int,
+        jokers: Int = 0
     ): Update? {
         val safeScore = score.coerceAtLeast(0)
         if (storedDay > 0L && epochDay < storedDay) return null
         if (storedDay != epochDay) {
-            val streak = DailyChallenge.nextStreak(
+            val step = DailyChallenge.nextStreak(
                 lastPlayedEpochDay = storedDay,
                 currentStreak = storedStreak,
-                todayEpochDay = epochDay
+                todayEpochDay = epochDay,
+                jokers = jokers
             )
+            val streak = step.streak
             val bestStreak = maxOf(storedBestStreak, storedStreak, streak)
             return Update(
                 writeDay = true,
                 day = epochDay,
                 best = safeScore,
                 streak = streak,
-                bestStreak = bestStreak
+                bestStreak = bestStreak,
+                bridgedDays = DailyChallenge.bridgedDays(storedDay, epochDay, step.jokersUsed)
             )
         }
         if (safeScore > storedBest) {

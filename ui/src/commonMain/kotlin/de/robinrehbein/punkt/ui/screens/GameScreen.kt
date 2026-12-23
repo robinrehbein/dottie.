@@ -1672,6 +1672,9 @@ private fun GameScreenContent(
                             hooks.onWatchAdForJoker {
                                 if (store.addStreakJoker()) {
                                     track(Telemetry.jokerEarned("ad", store.streakJokers))
+                                    // Gleich zur Uhr: Wer die Daily jetzt
+                                    // dort spielt, braucht den Joker da.
+                                    currentHooks.onPublishSync()
                                 }
                                 track(Telemetry.adRewardedCompleted("streak"))
                                 track(Telemetry.streakRescue("watched", serie))

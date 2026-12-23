@@ -5262,6 +5262,51 @@ class BedienungTest {
     }
 
     @Test
+    fun jokerAusDemSpotGehtSofortZurUhr() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val today = deviceCalendar().epochDay
+            val store = GameStore(FakeKeyValueStore()).apply {
+                analyticsConsent = true
+                reminderAsked = true
+                applySync(SyncState(dailyDay = today - 2L, dailyStreak = 3, bestDailyStreak = 3))
+            }
+            val veroeffentlicht = mutableListOf<SyncState>()
+
+            ProbeScene(width, height, density) {
+                GameScreen(
+                    store = store,
+                    sounds = NoSounds(),
+                    feedback = CountingFeedback(),
+                    hooks = PlatformHooks(
+                        adsEnabled = true,
+                        rewardedReady = true,
+                        onWatchAdForJoker = { onEarned -> onEarned() },
+                        onPublishSync = { veroeffentlicht += store.syncState() }
+                    ),
+                    game = TimingGame(Random(SEED)),
+                    runSeed = SEED
+                )
+            }.use { s ->
+                s.step(0.1)
+                val banner = s.find("SERIE VON 3 TAGEN RETTEN?")
+                    ?: error("Rettungs-Banner fehlt in ${s.labels()}")
+                s.tapAt(banner.boundsInRoot.center)
+                s.step(0.1)
+                assertEquals(emptyList<SyncState>(), veroeffentlicht)
+                val spot = s.find("SPOT ANSEHEN") ?: error("SPOT ANSEHEN fehlt in ${s.labels()}")
+                s.tapAt(spot.boundsInRoot.center)
+                s.step(0.1)
+                assertEquals(1, store.streakJokers)
+                assertEquals(listOf(1), veroeffentlicht.map { it.jokersEarned })
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
     fun werbungEntfernenHinweisSchliesstBeiNeustartUndMenue() {
         val prevLocale = Locale.getDefault()
         try {
