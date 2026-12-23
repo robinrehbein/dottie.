@@ -103,7 +103,7 @@ fun DrawScope.drawTimingWorld(
     val kulisse = ScenePaint.of(scene)
 
     // Screen-Shake beim Tod
-    val shake = if (fx.shakeTime > 0f) {
+    val shake = if (fx.shakeTime > 0f && !fx.reducedMotion) {
         val strength = fx.shakeTime * 28f
         Offset(
             (sin(fx.shakeTime * 91f) * strength),
@@ -207,7 +207,7 @@ fun DrawScope.drawTimingWorld(
         drawFogPuffs(game, fx, cx, cy, radius, kulisse.fog)
         // == /AP-23 ==
         if (fx.celebrateTime > 0f) {
-            drawUnlockBurst(fx.celebrateTime, cx, cy, radius, cell)
+            drawUnlockBurst(fx.celebrateTime, cx, cy, radius, cell, fx.reducedMotion)
         }
         // == AP-12 bomben ==
         drawTrapBoom(game, fx.deathTime, cx, cy, radius, cell)
@@ -216,9 +216,18 @@ fun DrawScope.drawTimingWorld(
 
     // Weißer Blitz beim Aufprall
     if (fx.flashAlpha > 0f) {
-        drawRect(color = Color.White.copy(alpha = fx.flashAlpha.coerceAtMost(1f)))
+        drawRect(color = Color.White.copy(alpha = screenFlashAlpha(fx.flashAlpha, fx.reducedMotion)))
     }
 }
+
+/**
+ * Deckkraft eines Blitzes über das ganze Bild. Bei weniger Bewegung bleibt
+ * nur ein Hauch: Der Tod soll noch zu sehen sein, aber nicht blenden.
+ */
+internal fun screenFlashAlpha(alpha: Float, reducedMotion: Boolean): Float =
+    alpha.coerceIn(0f, 1f) * if (reducedMotion) REDUCED_FLASH_SHARE else 1f
+
+private const val REDUCED_FLASH_SHARE = 0.12f
 
 /**
  * Requisiten vor dem Boden. Die Szenerie driftet wie die Wolken nach
@@ -1644,13 +1653,14 @@ internal fun DrawScope.drawUnlockBurst(
     cx: Float,
     cy: Float,
     radius: Float,
-    cell: Float
+    cell: Float,
+    reducedMotion: Boolean = false
 ) {
     val progress = 1f - (timeLeft / CELEBRATE_SECONDS).coerceIn(0f, 1f)
     val fade = 1f - progress
 
     // Goldschimmer, nur im ersten Drittel spürbar
-    val glow = (fade - 0.66f).coerceAtLeast(0f) * 0.9f
+    val glow = screenFlashAlpha((fade - 0.66f).coerceAtLeast(0f) * 0.9f, reducedMotion)
     if (glow > 0f) {
         drawRect(color = DotBody.copy(alpha = glow))
     }

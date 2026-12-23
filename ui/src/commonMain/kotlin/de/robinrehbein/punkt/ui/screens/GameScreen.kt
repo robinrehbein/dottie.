@@ -106,6 +106,7 @@ import de.robinrehbein.punkt.ui.platform.ShareRequest
 import de.robinrehbein.punkt.ui.platform.SwitchableFeedback
 import de.robinrehbein.punkt.ui.platform.AnalyticsEvent
 import de.robinrehbein.punkt.ui.platform.Telemetry
+import de.robinrehbein.punkt.ui.platform.rememberReducedMotionQuery
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.banner_chain
 import de.robinrehbein.punkt.ui.resources.banner_record
@@ -340,6 +341,8 @@ private fun GameScreenContent(
     }
     val currentHooks by rememberUpdatedState(hooks)
     val fx = remember { FxState() }
+    val reducedMotion = rememberReducedMotionQuery()
+    remember(reducedMotion) { fx.reducedMotion = reducedMotion() }
     val bannerState = remember { BannerState() }
     // Schon beim Aufbau die Uhr lesen: Der Vogel kreist auch im
     // Startbild, und TAGESZEIT soll dort nicht bis zum ersten Lauf im
@@ -1881,6 +1884,7 @@ private fun GameScreenContent(
             },
             onResume = {
                 sounds.resume()
+                fx.reducedMotion = reducedMotion()
                 reminderOn = store.reminderEnabled
                 if (currentHooks.reminderSupported) {
                     currentHooks.onSyncReminder { aktiv -> reminderOn = aktiv }
