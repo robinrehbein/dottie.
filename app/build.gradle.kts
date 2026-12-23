@@ -39,8 +39,8 @@ android {
         val ciRunNumber = if (System.getenv("GITHUB_REF") == "refs/heads/main") {
             System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         } else null
-        versionCode = ciRunNumber ?: 49
-        versionName = ciRunNumber?.let { "2.40.$it" } ?: "2.40"
+        versionCode = ciRunNumber ?: 50
+        versionName = ciRunNumber?.let { "2.41.$it" } ?: "2.41"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
