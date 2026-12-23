@@ -96,6 +96,7 @@
     <!-- == AP-14 bedienung == -->
     <!-- Beschriftungen der Schalterzeilen: der Zustand steht am Schalter, nicht im Text. -->
     <string name="ctl_sound">TON</string>
+    <string name="ctl_vibration">VIBRATION</string>
     <string name="ctl_reminder">ERINNERUNG</string>
     <!-- Vorlesetext des X-Knopfs oben rechts in den Overlays. -->
     <string name="ctl_close">SCHLIESSEN</string>

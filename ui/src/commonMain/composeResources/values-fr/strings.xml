@@ -68,6 +68,7 @@
     <string name="share">PARTAGER</string>
     <string name="menu">MENU</string>
     <string name="ctl_sound">SON</string>
+    <string name="ctl_vibration">VIBRATION</string>
     <string name="ctl_reminder">RAPPEL</string>
     <string name="ctl_close">FERMER</string>
     <string name="remove_ads">SUPPRIMER PUBS — %1$s</string>

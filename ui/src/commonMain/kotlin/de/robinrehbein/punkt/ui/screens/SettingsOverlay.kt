@@ -43,6 +43,7 @@ import de.robinrehbein.punkt.ui.resources.ctl_close
 import de.robinrehbein.punkt.ui.resources.ctl_reminder
 import de.robinrehbein.punkt.ui.resources.ctl_analytics
 import de.robinrehbein.punkt.ui.resources.ctl_sound
+import de.robinrehbein.punkt.ui.resources.ctl_vibration
 import de.robinrehbein.punkt.ui.resources.help
 import de.robinrehbein.punkt.ui.resources.remove_ads
 import de.robinrehbein.punkt.ui.resources.settings
@@ -59,7 +60,7 @@ import org.jetbrains.compose.resources.stringResource
 // ===== Einstellungen =====
 
 /**
- * Alles, was der Startbildschirm nicht mehr trägt: Ton, Erinnerung,
+ * Alles, was der Startbildschirm nicht mehr trägt: Ton, Vibration, Erinnerung,
  * Hilfe, der Werbe-Kauf und der Datenschutz-Widerruf.
  *
  * Aufbau wie Hilfe, Skins und Statistik: dunkler Scrim, ein Tap
@@ -88,7 +89,9 @@ internal fun SettingsOverlay(
     // Der Schalter ist der dauerhafte Weg zurück aus der Einwilligung.
     analyticsSupported: Boolean = false,
     analyticsOn: Boolean = false,
-    onToggleAnalytics: () -> Unit = {}
+    onToggleAnalytics: () -> Unit = {},
+    vibrationOn: Boolean = true,
+    onToggleVibration: () -> Unit = {}
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
     BoxWithConstraints(
@@ -130,6 +133,14 @@ internal fun SettingsOverlay(
                 checked = soundOn,
                 icon = if (soundOn) PixelIcon.SPEAKER_ON else PixelIcon.SPEAKER_OFF,
                 onCheckedChange = { onToggleSound() },
+                width = rowWidth
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            PixelSwitchRow(
+                label = stringResource(Res.string.ctl_vibration),
+                checked = vibrationOn,
+                icon = if (vibrationOn) PixelIcon.VIBRATION_ON else PixelIcon.VIBRATION_OFF,
+                onCheckedChange = { onToggleVibration() },
                 width = rowWidth
             )
             if (reminderSupported) {

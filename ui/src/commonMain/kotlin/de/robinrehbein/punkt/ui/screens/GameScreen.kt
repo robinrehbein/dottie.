@@ -103,6 +103,7 @@ import de.robinrehbein.punkt.ui.platform.PlatformPauseEffect
 import de.robinrehbein.punkt.ui.platform.PlatformSystemBarsEffect
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.ShareRequest
+import de.robinrehbein.punkt.ui.platform.SwitchableFeedback
 import de.robinrehbein.punkt.ui.platform.AnalyticsEvent
 import de.robinrehbein.punkt.ui.platform.Telemetry
 import de.robinrehbein.punkt.ui.resources.Res
@@ -306,9 +307,12 @@ fun GameScreen(
     // reproduzierbare Screenshots; die Daily behält ihren Tages-Seed.
     runSeed: Long? = null
 ) {
-    val pressFeedback = remember(feedback) { PressFeedback { feedback.tap() } }
+    // Ab hier kennt niemand mehr die nackte Haptik: Der VIBRATION-Schalter
+    // sitzt vor jedem Muster und vor dem Knopf-Tick.
+    val switchable = remember(feedback, store) { SwitchableFeedback(feedback) { store.vibrationOn } }
+    val pressFeedback = remember(switchable) { PressFeedback { switchable.tap() } }
     CompositionLocalProvider(LocalPressFeedback provides pressFeedback) {
-        GameScreenContent(store, sounds, feedback, hooks, modifier, game, runSeed)
+        GameScreenContent(store, sounds, switchable, hooks, modifier, game, runSeed)
     }
 }
 // == /AP-14 ==
@@ -406,6 +410,7 @@ private fun GameScreenContent(
     var bannerAlpha by remember { mutableFloatStateOf(1f) }
     var showHelp by remember { mutableStateOf(false) }
     var soundOn by remember { mutableStateOf(!store.soundMuted) }
+    var vibrationOn by remember { mutableStateOf(store.vibrationOn) }
     var dailyMode by remember { mutableStateOf(false) }
     // == AP-22 start ==
     // dailyMode heißt seit AP-22 „DAILY ist scharf“: DAILY schaltet nur
@@ -1753,6 +1758,14 @@ private fun GameScreenContent(
                     soundOn = !soundOn
                     store.soundMuted = !soundOn
                     sounds.muted = !soundOn
+                },
+                vibrationOn = vibrationOn,
+                onToggleVibration = {
+                    vibrationOn = !vibrationOn
+                    store.vibrationOn = vibrationOn
+                    // Der Tick der Zeile kam noch bei ausgeschalteter
+                    // Vibration. Beim Einschalten also einer als Probe.
+                    if (vibrationOn) feedback.tap()
                 },
                 reminderOn = reminderOn,
                 onToggleReminder = {

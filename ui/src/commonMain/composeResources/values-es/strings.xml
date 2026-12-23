@@ -68,6 +68,7 @@
     <string name="share">COMPARTIR</string>
     <string name="menu">MENÚ</string>
     <string name="ctl_sound">SONIDO</string>
+    <string name="ctl_vibration">VIBRACIÓN</string>
     <string name="ctl_reminder">AVISO</string>
     <string name="ctl_close">CERRAR</string>
     <string name="remove_ads">QUITAR ANUNCIOS — %1$s</string>
