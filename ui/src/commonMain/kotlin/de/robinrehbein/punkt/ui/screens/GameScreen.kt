@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1281,6 +1282,14 @@ private fun GameScreenContent(
                     while (true) {
                         val event = awaitPointerEvent()
                         event.changes.forEach { down ->
+                            // Ein Knopf hat dieses Aufsetzen schon genommen. Gemerkt wird
+                            // es trotzdem: Der zweite Kontakt desselben Daumens landet
+                            // oft knapp neben dem Knopf und startete sonst einen Lauf.
+                            if (down.isConsumed && down.changedToDownIgnoreConsumed()) {
+                                lastTapFinger = down.id
+                                lastTapMillis = down.uptimeMillis
+                                return@forEach
+                            }
                             if (!down.changedToDown() || overlayOpen) return@forEach
                             // Nur ein ANDERER Zeiger: Eine Maus behält ihre Kennung.
                             val fingerStillDown = event.changes.any {

@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -576,6 +577,14 @@ internal fun WearGameScreen(controller: WearGameController) {
                         while (true) {
                             val event = awaitPointerEvent()
                             event.changes.forEach { down ->
+                                // Ein Knopf hat dieses Aufsetzen schon genommen. Gemerkt wird
+                                // es trotzdem: Der zweite Kontakt desselben Daumens landet
+                                // oft knapp neben dem Knopf und startete sonst einen Lauf.
+                                if (down.isConsumed && down.changedToDownIgnoreConsumed()) {
+                                    lastTapFinger = down.id
+                                    lastTapMillis = down.uptimeMillis
+                                    return@forEach
+                                }
                                 if (!down.changedToDown()) return@forEach
                                 // Nur ein ANDERER Zeiger: Eine Maus behält ihre Kennung.
                                 val fingerStillDown = event.changes.any {

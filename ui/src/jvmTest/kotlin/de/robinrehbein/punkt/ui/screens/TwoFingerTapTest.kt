@@ -96,6 +96,21 @@ class TwoFingerTapTest {
         assertEquals(GamePhase.DYING, game.phase, "derselbe Zeiger ist kein zweiter Kontakt")
     }
 
+    @Test
+    fun zweiterKontaktNebenEinemKnopfStartetKeinenLauf() = withFirstFingerDown { scene, game ->
+        // Fehltap, dann warten, bis das Game-Over steht und Taps annimmt.
+        scene.touch(PointerEventType.Release, 1_030, Triple(1L, left, false))
+        scene.touch(PointerEventType.Press, 1_060, Triple(2L, left, true))
+        scene.touch(PointerEventType.Release, 1_090, Triple(2L, left, false))
+        scene.step(4.0)
+        assertEquals(GamePhase.OVER, game.phase)
+
+        val menu = (scene.find("MENÜ") ?: scene.find("MENU") ?: error("${scene.labels()}")).boundsInRoot.center
+        scene.touch(PointerEventType.Press, 6_000, Triple(3L, menu, true))
+        scene.touch(PointerEventType.Press, 6_030, Triple(3L, menu, true), Triple(4L, left, true))
+        assertEquals(GamePhase.OVER, game.phase, "der Daumen meinte den Knopf")
+    }
+
     private companion object {
         const val SEED = 42L
         const val WIDTH = 720
