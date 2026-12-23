@@ -48,11 +48,15 @@
     <string name="medal_gold">OURO</string>
     <string name="medal_platinum">PLATINA</string>
     <string name="medal_next">FALTAM %1$d PARA %2$s</string>
+    <string name="new_daily_best">NOVO RECORDE DO DIA!</string>
     <string name="new_medal">NOVA MEDALHA!</string>
     <string name="points_label">PONTOS</string>
     <string name="record_label">RECORDE</string>
     <string name="new_record">NOVO RECORDE!</string>
     <string name="new_skin_unlocked">NOVA SKIN DESBLOQUEADA!</string>
+    <string name="unlock_skin">NOVA SKIN: %1$s</string>
+    <string name="unlock_sound">NOVO SOM: %1$s</string>
+    <string name="unlock_frame">NOVA MOLDURA: %1$s</string>
     <string name="twist_learned_pulse">NOVO AQUI: PULSO — A ZONA RESPIRA</string>
     <string name="twist_learned_drift">NOVO AQUI: DERIVA — A ZONA SE MOVE</string>
     <string name="twist_learned_ghost">NOVO AQUI: NEBLINA — O PONTO SOME NA NUVEM</string>
@@ -64,6 +68,7 @@
     <string name="share">COMPARTILHAR</string>
     <string name="menu">MENU</string>
     <string name="ctl_sound">SOM</string>
+    <string name="ctl_vibration">VIBRAÇÃO</string>
     <string name="ctl_reminder">AVISO</string>
     <string name="ctl_close">FECHAR</string>
     <string name="remove_ads">REMOVER ANÚNCIOS — %1$s</string>

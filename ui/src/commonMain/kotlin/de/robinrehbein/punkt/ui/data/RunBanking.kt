@@ -21,8 +21,18 @@ internal data class BankedRun(
     /** War das der erste Daily-Lauf seines Tages (und zählt die Serie weiter)? */
     val firstDailyToday: Boolean,
     val dailyJokersUsed: Int,
+    /**
+     * Hat der Lauf eine frühere Daily desselben Tages übertroffen? Der
+     * erste Lauf des Tages ist immer der beste — das ist keine Feier wert.
+     */
+    val dailyBestBeaten: Boolean,
     val missions: GameStore.MissionUpdate,
-    val skinUnlocked: Boolean
+    /** Irgendein verdienter Skin, Saison eingeschlossen — für die Messung. */
+    val skinUnlocked: Boolean,
+    /** Was der Lauf in der Sammlung geöffnet hat, mit Namen (siehe [runUnlocks]). */
+    val unlocks: List<RunUnlock>,
+    /** Ein Saison-Skin ist dazugekommen — er steht nie in [unlocks]. */
+    val seasonSkinUnlocked: Boolean
 )
 
 /**
@@ -35,7 +45,8 @@ internal fun GameStore.bankRun(run: FinishedRun): BankedRun {
     val previousBest = bestScore
     // Gezählt wird, was VERDIENT ist: Saison zählt mit, Gönner nie — ein
     // Kauf ist keine Leistung und darf die Feier nicht auslösen.
-    val earnedBefore = SkinPaint.earnedCount(stats())
+    val statsBefore = stats()
+    val earnedBefore = SkinPaint.earnedCount(statsBefore)
     val newRecord = submitRun(
         score = facts.score,
         epochDay = run.epochDay,
@@ -45,9 +56,11 @@ internal fun GameStore.bankRun(run: FinishedRun): BankedRun {
     submitPerfectStreak(facts.maxPerfectStreak)
     var firstDailyToday = false
     var dailyJokersUsed = 0
+    var dailyBestBeaten = false
     if (facts.daily) {
         val dailyDayBefore = dailyDay
-        submitDailyRun(run.epochDay, facts.score)
+        val newDayBest = submitDailyRun(run.epochDay, facts.score)
+        dailyBestBeaten = newDayBest && dailyDayBefore == run.epochDay
         firstDailyToday = dailyDay == run.epochDay && dailyDayBefore != run.epochDay
         dailyJokersUsed = lastDailyJokersUsed
     }
@@ -55,12 +68,19 @@ internal fun GameStore.bankRun(run: FinishedRun): BankedRun {
     // STERNCHEN, ORDEN oder POKAL freischalten, und das soll das Game-Over
     // dieses Laufs feiern.
     val missions = submitMissionRun(run.epochDay, facts)
+    val statsAfter = stats()
+    val newlyEarned = SkinPaint.earnedCount(statsAfter) - earnedBefore
+    val unlocks = runUnlocks(statsBefore, statsAfter)
     return BankedRun(
         previousBest = previousBest,
         newRecord = newRecord,
         firstDailyToday = firstDailyToday,
         dailyJokersUsed = dailyJokersUsed,
+        dailyBestBeaten = dailyBestBeaten,
         missions = missions,
-        skinUnlocked = SkinPaint.earnedCount(stats()) > earnedBefore
+        skinUnlocked = newlyEarned > 0,
+        unlocks = unlocks,
+        // Was gezählt wurde, aber keinen Namen in der Liste hat, ist Saison.
+        seasonSkinUnlocked = newlyEarned > unlocks.count { it is RunUnlock.Skin }
     )
 }

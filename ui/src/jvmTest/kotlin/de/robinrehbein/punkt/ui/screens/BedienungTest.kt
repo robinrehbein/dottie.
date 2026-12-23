@@ -339,9 +339,9 @@ class BedienungTest {
                 reminderSupported = true
             )
         }
-        // TON, ERINNERUNG, HILFE, Werbung, Datenschutz, X
-        assertButtonsOrSwitches(roles, expected = 6)
-        assertEquals(2, roles.count { it.second == Role.Switch }, "$roles")
+        // TON, VIBRATION, ERINNERUNG, HILFE, Werbung, Datenschutz, X
+        assertButtonsOrSwitches(roles, expected = 7)
+        assertEquals(3, roles.count { it.second == Role.Switch }, "$roles")
     }
 
     @Test
@@ -945,10 +945,10 @@ class BedienungTest {
             s.tapAt(settingsButton.boundsInRoot.center)
             s.step(0.2)
             val switches = s.clickables().filter { it.second == Role.Switch }
-            assertEquals(2, switches.size, "Erwartet TON- und ERINNERUNG-Schalter: ${s.labels()}")
+            assertEquals(3, switches.size, "Erwartet TON-, VIBRATION- und ERINNERUNG-Schalter: ${s.labels()}")
             assertEquals(
                 ToggleableState.Off,
-                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                switches[2].third.config.getOrNull(SemanticsProperties.ToggleableState),
                 "Erinnerungsschalter blieb nach externem Widerruf an"
             )
         }
@@ -980,10 +980,10 @@ class BedienungTest {
             s.tapAt(settingsButton.boundsInRoot.center)
             s.step(0.2)
             var switches = s.clickables().filter { it.second == Role.Switch }
-            assertEquals(2, switches.size, "Erwartet TON- und ERINNERUNG-Schalter: ${s.labels()}")
+            assertEquals(3, switches.size, "Erwartet TON-, VIBRATION- und ERINNERUNG-Schalter: ${s.labels()}")
             assertEquals(
                 ToggleableState.On,
-                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                switches[2].third.config.getOrNull(SemanticsProperties.ToggleableState),
                 "Erinnerungsschalter sollte anfangs an sein"
             )
             val sync = pendingSync ?: error("onSyncReminder wurde nicht aufgerufen")
@@ -993,7 +993,7 @@ class BedienungTest {
             switches = s.clickables().filter { it.second == Role.Switch }
             assertEquals(
                 ToggleableState.Off,
-                switches[1].third.config.getOrNull(SemanticsProperties.ToggleableState),
+                switches[2].third.config.getOrNull(SemanticsProperties.ToggleableState),
                 "Erinnerungsschalter blieb nach asynchronem Widerruf an"
             )
         }

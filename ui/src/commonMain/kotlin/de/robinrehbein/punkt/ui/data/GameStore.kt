@@ -116,6 +116,13 @@ class GameStore(private val prefs: KeyValueStore) {
             prefs.edit { putBoolean(KEY_MUTED, value) }
         }
 
+    /** Vibriert das Spiel? Standard an; gilt nur auf diesem Gerät. */
+    var vibrationOn: Boolean
+        get() = prefs.boolean(KEY_VIBRATION, true)
+        set(value) {
+            prefs.edit { putBoolean(KEY_VIBRATION, value) }
+        }
+
     /** Tägliche Daily-Challenge-Erinnerung (Opt-in, lokal). */
     var reminderEnabled: Boolean
         get() = prefs.boolean(KEY_REMINDER, false)
@@ -1217,6 +1224,7 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_BEST = "best_score_timing"
         const val KEY_RUNS = "run_count_timing"
         const val KEY_MUTED = "sound_muted"
+        const val KEY_VIBRATION = "vibration_on"
         const val KEY_REMINDER = "daily_reminder"
         const val KEY_BEST_PERFECT = "best_perfect_streak"
         const val KEY_SKIN = "selected_skin"

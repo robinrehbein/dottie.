@@ -86,6 +86,7 @@ import de.robinrehbein.punkt.ui.data.BankedRun
 import de.robinrehbein.punkt.ui.data.DeviceCalendar
 import de.robinrehbein.punkt.ui.data.FinishedRun
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.RunUnlock
 import de.robinrehbein.punkt.ui.data.bankRun
 import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.data.deviceHourAndMonth
@@ -102,8 +103,10 @@ import de.robinrehbein.punkt.ui.platform.PlatformPauseEffect
 import de.robinrehbein.punkt.ui.platform.PlatformSystemBarsEffect
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.ShareRequest
+import de.robinrehbein.punkt.ui.platform.SwitchableFeedback
 import de.robinrehbein.punkt.ui.platform.AnalyticsEvent
 import de.robinrehbein.punkt.ui.platform.Telemetry
+import de.robinrehbein.punkt.ui.platform.rememberReducedMotionQuery
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.banner_chain
 import de.robinrehbein.punkt.ui.resources.banner_record
@@ -305,9 +308,12 @@ fun GameScreen(
     // reproduzierbare Screenshots; die Daily behält ihren Tages-Seed.
     runSeed: Long? = null
 ) {
-    val pressFeedback = remember(feedback) { PressFeedback { feedback.tap() } }
+    // Ab hier kennt niemand mehr die nackte Haptik: Der VIBRATION-Schalter
+    // sitzt vor jedem Muster und vor dem Knopf-Tick.
+    val switchable = remember(feedback, store) { SwitchableFeedback(feedback) { store.vibrationOn } }
+    val pressFeedback = remember(switchable) { PressFeedback { switchable.tap() } }
     CompositionLocalProvider(LocalPressFeedback provides pressFeedback) {
-        GameScreenContent(store, sounds, feedback, hooks, modifier, game, runSeed)
+        GameScreenContent(store, sounds, switchable, hooks, modifier, game, runSeed)
     }
 }
 // == /AP-14 ==
@@ -335,6 +341,8 @@ private fun GameScreenContent(
     }
     val currentHooks by rememberUpdatedState(hooks)
     val fx = remember { FxState() }
+    val reducedMotion = rememberReducedMotionQuery()
+    remember(reducedMotion) { fx.reducedMotion = reducedMotion() }
     val bannerState = remember { BannerState() }
     // Schon beim Aufbau die Uhr lesen: Der Vogel kreist auch im
     // Startbild, und TAGESZEIT soll dort nicht bis zum ersten Lauf im
@@ -405,6 +413,7 @@ private fun GameScreenContent(
     var bannerAlpha by remember { mutableFloatStateOf(1f) }
     var showHelp by remember { mutableStateOf(false) }
     var soundOn by remember { mutableStateOf(!store.soundMuted) }
+    var vibrationOn by remember { mutableStateOf(store.vibrationOn) }
     var dailyMode by remember { mutableStateOf(false) }
     // == AP-22 start ==
     // dailyMode heißt seit AP-22 „DAILY ist scharf“: DAILY schaltet nur
@@ -479,7 +488,10 @@ private fun GameScreenContent(
     var nextGoal by remember { mutableStateOf<Goal?>(null) }
     // Versteckte Diagnose-Zeile (langer Druck auf den Titel).
     var showDiagnostics by remember { mutableStateOf(false) }
-    var skinUnlockedThisRun by remember { mutableStateOf(false) }
+    // Was der letzte Lauf geöffnet hat, mit Namen; der Saison-Skin steht
+    // für sich, weil ihn die NEU-Markierung nicht kennt.
+    var unlocksThisRun by remember { mutableStateOf(emptyList<RunUnlock>()) }
+    var seasonSkinThisRun by remember { mutableStateOf(false) }
     var newMedalThisRun by remember { mutableStateOf(false) }
     // Der Twist, den dieses Game-Over erklärt — null, wenn der Lauf
     // nichts Neues gebracht hat oder alles Neue schon einmal erklärt
@@ -523,6 +535,7 @@ private fun GameScreenContent(
     var jokerEarnedThisRun by remember { mutableStateOf(false) }
     var jokerUsedThisRun by remember { mutableStateOf(false) }
     var dailyStreakExtendedThisRun by remember { mutableStateOf(false) }
+    var dailyBestBeatenThisRun by remember { mutableStateOf(false) }
     var jokers by remember { mutableIntStateOf(store.streakJokers) }
     // Kann ein Spot die Daily-Serie heute noch retten? Nachgezogen bei
     // jedem Eintritt in den Startbildschirm.
@@ -806,6 +819,7 @@ private fun GameScreenContent(
     fun backToMenu() {
         dailyMode = false
         dailyStreakExtendedThisRun = false
+        dailyBestBeatenThisRun = false
         if (currentHooks.showRemoveAdsNudge) currentHooks.onDismissRemoveAdsNudge()
         game.reset()
         // Auch die Effekte zurücksetzen — sonst läuft die
@@ -949,8 +963,10 @@ private fun GameScreenContent(
                     jokerEarnedThisRun = false
                     jokerUsedThisRun = false
                     dailyStreakExtendedThisRun = false
+                    dailyBestBeatenThisRun = false
                     runState.unlockedTwists.clear()
-                    skinUnlockedThisRun = false
+                    unlocksThisRun = emptyList()
+                    seasonSkinThisRun = false
                     newMedalThisRun = false
                     isNewRecord = false
                     taunt = ""
@@ -1046,12 +1062,14 @@ private fun GameScreenContent(
                         store.recordEarlyRun(game.score, game.lastDeathCause)
                     }
                     dailyStreakExtendedThisRun = banked.firstDailyToday
+                    dailyBestBeatenThisRun = banked.dailyBestBeaten
                     jokerUsedThisRun = banked.dailyJokersUsed > 0
                     val missions = banked.missions
                     missionsDoneThisRun = missions.completed.map { missions.day.missions[it] }
                     missionsAllDoneThisRun = missions.allDoneNow
                     jokerEarnedThisRun = missions.jokerEarned
-                    skinUnlockedThisRun = banked.skinUnlocked
+                    unlocksThisRun = banked.unlocks
+                    seasonSkinThisRun = banked.seasonSkinUnlocked
                     track(
                         Telemetry.runEnd(
                             score = game.score,
@@ -1534,7 +1552,14 @@ private fun GameScreenContent(
                     daily = dailyMode,
                     dailyBest = dailyBestToday,
                     dailyStreak = dailyStreak,
-                    skinUnlocked = skinUnlockedThisRun,
+                    skinUnlocked = seasonSkinThisRun,
+                    unlocks = unlocksThisRun,
+                    newDailyBest = showsNewDailyBest(
+                        beaten = dailyBestBeatenThisRun,
+                        isNewRecord = isNewRecord,
+                        score = score,
+                        dailyBest = dailyBestToday
+                    ),
                     newMedal = newMedalThisRun,
                     newTwist = twistToExplain,
                     goal = nextGoal,
@@ -1740,6 +1765,14 @@ private fun GameScreenContent(
                     store.soundMuted = !soundOn
                     sounds.muted = !soundOn
                 },
+                vibrationOn = vibrationOn,
+                onToggleVibration = {
+                    vibrationOn = !vibrationOn
+                    store.vibrationOn = vibrationOn
+                    // Der Tick der Zeile kam noch bei ausgeschalteter
+                    // Vibration. Beim Einschalten also einer als Probe.
+                    if (vibrationOn) feedback.tap()
+                },
                 reminderOn = reminderOn,
                 onToggleReminder = {
                     store.reminderAsked = true
@@ -1841,7 +1874,9 @@ private fun GameScreenContent(
                     jokerEarnedThisRun = false
                     jokerUsedThisRun = false
                     dailyStreakExtendedThisRun = false
-                    skinUnlockedThisRun = false
+                    dailyBestBeatenThisRun = false
+                    unlocksThisRun = emptyList()
+                    seasonSkinThisRun = false
                     newMedalThisRun = false
                     twistToExplain = null
                     runState.maxPerfect = 0
@@ -1852,6 +1887,7 @@ private fun GameScreenContent(
             },
             onResume = {
                 sounds.resume()
+                fx.reducedMotion = reducedMotion()
                 reminderOn = store.reminderEnabled
                 if (currentHooks.reminderSupported) {
                     currentHooks.onSyncReminder { aktiv -> reminderOn = aktiv }

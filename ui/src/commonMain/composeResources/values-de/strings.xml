@@ -67,11 +67,15 @@
     <string name="medal_gold">GOLD</string>
     <string name="medal_platinum">PLATIN</string>
     <string name="medal_next">NOCH %1$d BIS %2$s</string>
+    <string name="new_daily_best">NEUER TAGESREKORD!</string>
     <string name="new_medal">NEUE MEDAILLE!</string>
     <string name="points_label">PUNKTE</string>
     <string name="record_label">REKORD</string>
     <string name="new_record">NEUER REKORD!</string>
     <string name="new_skin_unlocked">NEUER SKIN FREIGESCHALTET!</string>
+    <string name="unlock_skin">NEUER SKIN: %1$s</string>
+    <string name="unlock_sound">NEUER TON: %1$s</string>
+    <string name="unlock_frame">NEUER RAHMEN: %1$s</string>
     <!--
       Die einmalige Twist-Erklaerung im Game-Over (siehe TwistLessons):
       kurz genug fuer einen Blick, denn hier will jemand neu starten. Die
@@ -92,6 +96,7 @@
     <!-- == AP-14 bedienung == -->
     <!-- Beschriftungen der Schalterzeilen: der Zustand steht am Schalter, nicht im Text. -->
     <string name="ctl_sound">TON</string>
+    <string name="ctl_vibration">VIBRATION</string>
     <string name="ctl_reminder">ERINNERUNG</string>
     <!-- Vorlesetext des X-Knopfs oben rechts in den Overlays. -->
     <string name="ctl_close">SCHLIESSEN</string>
