@@ -39,7 +39,7 @@
     </string-array>
 
     <string name="perfect_plus">PARFAIT ! +%1$d</string>
-    <string name="blind_plus">AVEUGLE ! +%1$d</string>
+    <string name="blind_plus">À L\'AVEUGLE ! +%1$d</string>
     <string name="banner_chain">ENCORE !</string>
     <string name="death_early">TROP TÔT</string>
     <string name="death_late">TROP TARD</string>
@@ -48,7 +48,7 @@
 
     <string name="lesson_pulse">NOUVEAU : POULS - ZONE RESPIRE</string>
     <string name="lesson_drift">NOUVEAU : DÉRIVE - ZONE GLISSE</string>
-    <string name="lesson_ghost">NOUVEAU : BRUME - AVEUGLE +1</string>
+    <string name="lesson_ghost">NOUVEAU : BRUME - À L\'AVEUGLE +1</string>
     <string name="lesson_fake">BOMBE = NE TOUCHE PAS</string>
     <string name="lesson_chain">NOUVEAU : CHAÎNE - 2 ZONES</string>
     <string name="lesson_mirror">NOUVEAU : MIROIR - SANS DEMI-TOUR</string>

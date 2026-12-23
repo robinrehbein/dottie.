@@ -359,7 +359,7 @@
     <string name="mission_done_line">MISSION DONE: %1$s</string>
     <string name="missions_all_done">ALL 3 DONE!</string>
     <string name="missions_all_done_joker">ALL 3 DONE! +1 STREAK SAVER</string>
-    <string name="missions_badge_cd">%1$d missions open today</string>
+    <string name="missions_badge_cd">Missions open today: %1$d</string>
 
     <string name="stats_jokers">STREAK SAVERS</string>
     <string name="stats_missions">MISSIONS DONE</string>

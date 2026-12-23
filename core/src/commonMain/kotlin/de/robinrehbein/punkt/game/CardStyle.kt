@@ -161,8 +161,9 @@ data class FrameRect(
  * ohne Umlaute, wie von Anfang an. Spanisch, Portugiesisch (brasilianisch)
  * und Französisch tragen ihre Akzente: Die Schrift kann sie, und ohne sie
  * läse sich der Titel wie ein Tippfehler. Die Titel sind sinngemäß
- * übersetzt und nicht wörtlich — ein Stehaufmännchen heißt dort nach dem
- * Spielzeug, das genau das tut.
+ * übersetzt und nicht wörtlich — und so gewählt, dass keiner als Spott
+ * gelesen werden kann: JOÃO BOBO und CULBUTO heißen zwar das Spielzeug,
+ * treffen als Titel aber die Person.
  */
 enum class Epithet(
     val de: String,
@@ -181,7 +182,7 @@ enum class Epithet(
     UNBEIRRBAR("UNBEIRRBAR", "UNSHAKEN", "IMPARABLE", "IMPARÁVEL", "INÉBRANLABLE"),
 
     /** Fünfhundert Läufe heißt vor allem: fünfhundert Mal wieder aufgestanden. */
-    STEHAUFMAENNCHEN("STEHAUFMAENNCHEN", "COMEBACK KID", "TENTETIESO", "NUNCA DESISTE", "CULBUTO"),
+    STEHAUFMAENNCHEN("STEHAUFMAENNCHEN", "COMEBACK KID", "TENTETIESO", "NUNCA DESISTE", "INCREVABLE"),
 
     /** Zehntausend Punkte, zusammengetragen aus allen Läufen. */
     PUNKTESAMMLER("PUNKTESAMMLER", "POINT COLLECTOR", "CAZAPUNTOS", "CAÇA-PONTOS", "CHASSEUR DE POINTS"),
@@ -190,7 +191,7 @@ enum class Epithet(
     SCHARFSCHUETZE("SCHARFSCHUETZE", "SHARPSHOOTER", "OJO DE HALCÓN", "OLHO DE ÁGUIA", "ŒIL DE LYNX"),
 
     /** An dreißig verschiedenen Tagen gespielt, ohne Serienzwang. */
-    STAMMGAST("STAMMGAST", "REGULAR", "DE LA CASA", "DE CASA", "HABITUÉ"),
+    STAMMGAST("STAMMGAST", "REGULAR", "DE LA CASA", "DE CASA", "DE LA MAISON"),
 
     /** Fünfundzwanzig Läufe: Das Spiel ist keine Neugier mehr. */
     EINGESPIELT("EINGESPIELT", "SEASONED", "CON TABLAS", "PEGOU O JEITO", "BIEN RODÉ")
