@@ -1552,7 +1552,7 @@ private fun GameScreenContent(
                 // Nur der Beiname haengt an der Sprache statt an einer
                 // Ressource: Er steht mit seiner Bedingung in :core, weil
                 // ein Titel ohne sie sinnlos ist (siehe Epithet).
-                val deutsch = Locale.current.language == "de"
+                val sprache = Locale.current.language
                 GameOverOverlay(
                     score = score,
                     bestScore = bestScore,
@@ -1605,7 +1605,7 @@ private fun GameScreenContent(
                                             perfectStreak = runState.maxPerfect,
                                             dailyLine = if (dailyMode) kartenDaily else null,
                                             epithet = CardStyle.epithet(stand)?.let {
-                                                CardStyle.label(it, deutsch)
+                                                CardStyle.label(it, sprache)
                                             },
                                             pointsLine = kartenPunkte,
                                             sceneLine = kartenKulisse,

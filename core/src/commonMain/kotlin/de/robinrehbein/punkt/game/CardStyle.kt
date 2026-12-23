@@ -158,32 +158,42 @@ data class FrameRect(
  * Die Texte stehen hier und nicht in den String-Ressourcen der App: Ein
  * Beiname ist ohne seine Bedingung sinnlos, und drei Plattformen, die
  * ihre Titel getrennt pflegen, laufen garantiert auseinander. Deutsch
- * ohne Umlaute — die Pixelschrift der Karte hat keine.
+ * ohne Umlaute, wie von Anfang an. Spanisch, Portugiesisch (brasilianisch)
+ * und Französisch tragen ihre Akzente: Die Schrift kann sie, und ohne sie
+ * läse sich der Titel wie ein Tippfehler. Die Titel sind sinngemäß
+ * übersetzt und nicht wörtlich — ein Stehaufmännchen heißt dort nach dem
+ * Spielzeug, das genau das tut.
  */
-enum class Epithet(val de: String, val en: String) {
+enum class Epithet(
+    val de: String,
+    val en: String,
+    val es: String,
+    val pt: String,
+    val fr: String
+) {
     /** Der höchste Rekord, den die Sammlung überhaupt fordert (HOLO). */
-    LEGENDE("LEGENDE", "LEGEND"),
+    LEGENDE("LEGENDE", "LEGEND", "LEYENDA", "LENDA", "LÉGENDE"),
 
     /** Fünfzehn perfekte Treffer hintereinander — kein Zufall mehr. */
-    UHRWERK("UHRWERK", "CLOCKWORK"),
+    UHRWERK("UHRWERK", "CLOCKWORK", "RELOJ SUIZO", "RELÓGIO SUÍÇO", "HORLOGE SUISSE"),
 
     /** Einen Monat lang jeden Tag da gewesen. */
-    UNBEIRRBAR("UNBEIRRBAR", "UNSHAKEN"),
+    UNBEIRRBAR("UNBEIRRBAR", "UNSHAKEN", "IMPARABLE", "IMPARÁVEL", "INÉBRANLABLE"),
 
     /** Fünfhundert Läufe heißt vor allem: fünfhundert Mal wieder aufgestanden. */
-    STEHAUFMAENNCHEN("STEHAUFMAENNCHEN", "COMEBACK KID"),
+    STEHAUFMAENNCHEN("STEHAUFMAENNCHEN", "COMEBACK KID", "TENTETIESO", "JOÃO BOBO", "CULBUTO"),
 
     /** Zehntausend Punkte, zusammengetragen aus allen Läufen. */
-    PUNKTESAMMLER("PUNKTESAMMLER", "POINT COLLECTOR"),
+    PUNKTESAMMLER("PUNKTESAMMLER", "POINT COLLECTOR", "CAZAPUNTOS", "CAÇA-PONTOS", "CHASSEUR DE POINTS"),
 
     /** Acht perfekte Treffer am Stück — die Hand sitzt. */
-    SCHARFSCHUETZE("SCHARFSCHUETZE", "SHARPSHOOTER"),
+    SCHARFSCHUETZE("SCHARFSCHUETZE", "SHARPSHOOTER", "OJO DE HALCÓN", "OLHO DE ÁGUIA", "ŒIL DE LYNX"),
 
     /** An dreißig verschiedenen Tagen gespielt, ohne Serienzwang. */
-    STAMMGAST("STAMMGAST", "REGULAR"),
+    STAMMGAST("STAMMGAST", "REGULAR", "DE LA CASA", "DE CASA", "HABITUÉ"),
 
     /** Fünfundzwanzig Läufe: Das Spiel ist keine Neugier mehr. */
-    EINGESPIELT("EINGESPIELT", "SEASONED")
+    EINGESPIELT("EINGESPIELT", "SEASONED", "CON TABLAS", "PEGOU O JEITO", "BIEN RODÉ")
 }
 
 /**
@@ -684,7 +694,17 @@ object CardStyle {
     fun epithet(stats: SkinStats): Epithet? =
         Epithet.entries.firstOrNull { qualifies(it, stats) }
 
-    /** Der Titel in der Sprache der Oberfläche. */
-    fun label(epithet: Epithet, german: Boolean): String =
-        if (german) epithet.de else epithet.en
+    /**
+     * Der Titel in der Sprache der Oberfläche. [language] ist der
+     * zweibuchstabige Sprachcode ohne Region ("pt" auch für Brasilien).
+     * Alles, wofür es keinen Titel gibt, bekommt den englischen — wie bei
+     * den String-Ressourcen, deren Grundbestand englisch ist.
+     */
+    fun label(epithet: Epithet, language: String): String = when (language) {
+        "de" -> epithet.de
+        "es" -> epithet.es
+        "pt" -> epithet.pt
+        "fr" -> epithet.fr
+        else -> epithet.en
+    }
 }
