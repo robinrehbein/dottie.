@@ -87,7 +87,7 @@ One shared game engine and UI powers Android, Wear OS, and iOS:
 - **`:ui` (Compose Multiplatform):** Complete shared Compose UI, pixel rendering, overlays, collection showcase, and stats view.
 - **`:app` (Android):** Phone host integrating Play Billing, AdMob/UMP, Play Games Services, WorkManager reminders, and score-card sharing.
 - **`:wear` (Wear OS):** Standalone round-watch app reusing `:core` game rules, twists, `ChipSynth` audio, `WearScenery`, and `DailyChallenge`. Supports touch, hardware multifunction buttons (`KEYCODE_STEM_1..3`), rotating crown/bezel input, and read-only Play Billing patron checks (`WearPatron`).
-- **`:sync` (Wearable Data Layer):** Peer-to-peer phone/watch sync using commutative, idempotent `SyncState.mergedWith` — best scores take the max, daily streaks handle consecutive cross-device days, and skin/world/sound choices resolve by latest timestamp.
+- **`:sync` (Wearable Data Layer):** Peer-to-peer phone/watch sync using commutative, idempotent `SyncState.mergedWith` — best scores take the max, daily streaks join cross-device days and joker-bridged gaps, and skin/world/sound choices resolve by latest timestamp.
 - **`ios/` (iOS):** Thin 46-line Swift wrapper (`App` lifecycle + entry point) linking `:core` (`DottieCore.xcframework`) and `:ui` (`DottieUi.xcframework`), generated via XcodeGen from `ios/project.yml` (see [`ios/README.md`](ios/README.md)).
 
 Additional architecture details live in [`ARCHITEKTUR.md`](ARCHITEKTUR.md).

@@ -219,4 +219,36 @@ class StatsSyncMergeTest {
         assertEquals(true, shouldPullSync(active = true))
         assertEquals(false, shouldPullSync(active = false))
     }
+
+    @Test
+    fun futureDailyFromAWrongClockIsDroppedButTheRestIsKept() {
+        val today = 20_000L
+        val local = SyncState(dailyDay = today, dailyBest = 9, dailyStreak = 5, bestDailyStreak = 5, jokersEarned = 1)
+        val fromTheFuture = SyncState(
+            bestScore = 77,
+            dailyDay = today + 400L,
+            dailyBest = 50,
+            dailyStreak = 1,
+            bestDailyStreak = 8,
+            jokersEarned = 2,
+            jokerDays = setOf(today - 3L, today + 399L)
+        )
+
+        val merged = mergeIncomingStates(local, listOf(fromTheFuture), today)
+        assertEquals(today, merged.dailyDay)
+        assertEquals(9, merged.dailyBest)
+        assertEquals(5, merged.dailyStreak)
+        assertEquals(77, merged.bestScore)
+        assertEquals(8, merged.bestDailyStreak)
+        assertEquals(2, merged.jokersEarned)
+        assertEquals(setOf(today - 3L), merged.jokerDays)
+    }
+
+    @Test
+    fun oneDayAheadIsATimeZoneAndIsAccepted() {
+        val today = 20_000L
+        val ahead = SyncState(dailyDay = today + 1L, dailyStreak = 6, bestDailyStreak = 6, jokerDays = setOf(today))
+        assertEquals(ahead, dropFutureDaily(ahead, today))
+        assertEquals(0L, dropFutureDaily(ahead.copy(dailyDay = today + 2L), today).dailyDay)
+    }
 }

@@ -45,6 +45,19 @@ class WearRunBankTest {
         assertEquals(2, bank.bestDailyStreak())
     }
 
+    @Test
+    fun `ein Joker vom Telefon rettet die Serie und ist danach ausgegeben`() {
+        prefs.edit()
+            .putLong(KEY_DAILY_DAY, DAY - 2)
+            .putInt(KEY_DAILY_STREAK, 10)
+            .putInt(KEY_JOKERS_EARNED, 1)
+            .apply()
+        bank.bank(score = 5, maxPerfectStreak = 0, epochDay = DAY, daily = true)
+        assertEquals(11, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(setOf(DAY - 1), bank.jokerDays())
+        assertEquals(0, bank.streakJokers())
+    }
+
     /** Prefs im Arbeitsspeicher; geschrieben wird wie am Gerät erst mit apply(). */
     private class FakePrefs : SharedPreferences {
         private val werte = mutableMapOf<String, Any?>()

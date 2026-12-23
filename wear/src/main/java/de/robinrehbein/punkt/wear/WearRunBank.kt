@@ -1,6 +1,7 @@
 package de.robinrehbein.punkt.wear
 
 import android.content.SharedPreferences
+import de.robinrehbein.punkt.game.DailyChallenge
 import java.time.LocalDate
 
 /**
@@ -41,6 +42,13 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
         prefs.getInt(KEY_BEST_DAILY_STREAK, 0),
         prefs.getInt(KEY_DAILY_STREAK, 0)
     )
+
+    /** Tage, die ein Serien-Joker überbrückt hat (siehe [KEY_JOKER_DAYS]). */
+    fun jokerDays(): Set<Long> =
+        DailyChallenge.decodeJokerDays(prefs.getString(KEY_JOKER_DAYS, null))
+
+    fun streakJokers(): Int =
+        DailyChallenge.jokerBalance(prefs.getInt(KEY_JOKERS_EARNED, 0), jokerDays())
 
     /** Der gespeicherte Ausdauer-Stand als reine Zahlen. */
     private fun readProgress(): WearProgress = WearProgress(
@@ -91,7 +99,7 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
     /**
      * Beendeter Daily-Lauf, gleiche Regeln wie submitDailyRun im
      * Phone-Store: Nur der erste Lauf des Tages schreibt die Tages-Serie
-     * fort (DailyChallenge.nextStreak aus :core — eine Lücke reißt sie)
+     * fort (DailyChallenge.nextStreak aus :core, samt Serien-Jokern)
      * und setzt den Tagesbest neu; danach zählt für den Tag nur noch ein
      * besserer Tagesbest.
      */
@@ -106,9 +114,18 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
             storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
             storedBestStreak = bestDailyStreak(),
             epochDay = epochDay,
-            score = score
+            score = score,
+            jokers = streakJokers()
         ) ?: return
         if (update.writeDay) {
+            // Im selben Editor wie Tag und Serie, damit nie eine gerettete
+            // Serie ohne ausgegebenen Joker dasteht.
+            if (update.bridgedDays.isNotEmpty()) {
+                editor.putString(
+                    KEY_JOKER_DAYS,
+                    DailyChallenge.encodeJokerDays(jokerDays() + update.bridgedDays)
+                )
+            }
             editor.putInt(KEY_DAILY_STREAK, update.streak)
             editor.putInt(KEY_BEST_DAILY_STREAK, update.bestStreak)
             editor.putLong(KEY_DAILY_DAY, update.day)

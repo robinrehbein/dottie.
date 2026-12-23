@@ -10,13 +10,15 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.sync.StatsSync
 
 /**
- * Einzige Activity des Wear-Prototyps. FLAG_KEEP_SCREEN_ON bleibt für die
- * gesamte Lebensdauer der Activity gesetzt — einfacher und robuster als ein
- * Modifier, der nur während RUNNING greifen müsste, und für einen
- * Ein-Screen-Prototyp ohne Zusatz-Views unkritisch für den Akku.
+ * Einzige Activity des Wear-Prototyps. Wach bleibt der Bildschirm nur
+ * im Lauf (siehe [keepsScreenOn]): Eine auf dem Startbild vergessene App
+ * leuchtete sonst, bis die Uhr leer ist.
  *
  * `controller` lebt hier statt in der Composable via remember{}: onKeyDown
  * und dispatchGenericMotionEvent (Hardware-Tasten und Drehkrone/Bezel)
@@ -36,8 +38,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
         controller = WearGameController(applicationContext)
         // Abgleich mit dem Telefon. Der Controller kennt den Data Layer
         // nicht — er meldet nur, dass sich etwas geaendert hat.
@@ -67,7 +67,19 @@ class MainActivity : ComponentActivity() {
             if (controller.onPatronResolved(true)) statsSync.pullAndPublish()
         }
         setContent {
+            KeepScreenOnEffect(keepsScreenOn(controller.phase))
             WearGameScreen(controller)
+        }
+    }
+
+    /** Setzt das Flag am Fenster und nimmt es beim Phasenwechsel zurück. */
+    @Composable
+    private fun KeepScreenOnEffect(keepOn: Boolean) {
+        DisposableEffect(keepOn) {
+            if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onDispose {
+                if (keepOn) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
         }
     }
 
@@ -217,3 +229,11 @@ class MainActivity : ComponentActivity() {
         return super.dispatchGenericMotionEvent(ev)
     }
 }
+
+/**
+ * Bildschirm wach halten? Nur im Lauf und in der Sterbe-Animation, wie am
+ * Telefon: Dort liegen zwischen zwei Taps auch mal Sekunden, in denen
+ * nichts den Bildschirm-Timer zurücksetzt.
+ */
+internal fun keepsScreenOn(phase: GamePhase): Boolean =
+    phase == GamePhase.RUNNING || phase == GamePhase.DYING
