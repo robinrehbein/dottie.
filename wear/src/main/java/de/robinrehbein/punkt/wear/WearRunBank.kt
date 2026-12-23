@@ -3,6 +3,7 @@ package de.robinrehbein.punkt.wear
 import android.content.SharedPreferences
 import de.robinrehbein.punkt.game.DailyChallenge
 import de.robinrehbein.punkt.game.DailyLog
+import de.robinrehbein.punkt.game.DailyStand
 import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
 import java.time.LocalDate
@@ -56,6 +57,15 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
      */
     fun dailyLog(): DailyLog = DailyLog.decode(prefs.getString(KEY_DAILY_LOG, null))
         .covering(prefs.getLong(KEY_DAILY_DAY, 0L), prefs.getInt(KEY_DAILY_STREAK, 0), jokerDays())
+
+    /** Der Daily-Stand, wie er am Tag [today] gilt (siehe [DailyStand.asOf]). */
+    fun dailyStand(today: Long): DailyStand = DailyStand(
+        day = prefs.getLong(KEY_DAILY_DAY, 0L),
+        best = prefs.getInt(KEY_DAILY_BEST, 0),
+        streak = prefs.getInt(KEY_DAILY_STREAK, 0),
+        log = dailyLog(),
+        jokerDays = jokerDays()
+    ).asOf(today)
 
     fun streakJokers(): Int =
         DailyChallenge.jokerBalance(prefs.getInt(KEY_JOKERS_EARNED, 0), jokerDays())
@@ -189,28 +199,29 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
         epochDay: Long,
         score: Int
     ) {
+        val stand = dailyStand(epochDay)
         val update = WearDailyRun.compute(
-            storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
-            storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
-            storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            storedDay = stand.day,
+            storedBest = stand.best,
+            storedStreak = stand.streak,
             storedBestStreak = bestDailyStreak(),
             epochDay = epochDay,
             score = score,
-            jokers = streakJokers()
+            jokers = DailyChallenge.jokerBalance(prefs.getInt(KEY_JOKERS_EARNED, 0), stand.jokerDays)
         ) ?: return
-        if (update.writeDay) {
+        // Auch ein weiterer Lauf des Tages schreibt alles, wenn er dabei
+        // einen Tag aus der falschen Zukunft ablöst.
+        if (update.writeDay || stand.day != prefs.getLong(KEY_DAILY_DAY, 0L)) {
             // Im selben Editor wie Tag und Serie, damit nie eine gerettete
             // Serie ohne ausgegebenen Joker dasteht.
-            if (update.bridgedDays.isNotEmpty()) {
-                editor.putString(
-                    KEY_JOKER_DAYS,
-                    DailyChallenge.encodeJokerDays(jokerDays() + update.bridgedDays)
-                )
+            val jokers = stand.jokerDays + update.bridgedDays
+            if (jokers != jokerDays()) {
+                editor.putString(KEY_JOKER_DAYS, DailyChallenge.encodeJokerDays(jokers))
             }
             editor.putInt(KEY_DAILY_STREAK, update.streak)
             editor.putInt(KEY_BEST_DAILY_STREAK, update.bestStreak)
             editor.putLong(KEY_DAILY_DAY, update.day)
-            editor.putString(KEY_DAILY_LOG, dailyLog().with(update.day, update.streak).encode())
+            editor.putString(KEY_DAILY_LOG, stand.log.with(update.day, update.streak).encode())
         }
         editor.putInt(KEY_DAILY_BEST, update.best)
     }

@@ -68,6 +68,7 @@ Checkliste in [LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md), Teil A):
 | Aufgaben-Ziele nachziehen | Die Ziele in `DailyMissions` sind Startwerte. Sobald `mission_done` je `type` und `tier` ein paar Wochen läuft, gehören sie an die echte Erfüllungsquote angepasst (Ziel: die meisten Aufgaben fallen in einer Sitzung, alle drei an etwa jedem zweiten Tag). |
 | iOS: Aufgaben ja, Messung nein | iOS hat Aufgaben und Joker aus Aufgaben, aber weder Rettungs-Spot (keine Werbung) noch Messung noch die zweite Erinnerung um 21 Uhr (iOS plant im Voraus und kann nicht nachsehen, ob heute gespielt wurde). |
 | Uhr: Joker | Joker stehen im Abgleich (verdiente Joker und überbrückte Tage), und auch die Uhr gibt sie aus. Verdient werden sie weiter nur am Telefon, und einen Vorrat zeigt die Uhr nicht. |
+| Vorgehende Uhr: was offen bleibt | Ein Daily-Tag ab 28 Tagen in der Zukunft wird zurückgenommen (`DailyStand.asOf`). Ein näherer bindet weiter, bis der Kalender aufgeholt hat, sonst ließen sich verpasste Tage nachholen. Die Tagesaufgaben (`GameStore.missionDayFor`) warten nach einem Lauf in der Zukunft noch immer auf diesen Tag: Sie zurückzunehmen hieße, dieselben drei Aufgaben samt Joker durch Hin- und Herstellen mehrfach zu verdienen. |
 
 ## Entscheidungen, die noch offen sind
 

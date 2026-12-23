@@ -1050,10 +1050,11 @@ internal class WearGameController(context: Context) {
      * die Lücke decken, sonst als gerissen (angezeigt wird dann 0).
      */
     private fun refreshDailyDisplay(today: Long = LocalDate.now().toEpochDay()) {
+        val stand = runBank.dailyStand(today)
         val state = WearDailyDisplay.resolve(
-            storedDay = prefs.getLong(KEY_DAILY_DAY, 0L),
-            storedBest = prefs.getInt(KEY_DAILY_BEST, 0),
-            storedStreak = prefs.getInt(KEY_DAILY_STREAK, 0),
+            storedDay = stand.day,
+            storedBest = stand.best,
+            storedStreak = stand.streak,
             today = today,
             jokers = runBank.streakJokers()
         )

@@ -300,4 +300,22 @@ class StatsSyncMergeTest {
         assertEquals(ahead, dropFutureSeason(ahead, today + 1L))
         assertEquals(SeasonProgress(), dropFutureSeason(ahead, oct1 - 2L).season)
     }
+
+    @Test
+    fun aFutureLastPlayedDayDoesNotStopTheDayCounter() {
+        val today = 20_000L
+        val local = SyncState(daysPlayed = 4, lastPlayedDay = today)
+        val merged = mergeIncomingStates(
+            local,
+            listOf(SyncState(daysPlayed = 9, lastPlayedDay = today + 400L)),
+            today
+        )
+        assertEquals(today, merged.lastPlayedDay)
+        assertEquals(9, merged.daysPlayed)
+        assertEquals(
+            "ein Tag voraus ist eine Zeitzone",
+            today + 1L,
+            mergeIncomingStates(local, listOf(SyncState(lastPlayedDay = today + 1L)), today).lastPlayedDay
+        )
+    }
 }

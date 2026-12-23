@@ -124,6 +124,33 @@ class WearRunBankTest {
         assertEquals(mapOf(DAY to 9), bank.dailyLog().streaks)
     }
 
+    // ===== Die Uhr ging einmal vor =====
+
+    @Test
+    fun `nach einem Lauf im falschen Jahr geht es heute normal weiter`() {
+        val heute = 20_854L
+        spieleDaily(heute - 2, heute - 1, heute + 365)
+        assertEquals(heute - 1, bank.dailyStand(heute).day)
+        val tage = prefs.getInt(KEY_DAYS_PLAYED, 0)
+
+        spieleDaily(heute)
+        assertEquals(heute, prefs.getLong(KEY_DAILY_DAY, 0L))
+        assertEquals(3, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(3, bank.bestDailyStreak())
+        assertEquals(heute, prefs.getLong(KEY_LAST_PLAYED_DAY, 0L))
+        assertEquals("nur die Marke rueckt", tage, prefs.getInt(KEY_DAYS_PLAYED, 0))
+
+        // Noch einmal hin und her: heute zaehlt nicht doppelt.
+        spieleDaily(heute + 365, heute)
+        assertEquals(heute, prefs.getLong(KEY_DAILY_DAY, 0L))
+        assertEquals(3, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(mapOf(heute - 2 to 1, heute - 1 to 2, heute to 3), bank.dailyLog().streaks)
+
+        spieleDaily(heute + 1)
+        assertEquals(4, prefs.getInt(KEY_DAILY_STREAK, 0))
+        assertEquals(tage + 2, prefs.getInt(KEY_DAYS_PLAYED, 0))
+    }
+
     // ===== Saison-Tage über beide Geräte =====
 
     private fun spieleOktober(vararg tage: Int) = tage.forEach {

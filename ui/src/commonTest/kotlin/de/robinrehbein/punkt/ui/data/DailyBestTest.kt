@@ -52,3 +52,89 @@ class DailyBestTest {
         const val DAY = 20_000L
     }
 }
+
+/** Die Uhr des Telefons ging einmal vor, und mit ihr wurde gespielt. */
+class WrongClockTest {
+
+    private fun GameStore.lauf(day: Long, score: Int) = bankRun(
+        FinishedRun(
+            epochDay = day,
+            month = 2,
+            year = 2027,
+            facts = RunFacts(score = score, perfectHits = 0, maxPerfectStreak = 0, blindHits = 0, daily = true)
+        )
+    )
+
+    @Test
+    fun `nach einem Lauf im falschen Jahr geht es heute normal weiter`() {
+        val store = GameStore(FakeKeyValueStore())
+        for (tag in HEUTE - 3..HEUTE - 1) store.lauf(tag, 5)
+        store.lauf(HEUTE + 365, 7)
+        assertEquals(1, store.dailyStreak)
+        val tage = store.daysPlayed
+
+        assertFalse(store.hasPlayedDailyOnOrAfter(HEUTE), "heute ist noch offen")
+        assertEquals(3, store.dailyStreakPreviewFor(HEUTE))
+        assertEquals(0, store.dailyBestFor(HEUTE))
+
+        assertTrue(store.lauf(HEUTE, 6).firstDailyToday)
+        assertEquals(HEUTE, store.dailyDay)
+        assertEquals(6, store.dailyBest)
+        assertEquals(4, store.dailyStreak)
+        assertEquals(4, store.bestDailyStreak)
+        assertEquals(HEUTE, store.syncState().lastPlayedDay)
+        assertEquals(tage, store.daysPlayed, "ob heute schon zählte, ist nicht mehr zu sehen")
+
+        store.lauf(HEUTE + 1, 6)
+        assertEquals(5, store.dailyStreak)
+        assertEquals(tage + 1, store.daysPlayed)
+    }
+
+    @Test
+    fun `hin und her gestellt zaehlt derselbe Tag nur einmal`() {
+        val store = GameStore(FakeKeyValueStore())
+        store.lauf(HEUTE - 1, 5)
+        repeat(3) {
+            store.lauf(HEUTE, 5)
+            store.lauf(HEUTE + 365, 5)
+        }
+        val wieder = store.lauf(HEUTE, 8)
+        assertFalse(wieder.firstDailyToday, "heute war schon gespielt")
+        assertFalse(wieder.dailyBestBeaten, "was heute das Beste war, weiß niemand mehr")
+        assertEquals(HEUTE, store.dailyDay)
+        assertEquals(8, store.dailyBest)
+        assertEquals(2, store.dailyStreak)
+        assertEquals(2, store.bestDailyStreak)
+    }
+
+    @Test
+    fun `ein gesperrter Bestand spielt wieder und behaelt den Bestwert`() {
+        val store = GameStore(
+            FakeKeyValueStore().apply {
+                edit {
+                    putLong("daily_day", HEUTE + 400)
+                    putInt("daily_streak", 14)
+                }
+            }
+        )
+        store.lauf(HEUTE, 5)
+        assertEquals(HEUTE, store.dailyDay)
+        assertEquals(1, store.dailyStreak)
+        assertEquals(14, store.bestDailyStreak)
+    }
+
+    @Test
+    fun `eine nachgehende Uhr loescht keine Serie`() {
+        val store = GameStore(FakeKeyValueStore())
+        store.lauf(HEUTE - 1, 5)
+        store.lauf(HEUTE, 5)
+        store.lauf(10_957L, 9)
+        assertEquals(HEUTE, store.dailyDay)
+        assertEquals(2, store.dailyStreak)
+    }
+
+    private companion object {
+        /** 5. Februar 2027. */
+        const val HEUTE = 20_854L
+    }
+}

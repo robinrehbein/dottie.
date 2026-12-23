@@ -12,6 +12,7 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import de.robinrehbein.punkt.game.DailyLog
+import de.robinrehbein.punkt.game.DailyStand
 import de.robinrehbein.punkt.game.SeasonProgress
 import de.robinrehbein.punkt.game.SyncState
 import java.time.LocalDate
@@ -438,16 +439,14 @@ internal fun shouldPullSync(active: Boolean): Boolean = active
  * Tagesbest gehörte zum falschen Tag und zählt nicht.
  */
 internal fun dropFutureDaily(state: SyncState, today: Long): SyncState {
-    val latest = today + 1L
-    val plausible = state.copy(jokerDays = state.jokerDays.filterTo(LinkedHashSet()) { it <= latest })
-    if (state.dailyDay <= latest) return plausible
-    val log = state.dailyLog.notAfter(latest)
-    val last = log.proven(plausible.jokerDays).entries.lastOrNull()
-    return plausible.copy(
-        dailyDay = last?.key ?: 0L,
-        dailyBest = 0,
-        dailyStreak = last?.value ?: 0,
-        dailyLog = log
+    val stand = with(state) { DailyStand(dailyDay, dailyBest, dailyStreak, dailyLog, jokerDays) }
+        .notAfter(today + 1L)
+    return state.copy(
+        dailyDay = stand.day,
+        dailyBest = stand.best,
+        dailyStreak = stand.streak,
+        dailyLog = stand.log,
+        jokerDays = stand.jokerDays
     )
 }
 
@@ -459,6 +458,17 @@ internal fun dropFutureDaily(state: SyncState, today: Long): SyncState {
 internal fun dropFutureSeason(state: SyncState, today: Long): SyncState =
     state.copy(season = state.season.notAfter(today + 1L))
 
+/**
+ * Und für den letzten gespielten Tag: Ein Datum aus der Zukunft hielte
+ * hier den Zähler der gespielten Tage an. Der Zähler selbst bleibt.
+ */
+internal fun dropFutureLastPlayed(state: SyncState, today: Long): SyncState =
+    if (state.lastPlayedDay <= today + 1L) state else state.copy(lastPlayedDay = 0L)
+
+/** Alles an einem empfangenen Stand, was ein falsches Datum verdirbt. */
+private fun dropFuture(state: SyncState, today: Long): SyncState =
+    dropFutureLastPlayed(dropFutureSeason(dropFutureDaily(state, today), today), today)
+
 internal fun mergeIncomingStates(
     local: SyncState,
     incoming: List<SyncState>,
@@ -466,7 +476,7 @@ internal fun mergeIncomingStates(
 ): SyncState {
     var merged = local
     for (i in incoming.indices) {
-        merged = merged.mergedWith(dropFutureSeason(dropFutureDaily(incoming[i], today), today))
+        merged = merged.mergedWith(dropFuture(incoming[i], today))
     }
     return merged
 }
