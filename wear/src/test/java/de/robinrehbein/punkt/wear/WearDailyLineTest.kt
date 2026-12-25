@@ -47,7 +47,7 @@ class WearDailyLineTest {
         assertTrue("Unexpected narrowDaily: $narrowDaily", narrowDaily < 14f && narrowDaily * 1.15f >= 9.5f)
 
         val banner192 = wearFitFontSp(
-            availableWidthDp = 192f - 2f * wearTopBannerHorizontalInsetDp(192f),
+            availableWidthDp = wearRingChordWidthDp(192f, 0.54f),
             text = "REKORD GEKNACKT!",
             fontScale = 1.1f,
             baseSp = 14f,

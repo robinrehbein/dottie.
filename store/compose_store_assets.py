@@ -8,20 +8,22 @@ Karte auf den Himmel des Motivs:
 
     SHOTS_DIR=$PWD/build/store-shots ./gradlew :ui:jvmTest \\
         --tests '*StoreShots*' --rerun
+    SHOTS_DIR=$PWD/build/store-shots ./gradlew :wear:testDebugUnitTest \\
+        --tests '*WearStoreShots*' --rerun
     python3 store/compose_store_assets.py build/store-shots/store
 
 Ergebnis:
   store/screenshots/{de,en,es,pt,fr}/0N-*.png   1080x1920, je 7 Motive
-  store/feature-graphic.png                    1024x500, deutsch
-  store/feature-graphic-{en,es,pt,fr}.png      1024x500, weitere Sprachen
+  store/screenshots/wear/<sprache>/wear-0N-*.png 454x454, je 5 Motive
+
+Die Feature-Grafiken baut store/generate_brand_assets.py.
 
 Die Werbe-Zeilen stehen in Silkscreen Bold (SIL OFL, store/fonts/): Der
 Bytesized-Font des Spiels rendert M wie N und W wie V, und auf einem
 Store-Bild muss die Zeile beim ersten Blick sitzen. Im Spiel selbst
-ändert sich nichts. Der Schriftzug DOTTIE. bleibt in Bytesized — er hat
-weder M noch W, und er ist das Logo.
+ändert sich nichts.
 
-Was Play verlangt, halten die Bilder ein: 9:16 bzw. exakt 1024x500,
+Was Play verlangt, halten die Bilder ein: 9:16 (Uhr 1:1),
 PNG ohne Alphakanal, kein Geräterahmen.
 """
 
@@ -34,9 +36,6 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 CAPTION_FONT = os.path.join(HERE, "fonts", "Silkscreen-Bold.ttf")
-LOGO_FONT = os.path.join(
-    REPO, "ui", "src", "commonMain", "composeResources", "font", "bytesized_regular.ttf"
-)
 
 W, H = 1080, 1920
 OUTLINE = (0x52, 0x3A, 0x4B)  # Konturfarbe des Spiels
@@ -93,15 +92,6 @@ CAPTIONS = {
         "07-sammlung": ("{skins} OISEAUX À COLLECTER", "{scenes} MONDES · {sounds} SONS"),
     },
 }
-
-FEATURE = {
-    "de": ("EIN TAP ENTSCHEIDET.", "PERFEKT ODER VORBEI."),
-    "en": ("ONE TAP DECIDES.", "PERFECT OR OVER."),
-    "es": ("UN TOQUE DECIDE.", "PERFECTO O SE ACABÓ."),
-    "pt": ("UM TOQUE DECIDE.", "PERFEITO OU ACABOU."),
-    "fr": ("UN APPUI DÉCIDE.", "PARFAIT OU PERDU."),
-}
-
 
 def font(path, size):
     return ImageFont.truetype(path, size)
@@ -163,38 +153,19 @@ def screenshot(raw_path, lines, out_path):
     print("->", os.path.relpath(out_path, REPO))
 
 
-def feature_graphic(raw_path, lines, out_path):
-    fw, fh = 1024, 500
-    raw = Image.open(raw_path).convert("RGB")
-    sky = sky_colour(raw)
-    out = Image.new("RGB", (fw, fh), sky)
-    d = ImageDraw.Draw(out)
-
-    # Baumkronen, Gras und Sand des echten Bildes als Streifen unten:
-    # 1024 px breit geschnitten ab knapp unter den Baumkronen bis in den
-    # Sand unter der Bodenkante (88 % Höhe).
-    scale = fw / raw.width
-    scaled = raw.resize((fw, round(raw.height * scale)), Image.NEAREST)
-    edge = round(raw.height * 0.88 * scale)
-    ground = scaled.crop((0, edge - 175, fw, edge + 60))
-    out.paste(ground, (0, fh - ground.height))
-
-    # Ring und Vogel aus demselben Bild, rechts im Himmel.
-    ring = raw.crop((110, 560, 970, 1480))
-    rh = 270
-    ring = ring.resize((round(ring.width * rh / ring.height), rh), Image.NEAREST)
-    out.paste(ring, (fw - ring.width - 60, 14))
-
-    logo = font(LOGO_FONT, 104)
-    shadow_text(d, (48, 36), "DOTTIE.", logo, WHITE, 8)
-    top, sub = lines
-    f1 = fitted(d, top, CAPTION_FONT, 36, 560)
-    f2 = fitted(d, sub, CAPTION_FONT, 36, 560)
-    shadow_text(d, (54, 170), top, f1, WHITE, 4)
-    shadow_text(d, (54, 222), sub, f2, YELLOW, 4)
-
-    out.save(out_path, optimize=True)
-    print("->", os.path.relpath(out_path, REPO))
+def wear_screenshots(raw_root):
+    """Die Uhr-Bilder aus WearStoreShots: unverändert, Play will sie ohne Werbe-Zeile."""
+    source = os.path.join(raw_root, "wear")
+    if not os.path.isdir(source):
+        print("Keine Uhr-Bilder in", source, "- store/screenshots/wear bleibt, wie es ist")
+        return
+    for lang in sorted(os.listdir(source)):
+        target = os.path.join(HERE, "screenshots", "wear", lang)
+        os.makedirs(target, exist_ok=True)
+        for name in sorted(os.listdir(os.path.join(source, lang))):
+            out_path = os.path.join(target, name)
+            Image.open(os.path.join(source, lang, name)).convert("RGB").save(out_path, optimize=True)
+            print("->", os.path.relpath(out_path, REPO))
 
 
 def main():
@@ -218,14 +189,7 @@ def main():
                 os.path.join(target, name + ".png"),
             )
 
-    feature_graphic(os.path.join(raw_root, "de", "01-gameplay.png"), FEATURE["de"],
-                    os.path.join(HERE, "feature-graphic.png"))
-    for lang in ("en", "es", "pt", "fr"):
-        feature_graphic(
-            os.path.join(raw_root, lang, "01-gameplay.png"),
-            FEATURE[lang],
-            os.path.join(HERE, f"feature-graphic-{lang}.png"),
-        )
+    wear_screenshots(raw_root)
 
 
 if __name__ == "__main__":

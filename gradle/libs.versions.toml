@@ -32,6 +32,8 @@ playReview = "2.0.2"
 firebaseConfig = "22.1.2"
 # Data Layer fuer den Handy-Uhr-Abgleich (Modul :sync).
 playServicesWearable = "18.2.0"
+# Nur für die Store-Bilder der Uhr (siehe wear/build.gradle.kts).
+robolectric = "4.14.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -49,6 +51,7 @@ androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
 play-services-games = { group = "com.google.android.gms", name = "play-services-games-v2", version.ref = "playGames" }
 play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }
