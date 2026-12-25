@@ -114,8 +114,8 @@ Build Android phone and Wear OS debug/release artifacts locally:
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `build-apk.yml` | Push to `main` / `claude/**`, PRs | Runs `:core`, `:app`, `:ui` tests and builds Debug/Release APKs & AABs (publishes pre-releases on `main`) |
-| `build-ios.yml` | Push touching `ios/`, `core/`, `ui/`, `parity/` | Builds `xcframework` targets, runs simulator tests, and verifies device/simulator builds |
+| `build-apk.yml` | Push to `main` / `claude/**`, PRs | Runs `:core`, `:app`, `:ui` tests and builds Debug/Release APKs & AABs (publishes pre-releases on `main`); starts the minified release apps in phone and watch emulators, which gates the Play upload |
+| `build-ios.yml` | Push touching `ios/`, `core/`, `ui/`, `parity/` | Compiles `:core` and `:ui` for iOS on Linux; on macOS builds `xcframework` targets, runs simulator tests, and verifies device/simulator builds |
 | `deploy-pages.yml` | Push to `main` touching `docs/` | Deploys the privacy policy (`/datenschutz/`) and `app-ads.txt` to GitHub Pages |
 | `revoke-test-purchase.yml` | Manual (`workflow_dispatch`) | Revokes test Play Billing purchases during QA |
 
