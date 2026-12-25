@@ -106,6 +106,8 @@ class AdsManager(
 
     private var rewarded: RewardedAd? = null
     private var interstitial: InterstitialAd? = null
+    private var pendingInterstitialAd: InterstitialAd? = null
+    private var pendingInterstitialRunnable: Runnable? = null
     private var started = false
     private var consentFlowCompleted = false
     private var consentInformation: ConsentInformation? = null
@@ -170,6 +172,7 @@ class AdsManager(
     /** Löst Referenzen auf geladene Anzeigen und blockiert spätere Async-Callbacks. */
     fun release() {
         released = true
+        cancelPendingInterstitial(restoreAd = false)
         consentGate.invalidate()
         started = false
         consentFlowCompleted = false
@@ -333,6 +336,7 @@ class AdsManager(
     }
 
     internal fun clearOnConsentRevoked(isConfigured: Boolean = configured) {
+        cancelPendingInterstitial(restoreAd = false)
         rewarded = null
         rewardedReady = false
         interstitial = null
@@ -538,11 +542,37 @@ class AdsManager(
     }
 
     /**
-     * Meldet ein Game-Over und zeigt ggf. ein Interstitial. Jeder Tod ist
-     * endgültig — die Häufigkeit regelt deshalb allein [InterstitialGate].
+     * Bricht ein verzögert eingeplantes Interstitial ab (z. B. wenn die
+     * App in den Hintergrund geht, Werbung entfernt wurde oder die Activity
+     * endet). Mit [restoreAd] bleibt die geladene Anzeige für das nächste
+     * Game-Over erhalten, ohne neu geladen werden zu müssen.
+     */
+    fun cancelPendingInterstitial(restoreAd: Boolean = true) {
+        val pending = pendingInterstitialRunnable
+        pendingInterstitialRunnable = null
+        if (pending != null) {
+            runCatching { mainHandler.removeCallbacks(pending) }
+            val ad = pendingInterstitialAd
+            pendingInterstitialAd = null
+            if (restoreAd && ad != null && interstitial == null && !released && enabled) {
+                interstitial = ad
+            }
+            endInterstitialPresentation()
+        } else {
+            pendingInterstitialAd = null
+        }
+    }
+
+    /**
+     * Meldet ein Game-Over und zeigt ggf. ein Interstitial nach kurzer
+     * Schutz-Verzögerung ([INTERSTITIAL_DELAY_MILLIS]), damit schnelle
+     * Reflex-Taps beim Sterben nie als versehentlicher Werbeklick landen
+     * (Schutz vor Invalid Traffic). Jeder Tod ist endgültig — die Häufigkeit
+     * regelt allein [InterstitialGate].
      */
     fun onGameOver(activity: Activity) {
         if (released) return
+        cancelPendingInterstitial(restoreAd = true)
         dismissRemoveAdsNudge()
         endInterstitialPresentation()
         if (!canServeAds() || !activity.isAlive()) return
@@ -558,6 +588,33 @@ class AdsManager(
         // gezeigt.
         val ad = interstitial ?: return
         interstitial = null
+        pendingInterstitialAd = ad
+        beginInterstitialPresentation()
+        val runnable = object : Runnable {
+            override fun run() {
+                if (pendingInterstitialRunnable !== this) return
+                pendingInterstitialRunnable = null
+                val scheduledAd = pendingInterstitialAd ?: run {
+                    endInterstitialPresentation()
+                    return
+                }
+                pendingInterstitialAd = null
+                val act = liveActivity()
+                if (released || !canServeAds() || act == null) {
+                    if (!released && enabled && interstitial == null) {
+                        interstitial = scheduledAd
+                    }
+                    endInterstitialPresentation()
+                    return
+                }
+                presentInterstitial(act, scheduledAd)
+            }
+        }
+        pendingInterstitialRunnable = runnable
+        mainHandler.postDelayed(runnable, INTERSTITIAL_DELAY_MILLIS)
+    }
+
+    private fun presentInterstitial(activity: Activity, ad: InterstitialAd) {
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdShowedFullScreenContent() {
                 if (!released) recordInterstitialShown()
@@ -574,7 +631,6 @@ class AdsManager(
                 if (!released) loadInterstitial()
             }
         }
-        beginInterstitialPresentation()
         try {
             ad.show(activity)
         } catch (t: Throwable) {
@@ -620,6 +676,7 @@ class AdsManager(
      */
     fun disableAfterPurchase() {
         enabled = false
+        cancelPendingInterstitial(restoreAd = false)
         consentGate.invalidate()
         if (!consentFlowCompleted) started = false
         endPrivacyOptions()
@@ -666,8 +723,10 @@ class AdsManager(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "AdsManager"
+        /** Schutz-Verzögerung nach Game-Over gegen versehentliche Werbeklicks. */
+        const val INTERSTITIAL_DELAY_MILLIS = 750L
         private fun monotonicMillis(): Long = System.nanoTime() / 1_000_000L
     }
 }

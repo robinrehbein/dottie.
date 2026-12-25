@@ -190,7 +190,10 @@ fun TimingGameScreen(
                         DailyReminder.dismissNotification(context)
                     }
                 }
-                Lifecycle.Event.ON_STOP -> statsSync.stop()
+                Lifecycle.Event.ON_STOP -> {
+                    ads.cancelPendingInterstitial(restoreAd = true)
+                    statsSync.stop()
+                }
                 else -> Unit
             }
         }

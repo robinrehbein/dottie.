@@ -407,4 +407,14 @@ class AdsManagerTest {
         manager.release()
         assertFalse(manager.interstitialShowing)
     }
+
+    @Test
+    fun cancelPendingInterstitialIsSafeNoOpWithoutPendingAdAndDelayIsConfigured() {
+        val manager = AdsManager(activity = null, store = GameStore(MemoryStore()))
+
+        assertEquals(750L, AdsManager.INTERSTITIAL_DELAY_MILLIS)
+        manager.cancelPendingInterstitial(restoreAd = true)
+        manager.cancelPendingInterstitial(restoreAd = false)
+        assertFalse(manager.interstitialShowing)
+    }
 }
