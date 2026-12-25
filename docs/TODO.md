@@ -57,7 +57,7 @@ Checkliste in [LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md), Teil A):
 | Play Games Services (optional) | `REKORD`- und `DAILY`-Bestenliste in der Play Console anlegen und IDs in `app/src/main/res/values/games.xml` eintragen. | P2 |
 | Play Console Listing, Data Safety & IARC | Texte/Assets aus `store/listings/` und `store/screenshots/` in allen 5 Sprachen einpflegen, Promo-Video rendern & hochladen, Data Safety (AdMob AAID, optionale Analytics inkl. Early-Funnel-Puffer, IAPs `remove_ads` / `patron_pack`) + IARC ausfüllen, `app-ads.txt` verifizieren. | P3–P4 |
 | Wear-OS-Formfaktor & Hardware-QA | Formfaktor *Wear OS* in der Play Console aktivieren, `wear-release.aab` + `store/screenshots/wear/` hochladen, auf echter Watch-Hardware (Krone/Tasten/`WearPatron`/Sync) vor Production prüfen. | P4 (vor Wear-Production) |
-| 12 Tester / 14 Tage → Production | Mindestens 12 Opt-In-Tester 14 Tage im geschlossenen Test (`alpha`), danach Production-Freigabe beantragen und `PLAY_TRACKS` erweitern. | P5 (Go-Live) |
+| 12 Tester / 14 Tage → Production | Mindestens 12 Opt-In-Tester 14 Tage im geschlossenen Test (`alpha`), danach Production-Freigabe beantragen und den Workflow „In Produktion geben“ starten. | P5 (Go-Live) |
 | iOS-Check & App-Store-Roadmap | Einmal auf echtem iPhone testen (49 Skins, Menüs, Kulissen); für Store-Release Apple Developer Account (99 $/Jahr), StoreKit 2 (`remove_ads`, `patron_pack`), AdMob + ATT, Game Center & Feature-Antrag umsetzen ([LAUNCH_PLAYBOOK.md](LAUNCH_PLAYBOOK.md) Teil A, P6). | nach Android-Go-Live |
 
 ## Nach den ersten Nutzungsdaten (ab v2.36)

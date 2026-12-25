@@ -1,0 +1,60 @@
+# Gibt einen Build, der schon in den Test-Tracks liegt, in Produktion.
+# Bewusst nur von Hand: PLAY_TRACKS um `production` zu erweitern hieße, dass
+# jeder Merge auf main sofort bei allen Nutzern landet.
+#
+# Standard ist „pruefen“: Stand zeigen, Änderung von Google validieren
+# lassen, nichts veröffentlichen.
+name: In Produktion geben
+
+on:
+  workflow_dispatch:
+    inputs:
+      phone_version_code:
+        description: "versionCode fürs Telefon (z. B. 389), leer = nicht anfassen"
+        required: false
+        default: ""
+      wear_version_code:
+        description: "versionCode für die Uhr (z. B. 100389), leer = nicht anfassen"
+        required: false
+        default: ""
+      rollout_percent:
+        description: "Anteil der Nutzer in Prozent; die erste Veröffentlichung geht nur mit 100"
+        required: true
+        default: "20"
+      modus:
+        description: "pruefen veröffentlicht nichts"
+        type: choice
+        options: [pruefen, veroeffentlichen]
+        default: pruefen
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: promote-production
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bei Google Cloud anmelden
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/632961826833/locations/global/workloadIdentityPools/dottie-github-publishing/providers/github-dottie
+          service_account: dottie-play-publisher@dottie-play-publishing.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Build übernehmen
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          PHONE: ${{ inputs.phone_version_code }}
+          WEAR: ${{ inputs.wear_version_code }}
+          PERCENT: ${{ inputs.rollout_percent }}
+          MODUS: ${{ inputs.modus }}
+        run: python3 store/promote_production.py

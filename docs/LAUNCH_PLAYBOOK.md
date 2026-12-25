@@ -99,7 +99,7 @@ Vor dem Einreichen der Release-Version in der Play Console unter **App-Inhalte**
   - Verifizierung von `app-ads.txt` in der AdMob-Konsole + echte Ad-Fill-Prüfung (nach Freischaltung nicht auf eigene Live-Ads klicken!).
   - Google Play In-App-Review (`ReviewGate`: greift ab Lauf 5 bei Rekord ≥ 15 oder Daily-Serie ≥ 2) im Play-Track-Build prüfen.
 - [ ] **Production-Freigabe beantragen** in der Play Console (Fragebogen zu Test-Ergebnissen & App-Readiness präzise beantworten).
-- [ ] Erst **nach** genehmigtem Production-Zugriff die GitHub-Actions-Repository-Variable `PLAY_TRACKS` auf `internal,alpha,production` (bzw. mit `beta`) erweitern.
+- [ ] Erst **nach** genehmigtem Production-Zugriff den Workflow **In Produktion geben** starten (zuerst mit `pruefen`). `PLAY_TRACKS` bleibt bei den Test-Tracks.
 
 ### P6 — iOS-Monetarisierungs- & App-Store-Roadmap (nach Android-Go-Live)
 
