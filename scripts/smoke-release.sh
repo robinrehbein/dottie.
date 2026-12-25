@@ -12,7 +12,6 @@ set -euo pipefail
 apk=$1
 out=$2
 package="de.robinrehbein.pointless"
-activity="$package/de.robinrehbein.punkt.MainActivity"
 # Im Test auf 0 gesetzt, damit er nicht wartet.
 pause=${SMOKE_PAUSE:-1}
 mkdir -p "$out"
@@ -60,6 +59,13 @@ adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb logcat -b all -c || true
 adb install -r "$apk"
+# Telefon und Uhr teilen die Paket-ID, nicht aber den Namen der Activity —
+# also das Gerät fragen, was der Starter öffnen würde.
+activity=$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$package" | tr -d '\r' | tail -1)
+case "$activity" in
+  "$package"/*) ;;
+  *) fail "keine startbare Activity gefunden: $activity" ;;
+esac
 
 launch "1-erster-start"
 
