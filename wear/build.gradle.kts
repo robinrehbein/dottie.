@@ -8,6 +8,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val wearShots = System.getenv("SHOTS_DIR") != null
+
 android {
     namespace = "de.robinrehbein.punkt.wear"
     compileSdk = 36
@@ -82,6 +84,15 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Store-Bilder der Uhr (WearStoreShots): ein Werkzeug, kein Prüfstein.
+    // Robolectric zeichnet darin den echten WearGameScreen und lädt dafür
+    // ein ganzes Android-Abbild nach — deshalb nur, wenn jemand die Bilder
+    // mit SHOTS_DIR anfordert, nie in den normalen Tests oder der CI.
+    if (wearShots) {
+        sourceSets.getByName("test").java.srcDir("src/shots/java")
+        testOptions.unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -107,4 +118,5 @@ dependencies {
     implementation(libs.billing)
 
     testImplementation(libs.junit)
+    if (wearShots) testImplementation(libs.robolectric)
 }

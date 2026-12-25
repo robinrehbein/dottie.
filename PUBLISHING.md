@@ -11,7 +11,7 @@ Priorisierte Go-Live-Checkliste, fertige Launch-Posts, Video-Skripte und KPI-/A/
 - [x] GitHub Pages aktivieren → Datenschutz-URL (Anleitung unten)
 - [x] ASO-Store-Texte in 5 Sprachen unter `store/listings/{en-US,de-DE,es-ES,pt-BR,fr-FR}/` vorbereitet
 - [ ] Store-Eintrag in der Play Console anlegen (Texte aus `store/listings/`, Icons liegen im Repo)
-- [x] Feature-Grafik 1024×500 px je Sprache (`store/feature-graphic.png`, `store/feature-graphic-en.png`, Generator: `store/compose_store_assets.py`)
+- [x] Feature-Grafik 1024×500 px je Sprache (`store/feature-graphic.png`, `store/feature-graphic-en.png`, Generator: `store/generate_brand_assets.py`)
 - [x] Screenshots 1080×1920: 7 echte Spiel-Motive je in DE und EN (`StoreShots` + `store/compose_store_assets.py`), 6 Motive je in ES/PT/FR sowie 5 Wear-OS-Motive je Sprache unter `store/screenshots/`
       (Skin-Prüfung: `python3 store/check_skin_paint.py`)
 - [x] Promo-Video-Pipeline (`store/generate_promo_video.py`) eingerichtet — MP4 für Play Store / Social vor Upload lokal rendern
@@ -196,6 +196,7 @@ wird öffentlich sichtbar.
 
   ```sh
   SHOTS_DIR=$PWD/build/store-shots ./gradlew :ui:jvmTest --tests '*StoreShots*' --rerun
+  SHOTS_DIR=$PWD/build/store-shots ./gradlew :wear:testDebugUnitTest --tests '*WearStoreShots*' --rerun
   python3 store/compose_store_assets.py build/store-shots/store
   ```
 
@@ -214,7 +215,7 @@ wird öffentlich sichtbar.
 
   Die Zahlen in den Werbe-Zeilen (Vögel ohne Gönner-Skins, Welten, Klangwelten, Twists) schreibt `StoreShots` aus dem Code nach `counts.json` — sie können nicht veralten.
 - Werbe-Zeilen der `StoreShots`-Assets stehen in **Silkscreen Bold** (SIL OFL, `store/fonts/`), nicht in Bytesized: Bytesized rendert M wie N und W wie V („WENN“ liest sich als „VENN“, „NEUER“ als „NEVER“). Im Spiel selbst ändert sich dadurch nichts; das Logo DOTTIE. bleibt Bytesized.
-- Die Uhr-Bilder (`store/screenshots/wear/`) erzeugt weiterhin `python3 store/generate_wear_screenshots.py` für alle 5 Sprachen (`de`, `en`, `es`, `pt`, `fr`) — die Uhr hat einen eigenen Renderer, den `:ui` nicht zeichnen kann. Vor dem Neubau `python3 store/check_skin_paint.py` laufen lassen.
+- Die Uhr-Bilder (`store/screenshots/wear/`, 454×454, 5 Motive je Sprache) kommen seit v2.43 ebenfalls aus der echten App: `WearStoreShots` (`wear/src/shots/`) zeichnet den `WearGameScreen` mit Robolectric, `compose_store_assets.py` übernimmt sie unverändert. Der Test wird nur mit `SHOTS_DIR` übersetzt; beim ersten Lauf lädt Robolectric rund 150 MB nach (Spiegel über `-Drobolectric.dependency.repo.url=…`, falls Maven Central drosselt).
 - **Promo-Video-Generator (`store/generate_promo_video.py`):**
   Erzeugt ein reproduzierbares vertikales 1080×1920-Promo-Video (30 fps, 17,5 s: Start-Tap → Perfekt-Serie → Bomben/Nebel-Twist → Near-Miss → Skin-Showcase → CTA-Endcard) inklusive synthetisiertem NES-Chiptune-WAV-Soundtrack (nutzt `store/promo_draw.py`). Ist `ffmpeg` lokal installiert, entsteht direkt `store/promo/dottie-promo-{lang}.mp4` (für Google Play Store, TikTok, Instagram Reels & YouTube Shorts); ohne `ffmpeg` werden Keyframes/Storyboard, Preview-GIF, Audio-WAV sowie der exakte `ffmpeg`-Befehl ausgegeben. Generierte Videos bleiben außerhalb von Git (`store/promo/`).
 
@@ -659,7 +660,7 @@ Einrichtung in der Play Console (einmalig):
 3. Fürs Listing verlangt Play mindestens einen **Wear-Screenshot**
    (rund dargestellt, min. 384×384 px, Format 1:1). Fünf Motive je
    Sprache liegen unter `store/screenshots/wear/` (Spiel, Start, Bomben,
-   Game-Over, Nebel; Generator: `python3 store/generate_wear_screenshots.py`).
+   Game-Over, Nebel; Generator: `WearStoreShots`, siehe oben).
 4. Installiert wird auf der Uhr über den **Play Store auf der Uhr**
    (gleiches Google-Konto wie der Tester); die App ist standalone
    (`com.google.android.wearable.standalone`), das Telefon ist egal.

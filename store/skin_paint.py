@@ -18,8 +18,8 @@ Geprueft wird das nicht per Augenmass: `store/check_skin_paint.py` haelt
 alle 42 Skins Feld fuer Feld gegen einen Abzug der Kotlin-Quelle.
 
 Reiner Rechenteil, keine Pillow-Abhaengigkeit — gezeichnet wird in
-`store/generate_wear_screenshots.py`. Die Telefon-Bilder brauchen diese
-Portierung nicht mehr: Sie kommen aus dem echten Spiel (`StoreShots`).
+`store/promo_draw.py`. Die Store-Bilder von Telefon und Uhr brauchen diese
+Portierung nicht: Sie kommen aus dem echten Spiel (`StoreShots`).
 """
 
 import math

@@ -85,8 +85,7 @@ import kotlinx.coroutines.isActive
 /** Rot fürs "neuer Rekord"-Feedback, wie RecordRed in ui/.../world/Palette.kt. */
 private val WearRecordRed = Color(0xFFE53935)
 
-/** Banner-Orange und Feier-Gold, wie in ScoreHud/GameOverOverlay am Phone. */
-private val WearBannerOrange = Color(0xFFFF8A3C)
+/** Feier-Gold, wie in ScoreHud/GameOverOverlay am Phone. */
 private val WearCelebrateGold = Color(0xFFFFE95E)
 
 /** Über diese Restzeit blendet das Rekord-Banner am Ende weich aus. */
@@ -132,6 +131,12 @@ private fun wearLineHeight(fontSize: TextUnit): TextUnit =
 
 internal fun wearOverPanelInnerWidthDp(overlayWidthDp: Float, horizontalPadDp: Float = 14f): Float =
     (wearRingChordWidthDp(overlayWidthDp, 0.72f) - horizontalPadDp * 2f).coerceAtLeast(72f)
+
+/**
+ * Oberkante des Banners als Anteil der Höhe: unter der Bahn (Radius 0,38)
+ * und über dem Score. Weiter oben lag es quer über den Perlen der Bahn.
+ */
+private const val WEAR_BANNER_TOP_SHARE = 0.225f
 
 internal fun wearTopBannerHorizontalInsetDp(screenWidthDp: Float): Float =
     maxOf(20f, screenWidthDp * 0.15f)
@@ -1121,15 +1126,10 @@ private fun WearReadyOverlay(
                         baseSp = 20f,
                         minSp = 13f
                     ).sp
-                    Text(
+                    WearHeadline(
                         text = notYetText,
-                        color = WearBannerOrange,
                         fontSize = notYetSize,
-                        lineHeight = wearLineHeight(notYetSize),
-                        fontFamily = WearBytesized,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                        lineHeight = wearLineHeight(notYetSize)
                     )
                 } else {
                     val tapSize = wearSp(26f)
@@ -1409,6 +1409,7 @@ private fun WearRunningOverlay(
     }
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val overlayWidth = maxWidth
+        val overlayHeight = maxHeight
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val runningScoreSize = wearSp(44f, maxScale = 1.1f)
             Text(
@@ -1453,15 +1454,10 @@ private fun WearRunningOverlay(
                             baseSp = 16f,
                             minSp = 11f
                         ).sp
-                        Text(
+                        WearHeadline(
                             text = causeText,
-                            color = WearBannerOrange,
                             fontSize = causeSize,
-                            lineHeight = wearLineHeight(causeSize),
-                            fontFamily = WearBytesized,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = wearLineHeight(causeSize)
                         )
                     }
                     perfectPoints > 0 -> {
@@ -1487,7 +1483,7 @@ private fun WearRunningOverlay(
                 }
             }
         }
-        // "REKORD GEKNACKT!" am oberen Rand, sobald der Lauf den alten
+        // "REKORD GEKNACKT!" oben im Ring, sobald der Lauf den alten
         // Bestwert überholt (Timer im Controller, wie die Live-Feier am
         // Phone) — blendet am Ende weich aus statt hart zu verschwinden.
         // „NOCH EINE!“ (KETTE) steht an derselben Stelle; der Rekord hat
@@ -1510,26 +1506,20 @@ private fun WearRunningOverlay(
             val bannerText = stringResource(res)
             val bannerInset = wearTopBannerHorizontalInsetDp(overlayWidth.value).dp
             val bannerSize = wearFitFontSp(
-                availableWidthDp = (overlayWidth - bannerInset * 2).value,
+                availableWidthDp = wearRingChordWidthDp(overlayWidth.value, 0.54f),
                 text = bannerText,
                 fontScale = LocalDensity.current.fontScale,
                 baseSp = 14f,
                 minSp = 9.5f,
                 maxScale = 1.1f
             ).sp
-            Text(
+            WearHeadline(
                 text = bannerText,
-                color = WearBannerOrange,
                 fontSize = bannerSize,
                 lineHeight = wearLineHeight(bannerSize),
-                fontFamily = WearBytesized,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 28.dp, start = bannerInset, end = bannerInset)
+                    .padding(top = overlayHeight * WEAR_BANNER_TOP_SHARE, start = bannerInset, end = bannerInset)
                     .graphicsLayer {
                         val left = if (res == R.string.banner_record) recordBannerTimeLeft() else chainBannerTimeLeft()
                         alpha = (left / BANNER_FADE_SECONDS).coerceIn(0f, 1f)
