@@ -259,8 +259,11 @@ Der Publish-Job ist bis zur einmaligen Einrichtung deaktiviert:
    Token; ein GitHub-Secret mit dauerhaftem JSON-Schlüssel ist nicht nötig.
 4. GitHub-Actions-Variable `PLAY_PUBLISH_ENABLED` auf `true` setzen.
    Optional `PLAY_TRACKS` auf eine kommagetrennte Liste setzen;
-   Standard ist `internal,alpha`. `beta` (offener Test) und
-   `production` erst nach Freigabe durch Google hinzufügen.
+   Standard ist `internal,alpha`. `beta` (offener Test) geht
+   ebenso. `production` gehört nicht hinein, sonst ginge jeder Merge sofort
+   an alle: Dafür gibt es den Workflow **In Produktion geben**. Er
+   übernimmt einen Build aus den Test-Tracks und prüft nur, solange nicht
+   `veroeffentlichen` gewählt ist.
 5. Einmal auf `main` **Build APK → Run workflow** ausführen und
    Play-Status, AAB-Version sowie Release-Hinweise prüfen. Danach
    erfolgt derselbe Upload bei jedem Merge automatisch.
