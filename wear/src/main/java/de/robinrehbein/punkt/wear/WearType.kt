@@ -18,3 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 internal val WearBytesized = FontFamily(
     Font(R.font.bytesized, FontWeight.Normal)
 )
+
+/**
+ * Die Ziffern der großen Punktzahl — wie `ScoreDigits` am Telefon und aus
+ * demselben Skript (store/generate_score_digits.py). Enthält NUR Ziffern.
+ */
+internal val WearScoreDigits = FontFamily(
+    Font(R.font.score_digits, FontWeight.Normal)
+)

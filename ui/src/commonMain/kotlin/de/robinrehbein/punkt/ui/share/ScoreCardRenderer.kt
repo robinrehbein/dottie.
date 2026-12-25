@@ -84,7 +84,9 @@ data class ScoreCardContent(
 fun renderScoreCard(
     content: ScoreCardContent,
     measurer: TextMeasurer,
-    font: FontFamily
+    font: FontFamily,
+    /** Nur für die große Punktzahl, siehe `ScoreDigits`. */
+    scoreFont: FontFamily
 ): ImageBitmap {
     val blatt = ImageBitmap(CardPlan.WIDTH, CardPlan.HEIGHT)
     CanvasDrawScope().draw(
@@ -98,7 +100,7 @@ fun renderScoreCard(
         canvas = Canvas(blatt),
         size = Size(CardPlan.WIDTH.toFloat(), CardPlan.HEIGHT.toFloat())
     ) {
-        drawScoreCard(content, measurer, font)
+        drawScoreCard(content, measurer, font, scoreFont)
     }
     return blatt
 }
@@ -119,7 +121,8 @@ internal fun scoreCardSkinState(content: ScoreCardContent): SkinState = SkinStat
 private fun DrawScope.drawScoreCard(
     content: ScoreCardContent,
     measurer: TextMeasurer,
-    font: FontFamily
+    font: FontFamily,
+    scoreFont: FontFamily
 ) {
     // Wo die Zeilen sitzen, hängt am Rahmen: Die breiten Stufen schieben
     // den Inhalt nach innen, SCHLICHT nicht. Siehe CardStyle.layout.
@@ -178,7 +181,7 @@ private fun DrawScope.drawScoreCard(
     fuellen(CardPlan.dotDetails(content.skin, kleid, dotY, layout.dotRadius))
 
     zeile(
-        measurer, font, content.score.toString(),
+        measurer, scoreFont, content.score.toString(),
         hoehe * CardPlan.SCORE, CardPlan.SCORE_SIZE, Color.White, maxTextWidth
     )
     zeile(
