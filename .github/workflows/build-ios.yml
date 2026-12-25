@@ -1,10 +1,11 @@
 name: Build iOS
 
-# Der Lauf ist der einzige Kompilier-Beweis für die iOS-App — auf einem
-# Linux-Rechner gibt es keine Apple-Toolchain, ein Fehler fiele sonst
-# erst beim Öffnen in Xcode auf. Er ist zugleich der einzige Ort, an dem
-# die Spiellogik überhaupt für Apple übersetzt wird: :core ist ein
-# Multiplattform-Modul, und seine Apple-Ziele bauen nur auf einem Mac.
+# Zwei Jobs, zwei Beweise. "kotlin" übersetzt :core und :ui unter Linux
+# für Apple: Dort sind immer Runner frei, und ein Kotlin-Fehler fällt in
+# Minuten auf. "build" baut auf einem Mac die ganze App — nur dort gibt
+# es die Apple-Toolchain, und nur dort werden Swift und das Linken
+# geprüft. macOS-Runner sind manchmal stundenlang nicht zu bekommen; der
+# erste Job sagt dann trotzdem, ob es am Code liegt.
 #
 # Früher war der Trigger bewusst nur manuell, weil macOS-Minuten auf
 # privaten Repos das Zehnfache kosten. Seit das Repo öffentlich ist,
@@ -28,10 +29,45 @@ on:
       - "parity/**"
       - "core/**"
       - "ui/**"
+      - "gradle/libs.versions.toml"
+      - "scripts/install-apple-klibs.sh"
       - ".github/workflows/build-ios.yml"
   workflow_dispatch:
 
 jobs:
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # Bewusst nur hier und nicht in gradle.properties: Dort würde es die
+      # Apple-Ziele auf jedem Linux-Rechner einschalten.
+      KLIBS: -Pkotlin.native.enableKlibsCrossCompilation=true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ hashFiles('gradle/libs.versions.toml', 'scripts/install-apple-klibs.sh') }}
+
+      # :core zuerst: Es braucht keine Apple-Bibliotheken, und Gradle holt
+      # dabei den Compiler, in den das Skript sie danach legt.
+      - name: Spiellogik für iOS übersetzen
+        run: ./gradlew --no-daemon :core:compileKotlinIosArm64 :core:compileKotlinIosSimulatorArm64 "$KLIBS"
+
+      - name: Apple-Bibliotheken für Kotlin holen
+        run: scripts/install-apple-klibs.sh
+
+      - name: Oberfläche für iOS übersetzen
+        run: ./gradlew --no-daemon :ui:compileKotlinIosArm64 :ui:compileKotlinIosSimulatorArm64 "$KLIBS"
+
   build:
     # macos-15: XcodeGen 2.45+ schreibt das Xcode-16-Projektformat
     # (objectVersion 77), das Xcode 15.4 auf macos-14 nicht lesen kann.

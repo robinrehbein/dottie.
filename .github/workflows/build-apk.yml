@@ -40,9 +40,13 @@ jobs:
       # Die Debug-APK landet als Workflow-Artefakt (Actions → Run →
       # Artifacts), falls ein Stand ausnahmsweise vor dem Merge aufs Gerät
       # soll. Releases (apk-build-N) entstehen ausschließlich aus main.
+      #
+      # assembleRelease läuft mit, weil nur dort R8 kürzt: Der Start-Test
+      # (Job smoke) braucht die Fassung, die auch in den Store ginge. Ohne
+      # Keystore bleibt sie unsigniert; der Start-Test signiert sie selbst.
       - name: Build-Check (Branch)
         if: github.ref != 'refs/heads/main'
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug assembleRelease
 
       - name: Upload debug APK (Branch-Artefakt)
         if: github.ref != 'refs/heads/main'
@@ -125,6 +129,16 @@ jobs:
           name: punkt-wear-release-aab
           path: wear/build/outputs/bundle/release/wear-release.aab
 
+      - name: Release-APKs für den Start-Test
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-apks
+          path: |
+            app/build/outputs/apk/release/*.apk
+            wear/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Publish APKs as release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -139,13 +153,83 @@ jobs:
             wear/build/outputs/apk/debug/wear-debug.apk
             wear/build/outputs/bundle/release/wear-release.aab
 
+  # Startet die gekürzten Release-Apps wirklich, auf Telefon und Uhr. Die
+  # Unit-Tests laufen gegen den ungekürzten Code und sähen es nicht, wenn
+  # R8 etwas entfernt, das die App braucht.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - geraet: app
+            api-level: 34
+            target: google_apis
+            profile: pixel_6
+          - geraet: wear
+            api-level: 33
+            target: android-wear
+            profile: wearos_large_round
+    name: smoke (${{ matrix.geraet }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-apks
+          path: apks
+
+      # Auf main ist die APK schon signiert und bleibt unangetastet. Auf
+      # dem Branch bekommt sie einen Wegwerf-Schlüssel, sonst nähme sie
+      # kein Gerät an.
+      - name: APK bereitlegen
+        run: |
+          apk=$(ls apks/${{ matrix.geraet }}/build/outputs/apk/release/*.apk)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if ! "$tools/apksigner" verify "$apk" > /dev/null 2>&1; then
+            keytool -genkeypair -keystore "$RUNNER_TEMP/smoke.keystore" -storepass android \
+              -alias smoke -keyalg RSA -keysize 2048 -validity 2 -dname "CN=smoke"
+            "$tools/apksigner" sign --ks "$RUNNER_TEMP/smoke.keystore" --ks-pass pass:android "$apk"
+          fi
+          cp "$apk" smoke.apk
+
+      - name: KVM freischalten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start-Test im Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: false
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: scripts/smoke-release.sh smoke.apk smoke-belege
+
+      - name: Bilder und Protokolle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.geraet }}
+          path: smoke-belege
+          if-no-files-found: ignore
+
   # Nach jedem Merge auf main: genau den neuesten erfolgreichen Build in
   # die freigeschalteten Play-Tracks stellen. Der Job bleibt aus, bis das
   # app-spezifische Servicekonto eingerichtet und PLAY_PUBLISH_ENABLED=true
   # gesetzt ist. PLAY_TRACKS kann nach Produktionsfreigabe erweitert werden.
   play-release:
     if: github.ref == 'refs/heads/main' && vars.PLAY_PUBLISH_ENABLED == 'true'
-    needs: build
+    # Auch der Start-Test muss bestehen: Was nicht startet, geht nicht raus.
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: read
