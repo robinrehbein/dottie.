@@ -11,6 +11,7 @@ import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.ui.theme.Bytesized
+import de.robinrehbein.punkt.ui.theme.ScoreDigits
 import java.io.File
 import kotlin.test.Test
 import org.jetbrains.skia.EncodedImageFormat
@@ -51,6 +52,7 @@ class ScoreCardShots {
         ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
             val mass = rememberTextMeasurer()
             val schrift = Bytesized
+            val ziffern = ScoreDigits
             SideEffect {
                 bild = renderScoreCard(
                     content = ScoreCardContent(
@@ -69,7 +71,8 @@ class ScoreCardShots {
                         challengeLine = "SCHAFFST DU DAS?"
                     ),
                     measurer = mass,
-                    font = schrift
+                    font = schrift,
+                    scoreFont = ziffern
                 )
             }
         }.use { s ->

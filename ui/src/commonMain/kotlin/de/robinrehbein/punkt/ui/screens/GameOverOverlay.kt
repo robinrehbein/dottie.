@@ -82,6 +82,7 @@ import de.robinrehbein.punkt.ui.resources.taunts_zero
 import de.robinrehbein.punkt.ui.resources.today_score
 import de.robinrehbein.punkt.ui.text.medalName
 import de.robinrehbein.punkt.ui.theme.Bytesized
+import de.robinrehbein.punkt.ui.theme.ScoreDigits
 import de.robinrehbein.punkt.ui.world.DotBody
 import de.robinrehbein.punkt.ui.world.OutlineColor
 import de.robinrehbein.punkt.ui.world.PanelSand
@@ -313,7 +314,7 @@ fun GameOverOverlay(
                                     )
                                     Text(
                                         text = scoreText,
-                                        fontFamily = Bytesized,
+                                        fontFamily = ScoreDigits,
                                         fontSize = panelMetrics.metricScoreSize,
                                         lineHeight = proportionalLineHeight(panelMetrics.metricScoreSize, factor = 1.08f),
                                         color = TextDark,
@@ -334,7 +335,7 @@ fun GameOverOverlay(
                                     )
                                     Text(
                                         text = bestText,
-                                        fontFamily = Bytesized,
+                                        fontFamily = ScoreDigits,
                                         fontSize = panelMetrics.metricScoreSize,
                                         lineHeight = proportionalLineHeight(panelMetrics.metricScoreSize, factor = 1.08f),
                                         color = if (isNewRecord) RecordRed else TextDark,

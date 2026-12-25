@@ -1416,7 +1416,7 @@ private fun WearRunningOverlay(
                 color = Color.White,
                 fontSize = runningScoreSize,
                 lineHeight = wearLineHeight(runningScoreSize),
-                fontFamily = WearBytesized,
+                fontFamily = WearScoreDigits,
                 modifier = Modifier.graphicsLayer {
                     scaleX = scoreScale.value
                     scaleY = scoreScale.value
@@ -1601,7 +1601,7 @@ private fun WearOverOverlay(
                     color = WearTextDark,
                     fontSize = overScoreSize,
                     lineHeight = wearLineHeight(overScoreSize),
-                    fontFamily = WearBytesized
+                    fontFamily = WearScoreDigits
                 )
                 // Warum es vorbei ist, klein unter dem Score — wie am Telefon
                 // unter dem Titel des Game-Overs.

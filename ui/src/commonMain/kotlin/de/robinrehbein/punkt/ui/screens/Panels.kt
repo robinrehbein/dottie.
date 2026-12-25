@@ -46,6 +46,7 @@ import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.daily
 import de.robinrehbein.punkt.ui.theme.Bytesized
+import de.robinrehbein.punkt.ui.theme.ScoreDigits
 import de.robinrehbein.punkt.ui.world.DotBody
 import de.robinrehbein.punkt.ui.world.DotShine
 import de.robinrehbein.punkt.ui.world.GRID
@@ -234,6 +235,7 @@ fun ScoreHud(
             Text(
                 text = score.toString(),
                 style = ScoreShadowStyle,
+                fontFamily = ScoreDigits,
                 fontSize = scoreSize,
                 lineHeight = proportionalLineHeight(scoreSize, factor = 1.05f),
                 color = Color.White,

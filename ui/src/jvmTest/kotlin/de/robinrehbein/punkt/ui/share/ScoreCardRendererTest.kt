@@ -17,6 +17,7 @@ import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.ui.theme.Bytesized
+import de.robinrehbein.punkt.ui.theme.ScoreDigits
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,8 +69,9 @@ class ScoreCardRendererTest {
         ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
             val measurer = rememberTextMeasurer()
             val font = Bytesized
+            val ziffern = ScoreDigits
             SideEffect {
-                rendered = renderScoreCard(content, measurer, font)
+                rendered = renderScoreCard(content, measurer, font, ziffern)
             }
         }.use { scene ->
             scene.render(0L).close()
@@ -157,8 +159,9 @@ class ScoreCardRendererTest {
             ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
                 val measurer = rememberTextMeasurer()
                 val font = Bytesized
+                val ziffern = ScoreDigits
                 SideEffect {
-                    rendered = renderScoreCard(content, measurer, font)
+                    rendered = renderScoreCard(content, measurer, font, ziffern)
                 }
             }.use { scene ->
                 scene.render(0L).close()
@@ -196,8 +199,9 @@ class ScoreCardRendererTest {
         ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
             val measurer = rememberTextMeasurer()
             val font = Bytesized
+            val ziffern = ScoreDigits
             SideEffect {
-                rendered = renderScoreCard(content, measurer, font)
+                rendered = renderScoreCard(content, measurer, font, ziffern)
             }
         }.use { scene ->
             scene.render(0L).close()
@@ -247,8 +251,9 @@ class ScoreCardRendererTest {
             ImageComposeScene(width = 10, height = 10, density = Density(1f)) {
                 val measurer = rememberTextMeasurer()
                 val font = Bytesized
+                val ziffern = ScoreDigits
                 SideEffect {
-                    rendered = renderScoreCard(content, measurer, font)
+                    rendered = renderScoreCard(content, measurer, font, ziffern)
                 }
             }.use { scene ->
                 scene.render(0L).close()

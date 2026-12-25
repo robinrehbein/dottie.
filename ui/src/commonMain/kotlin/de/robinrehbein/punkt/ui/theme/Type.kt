@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.bytesized_regular
+import de.robinrehbein.punkt.ui.resources.score_digits
 import org.jetbrains.compose.resources.Font
 
 // Die Pixel-Schrift des Spiels. Sie liegt seit v2.24 in
@@ -19,6 +20,16 @@ import org.jetbrains.compose.resources.Font
 // laeuft ueber [bytesized].
 val Bytesized: FontFamily
     @Composable get() = FontFamily(Font(Res.font.bytesized_regular, FontWeight.Normal))
+
+/**
+ * Die Ziffern der grossen Punktzahlen: 3x5 statt 3x4 Pixel, weil die 8 in
+ * [Bytesized] wie ein „d" aussieht und 68 wie „bd". NUR fuer Texte, die
+ * allein aus Ziffern bestehen — andere Zeichen enthaelt die Datei nicht,
+ * und neben Buchstaben staenden die Ziffern einen Pixel ueber.
+ * Gebaut von store/generate_score_digits.py.
+ */
+val ScoreDigits: FontFamily
+    @Composable get() = FontFamily(Font(Res.font.score_digits, FontWeight.Normal))
 
 // Typography definition using Bytesized Sans
 val Typography: Typography

@@ -156,6 +156,7 @@ import de.robinrehbein.punkt.ui.share.buildShareText
 import de.robinrehbein.punkt.ui.share.renderScoreCard
 import de.robinrehbein.punkt.ui.text.sceneTitle
 import de.robinrehbein.punkt.ui.theme.Bytesized
+import de.robinrehbein.punkt.ui.theme.ScoreDigits
 import de.robinrehbein.punkt.ui.world.CELEBRATE_SECONDS
 import de.robinrehbein.punkt.ui.world.FxState
 import de.robinrehbein.punkt.ui.world.OutlineColor
@@ -1563,6 +1564,7 @@ private fun GameScreenContent(
                 // bei jedem Treffer die ganze Spielflaeche in die
                 // Neuberechnung. Im Game-Over steht die Zahl still.
                 val kartenSchrift = Bytesized
+                val kartenZiffern = ScoreDigits
                 val kartenMass = rememberTextMeasurer()
                 val kartenDaily = stringResource(Res.string.card_daily)
                 val kartenPunkte = stringResource(Res.string.card_points)
@@ -1661,7 +1663,8 @@ private fun GameScreenContent(
                                             challengeLine = kartenAufforderung
                                         ),
                                         measurer = kartenMass,
-                                        font = kartenSchrift
+                                        font = kartenSchrift,
+                                        scoreFont = kartenZiffern
                                     ),
                                     text = teilenText
                                 )
