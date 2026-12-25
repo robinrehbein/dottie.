@@ -437,9 +437,13 @@ class GameStore(private val prefs: KeyValueStore) {
      *
      * [diedInTrap]: Der Lauf endete in den Bomben. Dann darf die
      * Bomben-Erklärung vordrängeln (Plan 3.4, [TwistLessons.next]).
+     * [activeAtDeath]: die Twists der Zone, an der er endete.
      */
-    fun twistToExplain(unlockedThisRun: List<Twist>, diedInTrap: Boolean = false): Twist? =
-        TwistLessons.next(unlockedThisRun, explainedTwists, diedInTrap)
+    fun twistToExplain(
+        unlockedThisRun: List<Twist>,
+        diedInTrap: Boolean = false,
+        activeAtDeath: Set<Twist> = emptySet()
+    ): Twist? = TwistLessons.next(unlockedThisRun, explainedTwists, diedInTrap, activeAtDeath)
 
     /**
      * Merkt sich einen erklaerten Twist. Geschrieben wird an den

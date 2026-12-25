@@ -970,7 +970,7 @@ internal class WearGameController(context: Context) {
      */
     private fun selectPendingLesson(diedInTrap: Boolean): Twist? {
         val known = WearLessons.decode(prefs.getString(KEY_TWISTS_EXPLAINED, null))
-        return WearLessons.next(unlockedThisRun, known, diedInTrap)
+        return WearLessons.next(unlockedThisRun, known, diedInTrap, game.activeTwists.toSet())
     }
 
     private fun persistSettledLesson(pending: Twist?, isNewRecord: Boolean) {

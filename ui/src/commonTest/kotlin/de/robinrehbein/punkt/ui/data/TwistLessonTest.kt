@@ -152,4 +152,41 @@ class TwistLessonTest {
         assertEquals(Twist.FAKE, TwistLessons.next(listOf(Twist.PULSE), emptySet(), diedInTrap = true))
         assertEquals(Twist.PULSE, TwistLessons.next(listOf(Twist.PULSE), setOf("FAKE"), diedInTrap = true))
     }
+
+    // Zone des Todes: Erklärt wird zuerst, was dort wirkte.
+
+    @Test
+    fun `ein Twist aus der Zone des Todes geht vor`() {
+        val store = store()
+        val lauf = listOf(Twist.PULSE, Twist.DRIFT, Twist.GHOST)
+
+        assertEquals(Twist.GHOST, store.twistToExplain(lauf, activeAtDeath = setOf(Twist.GHOST)))
+        // Wirkten mehrere, gewinnt der früher freigeschaltete, egal in
+        // welcher Reihenfolge die Engine sie gezogen hat.
+        assertEquals(Twist.DRIFT, store.twistToExplain(lauf, activeAtDeath = linkedSetOf(Twist.GHOST, Twist.DRIFT)))
+    }
+
+    @Test
+    fun `sind die Twists der Zone erklaert, gilt die alte Reihenfolge`() {
+        val store = store()
+        val lauf = listOf(Twist.PULSE, Twist.DRIFT, Twist.GHOST)
+        store.markTwistExplained(Twist.GHOST)
+
+        assertEquals(Twist.PULSE, store.twistToExplain(lauf, activeAtDeath = setOf(Twist.GHOST)))
+        assertEquals(Twist.PULSE, store.twistToExplain(lauf, activeAtDeath = emptySet()))
+    }
+
+    @Test
+    fun `die Bomben gehen auch vor den Twists der Zone`() {
+        val lauf = listOf(Twist.PULSE, Twist.DRIFT, Twist.FAKE)
+        val zone = setOf(Twist.DRIFT, Twist.FAKE)
+
+        assertEquals(Twist.FAKE, TwistLessons.next(lauf, emptySet(), diedInTrap = true, activeAtDeath = zone))
+        assertEquals(Twist.DRIFT, TwistLessons.next(lauf, setOf("FAKE"), diedInTrap = true, activeAtDeath = zone))
+    }
+
+    @Test
+    fun `ein wirkender Twist zaehlt auch, wenn er in der Liste fehlt`() {
+        assertEquals(Twist.TEMPO, TwistLessons.next(listOf(Twist.PULSE), emptySet(), activeAtDeath = setOf(Twist.TEMPO)))
+    }
 }

@@ -1,5 +1,8 @@
 package de.robinrehbein.punkt.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import de.robinrehbein.punkt.game.DayCycle
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.GroundPaint
@@ -36,11 +39,18 @@ internal fun needsLightSystemIcons(argb: Long): Boolean =
 internal fun statusBarNeedsLightIcons(
     scene: SceneId,
     score: Int,
-    darkOverlayOpen: Boolean
+    darkOverlayOpen: Boolean,
+    /** Liegt die Abdunklung des Game-Overs über dem Himmel ([GameOverScrim])? */
+    scrimmed: Boolean = false
 ): Boolean {
     if (darkOverlayOpen) return true
-    return needsLightSystemIcons(ScenePaint.skyFor(scene, score))
+    val sky = ScenePaint.skyFor(scene, score)
+    return needsLightSystemIcons(if (scrimmed) underGameOverScrim(sky) else sky)
 }
+
+/** Eine Farbe der Welt, wie sie unter der fertigen Abdunklung aussieht. */
+internal fun underGameOverScrim(argb: Long): Long =
+    GameOverScrim.copy(alpha = GAME_OVER_SCRIM_ALPHA).compositeOver(Color(argb)).toArgb().toLong() and 0xFFFFFFFFL
 
 /**
  * Grundfarbe des unteren Bildschirmrands im laufenden Spiel — inklusive

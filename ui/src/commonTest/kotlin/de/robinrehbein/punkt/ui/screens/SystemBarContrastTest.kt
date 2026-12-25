@@ -92,4 +92,19 @@ class SystemBarContrastTest {
         assertEquals(0.0f, relativeLuminance(0xFF000000L), 1e-6f)
         assertEquals(1.0f, relativeLuminance(0xFFFFFFFFL), 1e-6f)
     }
+
+    @Test
+    fun `unter der Abdunklung des Game-Overs sind die Statussymbole hell`() {
+        for (scene in SceneId.entries) for (stage in 0..6) {
+            val dimmed = underGameOverScrim(ScenePaint.of(scene).sky[stage])
+            assertEquals(
+                needsLightSystemIcons(dimmed),
+                statusBarNeedsLightIcons(scene, score = stage * 5, darkOverlayOpen = false, scrimmed = true),
+                "$scene $stage"
+            )
+        }
+        // Der helle Taghimmel braucht dunkle Symbole, abgedunkelt helle.
+        assertFalse(statusBarNeedsLightIcons(SceneId.WIESE, score = 0, darkOverlayOpen = false))
+        assertTrue(statusBarNeedsLightIcons(SceneId.WIESE, score = 0, darkOverlayOpen = false, scrimmed = true))
+    }
 }
