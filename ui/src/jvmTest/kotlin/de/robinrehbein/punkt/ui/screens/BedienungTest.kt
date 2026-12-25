@@ -2787,102 +2787,107 @@ class BedienungTest {
         val prevLocale = Locale.getDefault()
         try {
             Locale.setDefault(Locale.forLanguageTag("pt-BR"))
-            ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
-                GameOverOverlay(
-                    score = 36,
-                    bestScore = 100,
-                    isNewRecord = false,
-                    taunt = "QUASE LÁ!",
-                    daily = true,
-                    dailyBest = 36,
-                    dailyStreak = 5,
-                    skinUnlocked = false,
-                    newMedal = false,
-                    newTwist = null,
-                    cardFrame = CardFrame.KRONE,
-                    goal = Goal(
-                        skin = SkinId.STERNCHEN,
-                        scene = null,
-                        sound = null,
-                        axis = GoalAxis.RUN_COUNT,
-                        current = 42,
-                        target = 100
-                    ),
-                    extras = {
-                        GameOverRewardLines(
+            // Eine Aufgabe steht beim Namen da; mit der dritten steht stattdessen
+            // „ALLE 3“ da. Beide Zeilen müssen auf den schmalen Bildschirm passen.
+            for ((alle, belohnung) in listOf(
+                false to "MISSÃO CONCLUÍDA: FAÇA 30 PONTOS",
+                true to "TODAS AS 3 FEITAS! +1 SALVA-SEQUÊNCIA"
+            )) {
+                ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
+                    GameOverOverlay(
+                        score = 36,
+                        bestScore = 100,
+                        isNewRecord = false,
+                        taunt = "QUASE LÁ!",
+                        daily = true,
+                        dailyBest = 36,
+                        dailyStreak = 5,
+                        skinUnlocked = false,
+                        newMedal = false,
+                        newTwist = null,
+                        cardFrame = CardFrame.KRONE,
+                        goal = Goal(
+                            skin = SkinId.STERNCHEN,
+                            scene = null,
+                            sound = null,
+                            axis = GoalAxis.RUN_COUNT,
+                            current = 42,
+                            target = 100
+                        ),
+                        rewards = RunRewards(
                             missionsDone = listOf(Mission(MissionType.POINTS_TODAY, 30)),
-                            allDone = true,
-                            jokerEarned = true,
+                            allDone = alle,
+                            jokerEarned = alle,
                             jokerUsed = false
+                        ),
+                        removeAdsNudge = {
+                            RemoveAdsNudgeBanner(
+                                text = "REMOVER ANÚNCIOS — R$ 4,99",
+                                closeDescription = "FECHAR",
+                                onClick = {},
+                                onDismiss = {}
+                            )
+                        },
+                        cause = {
+                            DeathCauseSmall(DeathCause.LATE, margin = "QUASE! 0,03 S")
+                        },
+                        onMenu = {},
+                        onShare = {},
+                        barLocked = false,
+                        restartLocked = false
+                    )
+                }.use { s ->
+                    s.step(0.5)
+                    if (shotDir != null) {
+                        s.save(File(shotDir, "gameover-krone-narrow-pt.png"))
+                    }
+                    for (label in listOf("PONTOS", "36", "100", "MAIS 4 PARA PLATINA", "REMOVER ANÚNCIOS — R$ 4,99")) {
+                        val node = s.findText(label) ?: error("'$label' fehlt in ${s.labels()}")
+                        assertTrue(
+                            node.boundsInRoot.left >= 0f && node.boundsInRoot.right <= narrowW + 1f,
+                            "'$label' außerhalb: ${node.boundsInRoot}"
                         )
-                    },
-                    removeAdsNudge = {
-                        RemoveAdsNudgeBanner(
-                            text = "REMOVER ANÚNCIOS — R$ 4,99",
-                            closeDescription = "FECHAR",
-                            onClick = {},
-                            onDismiss = {}
+                    }
+                    val causeNode = s.findText("TARDE DEMAIS") ?: error("TARDE DEMAIS fehlt in ${s.labels()}")
+                    assertTrue(
+                        causeNode.boundsInRoot.left >= 0f && causeNode.boundsInRoot.right <= narrowW + 1f,
+                        "TARDE DEMAIS außerhalb: ${causeNode.boundsInRoot}"
+                    )
+                    assertTrue(
+                        causeNode.boundsInRoot.height < 36f * narrowDensity,
+                        "TARDE DEMAIS umgebrochen: ${causeNode.boundsInRoot}"
+                    )
+                    val dailyNode = s.findText("DIÁRIO") ?: error("DIÁRIO fehlt in ${s.labels()}")
+                    assertTrue(
+                        dailyNode.boundsInRoot.left >= 0f && dailyNode.boundsInRoot.right <= narrowW + 1f,
+                        "DIÁRIO außerhalb: ${dailyNode.boundsInRoot}"
+                    )
+                    val dailyText = dailyNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
+                    assertTrue(
+                        '\n' in dailyText && !dailyText.substringBefore('\n').trimEnd().endsWith("·"),
+                        "DIÁRIO-Zeile hat verwaisten Trennpunkt: '$dailyText'"
+                    )
+                    val nudgeNode = s.findText("REMOVER ANÚNCIOS — R$ 4,99")
+                        ?: error("Nudge-Text fehlt in ${s.labels()}")
+                    assertTrue(
+                        nudgeNode.boundsInRoot.height < 28f * narrowDensity,
+                        "Nudge-Text umgebrochen: ${nudgeNode.boundsInRoot}"
+                    )
+                    for (reward in listOf(belohnung)) {
+                        val rewardNode = s.findText(reward) ?: error("'$reward' fehlt in ${s.labels()}")
+                        assertTrue(
+                            rewardNode.boundsInRoot.left >= 0f && rewardNode.boundsInRoot.right <= narrowW + 1f,
+                            "'$reward' außerhalb: ${rewardNode.boundsInRoot}"
                         )
-                    },
-                    cause = {
-                        DeathCauseSmall(DeathCause.LATE, margin = "QUASE! 0,03 S")
-                    },
-                    onMenu = {},
-                    onShare = {},
-                    barLocked = false,
-                    restartLocked = false
-                )
-            }.use { s ->
-                s.step(0.5)
-                if (shotDir != null) {
-                    s.save(File(shotDir, "gameover-krone-narrow-pt.png"))
-                }
-                for (label in listOf("PONTOS", "36", "100", "MAIS 4 PARA PLATINA", "REMOVER ANÚNCIOS — R$ 4,99")) {
-                    val node = s.findText(label) ?: error("'$label' fehlt in ${s.labels()}")
-                    assertTrue(
-                        node.boundsInRoot.left >= 0f && node.boundsInRoot.right <= narrowW + 1f,
-                        "'$label' außerhalb: ${node.boundsInRoot}"
-                    )
-                }
-                val causeNode = s.findText("TARDE DEMAIS") ?: error("TARDE DEMAIS fehlt in ${s.labels()}")
-                assertTrue(
-                    causeNode.boundsInRoot.left >= 0f && causeNode.boundsInRoot.right <= narrowW + 1f,
-                    "TARDE DEMAIS außerhalb: ${causeNode.boundsInRoot}"
-                )
-                assertTrue(
-                    causeNode.boundsInRoot.height < 36f * narrowDensity,
-                    "TARDE DEMAIS umgebrochen: ${causeNode.boundsInRoot}"
-                )
-                val dailyNode = s.findText("DIÁRIO") ?: error("DIÁRIO fehlt in ${s.labels()}")
-                assertTrue(
-                    dailyNode.boundsInRoot.left >= 0f && dailyNode.boundsInRoot.right <= narrowW + 1f,
-                    "DIÁRIO außerhalb: ${dailyNode.boundsInRoot}"
-                )
-                val dailyText = dailyNode.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: ""
-                assertTrue(
-                    '\n' in dailyText && !dailyText.substringBefore('\n').trimEnd().endsWith("·"),
-                    "DIÁRIO-Zeile hat verwaisten Trennpunkt: '$dailyText'"
-                )
-                val nudgeNode = s.findText("REMOVER ANÚNCIOS — R$ 4,99")
-                    ?: error("Nudge-Text fehlt in ${s.labels()}")
-                assertTrue(
-                    nudgeNode.boundsInRoot.height < 28f * narrowDensity,
-                    "Nudge-Text umgebrochen: ${nudgeNode.boundsInRoot}"
-                )
-                for (reward in listOf("MISSÃO CONCLUÍDA: FAÇA 30 PONTOS", "TODAS AS 3 FEITAS! +1 SALVA-SEQUÊNCIA")) {
-                    val rewardNode = s.findText(reward) ?: error("'$reward' fehlt in ${s.labels()}")
-                    assertTrue(
-                        rewardNode.boundsInRoot.left >= 0f && rewardNode.boundsInRoot.right <= narrowW + 1f,
-                        "'$reward' außerhalb: ${rewardNode.boundsInRoot}"
-                    )
-                    assertTrue(
-                        rewardNode.boundsInRoot.height < 28f * narrowDensity,
-                        "'$reward' umgebrochen: ${rewardNode.boundsInRoot}"
-                    )
-                    assertTrue(
-                        rewardNode.boundsInRoot.bottom <= nudgeNode.boundsInRoot.top,
-                        "'$reward' abgeschnitten: reward=${rewardNode.boundsInRoot}, nudge=${nudgeNode.boundsInRoot}"
-                    )
+                        assertTrue(
+                            rewardNode.boundsInRoot.height < 28f * narrowDensity,
+                            "'$reward' umgebrochen: ${rewardNode.boundsInRoot}"
+                        )
+                        assertTrue(
+                            rewardNode.boundsInRoot.bottom <= nudgeNode.boundsInRoot.top,
+                            "'$reward' abgeschnitten: reward=${rewardNode.boundsInRoot}, nudge=${nudgeNode.boundsInRoot}"
+                        )
+                    }
                 }
             }
 
@@ -3159,14 +3164,14 @@ class BedienungTest {
                         current = 950,
                         target = 1000
                     ),
-                    extras = {
-                        GameOverRewardLines(
-                            missionsDone = listOf(Mission(MissionType.BLIND_HITS, 3)),
-                            allDone = true,
-                            jokerEarned = true,
-                            jokerUsed = false
-                        )
-                    },
+                    rewards = RunRewards(
+                        // Ohne „ALLE 3“: Damit stünde die Aufgabe nicht mehr
+                        // beim Namen da, und um deren Umbruch geht es hier.
+                        missionsDone = listOf(Mission(MissionType.BLIND_HITS, 3)),
+                        allDone = false,
+                        jokerEarned = false,
+                        jokerUsed = false
+                    ),
                     onMenu = {},
                     onShare = {},
                     barLocked = false,
@@ -5145,14 +5150,12 @@ class BedienungTest {
                     newMedal = false,
                     newTwist = null,
                     goal = null,
-                    extras = {
-                        GameOverRewardLines(
-                            missionsDone = listOf(Mission(MissionType.BLIND_HITS, 3)),
-                            allDone = true,
-                            jokerEarned = true,
-                            jokerUsed = true
-                        )
-                    },
+                    rewards = RunRewards(
+                        missionsDone = listOf(Mission(MissionType.BLIND_HITS, 3)),
+                        allDone = true,
+                        jokerEarned = true,
+                        jokerUsed = true
+                    ),
                     onMenu = {},
                     onShare = {},
                     barLocked = false,

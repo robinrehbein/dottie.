@@ -46,16 +46,25 @@ internal object WearPickerCursor {
 
 /**
  * Welcher Twist nach einem Tod erklärt wird — dieselbe Regel wie
- * TwistLessons am Telefon (:ui), hier ohne Abhängigkeit auf :ui: der
- * erste in diesem Lauf freigeschaltete Twist, den das Gerät noch nie
- * erklärt hat; nach einem Tod in den Bomben drängelt deren Erklärung vor.
+ * TwistLessons am Telefon (:ui), hier ohne Abhängigkeit auf :ui: nach
+ * einem Tod in den Bomben deren Erklärung, dann ein Twist, der an der Zone
+ * des Todes wirkte, sonst der erste in diesem Lauf freigeschaltete — immer
+ * nur einer, den das Gerät noch nie erklärt hat.
  * Einer je Tod, gespeichert wird lokal (Didaktik, kein Fortschritt — wie
  * am Telefon nicht im Abgleich).
  */
 internal object WearLessons {
 
-    fun next(unlockedThisRun: List<Twist>, explained: Set<String>, diedInTrap: Boolean): Twist? {
+    fun next(
+        unlockedThisRun: List<Twist>,
+        explained: Set<String>,
+        diedInTrap: Boolean,
+        activeAtDeath: Set<Twist> = emptySet()
+    ): Twist? {
         if (diedInTrap && Twist.FAKE.name !in explained) return Twist.FAKE
+        (unlockedThisRun.filter { it in activeAtDeath } + activeAtDeath)
+            .firstOrNull { it.name !in explained }
+            ?.let { return it }
         return unlockedThisRun.firstOrNull { it.name !in explained }
     }
 

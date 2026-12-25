@@ -49,6 +49,18 @@ class WearPickerTest {
     }
 
     @Test
+    fun zoneOfDeathIsExplainedFirstLikeOnThePhone() {
+        val run = listOf(Twist.PULSE, Twist.DRIFT, Twist.GHOST)
+        fun next(explained: Set<String>, active: Set<Twist>, trap: Boolean = false) =
+            WearLessons.next(run, explained, diedInTrap = trap, activeAtDeath = active)
+
+        assertEquals(Twist.DRIFT, next(emptySet(), linkedSetOf(Twist.GHOST, Twist.DRIFT)))
+        assertEquals(Twist.PULSE, next(setOf("GHOST"), setOf(Twist.GHOST)))
+        assertEquals(Twist.FAKE, next(emptySet(), setOf(Twist.DRIFT, Twist.FAKE), trap = true))
+        assertEquals(Twist.TEMPO, next(emptySet(), setOf(Twist.TEMPO)))
+    }
+
+    @Test
     fun `Erklaerte Twists ueberstehen Speichern und Laden`() {
         val stored = WearLessons.encode(listOf("FAKE", "CHAIN"))
         assertEquals(setOf("FAKE", "CHAIN"), WearLessons.decode(stored))

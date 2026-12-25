@@ -37,17 +37,36 @@ internal fun runUnlocks(before: SkinStats, after: SkinStats): List<RunUnlock> {
     }
 }
 
-/** Mehr Zeilen verträgt das Game-Over nicht, ohne dass „NOCHMAL“ wandert. */
-internal const val MAX_UNLOCK_LINES = 2
+/** Wie die Freischaltungen eines Laufs in ihre eine Zeile passen. */
+internal sealed interface UnlockSummary {
+    /** Genau eine: Sie steht beim Namen da, das ist der Moment der Belohnung. */
+    data class Named(val unlock: RunUnlock) : UnlockSummary
 
-/** Die gezeigten Freischaltungen und wie viele dahinter noch warten („+3“). */
-internal data class UnlockLines(val shown: List<RunUnlock>, val more: Int)
+    /** Genau eine, und zwar der Saison-Skin: Seine Zeile kennt keinen Namen. */
+    data object SeasonSkin : UnlockSummary
+
+    /** Mehrere: gezählt je Art, damit keine Art hinter der anderen verschwindet. */
+    data class Counts(val scenes: Int, val skins: Int, val sounds: Int, val frames: Int) : UnlockSummary
+}
 
 /**
- * Verteilt die [MAX_UNLOCK_LINES] Plätze. Ein Saison-Skin ([seasonSkin])
- * hat seine eigene Zeile ohne Namen und belegt damit einen davon.
+ * Fasst zusammen, was der Lauf geöffnet hat, oder null, wenn nichts.
+ *
+ * Bis v2.42 standen zwei Funde beim Namen da und der Rest als „+3“ — wer
+ * nach einem guten Lauf acht Skins bekam, las zwei Zeilen und wusste
+ * trotzdem nicht, was die übrigen waren. Namen und Kacheln zeigt die
+ * Sammlung, dort tragen sie ihr NEU-Schild.
  */
-internal fun unlockLines(unlocks: List<RunUnlock>, seasonSkin: Boolean): UnlockLines {
-    val shown = unlocks.take(MAX_UNLOCK_LINES - if (seasonSkin) 1 else 0)
-    return UnlockLines(shown = shown, more = unlocks.size - shown.size)
+internal fun unlockSummary(unlocks: List<RunUnlock>, seasonSkin: Boolean): UnlockSummary? {
+    val total = unlocks.size + if (seasonSkin) 1 else 0
+    return when {
+        total == 0 -> null
+        total == 1 -> unlocks.singleOrNull()?.let { UnlockSummary.Named(it) } ?: UnlockSummary.SeasonSkin
+        else -> UnlockSummary.Counts(
+            scenes = unlocks.count { it is RunUnlock.Scene },
+            skins = unlocks.count { it is RunUnlock.Skin } + if (seasonSkin) 1 else 0,
+            sounds = unlocks.count { it is RunUnlock.Sound },
+            frames = unlocks.count { it is RunUnlock.Frame }
+        )
+    }
 }

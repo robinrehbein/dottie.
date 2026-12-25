@@ -59,18 +59,18 @@ import de.robinrehbein.punkt.game.MedalPaint
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.components.PixelButton
 import de.robinrehbein.punkt.ui.data.RunUnlock
-import de.robinrehbein.punkt.ui.data.unlockLines
 import de.robinrehbein.punkt.ui.resources.Res
-import de.robinrehbein.punkt.ui.resources.collection_new_world
 import de.robinrehbein.punkt.ui.resources.daily
 import de.robinrehbein.punkt.ui.resources.game_over
+import de.robinrehbein.punkt.ui.resources.joker_used_line
 import de.robinrehbein.punkt.ui.resources.medal
 import de.robinrehbein.punkt.ui.resources.medal_next
 import de.robinrehbein.punkt.ui.resources.menu
+import de.robinrehbein.punkt.ui.resources.missions_all_done
+import de.robinrehbein.punkt.ui.resources.missions_all_done_joker
 import de.robinrehbein.punkt.ui.resources.new_daily_best
 import de.robinrehbein.punkt.ui.resources.new_medal
 import de.robinrehbein.punkt.ui.resources.new_record
-import de.robinrehbein.punkt.ui.resources.new_skin_unlocked
 import de.robinrehbein.punkt.ui.resources.points_label
 import de.robinrehbein.punkt.ui.resources.record_label
 import de.robinrehbein.punkt.ui.resources.share
@@ -80,14 +80,7 @@ import de.robinrehbein.punkt.ui.resources.taunts_default
 import de.robinrehbein.punkt.ui.resources.taunts_low
 import de.robinrehbein.punkt.ui.resources.taunts_zero
 import de.robinrehbein.punkt.ui.resources.today_score
-import de.robinrehbein.punkt.ui.resources.unlock_frame
-import de.robinrehbein.punkt.ui.resources.unlock_skin
-import de.robinrehbein.punkt.ui.resources.unlock_sound
-import de.robinrehbein.punkt.ui.text.frameTitle
 import de.robinrehbein.punkt.ui.text.medalName
-import de.robinrehbein.punkt.ui.text.sceneTitle
-import de.robinrehbein.punkt.ui.text.skinTitle
-import de.robinrehbein.punkt.ui.text.soundTitle
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import de.robinrehbein.punkt.ui.world.DotBody
 import de.robinrehbein.punkt.ui.world.OutlineColor
@@ -148,12 +141,8 @@ fun GameOverOverlay(
      */
     barLocked: Boolean = false,
     restartLocked: Boolean = false,
-    /**
-     * Zeilen unter den Feiern (ab v2.36): erledigte Tagesaufgaben und ein
-     * eingesetzter Serien-Joker. Belohnung wie Medaille und Skin, deshalb
-     * im selben Block.
-     */
-    extras: @Composable () -> Unit = {},
+    /** Tagesaufgaben und Joker dieses Laufs, siehe [rewardSummary]. */
+    rewards: RunRewards = RunRewards(),
     /**
      * Optionaler dezenter Remove-Ads-Hinweis direkt ueber der unteren
      * Game-Over-Leiste — teilt sich den Tap-Schutz waehrend [barLocked].
@@ -218,16 +207,11 @@ fun GameOverOverlay(
                             baseSp = if (compact) 34f else 48f,
                             minSp = 22f
                         )
-                        Text(
+                        OutlinedText(
                             text = gameOverText,
-                            style = ScoreShadowStyle,
                             fontSize = titleSize,
                             lineHeight = proportionalLineHeight(titleSize, factor = 1.08f),
-                            color = Color(0xFFFF8A3C),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
+                            color = HeadlineOrange,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                         cause()
@@ -364,10 +348,18 @@ fun GameOverOverlay(
 
                         Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
 
+                        // Der Tagesrekord nimmt wie der Rekord den Platz des
+                        // Spotts: Spott über einen Bestwert wäre verkehrt, und
+                        // es bleibt bei einer Zeile.
+                        val feiert = isNewRecord || newDailyBest
                         val headlineLayout = gameOverHeadlineLayout(
                             availableWidth = (availableWidth - 48.dp).coerceAtLeast(24.dp),
-                            text = if (isNewRecord) stringResource(Res.string.new_record) else taunt,
-                            isNewRecord = isNewRecord,
+                            text = when {
+                                isNewRecord -> stringResource(Res.string.new_record)
+                                newDailyBest -> stringResource(Res.string.new_daily_best)
+                                else -> taunt
+                            },
+                            isNewRecord = feiert,
                             fontScale = rawFontScale
                         )
                         Text(
@@ -375,10 +367,10 @@ fun GameOverOverlay(
                             style = ScoreShadowStyle,
                             fontSize = headlineLayout.fontSize,
                             lineHeight = proportionalLineHeight(headlineLayout.fontSize),
-                            color = if (isNewRecord) Color(0xFFFFE95E) else Color.White,
+                            color = if (feiert) Color(0xFFFFE95E) else Color.White,
                             textAlign = TextAlign.Center,
-                            maxLines = if (isNewRecord) 1 else 2,
-                            softWrap = !isNewRecord,
+                            maxLines = if (feiert) 1 else 2,
+                            softWrap = !feiert,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 24.dp)
                         )
@@ -403,27 +395,25 @@ fun GameOverOverlay(
                             )
                         }
 
-                        if (newDailyBest) {
-                            CelebrationLine(stringResource(Res.string.new_daily_best), availableWidth, compact)
-                        }
+                        // Der eingesetzte Joker erklärt die Serie, also steht er
+                        // bei ihr und nicht unter den Belohnungen.
+                        if (rewards.jokerUsed) RewardLine(stringResource(Res.string.joker_used_line))
 
+                        // Höchstens drei Feier-Zeilen: Medaille, alles
+                        // Freigeschaltete und Erledigte zusammen, und einmal
+                        // am Tag „ALLE 3 GESCHAFFT!“.
                         if (newMedal) {
                             CelebrationLine(stringResource(Res.string.new_medal), availableWidth, compact, minSp = 12f)
                         }
-
-                        // Was der Lauf geöffnet hat, beim Namen: höchstens zwei
-                        // Zeilen, der Rest als „+3“ hinter der letzten.
-                        if (skinUnlocked) {
-                            CelebrationLine(stringResource(Res.string.new_skin_unlocked), availableWidth, compact)
+                        rewardSummary(unlocks, seasonSkin = skinUnlocked, rewards)?.let { RewardSummaryLine(it) }
+                        if (rewards.allDone) {
+                            RewardLine(
+                                stringResource(
+                                    if (rewards.jokerEarned) Res.string.missions_all_done_joker
+                                    else Res.string.missions_all_done
+                                )
+                            )
                         }
-                        val unlockLines = unlockLines(unlocks, seasonSkin = skinUnlocked)
-                        unlockLines.shown.forEachIndexed { i, unlock ->
-                            val rest = if (i == unlockLines.shown.lastIndex) unlockLines.more else 0
-                            val label = unlockLabel(unlock)
-                            CelebrationLine(if (rest > 0) "$label  +$rest" else label, availableWidth, compact)
-                        }
-
-                        extras()
 
                         // Die Twist-Erklärung sitzt UNTER den Feier-Zeilen und ÜBER
                         // dem Ziel-Balken, und das ist der Platz, der den bestehenden
@@ -593,14 +583,6 @@ private fun CelebrationLine(text: String, availableWidth: Dp, compact: Boolean, 
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(horizontal = 16.dp)
     )
-}
-
-@Composable
-private fun unlockLabel(unlock: RunUnlock): String = when (unlock) {
-    is RunUnlock.Scene -> stringResource(Res.string.collection_new_world, sceneTitle(unlock.id))
-    is RunUnlock.Skin -> stringResource(Res.string.unlock_skin, skinTitle(unlock.id))
-    is RunUnlock.Sound -> stringResource(Res.string.unlock_sound, soundTitle(unlock.id))
-    is RunUnlock.Frame -> stringResource(Res.string.unlock_frame, frameTitle(unlock.id))
 }
 
 internal data class GameOverPanelMetrics(

@@ -68,17 +68,34 @@ class RunUnlocksTest {
     }
 
     @Test
-    fun `hoechstens zwei Zeilen und der Rest als Zahl`() {
+    fun `ein einzelner Fund behaelt seinen Namen`() {
+        for (fund in listOf(
+            RunUnlock.Scene(SceneId.WUESTE),
+            RunUnlock.Skin(SkinId.LAVA),
+            RunUnlock.Sound(SoundSetId.TROMMEL),
+            RunUnlock.Frame(CardFrame.ZINNEN)
+        )) {
+            assertEquals(UnlockSummary.Named(fund), unlockSummary(listOf(fund), seasonSkin = false))
+        }
+        assertEquals(UnlockSummary.SeasonSkin, unlockSummary(emptyList(), seasonSkin = true))
+        assertEquals(null, unlockSummary(emptyList(), seasonSkin = false))
+    }
+
+    @Test
+    fun `mehrere Funde werden je Art gezaehlt und keiner geht verloren`() {
         val funde = listOf(
             RunUnlock.Scene(SceneId.WUESTE),
             RunUnlock.Skin(SkinId.TIGER),
+            RunUnlock.Skin(SkinId.LAVA),
             RunUnlock.Sound(SoundSetId.TROMMEL),
             RunUnlock.Frame(CardFrame.ZINNEN)
         )
-        assertEquals(UnlockLines(emptyList(), 0), unlockLines(emptyList(), seasonSkin = true))
-        assertEquals(UnlockLines(funde.take(2), 0), unlockLines(funde.take(2), seasonSkin = false))
-        assertEquals(UnlockLines(funde.take(2), 2), unlockLines(funde, seasonSkin = false))
-        // Der Saison-Skin belegt einen der beiden Plätze.
-        assertEquals(UnlockLines(funde.take(1), 3), unlockLines(funde, seasonSkin = true))
+        assertEquals(UnlockSummary.Counts(scenes = 1, skins = 2, sounds = 1, frames = 1), unlockSummary(funde, seasonSkin = false))
+        // Der Saison-Skin zählt als Skin mit.
+        assertEquals(UnlockSummary.Counts(scenes = 1, skins = 3, sounds = 1, frames = 1), unlockSummary(funde, seasonSkin = true))
+        assertEquals(
+            UnlockSummary.Counts(scenes = 1, skins = 1, sounds = 0, frames = 0),
+            unlockSummary(funde.take(1), seasonSkin = true)
+        )
     }
 }

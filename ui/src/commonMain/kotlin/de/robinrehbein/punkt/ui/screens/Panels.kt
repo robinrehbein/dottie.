@@ -267,16 +267,11 @@ fun ScoreHud(
                 val boundBanner = bindSpacedPunctuation(banner)
                 val bannerSize = scoreHudBannerSize(hudWidth, compact, boundBanner, rawFontScale)
                 Spacer(modifier = Modifier.height(if (compact) 2.dp else 6.dp))
-                Text(
+                OutlinedText(
                     text = boundBanner,
-                    style = ScoreShadowStyle,
                     fontSize = bannerSize,
                     lineHeight = proportionalLineHeight(bannerSize),
-                    color = Color(0xFFFF8A3C),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
+                    color = HeadlineOrange,
                     modifier = Modifier
                         .padding(horizontal = 24.dp)
                         .graphicsLayer {

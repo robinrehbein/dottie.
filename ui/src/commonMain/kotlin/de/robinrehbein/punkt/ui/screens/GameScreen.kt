@@ -1112,15 +1112,17 @@ private fun GameScreenContent(
                         )
                     }
                     taunt = taunter(game.score, previousBest, isNewRecord)
-                    // Einer je Tod, einmal je Twist: der erste in
-                    // diesem Lauf freigeschaltete Twist, den noch
-                    // nie jemand erklärt bekommen hat. Der Rest
+                    // Einer je Tod, einmal je Twist: zuerst einer, der an
+                    // der Zone des Todes wirkte (die Engine lässt
+                    // activeTwists bis zum Neustart stehen), sonst der
+                    // erste noch unerklärte dieses Laufs. Der Rest
                     // wartet auf die nächsten Tode — das Game-Over
                     // bleibt ruhig. Die Daily zählt dabei wie
                     // jeder andere Lauf.
                     twistToExplain = store.twistToExplain(
                         runState.unlockedTwists,
-                        diedInTrap = game.lastDeathCause == de.robinrehbein.punkt.game.DeathCause.TRAP
+                        diedInTrap = game.lastDeathCause == de.robinrehbein.punkt.game.DeathCause.TRAP,
+                        activeAtDeath = game.activeTwists.toSet()
                     )
                 }
                 is GameEventSettled -> {
@@ -1382,6 +1384,11 @@ private fun GameScreenContent(
             // von der Uhr — sie werden je Lauf einmal abgelesen.
             drawTimingWorld(game, fx, skin, scene, runState.hour, runState.month)
             // == AP-22 start ==
+            // Die Abdunklung hinter dem Game-Over gehört zur Welt, nicht ins
+            // Overlay: So dunkelt sie auch hinter den Systemleisten ab, und
+            // Sprünge beim Neustart gibt es keine — der Lauf ist wieder hell.
+            val scrim = gameOverScrimAlpha(game.phase, game.elapsed, fx.reducedMotion)
+            if (scrim > 0f) drawRect(GameOverScrim, alpha = scrim)
             drawNotYet(fx, notYetText, notYetMeasurer, notYetStyle, premeasured = notYetLayout)
             drawTapEchoes(fx)
             // == /AP-22 ==
@@ -1669,14 +1676,12 @@ private fun GameScreenContent(
                     },
                     barLocked = overBarLocked,
                     restartLocked = overRestartLocked,
-                    extras = {
-                        GameOverRewardLines(
-                            missionsDone = missionsDoneThisRun,
-                            allDone = missionsAllDoneThisRun,
-                            jokerEarned = jokerEarnedThisRun,
-                            jokerUsed = jokerUsedThisRun
-                        )
-                    },
+                    rewards = RunRewards(
+                        missionsDone = missionsDoneThisRun,
+                        allDone = missionsAllDoneThisRun,
+                        jokerEarned = jokerEarnedThisRun,
+                        jokerUsed = jokerUsedThisRun
+                    ),
                     removeAdsNudge = {
                         val nudgePrice = hooks.removeAdsPrice
                         if (hooks.showRemoveAdsNudge && nudgePrice != null && !adsRemoved) {
@@ -1884,7 +1889,12 @@ private fun GameScreenContent(
             showSkins ||
             showDailyIntro ||
             (prompt != null && phase == GamePhase.READY)
-        val lightStatusIcons = statusBarNeedsLightIcons(scene, score, darkOverlayOpen)
+        val lightStatusIcons = statusBarNeedsLightIcons(
+            scene,
+            score,
+            darkOverlayOpen,
+            scrimmed = phase == GamePhase.OVER
+        )
         val lightNavigationIcons = navigationBarNeedsLightIcons(scene, score, phase, darkOverlayOpen)
         PlatformSystemBarsEffect(
             lightIcons = lightStatusIcons,

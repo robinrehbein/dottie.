@@ -52,23 +52,48 @@ import de.robinrehbein.punkt.ui.components.PixelButton
 import de.robinrehbein.punkt.ui.components.UI_BEVEL_EDGE
 import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.components.pixelPressable
+import de.robinrehbein.punkt.ui.data.RunUnlock
+import de.robinrehbein.punkt.ui.data.UnlockSummary
+import de.robinrehbein.punkt.ui.data.unlockSummary
 import de.robinrehbein.punkt.ui.resources.Res
+import de.robinrehbein.punkt.ui.resources.collection_new_world
 import de.robinrehbein.punkt.ui.resources.ctl_close
 import de.robinrehbein.punkt.ui.resources.death_margin
 import de.robinrehbein.punkt.ui.resources.death_near
-import de.robinrehbein.punkt.ui.resources.joker_used_line
-import de.robinrehbein.punkt.ui.resources.mission_done_line
-import de.robinrehbein.punkt.ui.resources.missions_all_done
-import de.robinrehbein.punkt.ui.resources.missions_all_done_joker
+import de.robinrehbein.punkt.ui.resources.mission_blind_hits
 import de.robinrehbein.punkt.ui.resources.mission_daily_run
 import de.robinrehbein.punkt.ui.resources.mission_daily_score
-import de.robinrehbein.punkt.ui.resources.mission_blind_hits
+import de.robinrehbein.punkt.ui.resources.mission_done_line
 import de.robinrehbein.punkt.ui.resources.mission_perfect_streak
 import de.robinrehbein.punkt.ui.resources.mission_perfects_today
 import de.robinrehbein.punkt.ui.resources.mission_points_today
 import de.robinrehbein.punkt.ui.resources.mission_progress
 import de.robinrehbein.punkt.ui.resources.mission_runs
 import de.robinrehbein.punkt.ui.resources.mission_score_in_run
+import de.robinrehbein.punkt.ui.resources.missions_count
+import de.robinrehbein.punkt.ui.resources.missions_count_done
+import de.robinrehbein.punkt.ui.resources.missions_count_one
+import de.robinrehbein.punkt.ui.resources.new_skin_unlocked
+import de.robinrehbein.punkt.ui.resources.unlock_frame
+import de.robinrehbein.punkt.ui.resources.unlock_frames
+import de.robinrehbein.punkt.ui.resources.unlock_frames_one
+import de.robinrehbein.punkt.ui.resources.unlock_mixed
+import de.robinrehbein.punkt.ui.resources.unlock_new_frames
+import de.robinrehbein.punkt.ui.resources.unlock_new_skins
+import de.robinrehbein.punkt.ui.resources.unlock_new_sounds
+import de.robinrehbein.punkt.ui.resources.unlock_new_worlds
+import de.robinrehbein.punkt.ui.resources.unlock_skin
+import de.robinrehbein.punkt.ui.resources.unlock_skins
+import de.robinrehbein.punkt.ui.resources.unlock_skins_one
+import de.robinrehbein.punkt.ui.resources.unlock_sound
+import de.robinrehbein.punkt.ui.resources.unlock_sounds
+import de.robinrehbein.punkt.ui.resources.unlock_sounds_one
+import de.robinrehbein.punkt.ui.resources.unlock_worlds
+import de.robinrehbein.punkt.ui.resources.unlock_worlds_one
+import de.robinrehbein.punkt.ui.text.frameTitle
+import de.robinrehbein.punkt.ui.text.sceneTitle
+import de.robinrehbein.punkt.ui.text.skinTitle
+import de.robinrehbein.punkt.ui.text.soundTitle
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import de.robinrehbein.punkt.ui.world.DotBody
 import de.robinrehbein.punkt.ui.world.OutlineColor
@@ -76,6 +101,7 @@ import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.RecordRed
 import de.robinrehbein.punkt.ui.world.TextDark
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 // Die Oberfläche der Wiederkehr-Mechaniken (ab v2.36): Tagesaufgaben,
@@ -492,30 +518,74 @@ fun recordGap(bestScore: Int, score: Int): Int? {
 
 // ===== Game-Over =====
 
+/** Was ein Lauf an Tagesaufgaben und Serien-Jokern bewegt hat. */
+data class RunRewards(
+    val missionsDone: List<Mission> = emptyList(),
+    val allDone: Boolean = false,
+    val jokerEarned: Boolean = false,
+    val jokerUsed: Boolean = false
+)
+
 /**
- * Die Belohnungs-Zeilen im Game-Over: erledigte Tagesaufgaben, „ALLE 3
- * GESCHAFFT!" (samt Joker) und ein eingesetzter Joker. Im selben Gold wie
- * „NEUE MEDAILLE!" — es sind Feiern, keine Hinweise.
+ * Freischaltungen und erledigte Aufgaben in EINER Zeile: „8 NEUE SKINS ·
+ * 2 AUFGABEN“. Einzelne Funde und eine einzelne Aufgabe behalten ihren
+ * Namen, erst ab zwei wird gezählt. Vorher bekam jeder Fund und jede
+ * Aufgabe eine Zeile, nach einem guten Lauf also sechs — gelesen hat man
+ * dann keine.
+ *
+ * Mit der dritten Aufgabe fehlen die Aufgaben hier: „ALLE 3 GESCHAFFT!“
+ * steht als eigene Zeile darunter und sagt dasselbe, samt Joker.
  */
 @Composable
-fun GameOverRewardLines(
-    missionsDone: List<Mission>,
-    allDone: Boolean,
-    jokerEarned: Boolean,
-    jokerUsed: Boolean
-) {
-    if (jokerUsed) RewardLine(stringResource(Res.string.joker_used_line))
-    missionsDone.forEach { mission ->
-        RewardLine(stringResource(Res.string.mission_done_line, missionLabel(mission)))
+internal fun rewardSummary(unlocks: List<RunUnlock>, seasonSkin: Boolean, rewards: RunRewards): String? {
+    val found = unlockSummary(unlocks, seasonSkin)?.let { unlockSummaryText(it) }
+    val done = if (rewards.allDone) 0 else rewards.missionsDone.size
+    val missions = when {
+        done == 0 -> null
+        found != null -> counted(done, Res.string.missions_count_one, Res.string.missions_count)
+        done == 1 -> stringResource(Res.string.mission_done_line, missionLabel(rewards.missionsDone.single()))
+        else -> stringResource(Res.string.missions_count_done, done)
     }
-    if (allDone) {
-        RewardLine(
-            stringResource(
-                if (jokerEarned) Res.string.missions_all_done_joker else Res.string.missions_all_done
-            )
-        )
+    return listOfNotNull(found, missions).joinToString(REWARD_SEPARATOR).ifEmpty { null }
+}
+
+@Composable
+private fun unlockSummaryText(summary: UnlockSummary): String = when (summary) {
+    is UnlockSummary.Named -> when (val unlock = summary.unlock) {
+        is RunUnlock.Scene -> stringResource(Res.string.collection_new_world, sceneTitle(unlock.id))
+        is RunUnlock.Skin -> stringResource(Res.string.unlock_skin, skinTitle(unlock.id))
+        is RunUnlock.Sound -> stringResource(Res.string.unlock_sound, soundTitle(unlock.id))
+        is RunUnlock.Frame -> stringResource(Res.string.unlock_frame, frameTitle(unlock.id))
+    }
+    UnlockSummary.SeasonSkin -> stringResource(Res.string.new_skin_unlocked)
+    is UnlockSummary.Counts -> {
+        val parts = buildList {
+            if (summary.scenes > 0) add(counted(summary.scenes, Res.string.unlock_worlds_one, Res.string.unlock_worlds))
+            if (summary.skins > 0) add(counted(summary.skins, Res.string.unlock_skins_one, Res.string.unlock_skins))
+            if (summary.sounds > 0) add(counted(summary.sounds, Res.string.unlock_sounds_one, Res.string.unlock_sounds))
+            if (summary.frames > 0) add(counted(summary.frames, Res.string.unlock_frames_one, Res.string.unlock_frames))
+        }
+        if (parts.size > 1) {
+            stringResource(Res.string.unlock_mixed, parts.joinToString(", "))
+        } else {
+            // Eine Art allein trägt das „NEU“ gebeugt im Satz.
+            when {
+                summary.scenes > 0 -> stringResource(Res.string.unlock_new_worlds, summary.scenes)
+                summary.skins > 0 -> stringResource(Res.string.unlock_new_skins, summary.skins)
+                summary.sounds > 0 -> stringResource(Res.string.unlock_new_sounds, summary.sounds)
+                else -> stringResource(Res.string.unlock_new_frames, summary.frames)
+            }
+        }
     }
 }
+
+/** Einzahl und Mehrzahl als zwei Texte, wie bei `streak_one`. */
+@Composable
+private fun counted(count: Int, one: StringResource, many: StringResource): String =
+    if (count == 1) stringResource(one) else stringResource(many, count)
+
+/** Trennt die beiden Hälften der Zeile; hier darf sie umbrechen. */
+internal const val REWARD_SEPARATOR = " · "
 
 internal data class RewardLineLayout(
     val text: String,
@@ -525,16 +595,19 @@ internal data class RewardLineLayout(
 internal fun rewardLineLayout(
     availableWidth: Dp,
     text: String,
-    fontScale: Float
+    fontScale: Float,
+    baseSp: Float = 16f,
+    // Kleiner als das wird die Zeile nicht gequetscht, sondern umbrochen.
+    minSingleSp: Float = 10.5f
 ): RewardLineLayout {
     val safeScale = safeFontScale(fontScale)
-    val cappedVisualSp = 16f * safeScale.coerceAtMost(1.2f)
+    val cappedVisualSp = baseSp * safeScale.coerceAtMost(1.2f)
     val availableDp = availableWidth.value.coerceAtLeast(24f)
     val letterSpacingDp = 0.5f * safeScale
     val chars = text.length.coerceAtLeast(1)
     val usableDp = (availableDp - chars * letterSpacingDp).coerceAtLeast(availableDp * 0.5f)
     val singleVisualSp = usableDp / (chars * 0.52f)
-    if (singleVisualSp >= 10.5f) {
+    if (singleVisualSp >= minSingleSp) {
         return RewardLineLayout(
             text = bindSpacedPunctuation(text),
             fontSize = (minOf(cappedVisualSp, singleVisualSp) / safeScale).sp
@@ -551,7 +624,7 @@ internal fun rewardLineLayout(
                 availableWidth = availableWidth,
                 text = longest,
                 fontScale = fontScale,
-                baseSp = 16f,
+                baseSp = baseSp,
                 minSp = 10f
             )
         )
@@ -563,7 +636,7 @@ internal fun rewardLineLayout(
             availableWidth = availableWidth,
             text = bound,
             fontScale = fontScale,
-            baseSp = 16f,
+            baseSp = baseSp,
             minSp = 10f
         )
     )
@@ -571,6 +644,7 @@ internal fun rewardLineLayout(
 
 private fun splitRewardLine(text: String): Pair<String, String>? {
     val separators = arrayOf(
+        Triple(REWARD_SEPARATOR, 0, 3),
         Triple(" — ", 0, 3),
         Triple(" : ", 0, 3),
         Triple(": ", 0, 2),
@@ -586,8 +660,13 @@ private fun splitRewardLine(text: String): Pair<String, String>? {
     return null
 }
 
+/** Die Sammelzeile ([rewardSummary]) steht so groß da wie „NEUE MEDAILLE!“. */
 @Composable
-private fun RewardLine(text: String) {
+internal fun RewardSummaryLine(text: String) = RewardLine(text, baseSp = 18f, minSingleSp = 12f)
+
+/** Eine goldene Belohnungs-Zeile, die an ihrer Sinngrenze umbricht statt zu schrumpfen. */
+@Composable
+internal fun RewardLine(text: String, baseSp: Float = 16f, minSingleSp: Float = 10.5f) {
     Spacer(modifier = Modifier.height(5.dp))
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
@@ -596,7 +675,9 @@ private fun RewardLine(text: String) {
         val layout = rewardLineLayout(
             availableWidth = (maxWidth - 32.dp).coerceAtLeast(24.dp),
             text = text,
-            fontScale = LocalDensity.current.fontScale
+            fontScale = LocalDensity.current.fontScale,
+            baseSp = baseSp,
+            minSingleSp = minSingleSp
         )
         Text(
             text = layout.text,

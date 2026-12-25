@@ -77,6 +77,20 @@
     <string name="unlock_skin">NEW SKIN: %1$s</string>
     <string name="unlock_sound">NEW SOUND: %1$s</string>
     <string name="unlock_frame">NEW FRAME: %1$s</string>
+    <!-- Mehrere Freischaltungen in einer Zeile im Game-Over -->
+    <string name="unlock_new_worlds">%1$d NEW WORLDS</string>
+    <string name="unlock_new_skins">%1$d NEW SKINS</string>
+    <string name="unlock_new_sounds">%1$d NEW SOUNDS</string>
+    <string name="unlock_new_frames">%1$d NEW FRAMES</string>
+    <string name="unlock_mixed">NEW: %1$s</string>
+    <string name="unlock_worlds_one">1 WORLD</string>
+    <string name="unlock_worlds">%1$d WORLDS</string>
+    <string name="unlock_skins_one">1 SKIN</string>
+    <string name="unlock_skins">%1$d SKINS</string>
+    <string name="unlock_sounds_one">1 SOUND</string>
+    <string name="unlock_sounds">%1$d SOUNDS</string>
+    <string name="unlock_frames_one">1 FRAME</string>
+    <string name="unlock_frames">%1$d FRAMES</string>
     <!--
       The one-time twist explanation on the game over screen (see
       TwistLessons): short enough for a single glance — whoever reads it
@@ -357,6 +371,9 @@
     <string name="mission_daily_score">SCORE %1$d IN THE DAILY</string>
     <string name="mission_progress">%1$d/%2$d</string>
     <string name="mission_done_line">MISSION DONE: %1$s</string>
+    <string name="missions_count_one">1 MISSION</string>
+    <string name="missions_count">%1$d MISSIONS</string>
+    <string name="missions_count_done">%1$d MISSIONS DONE</string>
     <string name="missions_all_done">ALL 3 DONE!</string>
     <string name="missions_all_done_joker">ALL 3 DONE! +1 STREAK SAVER</string>
     <string name="missions_badge_cd">Missions open today: %1$d</string>

@@ -483,16 +483,13 @@ fun ReadyOverlay(
                     if (bestScore > 0) {
                         val bestText = bindSpacedPunctuation(stringResource(Res.string.best_score, bestScore))
                         val bestSize = readyBestScoreFontSize(availableWidth, compact, bestText, rawFontScale)
-                        Text(
+                        // Mit Kontur: Auf hohen Telefonen zieht die kleine
+                        // Wolke genau hinter dieser Zeile durch.
+                        OutlinedText(
                             text = bestText,
-                            style = ScoreShadowStyle,
                             fontSize = bestSize,
                             lineHeight = proportionalLineHeight(bestSize, factor = 1.12f),
                             color = Color.White,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = if (compact) 76.dp else 24.dp)
                         )
                     }
