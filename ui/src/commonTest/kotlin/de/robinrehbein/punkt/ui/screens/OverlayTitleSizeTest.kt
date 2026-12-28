@@ -212,7 +212,7 @@ class OverlayTitleSizeTest {
 
     @Test
     fun collectionTabLabelFitsStandardAndNarrowViewports() {
-        assertEquals(13.sp, collectionTabLabelSize(80.dp, "VOGEL", hasNew = false, fontScale = 1.0f))
+        assertEquals(13.sp, collectionTabLabelSize(80.dp, "DOTTIE", hasNew = false, fontScale = 1.0f))
         assertEquals(12.sp, collectionTabLabelSize(80.dp, "PÁSSARO", hasNew = true, fontScale = 1.0f))
 
         val maxNarrow = 12f * 1.15f / 1.2f
@@ -221,7 +221,7 @@ class OverlayTitleSizeTest {
         assertTrue(passaro.value < maxNarrow && passaro.value >= 8f / 1.2f, "Got $passaro")
         assertTrue(moldura.value < maxNarrow && moldura.value >= 8f / 1.2f, "Got $moldura")
 
-        assertEquals(13.sp, collectionTabLabelSize(80.dp, "VOGEL", hasNew = false, fontScale = 0f))
+        assertEquals(13.sp, collectionTabLabelSize(80.dp, "DOTTIE", hasNew = false, fontScale = 0f))
         assertEquals(12.sp, collectionTabLabelSize(80.dp, "PÁSSARO", hasNew = true, fontScale = Float.NaN))
     }
 
