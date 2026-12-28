@@ -1,5 +1,6 @@
 package de.robinrehbein.punkt.game
 
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -1050,52 +1051,81 @@ object SkinPaint {
             // ===== Meister =====
 
             SkinId.SMARAGD -> {
-                val facet = ((col + row * 2) % 3)
-                var base = when (facet) {
-                    0 -> 0xFF1F9E84
-                    1 -> 0xFF18826E
-                    else -> 0xFF126B58
+                // Oktagonaler Edelsteinschliff: klare Tafel, schräge Facetten, Funkeln.
+                val ax = abs(col - MID)
+                val ay = abs(row - MID)
+                val inTable = ax <= 2.4f && ay <= 2.4f
+                val glint = (col == 4 && row == 4) || (col == 5 && row == 4)
+                var base = when {
+                    glint -> 0xFFD8FFF8
+                    inTable -> 0xFF28B496
+                    row < col && row + col < 12 -> 0xFF1F9E84
+                    row < col -> 0xFF177E6A
+                    row + col < 12 -> 0xFF1A8670
+                    else -> 0xFF0E5448
                 }
-                val sweep = (t * 5.5f) % 19f - 3f
-                val d = abs(col + row * 0.5f - sweep)
-                if (d < 1.5f) base = mix(base, 0xFFC8FFF4, 1f - d / 1.5f)
+                val sweep = (t * 5.0f) % 19f - 3f
+                val d = abs(col + row * 0.55f - sweep)
+                if (d < 1.15f) base = mix(base, 0xFFD8FFF8, (1f - d / 1.15f) * 0.7f)
                 base
             }
 
             SkinId.RUBIN -> {
-                val facet = ((col * 2 + row) % 3)
-                var base = when (facet) {
-                    0 -> 0xFFE02448
-                    1 -> 0xFFB81A38
-                    else -> 0xFF8C142B
+                val ax = abs(col - MID)
+                val ay = abs(row - MID)
+                val inTable = ax <= 2.4f && ay <= 2.4f
+                val glint = (col == 4 && row == 4) || (col == 5 && row == 4)
+                var base = when {
+                    glint -> 0xFFFFDAE4
+                    inTable -> 0xFFEC2E56
+                    row < col && row + col < 12 -> 0xFFD41E44
+                    row < col -> 0xFF9E1632
+                    row + col < 12 -> 0xFFB81A3A
+                    else -> 0xFF6E0E24
                 }
-                val sweep = (t * 5.0f) % 19f - 3f
-                val d = abs(col - row * 0.5f + 5f - sweep)
-                if (d < 1.5f) base = mix(base, 0xFFFFC4D4, 1f - d / 1.5f)
+                val sweep = (t * 4.8f) % 19f - 3f
+                val d = abs(col + row * 0.55f - sweep)
+                if (d < 1.15f) base = mix(base, 0xFFFFDAE4, (1f - d / 1.15f) * 0.7f)
                 base
             }
 
             SkinId.SAPHIR -> {
-                val facet = ((col + row) % 3)
-                var base = when (facet) {
-                    0 -> 0xFF2E68E0
-                    1 -> 0xFF224EB8
-                    else -> 0xFF183A8C
+                val ax = abs(col - MID)
+                val ay = abs(row - MID)
+                val inTable = ax <= 2.4f && ay <= 2.4f
+                val glint = (col == 4 && row == 4) || (col == 5 && row == 4)
+                var base = when {
+                    glint -> 0xFFDCEBFF
+                    inTable -> 0xFF3E7EF2
+                    row < col && row + col < 12 -> 0xFF2E66DC
+                    row < col -> 0xFF1A3E96
+                    row + col < 12 -> 0xFF2450B8
+                    else -> 0xFF102868
                 }
                 val sweep = (t * 5.2f) % 19f - 3f
-                val d = abs(col * 0.8f + row * 0.6f - sweep)
-                if (d < 1.5f) base = mix(base, 0xFFC4DCFF, 1f - d / 1.5f)
+                val d = abs(col + row * 0.55f - sweep)
+                if (d < 1.15f) base = mix(base, 0xFFDCEBFF, (1f - d / 1.15f) * 0.7f)
                 base
             }
 
             SkinId.STERNENSTAUB -> {
+                // Diagonaler Nebel-Sternenstrom mit funkelnden Kreuzsternen.
                 val step = floor(t * 2.5f).toInt()
                 val n = noise(col, row, step)
+                val band = abs((col + row) - 12f)
+                val crossGold = (col == 4 && row == 8) || (col == 3 && row == 8) || (col == 5 && row == 8) ||
+                    (col == 4 && row == 7) || (col == 4 && row == 9)
+                val crossWhite = (col == 8 && row == 5) || (col == 7 && row == 5) || (col == 9 && row == 5) ||
+                    (col == 8 && row == 4) || (col == 8 && row == 6)
                 when {
-                    n % 31 == 0 -> 0xFFFFFFFF
-                    n % 19 == 0 -> 0xFFFFE07A
-                    isStar(col, row) -> 0xFFFFE89A
-                    else -> mix(0xFF2A2458, 0xFF161334, (col + row) / (GRID * 2f))
+                    col == 4 && row == 8 -> 0xFFFFFFFF
+                    col == 8 && row == 5 -> 0xFFFFFFFF
+                    crossGold -> 0xFFFFE07A
+                    crossWhite -> 0xFFC8E4FF
+                    n % 31 == 0 -> 0xFFFFF4B8
+                    band < 2.2f -> 0xFF3B2E78
+                    band < 4.0f -> 0xFF282058
+                    else -> 0xFF14102E
                 }
             }
 
@@ -1132,10 +1162,19 @@ object SkinPaint {
                 }
             }
 
-            SkinId.MONDLANDE -> when {
-                (col == 3 && row == 9) || (col == 4 && row == 9) || (col == 8 && row == 10) ||
-                    (col == 9 && row == 8) || (col == 2 && row == 6) -> 0xFF6B768E
-                else -> shaded(col, row, 0xFFB8C4DC, 0xFF7D8AA4)
+            SkinId.MONDLANDE -> {
+                // Drei plastische Mondkrater mit Schattenmulde und heller Kante.
+                val c1 = (col - 3.5f) * (col - 3.5f) + (row - 8.5f) * (row - 8.5f)
+                val c2 = (col - 8.5f) * (col - 8.5f) + (row - 9.0f) * (row - 9.0f)
+                val c3 = (col - 5.5f) * (col - 5.5f) + (row - 4.0f) * (row - 4.0f)
+                when {
+                    c1 < 1.8f -> if (col <= 3 && row <= 8) 0xFF566078 else 0xFF727E96
+                    c1 < 3.6f && row >= 9 -> 0xFFDAE4F6
+                    c2 < 1.4f -> if (col <= 8 && row <= 9) 0xFF566078 else 0xFF727E96
+                    c2 < 2.8f && row >= 9 -> 0xFFDAE4F6
+                    c3 < 1.1f -> if (col <= 5 && row <= 4) 0xFF66728C else 0xFF828EA8
+                    else -> shaded(col, row, 0xFFC2CEE4, 0xFF8A96B0)
+                }
             }
 
             SkinId.EWIGKEIT -> {
@@ -1185,9 +1224,15 @@ object SkinPaint {
             }
 
             SkinId.KALENDER -> when {
-                (col == 6 && row in 8..11) || (row == 9 && col in 3..9) -> 0xFFFFE07A
-                (col + row) % 4 == 0 -> 0xFF4672C4
-                else -> shaded(col, row, 0xFF32569E, 0xFF1C3362)
+                // Roter Kalenderkopf mit Silberringen, hellem Blatt und goldenem Tag.
+                row <= 3 && (col == 4 || col == 8) -> 0xFFE2E8F4
+                row in 2..4 -> shaded(col, row, 0xFFE03E48, 0xFFA82028)
+                row in 5..10 && col in 3..9 -> when {
+                    col == 7 && row == 8 -> 0xFFFFD847
+                    row in 6..9 && col in 4..8 && (col % 2 == 0) && (row % 2 == 0) -> 0xFF3A4458
+                    else -> 0xFFF7F2E4
+                }
+                else -> shaded(col, row, 0xFF2E4A84, 0xFF1A2D56)
             }
 
             SkinId.JAHRESRING -> {
@@ -1211,18 +1256,36 @@ object SkinPaint {
                 if (col + row > GRID * 1.15f) mix(c, 0xFF202030, 0.25f) else c
             }
 
-            SkinId.AUFTRAG -> when {
-                (row == 9 && col in 3..9) || (row == 10 && col in 4..8) || (row == 8 && (col == 2 || col == 10)) -> 0xFFFFDF7A
-                else -> shaded(col, row, 0xFF283E7A, 0xFF17264E)
+            SkinId.AUFTRAG -> {
+                // Königliches Abzeichen mit Goldrand und klarem Haken/Stern.
+                val dx = abs(col - MID)
+                val check = (col == 4 && row == 8) || (col == 5 && row == 9) ||
+                    (col == 6 && row == 8) || (col == 7 && row == 7) || (col == 8 && row == 6)
+                val crestEdge = (row == 4 && dx <= 3f) ||
+                    (row in 5..8 && (col == 3 || col == 9)) ||
+                    (row == 9 && (col == 4 || col == 8)) ||
+                    (row == 10 && col in 5..7)
+                when {
+                    check -> 0xFFFFE87A
+                    crestEdge -> 0xFFD89E28
+                    else -> shaded(col, row, 0xFF284282, 0xFF14244E)
+                }
             }
 
             SkinId.BLINDFLUG -> {
+                // Dunkles Radar-Display mit konzentrischen Cyan-Ringen und Sweep-Zeiger.
                 val dx = col - MID
                 val dy = row - MID
                 val r = sqrt(dx * dx + dy * dy)
-                val ringPos = (t * 4.2f) % 8f
-                if (abs(r - ringPos) < 1.0f) 0xFFAEE2FF
-                else shaded(col, row, 0xFF4A668C, 0xFF283A54)
+                val sweepAngle = (t * 2.8f) % (2f * PI.toFloat())
+                val a = kotlin.math.atan2(dy, dx).let { if (it < 0f) it + 2f * PI.toFloat() else it }
+                val diff = ((sweepAngle - a) + 2f * PI.toFloat()) % (2f * PI.toFloat())
+                when {
+                    r < 1.3f -> 0xFFFFFFFF
+                    abs(r - 3.2f) < 0.55f || abs(r - 5.2f) < 0.55f -> 0xFF66D8F4
+                    diff < 0.55f -> mix(0xFF1C3A64, 0xFF8CEEFF, (1f - diff / 0.55f) * 0.85f)
+                    else -> shaded(col, row, 0xFF244068, 0xFF12243E)
+                }
             }
 
             SkinId.KOSMOS -> {
@@ -1263,16 +1326,31 @@ object SkinPaint {
                 else -> shaded(col, row, 0xFFF2F6FC, 0xFFC4D8EE)
             }
 
-            SkinId.KLEEBLATT -> when {
-                (col == 6 && row == 9) || (col == 5 && row == 10) || (col == 7 && row == 10) -> 0xFFFFE07A
-                else -> shaded(col, row, 0xFF1F7A5A, 0xFF145640)
+            SkinId.KLEEBLATT -> {
+                // Vierblättriges Glückskleeblatt auf dunklem Smaragdgrund.
+                val l1 = (col - 4.2f) * (col - 4.2f) + (row - 5.2f) * (row - 5.2f)
+                val l2 = (col - 7.8f) * (col - 7.8f) + (row - 5.2f) * (row - 5.2f)
+                val l3 = (col - 4.2f) * (col - 4.2f) + (row - 8.2f) * (row - 8.2f)
+                val l4 = (col - 7.8f) * (col - 7.8f) + (row - 8.2f) * (row - 8.2f)
+                val leaf = l1 < 2.8f || l2 < 2.8f || l3 < 2.8f || l4 < 2.8f
+                val stem = (col == 6 && row in 7..11) || (col == 7 && row == 11)
+                when {
+                    col == 6 && row == 6 -> 0xFFFFE07A
+                    leaf -> if (row <= 6) 0xFF34A882 else 0xFF1C785C
+                    stem -> 0xFFFFD847
+                    else -> shaded(col, row, 0xFF184A44, 0xFF0E2C28)
+                }
             }
 
             SkinId.MAIKAEFER -> when {
-                row <= 3 -> shaded(col, row, 0xFF3E2A22, 0xFF261812)
-                col == 6 -> 0xFF3E2A22
-                row == 8 && col % 2 == 0 -> 0xFFFFE8C8
-                else -> shaded(col, row, 0xFF9C5428, 0xFF6B3618)
+                // Kastanienbrauner Maikäfer mit Kopf, Mittelnaht und Seitenflecken.
+                row <= 3 -> shaded(col, row, 0xFF34221C, 0xFF1E120E)
+                row == 4 && col in 3..9 -> 0xFFFFE2C4
+                col == 6 -> 0xFF2E1C16
+                row in 6..7 && (col == 4 || col == 8) -> 0xFFE6A472
+                row == 9 && (col == 3 || col == 9) -> 0xFFFFF0DC
+                row == 7 && (col == 2 || col == 10) -> 0xFFFFF0DC
+                else -> shaded(col, row, 0xFFAD5828, 0xFF6E3416)
             }
 
             SkinId.SONNENBLUME -> {
@@ -1290,10 +1368,16 @@ object SkinPaint {
             }
 
             SkinId.MUSCHEL -> {
-                val ridge = (col % 3 == 0)
-                if (row >= 9 && col in 5..7) 0xFFFFF2EC
-                else if (ridge) shaded(col, row, 0xFFFFC2AE, 0xFFD66E58)
-                else shaded(col, row, 0xFFFFA88C, 0xFFD66E58)
+                // Gerippte Fächermuschel mit leuchtender Perle am Scharnier.
+                val dx = abs(col - MID)
+                val ray = ((col - MID) / ((12f - row).coerceAtLeast(1f))) * 4.5f
+                val ridge = abs(ray - kotlin.math.round(ray)) < 0.28f
+                when {
+                    row in 9..10 && col in 5..7 -> if (col == 5 && row == 9) 0xFFFFFFFF else 0xFFFFF2EC
+                    row >= 9 && dx <= 3.5f -> 0xFFB85240
+                    ridge && row >= 3 -> shaded(col, row, 0xFFFFD0BC, 0xFFE28A72)
+                    else -> shaded(col, row, 0xFFFF9E82, 0xFFC85E48)
+                }
             }
 
             SkinId.DRACHEN -> {
@@ -1305,9 +1389,20 @@ object SkinPaint {
                 }
             }
 
-            SkinId.AHORN -> when {
-                (col == 6 && row in 8..11) || (row == 9 && col in 4..8) -> 0xFFFFB84A
-                else -> shaded(col, row, 0xFFD84A24, 0xFF9E2C18)
+            SkinId.AHORN -> {
+                // Herbstliches Ahornblatt auf warmem Gold-Bernstein-Grund.
+                val dx = abs(col - MID)
+                val leaf = (row in 3..5 && dx <= 1.2f) ||
+                    (row in 5..7 && dx <= 3.8f) ||
+                    (row == 8 && dx <= 2.6f) ||
+                    (row == 9 && dx <= 1.5f)
+                val vein = (col == 6 && row in 4..11) || (row == 7 && dx <= 2.2f && (col == 4 || col == 8)) ||
+                    (row == 6 && (col == 5 || col == 7))
+                when {
+                    vein -> 0xFFFFE27A
+                    leaf -> if (row <= 6) 0xFFE24E22 else 0xFFB82E18
+                    else -> shaded(col, row, 0xFFFFA83E, 0xFFD47420)
+                }
             }
 
             // ===== Gönner =====

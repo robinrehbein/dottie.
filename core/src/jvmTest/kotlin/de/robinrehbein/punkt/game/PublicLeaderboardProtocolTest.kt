@@ -73,4 +73,16 @@ class PublicLeaderboardProtocolTest {
         assertTrue(body.contains(""""stringValue":"MYTHOS""""))
         assertTrue(body.contains(""""stringValue":"wear""""))
     }
+
+    @Test
+    fun `generateFunNickname liefert gueltige abwechslungsreiche Namen`() {
+        listOf("de", "en", "es").forEach { lang ->
+            val generated = (0L until 100L).map { seed ->
+                val name = PublicLeaderboardProtocol.generateFunNickname(seed * 37L + 11L, lang)
+                assertTrue("$lang seed=$seed -> '$name' ungueltig", PublicLeaderboardProtocol.isValidNickname(name))
+                name
+            }.toSet()
+            assertTrue("Erwarte Abwechslung fuer $lang, bekam ${generated.size}", generated.size >= 40)
+        }
+    }
 }

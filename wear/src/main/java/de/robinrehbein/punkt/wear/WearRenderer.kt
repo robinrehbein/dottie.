@@ -1115,21 +1115,27 @@ private fun DrawScope.drawWearDot(
     val shineArgb = skin.shineArgb(state)
     val birdCells = fx?.birdCellsFor(skin.id, state, shineArgb)
 
-    // Ausgewählter Schweif (TrailPaint) als kompakte Pixelspur auf der Bahn.
-    if (trail != TrailId.KEINE && game.phase == GamePhase.RUNNING) {
+    // Ausgewählter Schweif (TrailPaint) als klare Pixelspur hinter Dottie (RUNNING & READY).
+    if (trail != TrailId.KEINE && (game.phase == GamePhase.RUNNING || game.phase == GamePhase.READY)) {
         val style = TrailPaint.of(trail)
-        for (step in style.steps downTo 1) {
-            val a = game.angle - game.direction * step * style.spacing
-            val tx = cx + cos(a) * radius
-            val ty = cy + sin(a) * radius
-            val frac = (style.steps - step + 1).toFloat() / style.steps
-            val s = r * (0.28f + 0.36f * frac)
-            drawRect(
-                color = Color(TrailPaint.stepColor(trail, step - 1, game.elapsed)),
-                topLeft = Offset(tx - s / 2f, ty - s / 2f),
-                size = Size(s, s),
-                alpha = 0.25f + 0.65f * frac
-            )
+        if (style.steps > 0 && radius > 0f) {
+            val birdArc = (r / radius).coerceAtLeast(0.10f)
+            val startArc = birdArc * 0.85f
+            val stepArc = maxOf(style.spacing, birdArc * 0.5f)
+            val denom = maxOf(1, style.steps - 1).toFloat()
+            val pad = (r * 0.14f).coerceAtLeast(1f)
+            for (step in style.steps downTo 1) {
+                val progress = (step - 1f) / denom
+                val a = game.angle - game.direction * (startArc + (step - 1f) * stepArc)
+                val tx = cx + cos(a) * radius
+                val ty = cy + sin(a) * radius
+                val s = r * (0.85f - 0.42f * progress)
+                val alpha = (0.92f - 0.55f * progress).coerceIn(0.32f, 0.92f)
+                val col = Color(TrailPaint.stepColor(trail, step - 1, game.elapsed))
+                drawRect(WearOutlineColor, Offset(tx - s / 2f - pad, ty - s / 2f - pad), Size(s + pad * 2f, s + pad * 2f), alpha = alpha * 0.85f)
+                drawRect(col, Offset(tx - s / 2f, ty - s / 2f), Size(s, s), alpha = alpha)
+                drawRect(Color.White, Offset(tx - s * 0.22f, ty - s * 0.22f), Size(s * 0.44f, s * 0.44f), alpha = alpha * 0.7f)
+            }
         }
     }
 

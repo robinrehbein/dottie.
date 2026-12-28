@@ -542,6 +542,7 @@
     <string name="unlock_trails">%1$d TRAILS</string>
     <string name="unlock_new_trails">%1$d NEW TRAILS</string>
     <string name="title_heading">CARD TITLE</string>
+    <string name="title_subtitle">FOR SCORE CARD &amp; LEADERBOARD</string>
     <string name="title_auto">AUTO (HIGHEST)</string>
 
     <string name="lb_alltime">ALL-TIME</string>
@@ -549,6 +550,8 @@
     <string name="lb_set_name">SET NAME</string>
     <string name="lb_edit_name">EDIT</string>
     <string name="lb_name_hint">3-12 CHARS: A-Z, 0-9, _ OR -</string>
+    <string name="lb_name_auto_hint">CHANGE NAME ANYTIME</string>
+    <string name="lb_random">RANDOM</string>
     <string name="lb_name_placeholder">NICKNAME</string>
     <string name="lb_save">SAVE</string>
     <string name="lb_loading">LOADING...</string>

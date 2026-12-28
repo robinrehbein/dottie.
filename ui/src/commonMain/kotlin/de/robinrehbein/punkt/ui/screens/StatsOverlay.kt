@@ -239,7 +239,8 @@ fun StatsOverlay(
                     textColor = TextDark,
                     width = buttonWidth,
                     height = 48.dp,
-                    borderWidth = 3.dp
+                    borderWidth = 3.dp,
+                    steppedBorder = false
                 )
             }
 

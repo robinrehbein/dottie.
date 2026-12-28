@@ -1110,23 +1110,23 @@ object ScenePaint {
     )
 
     private val VULKAN = Scene(
-        sky = listOf(0xFF583846, 0xFF8C4234, 0xFFC45B2C, 0xFFE07C38, 0xFF9E342A, 0xFF421C28, 0xFF1A101A),
-        cloud = 0xFFD8B8B0,
-        fog = FogPaint(0xFF523A3E, 0xFF6E4E52, 0xFF8C686C, 0xFFC8A6A2, 0xFFA48082, speck = 0xFFFFB84A),
+        sky = listOf(0xFF441E2E, 0xFF70282C, 0xFFA63A24, 0xFFD46028, 0xFF7E2028, 0xFF3A1424, 0xFF140A16),
+        cloud = 0xFFB89496,
+        fog = FogPaint(0xFF462B32, 0xFF643B42, 0xFF825056, 0xFFBE8A88, 0xFF9C6C72, speck = 0xFFFFB84A),
         backdrop = Backdrop(
             BackdropKind.VULKANKETTE,
-            listOf(0xFF6E4B52, 0xFF54363E, 0xFF462E36, 0xFF322028, 0xFFFF6A28, 0xFFFFC857)
+            listOf(0xFF4A2C38, 0xFF321C26, 0xFF34202C, 0xFF1E121A, 0xFFFF5A1F, 0xFFFFD847)
         ),
         ground = Ground(0xFF3A323A, 0xFF2A232C, 0xFF5C4E58, 0xFFFF6A28, style = GroundStyle.BASALT),
         props = listOf(
-            Prop(PropShape.VULKAN, 0.072f, 0f, dark = 0xFF382D36, body = 0xFF524450, light = 0xFF746472, stem = 0xFF2D242C, stemShade = 0xFF423642, accents = listOf(0xFFFF6A28, 0xFFFFC857)),
-            Prop(PropShape.VULKAN, 0.042f, 0f, dark = 0xFF382D36, body = 0xFF524450, light = 0xFF746472, stem = 0xFF2D242C, stemShade = 0xFF423642, accents = listOf(0xFFFFC857, 0xFFFF6A28)),
-            Prop(PropShape.VULKAN, 0.058f, 0f, dark = 0xFF382D36, body = 0xFF524450, light = 0xFF746472, stem = 0xFF2D242C, stemShade = 0xFF423642, accents = listOf(0xFFFF6A28, 0xFFFFC857)),
-            Prop(PropShape.VULKAN, 0.032f, 0f, dark = 0xFF382D36, body = 0xFF524450, light = 0xFF746472, stem = 0xFF2D242C, stemShade = 0xFF423642, accents = listOf(0xFFFFC857, 0xFFFF6A28))
+            Prop(PropShape.VULKAN, 0.072f, 0f, dark = 0xFF2A1E28, body = 0xFF42323E, light = 0xFF664E5A, stem = 0xFF21161E, stemShade = 0xFF352632, accents = listOf(0xFFFF5A1F, 0xFFFFD847)),
+            Prop(PropShape.VULKAN, 0.044f, 0f, dark = 0xFF2A1E28, body = 0xFF42323E, light = 0xFF664E5A, stem = 0xFF21161E, stemShade = 0xFF352632, accents = listOf(0xFFFFD847, 0xFFFF5A1F)),
+            Prop(PropShape.VULKAN, 0.060f, 0f, dark = 0xFF2A1E28, body = 0xFF42323E, light = 0xFF664E5A, stem = 0xFF21161E, stemShade = 0xFF352632, accents = listOf(0xFFFF5A1F, 0xFFFFD847)),
+            Prop(PropShape.VULKAN, 0.034f, 0f, dark = 0xFF2A1E28, body = 0xFF42323E, light = 0xFF664E5A, stem = 0xFF21161E, stemShade = 0xFF352632, accents = listOf(0xFFFFD847, 0xFFFF5A1F))
         ),
         life = listOf(
-            Life(LifeKind.FUNKEN, listOf(0xFFFFB84A, 0xFFFF5A24)),
-            Life(LifeKind.ASCHE, listOf(0xFF8C7A82, 0xFFB8A6AE))
+            Life(LifeKind.FUNKEN, listOf(0xFFFFD847, 0xFFFF5A1F)),
+            Life(LifeKind.ASCHE, listOf(0xFF8C7078, 0xFFB898A0))
         )
     )
 
@@ -1152,40 +1152,40 @@ object ScenePaint {
     )
 
     private val KIRSCHBLUETE = Scene(
-        sky = listOf(0xFFAEE2F4, 0xFF8AC4EA, 0xFF6698D4, 0xFFD8889E, 0xFFE8A068, 0xFF3E4A82, 0xFF1A1C36),
+        sky = listOf(0xFFE8D0E4, 0xFFB8CEEC, 0xFF789CD8, 0xFFD8849C, 0xFFEA9C66, 0xFF46427E, 0xFF1A1834),
         cloud = 0xFFFFEEF4,
         fog = FogPaint(0xFFB07890, 0xFFC894AA, 0xFFDEB2C4, 0xFFFFEAF2, 0xFFF2D0DE, speck = 0xFFFFFFFF),
         backdrop = Backdrop(
             BackdropKind.PAGODE,
-            listOf(0xFFC8A6C4, 0xFFAE8AAA, 0xFF8C6E8E, 0xFF705674, 0xFFFFDCE6, 0xFF7E5A68)
+            listOf(0xFFC8A6C4, 0xFFAE8AAA, 0xFF8C6E8E, 0xFF705674, 0xFFFFF2F6, 0xFFD84248)
         ),
         ground = Ground(0xFFC8A890, 0xFFAD8B74, 0xFF9E6E78, 0xFFF4B6C8, style = GroundStyle.STEINPFAD),
         props = listOf(
             Prop(PropShape.BAUM, 0.075f, 1.0f, dark = 0xFFC85A7E, body = 0xFFF28AAE, light = 0xFFFFC8DC, stem = 0xFF6E4A3A, stemShade = 0xFF523428),
-            Prop(PropShape.TORII, 0.048f, 0f, dark = 0xFFB83034, body = 0xFFE0484C, light = 0xFFFF7A7C, accents = listOf(0xFF382D36)),
+            Prop(PropShape.TORII, 0.050f, 0f, dark = 0xFFA82428, body = 0xFFD83E42, light = 0xFFFF7A7C, accents = listOf(0xFF382D36)),
             Prop(PropShape.BAUM, 0.056f, -0.9f, dark = 0xFFC85A7E, body = 0xFFF28AAE, light = 0xFFFFC8DC, stem = 0xFF6E4A3A, stemShade = 0xFF523428),
-            Prop(PropShape.BLUME, 0.030f, 0.7f, dark = 0xFF6E4A3A, body = 0xFFC85A7E, light = 0xFFFFD847, accents = listOf(0xFFFFC8DC, 0xFFFFEEF4))
+            Prop(PropShape.BLUME, 0.032f, 0.7f, dark = 0xFF6E4A3A, body = 0xFFC85A7E, light = 0xFFFFD847, accents = listOf(0xFFFFC8DC, 0xFFFFEEF4))
         ),
         life = listOf(
-            Life(LifeKind.BLUETEN, listOf(0xFFFFB6CE, 0xFFFFDCE8, 0xFFFF90B6)),
+            Life(LifeKind.BLUETEN, listOf(0xFFFF6FA2, 0xFFFFB2CE, 0xFFFF88B8)),
             Life(LifeKind.LATERNEN_SCHWEB, listOf(0xFFFFD847, 0xFFFFF4C4))
         )
     )
 
     private val POLARLICHT = Scene(
-        sky = listOf(0xFF3A769E, 0xFF224E84, 0xFF1A2C60, 0xFF543C7C, 0xFF1F667E, 0xFF18345E, 0xFF0A1024),
+        sky = listOf(0xFF14224A, 0xFF20427A, 0xFF1E2258, 0xFF4B2868, 0xFF18566E, 0xFF12284E, 0xFF070C1E),
         cloud = 0xFFC6E4F8,
-        fog = FogPaint(0xFF3C6A7E, 0xFF568A9E, 0xFF78AEC0, 0xFFC8EEFA, 0xFF9ACCE0, speck = 0xFFFFFFFF),
+        fog = FogPaint(0xFF284864, 0xFF3E6884, 0xFF5A8EA8, 0xFFC4EEFA, 0xFF8CC4DC, speck = 0xFFFFFFFF),
         backdrop = Backdrop(
             BackdropKind.AURORA,
-            listOf(0xFF447A98, 0xFF305C78, 0xFF284A66, 0xFF1C364E, 0xFF62F2D6, 0xFF8C92FF)
+            listOf(0xFF1D3B5E, 0xFF132642, 0xFF28587E, 0xFF173858, 0xFF62F2D6, 0xFF9C84FF)
         ),
         ground = Ground(0xFFC8DEF0, 0xFFA4C0D8, 0xFF6E98B8, 0xFFE6F4FF, style = GroundStyle.PERMAFROST),
         props = listOf(
-            Prop(PropShape.EISKUPPEL, 0.062f, 0f, dark = 0xFF4E8CB4, body = 0xFF88C8EC, light = 0xFFDFF6FF),
-            Prop(PropShape.NADELBAUM, 0.064f, 0.7f, dark = 0xFF1E5158, body = 0xFF2A6E74, light = 0xFFDFF6FF, stem = 0xFF44526A, stemShade = 0xFF2C384E, accents = listOf(0xFFDFF6FF)),
-            Prop(PropShape.EISKUPPEL, 0.044f, 0f, dark = 0xFF4E8CB4, body = 0xFF88C8EC, light = 0xFFDFF6FF),
-            Prop(PropShape.NADELBAUM, 0.046f, -0.6f, dark = 0xFF1E5158, body = 0xFF2A6E74, light = 0xFFDFF6FF, stem = 0xFF44526A, stemShade = 0xFF2C384E, accents = listOf(0xFFDFF6FF))
+            Prop(PropShape.EISKUPPEL, 0.068f, 0f, dark = 0xFF427AA4, body = 0xFF80C2E8, light = 0xFFE4F8FF, accents = listOf(0xFFFFD847, 0xFFFF9838)),
+            Prop(PropShape.EISKUPPEL, 0.044f, 0f, dark = 0xFF28587E, body = 0xFF56A6CC, light = 0xFFC8F4FF, accents = listOf(0xFF62F2D6)),
+            Prop(PropShape.EISKUPPEL, 0.056f, 0f, dark = 0xFF427AA4, body = 0xFF80C2E8, light = 0xFFE4F8FF, accents = listOf(0xFFFFD847, 0xFFFF9838)),
+            Prop(PropShape.EISKUPPEL, 0.036f, 0f, dark = 0xFF28587E, body = 0xFF56A6CC, light = 0xFFC8F4FF, accents = listOf(0xFF62F2D6))
         ),
         life = listOf(
             Life(LifeKind.POLARSTERN, listOf(0xFFFFFFFF, 0xFFB8E8FF, 0xFF72F4DE, 0xFFA6A0FF))

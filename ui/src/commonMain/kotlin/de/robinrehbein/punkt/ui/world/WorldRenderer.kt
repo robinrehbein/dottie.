@@ -134,22 +134,50 @@ fun DrawScope.drawTimingWorld(
         val groundY = ScenePaint.groundY(h)
         val frame = updateWorldFrame(fx.worldFrame, time, cell, night, cx, cy, radius, groundY, sky)
 
-        // Im WELTRAUM stehen eigene Sterne und keine Sonne.
-        if (kulisse.backdrop?.kind != BackdropKind.STERNENHIMMEL) {
+        // Im WELTRAUM stehen eigene Sterne und keine Sonne; in TIEFSEE,
+        // POLARLICHT und VULKAN gibt es ebenfalls keine helle Tagessonne.
+        if (kulisse.backdrop?.kind != BackdropKind.STERNENHIMMEL &&
+            kulisse.backdrop?.kind != BackdropKind.RIFF &&
+            kulisse.backdrop?.kind != BackdropKind.AURORA &&
+            kulisse.backdrop?.kind != BackdropKind.VULKANKETTE
+        ) {
             drawNightStars(night, time, cell)
             drawSkyBody(phase, sky, time, cell)
         }
         // Hinter allem: die ferne Ebene der Welt, im Dunst der Stufe.
         drawBackdrop(kulisse.backdrop, DayCycle.backdrop(scene, phase), time, cell, night)
+        // Polarlichter leuchten eigenständig über dem Nachtschleier des Himmels.
+        if (kulisse.backdrop?.kind == BackdropKind.AURORA) {
+            drawAuroraCurtains(
+                colors = kulisse.backdrop!!.colors,
+                time = time,
+                cell = cell,
+                topY = h * 0.04f,
+                bandHeight = h * 0.30f
+            )
+        }
         drawLife(kulisse.life, LifeLayer.HORIZONT, frame)
 
-        // Wolken, im Vakuum keine — dann bleibt der Himmel leer, statt
-        // graue Attrappen zu zeigen.
-        DayCycle.cloud(scene, phase)?.let { cloud ->
-            drawClouds(
-                Color(cloud), time, cell, top = maxOf(frame.skyTop - h * 0.02f, 0f), bottom = frame.skyBottom,
-                light = Color(DayCycle.cloudLight(scene, phase))
-            )
+        // Wolken — im Vakuum, unter Wasser und in der klaren Polarnacht keine.
+        // VULKAN bekommt dunkle, von unten glühende Aschewolken.
+        when (kulisse.backdrop?.kind) {
+            BackdropKind.RIFF, BackdropKind.AURORA -> Unit
+            BackdropKind.VULKANKETTE -> {
+                drawVolcanoAshClouds(
+                    time = time,
+                    cell = cell,
+                    top = maxOf(frame.skyTop - h * 0.02f, 0f),
+                    bottom = frame.skyBottom
+                )
+            }
+            else -> {
+                DayCycle.cloud(scene, phase)?.let { cloud ->
+                    drawClouds(
+                        Color(cloud), time, cell, top = maxOf(frame.skyTop - h * 0.02f, 0f), bottom = frame.skyBottom,
+                        light = Color(DayCycle.cloudLight(scene, phase))
+                    )
+                }
+            }
         }
         drawLife(kulisse.life, LifeLayer.HIMMEL, frame)
 
@@ -363,15 +391,72 @@ private fun DrawScope.drawPixelVolcano(
     cx: Float, groundY: Float, s: Float, cell: Float,
     dark: Color, body: Color, light: Color, lava: Color
 ) {
-    val w = s * 1.6f
-    val hgt = s * 1.5f
-    drawRect(OutlineColor, Offset(cx - w / 2f - cell, groundY - hgt * 0.45f - cell), Size(w + cell * 2f, hgt * 0.45f + cell))
-    drawRect(dark, Offset(cx - w / 2f, groundY - hgt * 0.45f), Size(w, hgt * 0.45f))
-    drawRect(body, Offset(cx - w * 0.36f, groundY - hgt * 0.8f), Size(w * 0.72f, hgt * 0.35f))
-    drawRect(light, Offset(cx - w * 0.36f, groundY - hgt * 0.8f), Size(w * 0.28f, hgt * 0.35f))
-    drawRect(body, Offset(cx - w * 0.22f, groundY - hgt), Size(w * 0.44f, hgt * 0.2f))
-    drawRect(lava, Offset(cx - w * 0.16f, groundY - hgt - cell), Size(w * 0.32f, cell * 2f))
-    drawRect(lava, Offset(cx - cell * 0.5f, groundY - hgt), Size(cell, hgt * 0.55f))
+    // Asymmetrische, gezackte Obsidian-Basaltklippe mit glühender Magma-Spalte und Lavapool am Fuß.
+    val baseW = s * 1.65f
+    val hgt = s * 1.22f
+    val cW = baseW * 0.42f
+    val cH = hgt * 1.15f
+    val lW = baseW * 0.34f
+    val lH = hgt * 0.85f
+    val rW = baseW * 0.36f
+    val rH = hgt * 0.55f
+
+    // Kontur-Durchgang für geschlossene Silhouette ohne innere Fugen.
+    drawRect(OutlineColor, Offset(cx - baseW * 0.50f - cell, groundY - lH * 0.52f - cell), Size(lW + cell * 2f, lH * 0.52f + cell))
+    drawRect(OutlineColor, Offset(cx - baseW * 0.42f - cell, groundY - lH * 0.82f - cell), Size(lW * 0.66f + cell * 2f, lH * 0.32f + cell))
+    drawRect(OutlineColor, Offset(cx - baseW * 0.35f - cell, groundY - lH - cell), Size(lW * 0.36f + cell * 2f, lH * 0.22f + cell))
+
+    drawRect(OutlineColor, Offset(cx - cW * 0.52f - cell, groundY - cH * 0.56f - cell), Size(cW + cell * 2f, cH * 0.56f + cell))
+    drawRect(OutlineColor, Offset(cx - cW * 0.38f - cell, groundY - cH * 0.84f - cell), Size(cW * 0.72f + cell * 2f, cH * 0.30f + cell))
+    drawRect(OutlineColor, Offset(cx - cW * 0.22f - cell, groundY - cH - cell), Size(cW * 0.40f + cell * 2f, cH * 0.20f + cell))
+
+    drawRect(OutlineColor, Offset(cx + baseW * 0.14f - cell, groundY - rH * 0.62f - cell), Size(rW + cell * 2f, rH * 0.62f + cell))
+    drawRect(OutlineColor, Offset(cx + baseW * 0.20f - cell, groundY - rH - cell), Size(rW * 0.58f + cell * 2f, rH * 0.42f + cell))
+
+    // Linke Basalt-Spitze
+    val lx = cx - baseW * 0.50f
+    drawRect(body, Offset(lx, groundY - lH * 0.52f), Size(lW, lH * 0.52f))
+    drawRect(light, Offset(lx, groundY - lH * 0.52f), Size(lW * 0.28f, lH * 0.52f))
+    drawRect(body, Offset(cx - baseW * 0.42f, groundY - lH * 0.82f), Size(lW * 0.66f, lH * 0.32f))
+    drawRect(light, Offset(cx - baseW * 0.42f, groundY - lH * 0.82f), Size(lW * 0.24f, lH * 0.32f))
+    drawRect(light, Offset(cx - baseW * 0.35f, groundY - lH), Size(lW * 0.36f, lH * 0.22f))
+
+    // Hohe mittlere Klippe
+    val mx = cx - cW * 0.52f
+    drawRect(body, Offset(mx, groundY - cH * 0.56f), Size(cW, cH * 0.56f))
+    drawRect(light, Offset(mx, groundY - cH * 0.56f), Size(cW * 0.22f, cH * 0.56f))
+    drawRect(dark, Offset(mx + cW * 0.58f, groundY - cH * 0.56f), Size(cW * 0.42f, cH * 0.56f))
+    drawRect(body, Offset(cx - cW * 0.38f, groundY - cH * 0.84f), Size(cW * 0.72f, cH * 0.30f))
+    drawRect(dark, Offset(cx + cW * 0.06f, groundY - cH * 0.84f), Size(cW * 0.28f, cH * 0.30f))
+    drawRect(light, Offset(cx - cW * 0.22f, groundY - cH), Size(cW * 0.40f, cH * 0.20f))
+
+    // Niedrige rechte Schulter
+    val rx = cx + baseW * 0.14f
+    drawRect(dark, Offset(rx, groundY - rH * 0.62f), Size(rW, rH * 0.62f))
+    drawRect(body, Offset(rx, groundY - rH * 0.62f), Size(rW * 0.30f, rH * 0.62f))
+    drawRect(dark, Offset(cx + baseW * 0.20f, groundY - rH), Size(rW * 0.58f, rH * 0.42f))
+    drawRect(body, Offset(cx + baseW * 0.20f, groundY - rH), Size(rW * 0.22f, rH * 0.42f))
+
+    // Diagonale glühende Magma-Spalte durch den Fels
+    val coreGold = Color(0xFFFFD847)
+    val hotWhite = Color(0xFFFFF4C4)
+    val fissureW = (cell * 1.4f).coerceAtLeast(2f)
+    drawRect(lava, Offset(cx - cell * 0.6f, groundY - cH * 0.72f), Size(fissureW, cH * 0.20f))
+    drawRect(lava, Offset(cx + cell * 0.2f, groundY - cH * 0.54f), Size(fissureW * 1.1f, cH * 0.20f))
+    drawRect(coreGold, Offset(cx + cell * 0.5f, groundY - cH * 0.52f), Size(fissureW * 0.55f, cH * 0.18f))
+    drawRect(lava, Offset(cx - cell * 0.2f, groundY - cH * 0.36f), Size(fissureW * 1.2f, cH * 0.20f))
+    drawRect(coreGold, Offset(cx + cell * 0.1f, groundY - cH * 0.34f), Size(fissureW * 0.6f, cH * 0.18f))
+    drawRect(lava, Offset(cx + cell * 0.6f, groundY - cH * 0.18f), Size(fissureW * 1.3f, cH * 0.18f))
+
+    // Blubbernder Lavapool am Fuß der Spalte
+    val poolW = baseW * 0.42f
+    drawRect(lava, Offset(cx - poolW * 0.30f, groundY - cell * 2.2f), Size(poolW, cell * 2.2f))
+    drawRect(coreGold, Offset(cx - poolW * 0.14f, groundY - cell * 1.8f), Size(poolW * 0.58f, cell * 1.4f))
+    drawRect(hotWhite, Offset(cx, groundY - cell * 1.4f), Size(poolW * 0.24f, cell * 0.9f))
+
+    // Zwei feine Glut-Funken über der Spalte
+    drawRect(coreGold, Offset(cx - cell * 2.4f, groundY - cH - cell * 2.6f), Size(cell * 1.1f, cell * 1.1f))
+    drawRect(lava, Offset(cx + cell * 2.8f, groundY - cH * 0.85f - cell * 3.8f), Size(cell, cell))
 }
 
 private fun DrawScope.drawPixelCoral(
@@ -394,8 +479,8 @@ private fun DrawScope.drawPixelTorii(
     cx: Float, groundY: Float, s: Float, cell: Float,
     dark: Color, body: Color, light: Color, cap: Color
 ) {
-    val span = s * 1.45f
-    val hgt = s * 1.95f
+    val span = s * 1.55f
+    val hgt = s * 2.0f
     val postW = s * 0.22f
     val left = cx - span * 0.35f
     val right = cx + span * 0.35f - postW
@@ -405,24 +490,54 @@ private fun DrawScope.drawPixelTorii(
     drawRect(body, Offset(right, groundY - hgt), Size(postW, hgt))
     drawRect(dark, Offset(left + postW * 0.5f, groundY - hgt), Size(postW * 0.5f, hgt))
     drawRect(dark, Offset(right + postW * 0.5f, groundY - hgt), Size(postW * 0.5f, hgt))
+    // Dunkle Sockelsteine
+    drawRect(cap, Offset(left - cell * 0.4f, groundY - cell * 2f), Size(postW + cell * 0.8f, cell * 2f))
+    drawRect(cap, Offset(right - cell * 0.4f, groundY - cell * 2f), Size(postW + cell * 0.8f, cell * 2f))
+    // Oberer Kasagi-Balken mit aufwärts geschwungenen Ecken
     drawRect(OutlineColor, Offset(cx - span / 2f - cell, groundY - hgt - cell * 2f), Size(span + cell * 2f, s * 0.22f + cell * 2f))
     drawRect(body, Offset(cx - span / 2f, groundY - hgt), Size(span, s * 0.22f))
     drawRect(cap, Offset(cx - span * 0.56f, groundY - hgt - cell * 2f), Size(span * 1.12f, cell * 2f))
-    drawRect(light, Offset(cx - span * 0.42f, groundY - hgt + s * 0.46f), Size(span * 0.84f, s * 0.14f))
+    drawRect(cap, Offset(cx - span * 0.62f, groundY - hgt - cell * 3.2f), Size(cell * 2.2f, cell * 1.8f))
+    drawRect(cap, Offset(cx + span * 0.62f - cell * 2.2f, groundY - hgt - cell * 3.2f), Size(cell * 2.2f, cell * 1.8f))
+    // Unterer Nuki-Querbalken + dunkles Namensschild (Gakuzuka)
+    drawRect(OutlineColor, Offset(cx - span * 0.44f - cell * 0.5f, groundY - hgt + s * 0.44f), Size(span * 0.88f + cell, s * 0.16f + cell * 0.8f))
+    drawRect(light, Offset(cx - span * 0.44f, groundY - hgt + s * 0.46f), Size(span * 0.88f, s * 0.14f))
+    drawRect(cap, Offset(cx - cell * 1.3f, groundY - hgt + s * 0.18f), Size(cell * 2.6f, s * 0.30f))
+    drawRect(Color(0xFFFFD847), Offset(cx - cell * 0.4f, groundY - hgt + s * 0.26f), Size(cell * 0.8f, s * 0.14f))
 }
 
 private fun DrawScope.drawPixelIceDome(
     cx: Float, groundY: Float, s: Float, cell: Float,
     dark: Color, body: Color, light: Color
 ) {
-    val w = s * 1.55f
-    val hgt = s * 1.25f
-    drawRect(OutlineColor, Offset(cx - w / 2f - cell, groundY - hgt * 0.5f - cell), Size(w + cell * 2f, hgt * 0.5f + cell))
-    drawRect(body, Offset(cx - w / 2f, groundY - hgt * 0.5f), Size(w, hgt * 0.5f))
-    drawRect(dark, Offset(cx, groundY - hgt * 0.5f), Size(w / 2f, hgt * 0.5f))
-    drawRect(OutlineColor, Offset(cx - w * 0.32f - cell, groundY - hgt - cell), Size(w * 0.64f + cell * 2f, hgt * 0.5f + cell))
-    drawRect(light, Offset(cx - w * 0.32f, groundY - hgt), Size(w * 0.42f, hgt * 0.5f))
-    drawRect(body, Offset(cx + w * 0.1f, groundY - hgt), Size(w * 0.22f, hgt * 0.5f))
+    // Gemütliches Arktis-Iglu mit Schneeblock-Fugen, Tunnel und warmem Laternenlicht.
+    val w = s * 1.85f
+    val hgt = s * 1.28f
+    val halfW = w / 2f
+    // Konturen
+    drawRect(OutlineColor, Offset(cx - halfW - cell, groundY - hgt * 0.44f - cell), Size(w + cell * 2f, hgt * 0.44f + cell))
+    drawRect(OutlineColor, Offset(cx - w * 0.38f - cell, groundY - hgt * 0.78f - cell), Size(w * 0.76f + cell * 2f, hgt * 0.36f + cell))
+    drawRect(OutlineColor, Offset(cx - w * 0.22f - cell, groundY - hgt - cell), Size(w * 0.44f + cell * 2f, hgt * 0.24f + cell))
+    // Körper & Licht/Schatten
+    drawRect(body, Offset(cx - halfW, groundY - hgt * 0.44f), Size(w, hgt * 0.44f))
+    drawRect(dark, Offset(cx + w * 0.08f, groundY - hgt * 0.44f), Size(w * 0.42f, hgt * 0.44f))
+    drawRect(light, Offset(cx - halfW, groundY - hgt * 0.44f), Size(w * 0.32f, hgt * 0.44f))
+    drawRect(body, Offset(cx - w * 0.38f, groundY - hgt * 0.78f), Size(w * 0.76f, hgt * 0.36f))
+    drawRect(light, Offset(cx - w * 0.38f, groundY - hgt * 0.78f), Size(w * 0.44f, hgt * 0.36f))
+    drawRect(dark, Offset(cx + w * 0.14f, groundY - hgt * 0.78f), Size(w * 0.24f, hgt * 0.36f))
+    drawRect(light, Offset(cx - w * 0.22f, groundY - hgt), Size(w * 0.44f, hgt * 0.24f))
+    // Feine Eisblock-Linien
+    val seam = dark.copy(alpha = 0.55f)
+    drawRect(seam, Offset(cx - halfW, groundY - hgt * 0.22f), Size(w, (cell * 0.6f).coerceAtLeast(1f)))
+    drawRect(seam, Offset(cx - w * 0.24f, groundY - hgt * 0.44f), Size((cell * 0.6f).coerceAtLeast(1f), hgt * 0.22f))
+    drawRect(seam, Offset(cx + w * 0.22f, groundY - hgt * 0.22f), Size((cell * 0.6f).coerceAtLeast(1f), hgt * 0.22f))
+    // Warmer leuchtender Iglu-Eingang
+    val doorW = w * 0.28f
+    val doorH = hgt * 0.34f
+    val doorX = cx - w * 0.08f
+    drawRect(OutlineColor, Offset(doorX - cell, groundY - doorH - cell), Size(doorW + cell * 2f, doorH + cell))
+    drawRect(Color(0xFFFF9838), Offset(doorX, groundY - doorH), Size(doorW, doorH))
+    drawRect(Color(0xFFFFE27A), Offset(doorX + cell, groundY - doorH + cell), Size((doorW - cell * 2f).coerceAtLeast(cell), (doorH - cell).coerceAtLeast(cell)))
 }
 
 /** Pixel-Baum: Stamm mit Schattenseite, dreistufige Krone im Wind. */
@@ -1793,7 +1908,8 @@ internal fun DrawScope.drawTimingDot(
     hour: Int,
     month: Int,
     cell: Float = floor(size.height / 220f).coerceAtLeast(2f),
-    trail: TrailId = TrailId.KEINE
+    trail: TrailId = TrailId.KEINE,
+    drawTrail: Boolean = true
 ) {
     val h = size.height
     // == AP-31 release ==
@@ -1841,35 +1957,20 @@ internal fun DrawScope.drawTimingDot(
     val birdCells = fx.birdCellsFor(skin, state, shineArgb)
 
     // Auswählbare Schweife (TrailPaint); bei KEINE behalten TINTE/PHOENIX ihr eigenes Nachbild.
-    if (game.phase == GamePhase.RUNNING) {
-        if (trail == TrailId.KEINE) {
-            if (SkinPaint.hasTrail(skin)) {
-                for (step in SkinPaint.TRAIL_STEPS downTo 1) {
-                    val a = game.angle - game.direction * step * SkinPaint.TRAIL_SPACING
-                    drawTimingBird(
-                        game = game,
-                        skin = skin,
-                        birdCells = birdCells,
-                        shineArgb = shineArgb,
-                        r = r,
-                        centerX = cx + cos(a) * radius,
-                        centerY = cy + sin(a) * radius,
-                        alpha = 0.34f / step
-                    )
-                }
-            }
-        } else {
-            val style = TrailPaint.of(trail)
-            for (step in style.steps downTo 1) {
-                val a = game.angle - game.direction * step * style.spacing
-                val tx = cx + cos(a) * radius
-                val ty = cy + sin(a) * radius
-                val fade = (1f - step.toFloat() / (style.steps + 1f)).coerceIn(0.18f, 0.9f)
-                val color = Color(TrailPaint.stepColor(trail, step - 1, game.elapsed))
-                val sz = (r * (0.72f - step * 0.08f)).coerceAtLeast(cell * 1.5f)
-                drawTrailMark(style.shape, tx, ty, sz, cell, color, fade)
-            }
-        }
+    if (drawTrail && fx.deathTime < 0f && (game.phase == GamePhase.RUNNING || game.phase == GamePhase.READY)) {
+        drawTimingTrail(
+            game = game,
+            cx = cx,
+            cy = cy,
+            radius = radius,
+            r = r,
+            skin = skin,
+            cell = cell,
+            trail = trail,
+            birdCells = birdCells,
+            shineArgb = shineArgb,
+            reducedMotion = fx.reducedMotion
+        )
     }
 
     if (trapDeath && burstTime > 0f) {
@@ -1972,6 +2073,67 @@ private fun DrawScope.drawTimingBirdRect(
     )
 }
 
+internal fun DrawScope.drawTimingTrail(
+    game: TimingGame,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    r: Float,
+    skin: SkinId,
+    cell: Float,
+    trail: TrailId,
+    birdCells: LongArray? = null,
+    shineArgb: Long = 0L,
+    reducedMotion: Boolean = false
+) {
+    if (radius <= 0f || r <= 0f) return
+    if (trail == TrailId.KEINE) {
+        if (SkinPaint.hasTrail(skin) && birdCells != null) {
+            for (step in SkinPaint.TRAIL_STEPS downTo 1) {
+                val a = game.angle - game.direction * step * SkinPaint.TRAIL_SPACING
+                drawTimingBird(
+                    game = game,
+                    skin = skin,
+                    birdCells = birdCells,
+                    shineArgb = shineArgb,
+                    r = r,
+                    centerX = cx + cos(a) * radius,
+                    centerY = cy + sin(a) * radius,
+                    alpha = 0.34f / step
+                )
+            }
+        }
+        return
+    }
+    val style = TrailPaint.of(trail)
+    if (style.steps <= 0) return
+    // Erstes Glied klar hinter der Hinterkante von Dottie beginnen lassen.
+    val birdArc = (r / radius).coerceAtLeast(0.08f)
+    val startArc = birdArc * 0.85f
+    val stepArc = max(style.spacing, birdArc * 0.48f)
+    val flutter = !reducedMotion &&
+        style.shape != TrailShape.GHOST &&
+        style.shape != TrailShape.PRISM
+    val denom = max(1, style.steps - 1).toFloat()
+    for (step in style.steps downTo 1) {
+        val progress = (step - 1f) / denom
+        val arc = startArc + (step - 1f) * stepArc
+        val a = game.angle - game.direction * arc
+        val radialOffset = if (flutter) {
+            sin(game.elapsed * 5.2f + step * 1.4f) * r * 0.16f * (0.4f + 0.6f * progress)
+        } else {
+            0f
+        }
+        val rr = radius + radialOffset
+        val tx = cx + cos(a) * rr
+        val ty = cy + sin(a) * rr
+        val fade = (0.95f - 0.63f * progress).coerceIn(0.32f, 0.95f)
+        val color = Color(TrailPaint.stepColor(trail, step - 1, game.elapsed))
+        val sz = (r * (1.05f - 0.58f * progress)).coerceAtLeast(cell * 2.5f)
+        drawTrailMark(style.shape, tx, ty, sz, cell, color, fade, accent = Color(style.accent))
+    }
+}
+
 internal fun DrawScope.drawTrailMark(
     shape: TrailShape,
     cx: Float,
@@ -1979,38 +2141,107 @@ internal fun DrawScope.drawTrailMark(
     sz: Float,
     cell: Float,
     color: Color,
-    alpha: Float
+    alpha: Float,
+    accent: Color = Color.White
 ) {
-    val u = (sz / 3f).coerceAtLeast(cell * 0.6f)
+    val u = (sz / 3f).coerceAtLeast(cell * 0.8f)
+    val pad = (cell * 0.55f).coerceAtLeast(u * 0.35f)
+    val outlineA = (alpha * 0.88f).coerceIn(0f, 1f)
     when (shape) {
         TrailShape.NONE -> Unit
-        TrailShape.SPARK, TrailShape.PRISM -> {
-            drawRect(color, Offset(cx - u * 0.9f, cy - u * 0.9f), Size(u * 1.8f, u * 1.8f), alpha = alpha)
+        TrailShape.SPARK -> {
+            // Diamant-Funke mit dunkler Kontur und weißem Kern
+            val w = u * 2.1f
+            drawRect(OutlineColor, Offset(cx - w / 2f - pad, cy - w / 2f - pad), Size(w + pad * 2f, w + pad * 2f), alpha = outlineA)
+            drawRect(color, Offset(cx - w / 2f, cy - w / 2f), Size(w, w), alpha = alpha)
+            drawRect(Color.White, Offset(cx - u * 0.45f, cy - u * 0.45f), Size(u * 0.9f, u * 0.9f), alpha = alpha)
+            // Kleiner Nebenfunke
+            drawRect(accent, Offset(cx + u * 1.15f, cy - u * 1.25f), Size(u * 0.65f, u * 0.65f), alpha = alpha * 0.85f)
+        }
+        TrailShape.PRISM -> {
+            // Kräftige Regenbogen-Prismablöcke mit sauberer Kontur
+            val w = u * 2.3f
+            drawRect(OutlineColor, Offset(cx - w / 2f - pad, cy - w / 2f - pad), Size(w + pad * 2f, w + pad * 2f), alpha = outlineA)
+            drawRect(color, Offset(cx - w / 2f, cy - w / 2f), Size(w, w), alpha = alpha)
+            drawRect(Color.White, Offset(cx - w * 0.32f, cy - w * 0.32f), Size(w * 0.36f, w * 0.36f), alpha = alpha * 0.85f)
         }
         TrailShape.GHOST -> {
-            drawRect(color, Offset(cx - u * 1.1f, cy - u * 1.1f), Size(u * 2.2f, u * 2.2f), alpha = alpha * 0.6f)
+            // Abgerundete Schatten-Sphäre mit violetter Sichel
+            val w = u * 2.5f
+            drawRect(OutlineColor, Offset(cx - w / 2f - pad, cy - w * 0.38f - pad), Size(w + pad * 2f, w * 0.76f + pad * 2f), alpha = outlineA * 0.85f)
+            drawRect(OutlineColor, Offset(cx - w * 0.38f - pad, cy - w / 2f - pad), Size(w * 0.76f + pad * 2f, w + pad * 2f), alpha = outlineA * 0.85f)
+            drawRect(color, Offset(cx - w / 2f, cy - w * 0.38f), Size(w, w * 0.76f), alpha = alpha * 0.78f)
+            drawRect(color, Offset(cx - w * 0.38f, cy - w / 2f), Size(w * 0.76f, w), alpha = alpha * 0.78f)
+            drawRect(accent, Offset(cx - w * 0.25f, cy - w * 0.25f), Size(w * 0.38f, w * 0.38f), alpha = alpha * 0.9f)
         }
         TrailShape.STAR, TrailShape.NEBULA -> {
-            drawRect(color, Offset(cx - u * 1.3f, cy - u * 0.45f), Size(u * 2.6f, u * 0.9f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.45f, cy - u * 1.3f), Size(u * 0.9f, u * 2.6f), alpha = alpha)
+            // Fünf-Pixel-Kreuzstern mit Kontur und hellem Kern
+            drawRect(OutlineColor, Offset(cx - u * 1.45f - pad, cy - u * 0.5f - pad), Size(u * 2.9f + pad * 2f, u + pad * 2f), alpha = outlineA)
+            drawRect(OutlineColor, Offset(cx - u * 0.5f - pad, cy - u * 1.45f - pad), Size(u + pad * 2f, u * 2.9f + pad * 2f), alpha = outlineA)
+            drawRect(color, Offset(cx - u * 1.45f, cy - u * 0.5f), Size(u * 2.9f, u), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.5f, cy - u * 1.45f), Size(u, u * 2.9f), alpha = alpha)
+            drawRect(Color.White, Offset(cx - u * 0.4f, cy - u * 0.4f), Size(u * 0.8f, u * 0.8f), alpha = alpha)
+            if (shape == TrailShape.NEBULA) {
+                drawRect(accent, Offset(cx + u * 1.05f, cy + u * 0.85f), Size(u * 0.6f, u * 0.6f), alpha = alpha * 0.85f)
+            }
         }
         TrailShape.FLAME -> {
-            drawRect(color, Offset(cx - u, cy - u * 0.7f), Size(u * 2f, u * 1.8f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.5f, cy - u * 1.5f), Size(u, u), alpha = alpha)
+            // Mehrschichtige Flamme mit dunkler Kontur, Orange-Körper & hellem Kern
+            drawRect(OutlineColor, Offset(cx - u * 1.15f - pad, cy - u * 0.7f - pad), Size(u * 2.3f + pad * 2f, u * 2.0f + pad * 2f), alpha = outlineA)
+            drawRect(OutlineColor, Offset(cx - u * 0.6f - pad, cy - u * 1.65f - pad), Size(u * 1.2f + pad * 2f, u * 1.2f + pad * 2f), alpha = outlineA)
+            drawRect(color, Offset(cx - u * 1.15f, cy - u * 0.7f), Size(u * 2.3f, u * 2.0f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.6f, cy - u * 1.65f), Size(u * 1.2f, u * 1.2f), alpha = alpha)
+            drawRect(Color(0xFFFFF3B8), Offset(cx - u * 0.55f, cy - u * 0.1f), Size(u * 1.1f, u * 1.1f), alpha = alpha)
         }
         TrailShape.CRYSTAL -> {
-            drawRect(color, Offset(cx - u * 1.2f, cy - u * 0.5f), Size(u * 2.4f, u), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.5f, cy - u * 1.2f), Size(u, u * 2.4f), alpha = alpha)
+            // Eiskristall-Raute mit Kontur und strahlendem Zentrum
+            drawRect(OutlineColor, Offset(cx - u * 1.35f - pad, cy - u * 0.55f - pad), Size(u * 2.7f + pad * 2f, u * 1.1f + pad * 2f), alpha = outlineA)
+            drawRect(OutlineColor, Offset(cx - u * 0.55f - pad, cy - u * 1.35f - pad), Size(u * 1.1f + pad * 2f, u * 2.7f + pad * 2f), alpha = outlineA)
+            drawRect(color, Offset(cx - u * 1.35f, cy - u * 0.55f), Size(u * 2.7f, u * 1.1f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.55f, cy - u * 1.35f), Size(u * 1.1f, u * 2.7f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.9f, cy - u * 0.9f), Size(u * 1.8f, u * 1.8f), alpha = alpha * 0.85f)
+            drawRect(Color.White, Offset(cx - u * 0.4f, cy - u * 0.4f), Size(u * 0.8f, u * 0.8f), alpha = alpha)
         }
         TrailShape.BOLT -> {
-            drawRect(color, Offset(cx - u * 0.2f, cy - u * 1.4f), Size(u, u * 1.5f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.9f, cy - u * 0.2f), Size(u, u * 1.5f), alpha = alpha)
+            // Markanter Zickzack-Blitz mit dunkler Kontur
+            drawRect(OutlineColor, Offset(cx - u * 0.25f - pad, cy - u * 1.6f - pad), Size(u * 1.2f + pad * 2f, u * 1.6f + pad * 2f), alpha = outlineA)
+            drawRect(OutlineColor, Offset(cx - u * 1.05f - pad, cy - u * 0.25f - pad), Size(u * 2.1f + pad * 2f, u * 0.85f + pad * 2f), alpha = outlineA)
+            drawRect(OutlineColor, Offset(cx - u * 0.95f - pad, cy + u * 0.2f - pad), Size(u * 1.15f + pad * 2f, u * 1.45f + pad * 2f), alpha = outlineA)
+            drawRect(color, Offset(cx - u * 0.25f, cy - u * 1.6f), Size(u * 1.2f, u * 1.6f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 1.05f, cy - u * 0.25f), Size(u * 2.1f, u * 0.85f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.95f, cy + u * 0.2f), Size(u * 1.15f, u * 1.45f), alpha = alpha)
+            drawRect(Color.White, Offset(cx - u * 0.4f, cy - u * 0.15f), Size(u * 0.8f, u * 0.65f), alpha = alpha)
         }
         TrailShape.HEART -> {
-            drawRect(color, Offset(cx - u * 1.1f, cy - u * 0.9f), Size(u * 0.9f, u * 0.9f), alpha = alpha)
-            drawRect(color, Offset(cx + u * 0.2f, cy - u * 0.9f), Size(u * 0.9f, u * 0.9f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.8f, cy - u * 0.2f), Size(u * 1.6f, u), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.35f, cy + u * 0.6f), Size(u * 0.7f, u * 0.7f), alpha = alpha)
+            // Klares 5x5-Pixel-Herz mit dunkler Kontur & Glanzpunkt
+            val hw = u * 0.52f
+            val hOx = cx - hw * 2.5f
+            val hOy = cy - hw * 2.5f
+            val rows = arrayOf(
+                "01010",
+                "11111",
+                "11111",
+                "01110",
+                "00100"
+            )
+            // Kontur-Pass
+            for (r in rows.indices) {
+                for (c in rows[r].indices) {
+                    if (rows[r][c] == '1') {
+                        drawRect(OutlineColor, Offset(hOx + c * hw - pad, hOy + r * hw - pad), Size(hw + pad * 2f, hw + pad * 2f), alpha = outlineA)
+                    }
+                }
+            }
+            // Füll-Pass
+            for (r in rows.indices) {
+                for (c in rows[r].indices) {
+                    if (rows[r][c] == '1') {
+                        drawRect(color, Offset(hOx + c * hw, hOy + r * hw), Size(hw + 0.5f, hw + 0.5f), alpha = alpha)
+                    }
+                }
+            }
+            // Glanzpunkt oben links
+            drawRect(Color(0xFFFFE6F0), Offset(hOx + hw, hOy + hw), Size(hw, hw), alpha = alpha)
         }
     }
 }

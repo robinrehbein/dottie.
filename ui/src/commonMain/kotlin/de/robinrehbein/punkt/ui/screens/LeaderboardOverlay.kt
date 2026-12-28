@@ -59,6 +59,7 @@ import de.robinrehbein.punkt.ui.components.PixelButton
 import de.robinrehbein.punkt.ui.components.pixelPressable
 import de.robinrehbein.punkt.ui.data.LeaderboardFetchResult
 import de.robinrehbein.punkt.ui.data.PublicLeaderboardClient
+import de.robinrehbein.punkt.ui.data.epochMillis
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.ctl_close
 import de.robinrehbein.punkt.ui.resources.lb_alltime
@@ -67,9 +68,11 @@ import de.robinrehbein.punkt.ui.resources.lb_edit_name
 import de.robinrehbein.punkt.ui.resources.lb_empty
 import de.robinrehbein.punkt.ui.resources.lb_error
 import de.robinrehbein.punkt.ui.resources.lb_loading
+import de.robinrehbein.punkt.ui.resources.lb_name_auto_hint
 import de.robinrehbein.punkt.ui.resources.lb_name_hint
 import de.robinrehbein.punkt.ui.resources.lb_name_placeholder
 import de.robinrehbein.punkt.ui.resources.lb_play_games
+import de.robinrehbein.punkt.ui.resources.lb_random
 import de.robinrehbein.punkt.ui.resources.lb_refresh
 import de.robinrehbein.punkt.ui.resources.lb_save
 import de.robinrehbein.punkt.ui.resources.lb_set_name
@@ -117,6 +120,24 @@ fun LeaderboardOverlay(
     var editingName by remember { mutableStateOf(false) }
     var draftName by remember(playerName) { mutableStateOf(playerName) }
     var nameInvalid by remember { mutableStateOf(false) }
+    var rollCounter by remember { mutableIntStateOf(0) }
+
+    // Ohne Spitznamen automatisch einen witzigen Arcade-Namen vergeben,
+    // damit man sofort in der Rangliste auftaucht und ihn jederzeit ändern kann.
+    LaunchedEffect(playerName) {
+        if (playerName.isBlank()) {
+            val autoName = PublicLeaderboardProtocol.generateFunNickname(
+                seed = epochMillis() xor (stats.runCount.toLong() shl 16) xor stats.bestScore.toLong(),
+                language = language
+            )
+            onSaveName(autoName)
+            draftName = autoName
+            if (client != null) {
+                client.syncProfile(epochDay, stats)
+                refreshKey++
+            }
+        }
+    }
 
     LaunchedEffect(client, board, epochDay, refreshKey) {
         if (client == null) {
@@ -241,6 +262,15 @@ fun LeaderboardOverlay(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Text(
+                                text = stringResource(Res.string.lb_name_auto_hint),
+                                fontFamily = Bytesized,
+                                fontSize = 9.sp,
+                                color = TextDark.copy(alpha = 0.62f),
+                                maxLines = 2,
+                                lineHeight = 11.sp,
+                                modifier = Modifier.padding(top = 2.dp, end = 6.dp)
+                            )
                         }
                         PixelButton(
                             text = stringResource(Res.string.lb_edit_name),
@@ -254,7 +284,8 @@ fun LeaderboardOverlay(
                             textColor = TextDark,
                             width = 96.dp,
                             height = 36.dp,
-                            borderWidth = 2.dp
+                            borderWidth = 2.dp,
+                            steppedBorder = false
                         )
                     }
                 } else {
@@ -303,7 +334,26 @@ fun LeaderboardOverlay(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        PixelButton(
+                            text = stringResource(Res.string.lb_random),
+                            onClick = {
+                                rollCounter++
+                                draftName = PublicLeaderboardProtocol.generateFunNickname(
+                                    seed = epochMillis() + rollCounter * 997L,
+                                    language = language
+                                )
+                                nameInvalid = false
+                            },
+                            backgroundColor = PanelSand,
+                            borderColor = TextDark,
+                            textColor = TextDark,
+                            width = 76.dp,
+                            height = 38.dp,
+                            borderWidth = 2.dp,
+                            steppedBorder = false
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         PixelButton(
                             text = stringResource(Res.string.lb_save),
                             onClick = {
@@ -327,7 +377,8 @@ fun LeaderboardOverlay(
                             textColor = TextDark,
                             width = 92.dp,
                             height = 38.dp,
-                            borderWidth = 2.dp
+                            borderWidth = 2.dp,
+                            steppedBorder = false
                         )
                     }
                 }
@@ -373,7 +424,8 @@ fun LeaderboardOverlay(
                             textColor = TextDark,
                             width = 180.dp,
                             height = 42.dp,
-                            borderWidth = 3.dp
+                            borderWidth = 3.dp,
+                            steppedBorder = false
                         )
                     }
                     entries.isEmpty() -> Column(
@@ -428,7 +480,8 @@ fun LeaderboardOverlay(
                     textColor = TextDark,
                     width = btnW,
                     height = 44.dp,
-                    borderWidth = 3.dp
+                    borderWidth = 3.dp,
+                    steppedBorder = false
                 )
                 if (playGamesConfigured) {
                     PixelButton(
@@ -439,7 +492,8 @@ fun LeaderboardOverlay(
                         textColor = TextDark,
                         width = btnW,
                         height = 44.dp,
-                        borderWidth = 3.dp
+                        borderWidth = 3.dp,
+                        steppedBorder = false
                     )
                 }
             }

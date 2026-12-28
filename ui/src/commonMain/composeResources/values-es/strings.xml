@@ -492,6 +492,7 @@
     <string name="unlock_trails">%1$d ESTELAS</string>
     <string name="unlock_new_trails">%1$d ESTELAS NUEVAS</string>
     <string name="title_heading">TÍTULO DE TARJETA</string>
+    <string name="title_subtitle">PARA TARJETA Y CLASIFICACIÓN</string>
     <string name="title_auto">AUTO (MÁXIMO)</string>
 
     <string name="lb_alltime">GLOBAL</string>
@@ -499,6 +500,8 @@
     <string name="lb_set_name">PONER NOMBRE</string>
     <string name="lb_edit_name">EDITAR</string>
     <string name="lb_name_hint">3-12 CAR.: A-Z, 0-9, _ O -</string>
+    <string name="lb_name_auto_hint">CAMBIA TU NOMBRE SIEMPRE</string>
+    <string name="lb_random">AZAR</string>
     <string name="lb_name_placeholder">APODO</string>
     <string name="lb_save">GUARDAR</string>
     <string name="lb_loading">CARGANDO...</string>

@@ -335,7 +335,7 @@ object CardPlan {
             CENTER_X - radius + c * cu, cy - radius + r * cu,
             CENTER_X - radius + (c + w) * cu, cy - radius + (r + h) * cu, color
         )
-        val muenze = listOf(
+        val muenze = mutableListOf(
             praegung(5f, 5f, 3f, 3f, schatten),
             praegung(5.5f, 3.5f, 2f, 2f, schatten),
             praegung(5.5f, 7.5f, 2f, 2f, schatten),
@@ -343,6 +343,30 @@ object CardPlan {
             praegung(7.5f, 5.5f, 2f, 2f, schatten),
             praegung(2.5f, 2.5f, 2f, 2f, MedalPaint.GLINT)
         )
+        when (stufe) {
+            MedalId.EMERALD -> {
+                muenze += praegung(5.5f, 5.5f, 2f, 2f, 0xFFC8FFF4)
+            }
+            MedalId.DIAMOND -> {
+                muenze += praegung(5.5f, 4.5f, 2f, 4f, WHITE)
+                muenze += praegung(4.5f, 5.5f, 4f, 2f, WHITE)
+                muenze += praegung(5.8f, 5.8f, 1.4f, 1.4f, 0xFF7CE8FF)
+            }
+            MedalId.MASTER -> {
+                // Kräftige, klar erkennbare Pixel-Krone mit Edelstein-Band + mittige Band-Spange
+                muenze += praegung(3.5f, 8.6f, 6.0f, 0.8f, schatten)
+                muenze += praegung(3.5f, 5.4f, 1.6f, 1.5f, 0xFFFFD847)
+                muenze += praegung(5.6f, 4.9f, 1.8f, 2.0f, 0xFFFFE87A)
+                muenze += praegung(7.9f, 5.4f, 1.6f, 1.5f, 0xFFFFD847)
+                muenze += praegung(3.5f, 6.8f, 6.0f, 1.9f, 0xFFFFD847)
+                muenze += praegung(3.5f, 6.8f, 6.0f, 0.6f, 0xFFFFF3B8)
+                muenze += praegung(4.2f, 7.4f, 0.8f, 0.9f, 0xFFC02868)
+                muenze += praegung(6.0f, 7.4f, 1.0f, 0.9f, WHITE)
+                muenze += praegung(7.8f, 7.4f, 0.8f, 0.9f, 0xFFC02868)
+                band += block(6.0f, 3.2f, 3.0f, 0.8f, 0xFFFFD847)
+            }
+            else -> Unit
+        }
         return CardMedal(stufe, CENTER_X, cy, radius, band, muenze)
     }
 

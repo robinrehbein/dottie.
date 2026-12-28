@@ -482,6 +482,11 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier, badgeSize: Dp = 72.dp)
             drawRect(ribbonDark, Offset(MEDAL_RIGHT_BAND_C[i] * u, MEDAL_RIGHT_BAND_R[i] * u), bandSize)
         }
 
+        if (tier == MedalId.MASTER) {
+            // Symmetrische goldene Band-Spange genau mittig über dem V-Knoten (Mitte = 7.5f)
+            drawRect(Color(0xFFFFD847), Offset(6.0f * u, 3.2f * u), Size(3.0f * u, 0.8f * u))
+        }
+
         // Münze
         val coinR = size.minDimension * 0.33f
         val coinCx = size.minDimension * 0.5f
@@ -505,6 +510,39 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier, badgeSize: Dp = 72.dp)
         drawRect(shade, Offset(coinLeft + 5.5f * cu, coinTop + 7.5f * cu), embossArmSize)
         drawRect(shade, Offset(coinLeft + 3.5f * cu, coinTop + 5.5f * cu), embossArmSize)
         drawRect(shade, Offset(coinLeft + 7.5f * cu, coinTop + 5.5f * cu), embossArmSize)
+
+        // Besondere Prägung für die drei Endgame-Medaillen
+        when (tier) {
+            MedalId.EMERALD -> {
+                drawRect(Color(0xFFC8FFF4), Offset(coinLeft + 5.5f * cu, coinTop + 5.5f * cu), Size(2f * cu, 2f * cu))
+            }
+            MedalId.DIAMOND -> {
+                drawRect(Color.White, Offset(coinLeft + 5.5f * cu, coinTop + 4.3f * cu), Size(2f * cu, 4.4f * cu))
+                drawRect(Color.White, Offset(coinLeft + 4.3f * cu, coinTop + 5.5f * cu), Size(4.4f * cu, 2f * cu))
+                drawRect(Color(0xFF7CE8FF), Offset(coinLeft + 5.8f * cu, coinTop + 5.8f * cu), Size(1.4f * cu, 1.4f * cu))
+            }
+            MedalId.MASTER -> {
+                // Kräftige, klar erkennbare Pixel-Krone mit Edelstein-Band
+                val gold = Color(0xFFFFD847)
+                val goldHi = Color(0xFFFFF3B8)
+                val ruby = Color(0xFFC02868)
+                // Schatten unter dem Kronenband
+                drawRect(shade, Offset(coinLeft + 3.5f * cu, coinTop + 8.6f * cu), Size(6.0f * cu, 0.8f * cu))
+                // Drei breite, kurze Zacken
+                drawRect(gold, Offset(coinLeft + 3.5f * cu, coinTop + 5.4f * cu), Size(1.6f * cu, 1.5f * cu))
+                drawRect(Color(0xFFFFE87A), Offset(coinLeft + 5.6f * cu, coinTop + 4.9f * cu), Size(1.8f * cu, 2.0f * cu))
+                drawRect(gold, Offset(coinLeft + 7.9f * cu, coinTop + 5.4f * cu), Size(1.6f * cu, 1.5f * cu))
+                // Kräftiges Kronenband mit heller Oberkante
+                drawRect(gold, Offset(coinLeft + 3.5f * cu, coinTop + 6.8f * cu), Size(6.0f * cu, 1.9f * cu))
+                drawRect(goldHi, Offset(coinLeft + 3.5f * cu, coinTop + 6.8f * cu), Size(6.0f * cu, 0.6f * cu))
+                // Edelsteine im Band
+                drawRect(ruby, Offset(coinLeft + 4.2f * cu, coinTop + 7.4f * cu), Size(0.8f * cu, 0.9f * cu))
+                drawRect(Color.White, Offset(coinLeft + 6.0f * cu, coinTop + 7.4f * cu), Size(1.0f * cu, 0.9f * cu))
+                drawRect(ruby, Offset(coinLeft + 7.8f * cu, coinTop + 7.4f * cu), Size(0.8f * cu, 0.9f * cu))
+            }
+            else -> Unit
+        }
+
         drawRect(
             if (tier != null) Color(MedalPaint.GLINT) else Color(0xFFEFE7C0),
             Offset(coinLeft + 2.5f * cu, coinTop + 2.5f * cu),
@@ -519,6 +557,11 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier, badgeSize: Dp = 72.dp)
                     Offset(coinLeft + PLATINUM_SPARK_C[i] * cu, coinTop + PLATINUM_SPARK_R[i] * cu),
                     sparkSize
                 )
+            }
+            if (tier == MedalId.DIAMOND || tier == MedalId.MASTER) {
+                val starCol = if (tier == MedalId.MASTER) Color(0xFFFFE27A) else Color.White
+                drawRect(starCol, Offset(coinLeft + 11.4f * cu, coinTop + 2.2f * cu), Size(cu, cu * 2.2f))
+                drawRect(starCol, Offset(coinLeft + 10.8f * cu, coinTop + 2.8f * cu), Size(cu * 2.2f, cu))
             }
         }
     }

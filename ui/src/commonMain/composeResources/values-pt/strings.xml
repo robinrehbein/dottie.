@@ -492,6 +492,7 @@
     <string name="unlock_trails">%1$d RASTROS</string>
     <string name="unlock_new_trails">%1$d NOVOS RASTROS</string>
     <string name="title_heading">TÍTULO NO CARTÃO</string>
+    <string name="title_subtitle">PARA CARTÃO E RANKING</string>
     <string name="title_auto">AUTO (MAIOR)</string>
 
     <string name="lb_alltime">GERAL</string>
@@ -499,6 +500,8 @@
     <string name="lb_set_name">DEFINIR NOME</string>
     <string name="lb_edit_name">EDITAR</string>
     <string name="lb_name_hint">3-12 CAR.: A-Z, 0-9, _ OU -</string>
+    <string name="lb_name_auto_hint">MUDE SEU NOME QUANDO QUISER</string>
+    <string name="lb_random">SORT</string>
     <string name="lb_name_placeholder">APELIDO</string>
     <string name="lb_save">SALVAR</string>
     <string name="lb_loading">CARREGANDO...</string>

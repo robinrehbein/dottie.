@@ -39,8 +39,8 @@ android {
         val ciRunNumber = if (System.getenv("GITHUB_REF") == "refs/heads/main") {
             System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         } else null
-        versionCode = ciRunNumber ?: 52
-        versionName = ciRunNumber?.let { "2.44.$it" } ?: "2.44"
+        versionCode = ciRunNumber ?: 53
+        versionName = ciRunNumber?.let { "2.45.$it" } ?: "2.45"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -139,6 +139,11 @@ dependencies {
 
     implementation(libs.androidx.lifecycle.runtime.compose)
 
+    constraints {
+        implementation("androidx.fragment:fragment:1.8.6") {
+            because("play-services-basement pulls deprecated 1.1.0; Play Console requires 1.2.1+")
+        }
+    }
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

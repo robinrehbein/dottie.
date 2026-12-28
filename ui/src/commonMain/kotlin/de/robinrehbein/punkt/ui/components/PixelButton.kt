@@ -101,7 +101,8 @@ fun PixelButton(
     contentDescription: String? = null,
     enabled: Boolean = true,
     shadow: Dp = PIXEL_SHADOW,
-    shadowColor: Color = borderColor.copy(alpha = 0.55f)
+    shadowColor: Color = ButtonShadow,
+    steppedBorder: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -128,20 +129,43 @@ fun PixelButton(
                 pressed = pressed,
                 shadowColor = shadowColor
             ) {
-                drawPixelBorder(
-                    backgroundColor = backgroundColor,
-                    borderColor = borderColor,
-                    borderWidth = borderWidth.toPx()
-                )
-                // Die Fläche im Rahmen bekommt die Bevel-Kante; gedrückt
-                // kehrt sich das Licht um. Schatten und Einsinken bleiben,
-                // wie sie sind: Sie zeigen das Drücken, die Kante die Form.
-                drawPixelButtonBevel(
-                    backgroundColor = backgroundColor,
-                    borderWidth = borderWidth.toPx(),
-                    edge = UI_BEVEL_EDGE.toPx(),
-                    pressed = pressed
-                )
+                if (steppedBorder) {
+                    drawPixelBorder(
+                        backgroundColor = backgroundColor,
+                        borderColor = borderColor,
+                        borderWidth = borderWidth.toPx()
+                    )
+                    // Die Fläche im Rahmen bekommt die Bevel-Kante; gedrückt
+                    // kehrt sich das Licht um. Schatten und Einsinken bleiben,
+                    // wie sie sind: Sie zeigen das Drücken, die Kante die Form.
+                    drawPixelButtonBevel(
+                        backgroundColor = backgroundColor,
+                        borderWidth = borderWidth.toPx(),
+                        edge = UI_BEVEL_EDGE.toPx(),
+                        pressed = pressed
+                    )
+                } else {
+                    val b = borderWidth.toPx()
+                    drawRect(color = borderColor)
+                    val innerW = size.width - 2f * b
+                    val innerH = size.height - 2f * b
+                    if (innerW > 0f && innerH > 0f) {
+                        val innerTopLeft = Offset(b, b)
+                        val innerSize = Size(innerW, innerH)
+                        drawRect(
+                            color = backgroundColor,
+                            topLeft = innerTopLeft,
+                            size = innerSize
+                        )
+                        drawFaceBevel(
+                            base = backgroundColor,
+                            topLeft = innerTopLeft,
+                            size = innerSize,
+                            edge = (b / 2f).coerceAtLeast(UI_BEVEL_EDGE.toPx()),
+                            pressed = pressed
+                        )
+                    }
+                }
             }
         }
 
@@ -232,7 +256,7 @@ fun PixelIconButton(
     buttonSize: Dp = 48.dp,
     borderWidth: Dp = 4.dp,
     shadow: Dp = 0.dp,
-    shadowColor: Color = borderColor.copy(alpha = 0.45f),
+    shadowColor: Color = ButtonShadow,
     highlightColor: Color? = null
 ) {
     val cd = contentDescription

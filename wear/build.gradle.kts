@@ -28,8 +28,8 @@ android {
         // 100005 ging bereits als Build 110 raus (Augen-Kontur), der
         // Uhr-Abgleich bekommt deshalb 100006.
         val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-        versionCode = ciRunNumber?.let { 100000 + it } ?: 100017
-        versionName = ciRunNumber?.let { "0.2.16-wear.$it" } ?: "0.2.16-wear"
+        versionCode = ciRunNumber?.let { 100000 + it } ?: 100018
+        versionName = ciRunNumber?.let { "0.2.17-wear.$it" } ?: "0.2.17-wear"
     }
 
     signingConfigs {
@@ -116,6 +116,12 @@ dependencies {
     // selbst ab, statt sich ein faelschbares Flag schicken zu lassen.
     // Gleiche Version wie in :app (libs.versions.toml).
     implementation(libs.billing)
+
+    constraints {
+        implementation("androidx.fragment:fragment:1.8.6") {
+            because("play-services-basement pulls deprecated 1.1.0; Play Console requires 1.2.1+")
+        }
+    }
 
     testImplementation(libs.junit)
     if (wearShots) testImplementation(libs.robolectric)

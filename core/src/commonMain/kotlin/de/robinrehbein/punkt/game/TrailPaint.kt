@@ -27,15 +27,15 @@ object TrailPaint {
 
     private val STYLES: Map<TrailId, TrailStyle> = mapOf(
         TrailId.KEINE to TrailStyle(TrailShape.NONE, 0xFFD9D2C5, 0xFFAFA79A, 0xFFFFFFFF, 0, 0f),
-        TrailId.FUNKEN to TrailStyle(TrailShape.SPARK, 0xFFFFD847, 0xFFFF8A2B, 0xFFFFF3B8, 4, 0.08f),
-        TrailId.SCHATTEN to TrailStyle(TrailShape.GHOST, 0xFF6B4F8A, 0xFF3E2D56, 0xFFCBB8E8, 4, 0.095f),
-        TrailId.STERNE to TrailStyle(TrailShape.STAR, 0xFFFFE95E, 0xFF7FD8FF, 0xFFFFFFFF, 4, 0.105f),
-        TrailId.FEUER to TrailStyle(TrailShape.FLAME, 0xFFFF5A24, 0xFFFFB84A, 0xFFFFF3B8, 5, 0.085f),
-        TrailId.EIS to TrailStyle(TrailShape.CRYSTAL, 0xFF8CEEFF, 0xFF3F88C8, 0xFFFFFFFF, 5, 0.09f),
-        TrailId.BLITZ to TrailStyle(TrailShape.BOLT, 0xFFFFF3B8, 0xFFFFD23F, 0xFF70A8FF, 4, 0.10f),
-        TrailId.HERZEN to TrailStyle(TrailShape.HEART, 0xFFFF6FA8, 0xFFFFC0D8, 0xFFE0306C, 4, 0.11f),
-        TrailId.REGENBOGEN to TrailStyle(TrailShape.PRISM, 0xFFFF5E9C, 0xFFFFC847, 0xFF4EC0CA, 6, 0.075f),
-        TrailId.KOSMOS to TrailStyle(TrailShape.NEBULA, 0xFF7CE8FF, 0xFFFF6FD8, 0xFFFFE07A, 6, 0.085f)
+        TrailId.FUNKEN to TrailStyle(TrailShape.SPARK, 0xFFFFD847, 0xFFFF8A2B, 0xFFFFF3B8, 8, 0.095f),
+        TrailId.SCHATTEN to TrailStyle(TrailShape.GHOST, 0xFF7B5EA4, 0xFF422C62, 0xFFDCCCF8, 7, 0.105f),
+        TrailId.STERNE to TrailStyle(TrailShape.STAR, 0xFFFFE95E, 0xFF7FD8FF, 0xFFFFFFFF, 8, 0.105f),
+        TrailId.FEUER to TrailStyle(TrailShape.FLAME, 0xFFFF5A24, 0xFFFFB84A, 0xFFFFF3B8, 9, 0.092f),
+        TrailId.EIS to TrailStyle(TrailShape.CRYSTAL, 0xFF8CEEFF, 0xFF3F88C8, 0xFFFFFFFF, 8, 0.098f),
+        TrailId.BLITZ to TrailStyle(TrailShape.BOLT, 0xFFFFF3B8, 0xFFFFD23F, 0xFF70A8FF, 7, 0.105f),
+        TrailId.HERZEN to TrailStyle(TrailShape.HEART, 0xFFFF6FA8, 0xFFFFC0D8, 0xFFE0306C, 7, 0.112f),
+        TrailId.REGENBOGEN to TrailStyle(TrailShape.PRISM, 0xFFFF5E9C, 0xFFFFC847, 0xFF4EC0CA, 10, 0.088f),
+        TrailId.KOSMOS to TrailStyle(TrailShape.NEBULA, 0xFF7CE8FF, 0xFFFF6FD8, 0xFFFFE07A, 10, 0.092f)
     )
 
     fun of(id: TrailId): TrailStyle = STYLES.getValue(id)

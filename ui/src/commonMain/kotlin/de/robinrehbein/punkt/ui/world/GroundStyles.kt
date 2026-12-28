@@ -391,19 +391,30 @@ private fun DrawScope.drawBasaltGround(c: Float, top: Float, ground: Ground) {
     val h = size.height
     val groundH = groundBandHeight(h, top)
     if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
-    drawRect(Color(ground.sandShade), Offset(0f, top + c * 8), Size(w, c * 4))
+    // Glühender unterirdischer Lava-Strom zwischen Basalt-Kruste und Tiefengestein
     val glow = Color(ground.turfLight)
     val bright = Color(GroundPaint.MAGMA_GLOW)
     val deep = Color(GroundPaint.MAGMA_DEEP)
     val slab = Color(GroundPaint.BASALT_MID)
+    drawRect(deep, Offset(0f, top + c * 5), Size(w, c * 6))
+    drawRect(glow, Offset(0f, top + c * 6), Size(w, c * 4))
+    var lx = 0f
+    var li = 0
+    while (lx < w) {
+        val sw = c * (8 + (li % 3) * 4)
+        if (li % 2 == 0) drawRect(bright, Offset(lx, top + c * 7), Size(sw, c * 2))
+        lx += sw + c * 5
+        li++
+    }
+    drawRect(Color(ground.sandShade), Offset(0f, top + c * 11), Size(w, c * 4))
     var x = 0f
     var k = 0
     while (x < w) {
         val bw = c * (10 + (k % 3) * 2)
         bevelRect(if (k % 2 == 0) Color(ground.turfDark) else slab, Offset(x, top), Size(bw - c, c * 5), c)
-        drawRect(deep, Offset(x + bw - c, top), Size(c, c * 10))
-        drawRect(glow, Offset(x + bw - c, top), Size(c, c * 4))
-        if (k % 2 == 0) drawRect(bright, Offset(x + bw - c, top + c), Size(c, c * 2))
+        drawRect(deep, Offset(x + bw - c, top), Size(c, c * 7))
+        drawRect(glow, Offset(x + bw - c, top), Size(c, c * 5))
+        if (k % 2 == 0) drawRect(bright, Offset(x + bw - c, top + c), Size(c, c * 3))
         x += bw
         k++
     }
@@ -443,15 +454,19 @@ private fun DrawScope.drawStonePathGround(c: Float, top: Float, ground: Ground) 
     drawRect(Color(ground.sandShade), Offset(0f, top + c * 12), Size(w, c * 3))
     val stone = Color(GroundPaint.PATH_STONE)
     val stoneDark = Color(GroundPaint.PATH_STONE_DARK)
-    val petal = Color(ground.turfLight)
+    val petal = Color(0xFFFF7AA8)
     val petalLight = Color(GroundPaint.PETAL_LIGHT)
     var x = 0f
     var k = 0
     while (x < w) {
         bevelRect(Color(ground.turfDark), Offset(x, top), Size(c * 11, c * 4), c * 0.5f)
-        drawRect(if (k % 2 == 0) stone else stoneDark, Offset(x + c, top + c * 6), Size(c * 8, c * 4))
-        drawRect(petal, Offset(x + c * (2 + k % 4), top), Size(c * 2, c))
-        if (k % 2 == 0) drawRect(petalLight, Offset(x + c * 5, top + c * 2), Size(c, c))
+        bevelRect(if (k % 2 == 0) stone else stoneDark, Offset(x + c, top + c * 6), Size(c * 8, c * 4), c * 0.5f)
+        // Verstreute gefallene Kirschblüten auf Bordstein und Steinweg
+        drawRect(petal, Offset(x + c * (1 + k % 4), top), Size(c * 2.5f, c * 1.2f))
+        drawRect(petalLight, Offset(x + c * (5 + k % 3), top + c * 2), Size(c * 1.5f, c))
+        if (k % 2 == 0) {
+            drawRect(petal, Offset(x + c * 3, top + c * 10.5f), Size(c * 2, c))
+        }
         x += c * 12
         k++
     }
@@ -467,6 +482,8 @@ private fun DrawScope.drawPermafrostGround(c: Float, top: Float, ground: Ground)
     val mid = Color(GroundPaint.ICE_MID)
     val dark = Color(GroundPaint.ICE_DARK)
     val glow = Color(GroundPaint.ICE_GLOW)
+    val auroraMint = Color(0xFF62F2D6)
+    val auroraViolet = Color(0xFF9C84FF)
     val shine = Color(ground.turfLight)
     var x = 0f
     var k = 0
@@ -476,6 +493,9 @@ private fun DrawScope.drawPermafrostGround(c: Float, top: Float, ground: Ground)
         drawRect(Color(ground.turfDark), Offset(x, top), Size(bw, c * 4))
         drawRect(shine, Offset(x, top), Size(bw, c))
         if (k % 3 == 0) drawRect(glow, Offset(x + c * 2, top + c), Size(c * 3, c))
+        // Zarte Polarlicht-Spiegelung auf dem Permafrost-Eis
+        if (k % 4 == 1) drawRect(auroraMint, Offset(x + c, top + c * 2), Size(c * 5, c), alpha = 0.42f)
+        if (k % 5 == 2) drawRect(auroraViolet, Offset(x + c * 3, top + c * 2), Size(c * 4, c), alpha = 0.36f)
         x += bw
         k++
     }

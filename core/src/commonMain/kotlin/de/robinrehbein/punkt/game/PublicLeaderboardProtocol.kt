@@ -48,6 +48,41 @@ object PublicLeaderboardProtocol {
     fun isValidNickname(name: String): Boolean =
         name.length in MIN_NAME_LENGTH..MAX_NAME_LENGTH && name.all(::isAllowedNameChar)
 
+    private val FUN_PREFIXES_DE = arrayOf(
+        "PIXEL", "TURBO", "BLITZ", "FLINK", "KOSMO", "GOLD",
+        "NEBEL", "SUPER", "STERN", "MINI", "HYPER", "FEUER"
+    )
+    private val FUN_NOUNS_DE = arrayOf(
+        "MOPS", "IGEL", "EULE", "FUCHS", "HASE", "OTTER",
+        "PINGU", "KATER", "SPATZ", "DACHS", "BIBER", "KAI"
+    )
+    private val FUN_PREFIXES_EN = arrayOf(
+        "PIXEL", "TURBO", "BLITZ", "NOVA", "COSMO", "SPARK",
+        "ASTRO", "HYPER", "LUCKY", "ZIPPY", "CYBER", "COMET"
+    )
+    private val FUN_NOUNS_EN = arrayOf(
+        "FOX", "OWL", "PUG", "CAT", "BEE", "DUCK",
+        "FROG", "DOT", "BIRD", "LYNX", "BEAR", "WOLF"
+    )
+
+    /**
+     * Erzeugt deterministisch einen kurzen, witzigen Arcade-Spitznamen
+     * (3..12 Zeichen, garantiert [isValidNickname] == true).
+     */
+    fun generateFunNickname(seed: Long, language: String = "en"): String {
+        val h = ((seed xor (seed ushr 32)) * 0x9E3779B1L) and 0x7FFF_FFFFL
+        val prefixes = if (language.startsWith("de", ignoreCase = true)) FUN_PREFIXES_DE else FUN_PREFIXES_EN
+        val nouns = if (language.startsWith("de", ignoreCase = true)) FUN_NOUNS_DE else FUN_NOUNS_EN
+        val prefix = prefixes[(h % prefixes.size).toInt()]
+        val noun = nouns[((h / 13L) % nouns.size).toInt()]
+        val num = ((h / 197L) % 90L + 10L).toInt()
+        val combined = "$prefix$noun$num"
+        return sanitizeNickname(
+            if (combined.length <= MAX_NAME_LENGTH) combined
+            else "$prefix$noun".take(MAX_NAME_LENGTH)
+        )
+    }
+
     private fun isAllowedNameChar(ch: Char): Boolean =
         ch in 'A'..'Z' || ch in '0'..'9' || ch == '_' || ch == '-'
 

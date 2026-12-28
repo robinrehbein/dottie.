@@ -121,24 +121,45 @@ internal fun DrawScope.drawWearScenery(
     if (scene.backdrop?.kind == BackdropKind.STERNENHIMMEL) {
         drawWearStarfield(scene.backdrop!!.colors, time, cell)
     }
-    val hasMountains = scene.backdrop?.kind == BackdropKind.GEBIRGE || scene.backdrop?.kind == BackdropKind.VULKANKETTE
+    val hasMountains = scene.backdrop?.kind == BackdropKind.GEBIRGE
+    val hasVolcano = scene.backdrop?.kind == BackdropKind.VULKANKETTE
     val hasAurora = scene.backdrop?.kind == BackdropKind.AURORA
     val hasRiff = scene.backdrop?.kind == BackdropKind.RIFF
     val hasPagode = scene.backdrop?.kind == BackdropKind.PAGODE
-    val cloudArgb = DayCycle.cloud(sceneId, skyPhase)
-    if (hasMountains || hasAurora || hasRiff || hasPagode || cloudArgb != null) {
+    val cloudArgb = if (hasAurora || hasRiff) null else DayCycle.cloud(sceneId, skyPhase)
+    if (hasMountains || hasVolcano || hasAurora || hasRiff || hasPagode || cloudArgb != null) {
         val ring = (clipPathBuffer ?: Path()).apply {
             reset()
             addOval(Rect(center = Offset(cx, cy), radius = trackOuter + cell))
         }
         clipPath(ring, clipOp = ClipOp.Difference) {
+            if (hasVolcano) {
+                val vc = scene.backdrop!!.colors
+                val body = Color(vc.getOrElse(2) { 0xFF34202CL })
+                val lava = Color(vc.getOrElse(4) { 0xFFFF5A1FL })
+                val glow = Color(vc.getOrElse(5) { 0xFFFFD847L })
+                drawRect(lava, Offset(0f, groundTop - cell * 10f), Size(size.width, cell * 10f), alpha = 0.24f)
+                val cxLeft = size.width * 0.18f
+                val cxRight = size.width * 0.82f
+                listOf(cxLeft, cxRight).forEach { vx ->
+                    drawRect(body, Offset(vx - cell * 10f, groundTop - cell * 6f), Size(cell * 20f, cell * 6f))
+                    drawRect(body, Offset(vx - cell * 6f, groundTop - cell * 11f), Size(cell * 12f, cell * 5f))
+                    drawRect(lava, Offset(vx - cell * 3f, groundTop - cell * 12f), Size(cell * 6f, cell * 2f))
+                    drawRect(glow, Offset(vx - cell * 1.5f, groundTop - cell * 12f), Size(cell * 3f, cell))
+                }
+            }
             if (hasAurora) {
                 val ac = scene.backdrop!!.colors
-                if (ac.size >= 3) {
-                    val shift = sin(time * 0.6f) * cell * 4f
-                    drawRect(Color(ac[0]), Offset(0f, cy - trackOuter * 0.95f + shift), Size(size.width, cell * 4f), alpha = 0.72f)
-                    drawRect(Color(ac[1]), Offset(0f, cy - trackOuter * 0.78f - shift), Size(size.width, cell * 3f), alpha = 0.65f)
-                    drawRect(Color(ac[2]), Offset(0f, cy - trackOuter * 0.65f + shift * 0.5f), Size(size.width, cell * 2f), alpha = 0.6f)
+                val mint = Color(ac.getOrElse(4) { 0xFF62F2D6L })
+                val violet = Color(ac.getOrElse(5) { 0xFF9C84FFL })
+                val colW = (cell * 2f).coerceAtLeast(3f)
+                val cols = (size.width / colW).toInt() + 1
+                for (i in 0 until cols) {
+                    val x = i * colW
+                    val wave = sin(i * 0.22f + time * 0.7f) * cell * 5f
+                    val yBase = cy - trackOuter * 0.72f + wave
+                    drawRect(violet, Offset(x, yBase - cell * 10f), Size(colW + 0.5f, cell * 6f), alpha = 0.42f)
+                    drawRect(mint, Offset(x, yBase - cell * 5f), Size(colW + 0.5f, cell * 5f), alpha = 0.68f)
                 }
             }
             if (hasMountains) {

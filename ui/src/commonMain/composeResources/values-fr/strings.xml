@@ -492,6 +492,7 @@
     <string name="unlock_trails">%1$d TRAÎNÉES</string>
     <string name="unlock_new_trails">%1$d NOUVELLES TRAÎNÉES</string>
     <string name="title_heading">TITRE SUR CARTE</string>
+    <string name="title_subtitle">POUR CARTE &amp; CLASSEMENT</string>
     <string name="title_auto">AUTO (MAX)</string>
 
     <string name="lb_alltime">GLOBAL</string>
@@ -499,6 +500,8 @@
     <string name="lb_set_name">CHOISIR NOM</string>
     <string name="lb_edit_name">MODIFIER</string>
     <string name="lb_name_hint">3-12 CAR. : A-Z, 0-9, _ OU -</string>
+    <string name="lb_name_auto_hint">PSEUDO MODIFIABLE</string>
+    <string name="lb_random">HASARD</string>
     <string name="lb_name_placeholder">PSEUDO</string>
     <string name="lb_save">ENREGISTRER</string>
     <string name="lb_loading">CHARGEMENT...</string>

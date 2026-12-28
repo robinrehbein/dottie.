@@ -542,6 +542,7 @@
     <string name="unlock_trails">%1$d SPUREN</string>
     <string name="unlock_new_trails">%1$d NEUE SPUREN</string>
     <string name="title_heading">KARTENTITEL</string>
+    <string name="title_subtitle">FÜR SCORE-KARTE &amp; RANGLISTE</string>
     <string name="title_auto">AUTO (HÖCHSTER)</string>
 
     <string name="lb_alltime">GESAMT</string>
@@ -549,6 +550,8 @@
     <string name="lb_set_name">NAME SETZEN</string>
     <string name="lb_edit_name">ÄNDERN</string>
     <string name="lb_name_hint">3-12 ZEICHEN: A-Z, 0-9, _ ODER -</string>
+    <string name="lb_name_auto_hint">NAME JEDERZEIT ÄNDERBAR</string>
+    <string name="lb_random">ZUFALL</string>
     <string name="lb_name_placeholder">SPITZNAME</string>
     <string name="lb_save">SPEICHERN</string>
     <string name="lb_loading">LÄDT...</string>

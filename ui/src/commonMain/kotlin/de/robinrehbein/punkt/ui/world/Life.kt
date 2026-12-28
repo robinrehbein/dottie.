@@ -771,12 +771,17 @@ private fun DrawScope.drawEmbers(c: List<Long>, f: WorldFrame) {
     val w = size.width
     val cell = f.cell
     val span = (f.groundY - f.bandTop).coerceAtLeast(cell * 4f)
-    for (i in 0 until 14) {
-        val life = ((f.time * (0.28f + worldHash(i * 5 + 3) * 0.25f) + worldHash(i * 5 + 1)) % 1f)
-        val x = worldHash(i * 5 + 2) * w + sin(f.time * 1.6f + i) * cell * 4f
+    for (i in 0 until 20) {
+        val life = ((f.time * (0.26f + worldHash(i * 5 + 3) * 0.28f) + worldHash(i * 5 + 1)) % 1f)
+        val x = worldHash(i * 5 + 2) * w + sin(f.time * 1.8f + i * 1.1f) * cell * 5f
         val y = f.groundY - life * span
-        val color = if (i % 2 == 0) Color(c[0]) else Color(c[1])
-        drawRect(color, Offset(px(x), px(y)), Size(cell * 1.5f, cell * 1.5f), alpha = (1f - life) * 0.9f)
+        val a = (1f - life * 0.85f) * 0.95f
+        val halo = Color(c[1])
+        val core = Color(c[0])
+        val px0 = px(x)
+        val py0 = px(y)
+        drawRect(halo, Offset(px0 - cell * 0.4f, py0 - cell * 0.4f), Size(cell * 2.2f, cell * 2.2f), alpha = a * 0.55f)
+        drawRect(core, Offset(px0, py0), Size(cell * 1.4f, cell * 1.4f), alpha = a)
     }
 }
 
@@ -788,7 +793,12 @@ private fun DrawScope.drawAsh(c: List<Long>, f: WorldFrame) {
         val fall = ((f.time * 0.14f + worldHash(i * 7 + 2)) % 1f)
         val x = ((worldHash(i * 7 + 1) * w - f.time * cell * 3f) % w + w) % w
         val y = f.skyTop + fall * band
-        drawRect(Color(c[i % 2]), Offset(px(x), px(y)), Size(cell, cell), alpha = 0.65f)
+        if (i % 3 == 0) {
+            val ember = if (i % 6 == 0) Color(0xFFFFD847) else Color(0xFFFF8838)
+            drawRect(ember, Offset(px(x), px(y)), Size(cell * 1.2f, cell * 1.2f), alpha = 0.78f)
+        } else {
+            drawRect(Color(c[i % 2]), Offset(px(x), px(y)), Size(cell, cell), alpha = 0.65f)
+        }
     }
 }
 
@@ -829,13 +839,22 @@ private fun DrawScope.drawPetals(c: List<Long>, f: WorldFrame) {
     val h = size.height
     val cell = f.cell
     val innerSq = (f.ringRadius + cell * 6f) * (f.ringRadius + cell * 6f)
-    for (i in 0 until 20) {
-        val y = ((worldHash(i * 3 + 91) * f.groundY + f.time * h * 0.045f) % f.groundY)
-        val x = ((worldHash(i * 3 + 92) * w + sin(f.time * 1.4f + i) * cell * 8f - f.time * h * 0.025f) % w + w) % w
+    for (i in 0 until 32) {
+        val y = ((worldHash(i * 3 + 91) * f.groundY + f.time * h * (0.042f + (i % 3) * 0.009f)) % f.groundY)
+        val x = ((worldHash(i * 3 + 92) * w + sin(f.time * 1.7f + i * 0.85f) * cell * 10f - f.time * h * 0.028f) % w + w) % w
         val dx = x - f.ringCx
         val dy = y - f.ringCy
-        val damp = if (dx * dx + dy * dy < innerSq) 0.45f else 0.9f
-        drawRect(Color(c[i % c.size]), Offset(px(x), px(y)), Size(cell * 1.5f, cell), alpha = damp)
+        val damp = if (dx * dx + dy * dy < innerSq) 0.65f else 0.96f
+        val px0 = px(x)
+        val py0 = px(y)
+        val col = Color(c[i % c.size])
+        // Kontrastreiche, schwebende Kirschblüten mit Rosé-Schatten & hellem Glanz
+        drawRect(Color(0xFFD84A7E), Offset(px0, py0 + cell * 0.8f), Size(cell * 2.2f, cell * 0.9f), alpha = damp * 0.85f)
+        drawRect(col, Offset(px0, py0), Size(cell * 2.2f, cell * 1.3f), alpha = damp)
+        drawRect(Color(0xFFFFF4F8), Offset(px0, py0), Size(cell, cell * 0.7f), alpha = damp)
+        if (i % 2 == 0) {
+            drawRect(col, Offset(px0 + cell * 1.2f, py0 + cell), Size(cell * 1.1f, cell * 1.1f), alpha = damp * 0.95f)
+        }
     }
 }
 

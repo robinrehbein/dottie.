@@ -43,13 +43,24 @@ class PublicLeaderboardClient(
         }
     }
 
+    fun ensureNickname(language: String = "en"): String {
+        val existing = PublicLeaderboardProtocol.sanitizeNickname(store.leaderboardName)
+        if (PublicLeaderboardProtocol.isValidNickname(existing)) return existing
+        val generated = PublicLeaderboardProtocol.generateFunNickname(
+            seed = epochMillis() xor (store.runCount.toLong() shl 16) xor store.bestScore.toLong(),
+            language = language
+        )
+        store.leaderboardName = generated
+        return generated
+    }
+
     suspend fun submitScore(
         board: LeaderboardBoard,
         epochDay: Long,
         score: Int,
         stats: SkinStats
     ): Boolean {
-        val nick = PublicLeaderboardProtocol.sanitizeNickname(store.leaderboardName)
+        val nick = ensureNickname()
         if (!PublicLeaderboardProtocol.isValidNickname(nick) || score <= 0) return false
         val tokens = ensureAuth() ?: return false
         val nowMs = epochMillis()

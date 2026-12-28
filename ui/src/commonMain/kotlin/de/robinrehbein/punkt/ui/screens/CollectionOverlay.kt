@@ -132,6 +132,7 @@ import de.robinrehbein.punkt.ui.resources.tab_trail
 import de.robinrehbein.punkt.ui.resources.tab_world
 import de.robinrehbein.punkt.ui.resources.title_auto
 import de.robinrehbein.punkt.ui.resources.title_heading
+import de.robinrehbein.punkt.ui.resources.title_subtitle
 import de.robinrehbein.punkt.ui.resources.trail_pass_offer
 import de.robinrehbein.punkt.ui.resources.trail_pass_today
 import de.robinrehbein.punkt.ui.text.familyTitle
@@ -153,11 +154,19 @@ import de.robinrehbein.punkt.ui.world.OutlineColor
 import de.robinrehbein.punkt.ui.world.PanelSand
 import de.robinrehbein.punkt.ui.world.RecordRed
 import de.robinrehbein.punkt.ui.world.TextDark
+import de.robinrehbein.punkt.ui.world.DOT_RADIUS_SHARE
+import de.robinrehbein.punkt.ui.world.drawAuroraCurtains
 import de.robinrehbein.punkt.ui.world.drawClouds
 import de.robinrehbein.punkt.ui.world.drawBackdrop
+import de.robinrehbein.punkt.ui.world.drawDeepLightShafts
 import de.robinrehbein.punkt.ui.world.drawGroundStrip
 import de.robinrehbein.punkt.ui.world.drawPixelCircle
+import de.robinrehbein.punkt.ui.world.drawPolarSkyDetails
 import de.robinrehbein.punkt.ui.world.drawScenery
+import de.robinrehbein.punkt.ui.world.drawTimingTrail
+import de.robinrehbein.punkt.ui.world.drawTrailMark
+import de.robinrehbein.punkt.ui.world.drawVolcanoAshClouds
+import de.robinrehbein.punkt.ui.world.drawVolcanoSkyGlow
 import de.robinrehbein.punkt.ui.world.drawTimingDot
 import de.robinrehbein.punkt.ui.world.drawTrack
 import de.robinrehbein.punkt.ui.world.fillKugelBirdCells
@@ -384,6 +393,9 @@ fun CollectionOverlay(
                     CollectionTab.SPUR -> trailAvailable(viewTrail)
                     CollectionTab.RAHMEN -> CardStyle.isUnlocked(viewFrame, stats)
                 }
+                val activeEpithetLabel = if (tab == CollectionTab.RAHMEN) {
+                    CardStyle.epithet(selectedEpithet, stats)?.let { CardStyle.label(it, language) }
+                } else null
                 Showcase(
                     tick = { showcaseTick.longValue },
                     game = showcaseGame,
@@ -394,7 +406,8 @@ fun CollectionOverlay(
                     frame = if (tab == CollectionTab.RAHMEN) viewFrame else null,
                     hour = displayHour,
                     month = displayMonth,
-                    locked = !viewedOpen
+                    locked = !viewedOpen,
+                    titleBadge = activeEpithetLabel
                 )
 
                 ShowcaseInfo(
@@ -611,11 +624,21 @@ fun CollectionOverlay(
                             val unlockedTitles = CardStyle.unlockedEpithets(stats)
                             if (unlockedTitles.isNotEmpty()) {
                                 item(key = "title-heading", span = { GridItemSpan(maxLineSpan) }) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(top = 8.dp)
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
                                     ) {
                                         SkinFamilyHeading(stringResource(Res.string.title_heading))
+                                        Text(
+                                            text = stringResource(Res.string.title_subtitle),
+                                            fontFamily = Bytesized,
+                                            fontSize = 10.sp,
+                                            color = PanelSand.copy(alpha = 0.78f),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
                                     }
                                 }
                                 val activeTitle = selectedEpithet?.takeIf { it in unlockedTitles }
@@ -722,7 +745,8 @@ private fun Showcase(
     frame: CardFrame?,
     hour: Int,
     month: Int,
-    locked: Boolean
+    locked: Boolean,
+    titleBadge: String? = null
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -767,6 +791,33 @@ private fun Showcase(
                     .background(OutlineColor.copy(alpha = 0.72f))
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             )
+        } else if (titleBadge != null) {
+            // Live-Vorschau des gewählten Kartentitels im Score-Karten-Schild!
+            val plaqueText = bindSpacedPunctuation(titleBadge)
+            val plaqueFontSize = singleLineFitSize(
+                availableWidth = maxWidth - (depth + 20.dp) * 2,
+                text = plaqueText,
+                fontScale = LocalDensity.current.fontScale,
+                baseSp = 13f,
+                minSp = 9f,
+                maxFontScale = 1.15f
+            )
+            Text(
+                text = plaqueText,
+                fontFamily = Bytesized,
+                fontSize = plaqueFontSize,
+                lineHeight = proportionalLineHeight(plaqueFontSize, factor = 1.12f),
+                color = DotBody,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = depth + 12.dp, end = depth + 12.dp, top = depth + SHOWCASE_LABEL_TOP)
+                    .background(OutlineColor)
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            )
         }
     }
 }
@@ -802,20 +853,20 @@ private const val SHOWCASE_RING_MAX = 0.27f
  */
 private fun showcaseFrameDepth(frame: CardFrame?): androidx.compose.ui.unit.Dp = when (frame) {
     null -> 0.dp
-    CardFrame.SCHLICHT -> 6.dp
+    CardFrame.SCHLICHT -> 4.dp
     else -> {
-        val zeilen = 84
+        val zeilen = (SHOWCASE_HEIGHT / FRAME_CELL).roundToInt().coerceAtLeast(1)
         val zellen = CardStyle.frameRects(frame, 200, zeilen)
             // Nur Stücke der oberen Kante; die Seitenbänder reichen
             // von oben bis unten und zählen hier nicht.
-            .filter { it.row + it.rows < zeilen / 4 }
+            .filter { it.row + it.rows < zeilen / 3 }
             .maxOfOrNull { it.row + it.rows } ?: 0
         FRAME_CELL * zellen
     }
 }
 
-/** Kantenlänge einer Rahmenzelle im Schaufenster. */
-private val FRAME_CELL = 2.dp
+/** Kantenlänge einer Rahmenzelle im Schaufenster (proportional zur Karte). */
+private val FRAME_CELL = 1.15.dp
 
 internal inline fun DrawScope.withDrawContextSize(
     virtualSize: Size,
@@ -850,8 +901,47 @@ private fun DrawScope.drawShowcase(
 
     val sky = Color(kulisse.sky[0])
     drawRect(color = sky)
-    kulisse.cloud?.let { cloud ->
-        drawClouds(Color(cloud), game.elapsed, cell, top = h * 0.06f, bottom = h * 0.3f, speed = 2f)
+    when (kulisse.backdrop?.kind) {
+        BackdropKind.AURORA -> {
+            drawPolarSkyDetails(game.elapsed, cell, h * SHOWCASE_GROUND_SHARE)
+            drawAuroraCurtains(
+                colors = kulisse.backdrop!!.colors,
+                time = game.elapsed,
+                cell = cell,
+                topY = h * 0.02f,
+                bandHeight = h * 0.46f
+            )
+        }
+        BackdropKind.RIFF -> {
+            drawDeepLightShafts(game.elapsed, cell)
+        }
+        BackdropKind.VULKANKETTE -> {
+            drawVolcanoSkyGlow(game.elapsed, cell, h * SHOWCASE_GROUND_SHARE)
+            drawVolcanoAshClouds(game.elapsed, cell, top = h * 0.04f, bottom = h * 0.30f)
+            for (i in 0 until 10) {
+                val lift = (game.elapsed * (0.28f + (i % 3) * 0.08f) + i * 0.13f) % 1f
+                val ex = (w * (0.08f + (i * 0.092f)) + kotlin.math.sin(game.elapsed * 2f + i) * cell * 2.5f)
+                val ey = h * SHOWCASE_GROUND_SHARE - lift * h * 0.70f
+                drawRect(Color(0xFFFFD847), Offset(ex, ey), Size(cell * 1.1f, cell * 1.1f), alpha = (1f - lift) * 0.9f)
+            }
+        }
+        BackdropKind.PAGODE -> {
+            kulisse.cloud?.let { cloud ->
+                drawClouds(Color(cloud), game.elapsed, cell, top = h * 0.06f, bottom = h * 0.3f, speed = 2f)
+            }
+            for (i in 0 until 12) {
+                val fall = (game.elapsed * (0.20f + (i % 3) * 0.06f) + i * 0.17f) % 1f
+                val px0 = (w * (0.05f + i * 0.082f) + kotlin.math.sin(game.elapsed * 1.7f + i) * cell * 3f)
+                val py0 = fall * h * SHOWCASE_GROUND_SHARE
+                drawRect(Color(0xFFFF6FA2), Offset(px0, py0), Size(cell * 1.8f, cell * 1.1f), alpha = 0.9f)
+                drawRect(Color(0xFFFFF4F8), Offset(px0, py0), Size(cell * 0.8f, cell * 0.6f), alpha = 0.95f)
+            }
+        }
+        else -> {
+            kulisse.cloud?.let { cloud ->
+                drawClouds(Color(cloud), game.elapsed, cell, top = h * 0.06f, bottom = h * 0.3f, speed = 2f)
+            }
+        }
     }
 
     // Die Welt rechnet in Anteilen der Bildhöhe (Bodenkante bei 88 %,
@@ -885,10 +975,24 @@ private fun DrawScope.drawShowcase(
         val cx = w / 2f
         val cy = (top + bottom) / 2f
         drawTrack(game, cx, cy, radius, cell, scene, fx = fx)
+        // Den Schweif UNSKALIERT direkt auf dem echten Ringbogen zeichnen,
+        // damit er sauber hinter Dottie entlang der Kreisbahn läuft!
+        val dotR = (h * DOT_RADIUS_SHARE * SHOWCASE_BIRD_SCALE).coerceAtMost(radius * 0.42f)
+        drawTimingTrail(
+            game = game,
+            cx = cx,
+            cy = cy,
+            radius = radius,
+            r = dotR,
+            skin = skin,
+            cell = cell,
+            trail = trail,
+            reducedMotion = fx.reducedMotion
+        )
         val px = cx + cos(game.angle) * radius
         val py = cy + sin(game.angle) * radius
         scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
-            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell, trail = trail)
+            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell, trail = trail, drawTrail = false)
         }
     }
 }
@@ -1947,14 +2051,35 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
             drawPreviewBlock(d, insel.dark, 0.2f, horizon / d - 0.3f, 0.08f, 0.06f, alpha)
             drawPreviewBlock(d, insel.dark, 0.48f, horizon / d - 0.3f, 0.08f, 0.06f, alpha)
         }
-        // VULKAN: dunkler Kegel mit glühender Spitze.
+        // VULKAN: feuriger Zweiton-Himmel, dunkler Obsidian-Vulkan mit Caldera-Schultern, Lavaader & Rauchballen.
         backdrop?.kind == BackdropKind.VULKANKETTE -> {
             val c = backdrop.colors
-            drawPreviewBlock(d, c[0], 0.16f, horizon / d - 0.14f, 0.68f, 0.14f, alpha)
-            drawPreviewBlock(d, c[1], 0.28f, horizon / d - 0.28f, 0.44f, 0.14f, alpha)
-            drawPreviewBlock(d, c[2], 0.38f, horizon / d - 0.36f, 0.24f, 0.08f, alpha)
-            drawPreviewBlock(d, 0xFFFF6E24L, 0.44f, horizon / d - 0.38f, 0.12f, 0.06f, alpha)
-            drawPreviewBlock(d, 0xFFFFC847L, 0.47f, horizon / d - 0.43f, 0.06f, 0.05f, alpha)
+            drawPreviewBlock(d, 0xFF3A1826L, border / d, border / d, (d - border * 2f) / d, (horizon - border) / d, alpha)
+            drawPreviewBlock(d, 0xFF7E2424L, border / d, horizon / d - 0.28f, (d - border * 2f) / d, 0.28f, alpha)
+            drawPreviewBlock(d, 0xFFFF5A1FL, border / d, horizon / d - 0.10f, (d - border * 2f) / d, 0.10f, alpha * 0.72f)
+            // Klobige Rauchfahne aus dem Krater
+            drawPreviewBlock(d, 0xFF2F1E28L, 0.44f, 0.14f, 0.18f, 0.08f, alpha * 0.92f)
+            drawPreviewBlock(d, 0xFF4B323EL, 0.56f, 0.10f, 0.22f, 0.07f, alpha * 0.78f)
+            // Dunkler Obsidian-Vulkankegel
+            drawPreviewBlock(d, 0xFF1E121AL, 0.14f, horizon / d - 0.14f, 0.72f, 0.14f, alpha)
+            drawPreviewBlock(d, 0xFF1E121AL, 0.24f, horizon / d - 0.27f, 0.52f, 0.13f, alpha)
+            drawPreviewBlock(d, 0xFF34202CL, 0.24f, horizon / d - 0.27f, 0.26f, 0.13f, alpha)
+            drawPreviewBlock(d, 0xFF1E121AL, 0.34f, horizon / d - 0.37f, 0.32f, 0.10f, alpha)
+            drawPreviewBlock(d, 0xFF34202CL, 0.34f, horizon / d - 0.37f, 0.16f, 0.10f, alpha)
+            // Erhöhte Caldera-Schultern links & rechts
+            drawPreviewBlock(d, 0xFF34202CL, 0.34f, horizon / d - 0.42f, 0.07f, 0.05f, alpha)
+            drawPreviewBlock(d, 0xFF1E121AL, 0.59f, horizon / d - 0.42f, 0.07f, 0.05f, alpha)
+            // Glühender Kratersee + verzweigte Lavaader
+            drawPreviewBlock(d, c[4], 0.40f, horizon / d - 0.41f, 0.20f, 0.06f, alpha)
+            drawPreviewBlock(d, c[5], 0.44f, horizon / d - 0.41f, 0.12f, 0.04f, alpha)
+            drawPreviewBlock(d, c[4], 0.49f, horizon / d - 0.35f, 0.06f, 0.13f, alpha)
+            drawPreviewBlock(d, c[5], 0.50f, horizon / d - 0.35f, 0.03f, 0.09f, alpha)
+            drawPreviewBlock(d, c[4], 0.54f, horizon / d - 0.23f, 0.06f, 0.12f, alpha)
+            drawPreviewBlock(d, c[4], 0.58f, horizon / d - 0.12f, 0.06f, 0.12f, alpha)
+            drawPreviewBlock(d, c[4], 0.37f, horizon / d - 0.26f, 0.05f, 0.12f, alpha)
+            // Zwei Eruptionsfunken
+            drawPreviewBlock(d, c[5], 0.32f, 0.17f, 0.045f, 0.045f, alpha)
+            drawPreviewBlock(d, c[4], 0.68f, 0.22f, 0.04f, 0.04f, alpha)
         }
         // TIEFSEE: Koralle mit aufsteigenden Blasen.
         backdrop?.kind == BackdropKind.RIFF -> {
@@ -1967,25 +2092,35 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
             drawPreviewBlock(d, 0xFFAEE8FFL, 0.64f, 0.22f, 0.07f, 0.07f, alpha)
             drawPreviewBlock(d, 0xFFAEE8FFL, 0.48f, 0.14f, 0.05f, 0.05f, alpha)
         }
-        // KIRSCHBLUETE: rotes Torii mit rosa Blütenblättern.
+        // KIRSCHBLUETE: kleiner Mount Fuji hinter zinnoberrotem Torii & rosa Blüten.
         backdrop?.kind == BackdropKind.PAGODE -> {
-            val torii = paint.props.first()
-            drawPreviewBlock(d, torii.dark, 0.30f, horizon / d - 0.28f, 0.07f, 0.28f, alpha)
-            drawPreviewBlock(d, torii.dark, 0.63f, horizon / d - 0.28f, 0.07f, 0.28f, alpha)
-            drawPreviewBlock(d, torii.body, 0.20f, horizon / d - 0.33f, 0.60f, 0.07f, alpha)
-            drawPreviewBlock(d, torii.body, 0.26f, horizon / d - 0.22f, 0.48f, 0.05f, alpha)
-            drawPreviewBlock(d, 0xFFFFB8D8L, 0.20f, 0.18f, 0.07f, 0.06f, alpha)
-            drawPreviewBlock(d, 0xFFFFD8EAL, 0.72f, 0.24f, 0.06f, 0.05f, alpha)
+            drawPreviewBlock(d, 0xFFE8D0E4L, border / d, border / d, (d - border * 2f) / d, (horizon - border) / d, alpha)
+            drawPreviewBlock(d, 0xFFD6B8DEL, border / d, border / d, (d - border * 2f) / d, (horizon - border) * 0.45f / d, alpha)
+            drawPreviewBlock(d, 0xFF7E7CB4L, 0.14f, horizon / d - 0.18f, 0.56f, 0.18f, alpha)
+            drawPreviewBlock(d, 0xFF7E7CB4L, 0.24f, horizon / d - 0.30f, 0.36f, 0.12f, alpha)
+            drawPreviewBlock(d, 0xFFFFF6FAL, 0.31f, horizon / d - 0.38f, 0.22f, 0.09f, alpha)
+            val torii = paint.props[1]
+            drawPreviewBlock(d, torii.dark, 0.42f, horizon / d - 0.26f, 0.06f, 0.26f, alpha)
+            drawPreviewBlock(d, torii.dark, 0.68f, horizon / d - 0.26f, 0.06f, 0.26f, alpha)
+            drawPreviewBlock(d, torii.body, 0.34f, horizon / d - 0.31f, 0.48f, 0.06f, alpha)
+            drawPreviewBlock(d, torii.body, 0.38f, horizon / d - 0.20f, 0.40f, 0.05f, alpha)
+            drawPreviewBlock(d, 0xFFFF6FA2L, 0.18f, 0.18f, 0.07f, 0.06f, alpha)
+            drawPreviewBlock(d, 0xFFFFB2CEL, 0.74f, 0.16f, 0.07f, 0.05f, alpha)
+            drawPreviewBlock(d, 0xFFFF6FA2L, 0.62f, 0.26f, 0.06f, 0.05f, alpha)
         }
-        // POLARLICHT: Polarlichtbänder über schneebedeckter Kuppel.
+        // POLARLICHT: leuchtende Polarlichtbänder & Sterne über warm beleuchtetem Iglu.
         backdrop?.kind == BackdropKind.AURORA -> {
             val c = backdrop.colors
-            drawPreviewBlock(d, c[0], 0.10f, 0.18f, 0.80f, 0.07f, alpha * 0.9f)
-            drawPreviewBlock(d, c[1], 0.18f, 0.26f, 0.68f, 0.06f, alpha * 0.85f)
-            drawPreviewBlock(d, c[2], 0.24f, 0.12f, 0.50f, 0.05f, alpha * 0.8f)
+            drawPreviewBlock(d, 0xFF141E44L, border / d, border / d, (d - border * 2f) / d, (horizon - border) / d, alpha)
+            drawPreviewBlock(d, 0xFFFFFFFFL, 0.20f, 0.14f, 0.05f, 0.05f, alpha)
+            drawPreviewBlock(d, 0xFFB8E8FFL, 0.72f, 0.16f, 0.04f, 0.04f, alpha)
+            drawPreviewBlock(d, c[5], 0.10f, 0.22f, 0.80f, 0.07f, alpha * 0.85f)
+            drawPreviewBlock(d, c[4], 0.12f, 0.29f, 0.76f, 0.08f, alpha * 0.95f)
+            drawPreviewBlock(d, 0xFFD47BFFL, 0.26f, 0.19f, 0.42f, 0.04f, alpha * 0.75f)
             val dome = paint.props.first()
-            drawPreviewBlock(d, dome.dark, 0.24f, horizon / d - 0.14f, 0.52f, 0.14f, alpha)
-            drawPreviewBlock(d, dome.light, 0.32f, horizon / d - 0.22f, 0.36f, 0.08f, alpha)
+            drawPreviewBlock(d, dome.body, 0.26f, horizon / d - 0.14f, 0.48f, 0.14f, alpha)
+            drawPreviewBlock(d, dome.light, 0.34f, horizon / d - 0.22f, 0.32f, 0.08f, alpha)
+            drawPreviewBlock(d, 0xFFFFD847L, 0.45f, horizon / d - 0.09f, 0.10f, 0.09f, alpha)
         }
         // Sonst: die größte Form der Welt als drei Blöcke.
         else -> {
@@ -2140,20 +2275,23 @@ private fun DrawScope.drawTrailPreview(trail: TrailId, alpha: Float) {
         return
     }
     val pts = arrayOf(
-        Offset(d * 0.22f, d * 0.72f),
-        Offset(d * 0.36f, d * 0.58f),
-        Offset(d * 0.52f, d * 0.44f),
-        Offset(d * 0.68f, d * 0.30f)
+        Offset(d * 0.26f, d * 0.70f),
+        Offset(d * 0.48f, d * 0.50f),
+        Offset(d * 0.70f, d * 0.30f)
     )
     for (i in pts.indices) {
         val frac = (i + 1).toFloat() / pts.size
-        val r = d * (0.045f + 0.055f * frac)
+        val sz = d * (0.14f + 0.11f * frac)
         val col = Color(TrailPaint.stepColor(trail, pts.size - 1 - i, elapsed = 0.4f))
-        drawRect(
+        drawTrailMark(
+            shape = style.shape,
+            cx = pts[i].x,
+            cy = pts[i].y,
+            sz = sz,
+            cell = (d / 28f).coerceAtLeast(1.5f),
             color = col,
-            topLeft = Offset(pts[i].x - r, pts[i].y - r),
-            size = Size(r * 2f, r * 2f),
-            alpha = alpha * (0.35f + 0.65f * frac)
+            alpha = alpha * (0.55f + 0.45f * frac),
+            accent = Color(style.accent)
         )
     }
 }

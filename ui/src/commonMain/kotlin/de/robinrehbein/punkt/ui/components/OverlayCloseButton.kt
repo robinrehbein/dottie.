@@ -58,7 +58,7 @@ fun CornerButton(
             drawPressedFrame(
                 shadow = PIXEL_SHADOW.toPx(),
                 pressed = pressed,
-                shadowColor = CornerShadow
+                shadowColor = ButtonShadow
             ) {
                 drawCornerFace(border = CORNER_BORDER.toPx(), pressed = pressed)
                 drawPixelIcon(icon, TextDark, RecordRed, PanelSand)
@@ -91,7 +91,7 @@ val CORNER_BUTTON_PADDING = 16.dp
 
 private val CORNER_FACE = 48.dp
 private val CORNER_BORDER = 3.dp
-private val CornerShadow = Color(0xFF2D1E27)
+internal val ButtonShadow = Color(0xFF2D1E27)
 /**
  * Helle Innenkante oben und links, dunkle unten und rechts: Das Licht
  * fällt von oben links, genau gegenüber dem Pixelschatten unten rechts.
