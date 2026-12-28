@@ -28,8 +28,8 @@ android {
         // 100005 ging bereits als Build 110 raus (Augen-Kontur), der
         // Uhr-Abgleich bekommt deshalb 100006.
         val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-        versionCode = ciRunNumber?.let { 100000 + it } ?: 100019
-        versionName = ciRunNumber?.let { "0.2.18-wear.$it" } ?: "0.2.18-wear"
+        versionCode = ciRunNumber?.let { 100000 + it } ?: 100020
+        versionName = ciRunNumber?.let { "0.2.19-wear.$it" } ?: "0.2.19-wear"
     }
 
     signingConfigs {

@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import de.robinrehbein.punkt.game.GamePhase
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         controller = WearGameController(applicationContext)
         // Abgleich mit dem Telefon. Der Controller kennt den Data Layer
         // nicht — er meldet nur, dass sich etwas geaendert hat.
