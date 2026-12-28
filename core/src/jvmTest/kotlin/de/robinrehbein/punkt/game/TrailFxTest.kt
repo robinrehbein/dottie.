@@ -111,18 +111,15 @@ class TrailFxTest {
     }
 
     @Test
-    fun `im Spiel ist die Spur kurz und waechst nicht mit dem Tempo`() {
-        trails.forEach { id ->
-            val lengths = listOf(TimingGame.BASE_SPEED, 3.5f, TimingGame.MAX_SPEED).map { speed ->
+    fun `im Spiel ist die Spur so kurz wie im Startbild, bei jedem Tempo`() {
+        trails.filter { it != TrailId.BLITZ }.forEach { id ->
+            val start = length(id, TimingGame.READY_SPEED, playing = false)
+            for (speed in listOf(TimingGame.BASE_SPEED, 3.5f, TimingGame.MAX_SPEED)) {
                 val playing = length(id, speed, playing = true)
-                val share = playing / length(id, speed, playing = false)
-                println("$id $speed $playing $share")
-                // Blitz und Kosmos sind auch sonst nur ein Hof um Dottie.
-                if (id != TrailId.BLITZ) assertTrue("$id bei $speed: Anteil $share", share < 0.68f)
-                playing
+                println("$id $speed start $start spiel $playing")
+                assertTrue("$id bei $speed: $playing statt $start", playing < start * 1.25f)
+                assertTrue("$id bei $speed kaum zu sehen: $playing", playing > 0.5f)
             }
-            assertTrue("$id: $lengths", lengths.max() < 1.3f)
-            if (id != TrailId.BLITZ) assertTrue("$id waechst: $lengths", lengths.last() < lengths.first() * 1.3f)
         }
     }
 

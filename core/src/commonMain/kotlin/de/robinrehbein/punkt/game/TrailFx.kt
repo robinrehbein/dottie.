@@ -134,8 +134,8 @@ class TrailFx {
      * den Vogel verriete; was schon liegt, klingt aus. [still] nimmt bei
      * weniger Bewegung Flug und Flackern heraus. [playing] = ein Lauf
      * läuft: Die Spur vergeht früher, und zwar umso früher, je schneller
-     * Dottie fliegt. So bleibt sie kurz und wächst nicht mit dem Score;
-     * im Startbild und im Schaufenster darf sie sich ausbreiten.
+     * Dottie fliegt. So bleibt sie so kurz wie im Startbild und wächst
+     * nicht mit dem Score.
      *
      * Mehrfach je Bild ist harmlos, weil [elapsed] dann nicht weiterläuft.
      */
@@ -327,7 +327,8 @@ class TrailFx {
         this.off[i] = off
         // Ein Blitz ist ohnehin nur ein Zucken; kürzer sähe man ihn nicht.
         this.life[i] = if (playing && trail != TrailId.BLITZ) {
-            minOf(life * LIFE_PLAYING * minOf(1f, TimingGame.BASE_SPEED / pace), LENGTH_PLAYING / pace)
+            // So lang wie im Startbild, wo er mit READY_SPEED kreist.
+            minOf(life * TimingGame.READY_SPEED, LENGTH_PLAYING) / pace
         } else {
             life
         }
@@ -698,7 +699,6 @@ class TrailFx {
         /** Dasselbe im laufenden Spiel, bei jedem Tempo. */
         const val BEHIND_PLAYING: Float = 1.0f
         private const val CLEAR_PLAYING = 0.2f
-        private const val LIFE_PLAYING = 0.58f
 
         /** Länger als dieses Stück Bahn (rad) bleibt im Spiel nichts liegen. */
         private const val LENGTH_PLAYING = 0.9f
