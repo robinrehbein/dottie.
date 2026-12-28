@@ -16,7 +16,7 @@ class TrailFxTest {
     private val rects = TrailRects()
 
     /** Ein Vogel, der mit [speed] fliegt; Maße wie auf 1080×2340. */
-    private inner class Flight(val id: TrailId, val speed: Float = 3f, val still: Boolean = false) {
+    private inner class Flight(val id: TrailId, val speed: Float = 3f, val still: Boolean = false, val playing: Boolean = false) {
         val fx = TrailFx()
         var angle = 1f
         var direction = 1
@@ -26,7 +26,7 @@ class TrailFxTest {
             repeat((seconds / DT).toInt()) {
                 angle = TimingGame.wrapTwoPi(angle + direction * speed * DT)
                 elapsed += DT
-                fx.step(id, angle, direction, elapsed, R / RADIUS, visible, still)
+                fx.step(id, angle, direction, elapsed, R / RADIUS, visible, still, playing)
                 fx.draw(rects, CX, CY, RADIUS, R)
                 each()
             }
@@ -89,6 +89,40 @@ class TrailFxTest {
                 val ahead = TimingGame.wrapToPi(flight.direction * (atan2(y, x) - flight.angle))
                 assertTrue("$id liegt $ahead rad voraus", ahead < 0.75f || ahead > PI - 1.8f)
             }
+        }
+    }
+
+    /** Wie weit hinter dem Vogel noch etwas liegt, im Mittel über eine Sekunde. */
+    private fun length(id: TrailId, speed: Float, playing: Boolean): Float {
+        val flight = Flight(id, speed, playing = playing).fly(1.5f)
+        var sum = 0f
+        var frames = 0
+        flight.fly(1f) {
+            var far = 0f
+            for (i in 0 until rects.count) {
+                val x = rects.x[i] + rects.w[i] / 2f - CX
+                val y = rects.y[i] + rects.h[i] / 2f - CY
+                far = maxOf(far, -TimingGame.wrapToPi(atan2(y, x) - flight.angle))
+            }
+            sum += far
+            frames++
+        }
+        return sum / frames
+    }
+
+    @Test
+    fun `im Spiel ist die Spur kurz und waechst nicht mit dem Tempo`() {
+        trails.forEach { id ->
+            val lengths = listOf(TimingGame.BASE_SPEED, 3.5f, TimingGame.MAX_SPEED).map { speed ->
+                val playing = length(id, speed, playing = true)
+                val share = playing / length(id, speed, playing = false)
+                println("$id $speed $playing $share")
+                // Blitz und Kosmos sind auch sonst nur ein Hof um Dottie.
+                if (id != TrailId.BLITZ) assertTrue("$id bei $speed: Anteil $share", share < 0.68f)
+                playing
+            }
+            assertTrue("$id: $lengths", lengths.max() < 1.3f)
+            if (id != TrailId.BLITZ) assertTrue("$id waechst: $lengths", lengths.last() < lengths.first() * 1.3f)
         }
     }
 

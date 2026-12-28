@@ -1214,7 +1214,8 @@ private fun DrawScope.drawWearTrail(
         direction = game.direction,
         elapsed = game.elapsed,
         arc = r / radius,
-        visible = game.isDotVisible
+        visible = game.isDotVisible,
+        playing = game.phase == GamePhase.RUNNING
     )
     fx.trailFx.draw(fx.trailRects, cx, cy, radius, r)
     drawWearTrailRects(fx.trailRects)

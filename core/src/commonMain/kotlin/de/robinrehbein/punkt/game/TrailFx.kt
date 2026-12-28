@@ -109,6 +109,10 @@ class TrailFx {
     private var serial = 0
     private var visible = true
     private var still = false
+    private var playing = false
+
+    /** Tempo des Vogels in rad/s, aus dem letzten Bild mit Bewegung. */
+    private var pace = TimingGame.BASE_SPEED
 
     /** Wie viele Teilchen gerade leben (für Tests). */
     val particles: Int get() = size
@@ -128,7 +132,10 @@ class TrailFx {
      * Ein Bild weiter. [arc] ist der Vogel-Radius im Bogenmaß der Bahn.
      * [visible] = false (Dottie im NEBEL): Es entsteht nichts Neues, das
      * den Vogel verriete; was schon liegt, klingt aus. [still] nimmt bei
-     * weniger Bewegung Flug und Flackern heraus.
+     * weniger Bewegung Flug und Flackern heraus. [playing] = ein Lauf
+     * läuft: Die Spur vergeht früher, und zwar umso früher, je schneller
+     * Dottie fliegt. So bleibt sie kurz und wächst nicht mit dem Score;
+     * im Startbild und im Schaufenster darf sie sich ausbreiten.
      *
      * Mehrfach je Bild ist harmlos, weil [elapsed] dann nicht weiterläuft.
      */
@@ -139,7 +146,8 @@ class TrailFx {
         elapsed: Float,
         arc: Float,
         visible: Boolean = true,
-        still: Boolean = false
+        still: Boolean = false,
+        playing: Boolean = false
     ) {
         if (id != trail) {
             reset()
@@ -147,6 +155,7 @@ class TrailFx {
         }
         this.visible = visible
         this.still = still
+        this.playing = playing
         if (id == TrailId.KEINE || !angle.isFinite() || !elapsed.isFinite() || !(arc > 0f)) return
         // Beim Start eines Laufs springt die Uhr auf null: nur dieses Bild steht.
         val raw = elapsed - lastElapsed
@@ -165,6 +174,7 @@ class TrailFx {
             size = 0
             return
         }
+        if (dt > 0f && moved != 0f) pace = abs(moved) / dt
         if (!visible) return
         emitAlong(previous, moved, arc, dt)
         if (id == TrailId.BLITZ) emitBolts(angle, direction, arc)
@@ -172,13 +182,16 @@ class TrailFx {
 
     private fun age(dt: Float, angle: Float, direction: Int) {
         if (dt <= 0f) return
+        val behind = if (playing) BEHIND_PLAYING else BEHIND
+        // Auch das Auflösen zählt im Spiel als Strecke, sonst zöge es sich.
+        val clear = if (playing) minOf(CLEAR_SECONDS, CLEAR_PLAYING / pace) else CLEAR_SECONDS
         for (n in 0 until size) {
             val i = slot(n)
             if (age[i] >= life[i]) continue
             age[i] += dt
             val ahead = TimingGame.wrapToPi(direction * (angles[i] - angle))
-            if (ahead > AHEAD || ahead < -BEHIND) {
-                fade[i] -= dt / CLEAR_SECONDS
+            if (ahead > AHEAD || ahead < -behind) {
+                fade[i] -= dt / clear
                 if (fade[i] <= 0f) {
                     age[i] = life[i]
                     continue
@@ -312,7 +325,12 @@ class TrailFx {
         this.seed[i] = seed
         angles[i] = angle
         this.off[i] = off
-        this.life[i] = life
+        // Ein Blitz ist ohnehin nur ein Zucken; kürzer sähe man ihn nicht.
+        this.life[i] = if (playing && trail != TrailId.BLITZ) {
+            minOf(life * LIFE_PLAYING * minOf(1f, TimingGame.BASE_SPEED / pace), LENGTH_PLAYING / pace)
+        } else {
+            life
+        }
         this.vx[i] = vx
         this.vy[i] = vy
         this.dx[i] = dx
@@ -676,6 +694,14 @@ class TrailFx {
 
         /** Weiter zurück auch nicht — die Bahn ist ein Kreis. */
         const val BEHIND: Float = 1.7f
+
+        /** Dasselbe im laufenden Spiel, bei jedem Tempo. */
+        const val BEHIND_PLAYING: Float = 1.0f
+        private const val CLEAR_PLAYING = 0.2f
+        private const val LIFE_PLAYING = 0.58f
+
+        /** Länger als dieses Stück Bahn (rad) bleibt im Spiel nichts liegen. */
+        private const val LENGTH_PLAYING = 0.9f
 
         /** So schnell räumt sich die Bahn außerhalb des Fensters. */
         const val CLEAR_SECONDS: Float = 0.12f
