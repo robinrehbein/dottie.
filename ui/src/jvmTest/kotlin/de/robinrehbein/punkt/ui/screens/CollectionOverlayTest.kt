@@ -275,10 +275,10 @@ class CollectionOverlayTest {
             s.step(0.5)
             s.tap("KRONE")
             s.step(0.5)
-            s.tap("VOGEL")
+            s.tap("DOTTIE")
             s.scroll(androidx.compose.ui.geometry.Offset(width / 2f, height * 0.8f), 10f, 5)
             s.step(0.5)
-            assertTrue(s.find("VOGEL") != null)
+            assertTrue(s.find("DOTTIE") != null)
             assertEquals(0, calls.closed)
         }
     }
@@ -532,8 +532,8 @@ class CollectionOverlayTest {
                 if (shotDir != null) {
                     s.save(File(shotDir, "collection-2x-narrow-fr.png"))
                 }
-                val tab = s.find("OISEAU") ?: error("OISEAU-Reiter fehlt in ${s.labels()}")
-                val label = s.findText("OISEAU") ?: error("OISEAU-Text fehlt in ${s.labels()}")
+                val tab = s.find("DOTTIE") ?: error("DOTTIE-Reiter fehlt in ${s.labels()}")
+                val label = s.findText("DOTTIE") ?: error("DOTTIE-Text fehlt in ${s.labels()}")
                 val count = s.findText("3/77") ?: error("Zähler '3/77' fehlt in ${s.labels()}")
                 assertTrue(
                     tab.boundsInRoot.height <= 53f * 2f,
