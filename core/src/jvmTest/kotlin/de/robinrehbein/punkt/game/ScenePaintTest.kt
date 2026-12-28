@@ -620,6 +620,7 @@ class ScenePaintTest {
             GroundStyle.KORALLEN -> listOf(GroundPaint.ABYSS_GLOW, GroundPaint.ABYSS_MID, GroundPaint.ABYSS_DARK)
             GroundStyle.STEINPFAD -> listOf(GroundPaint.PETAL_LIGHT, GroundPaint.PATH_STONE, GroundPaint.PATH_STONE_DARK)
             GroundStyle.PERMAFROST -> listOf(GroundPaint.ICE_GLOW, GroundPaint.ICE_MID, GroundPaint.ICE_DARK)
+            GroundStyle.ROHRBODEN -> listOf(GroundPaint.PIPE_STEEL, GroundPaint.PIPE_LIGHT, GroundPaint.PIPE_VALVE, GroundPaint.PIPE_CYAN)
         }
         // Findling und Brecher: der Riss und der Schaumschatten sind neu.
         ScenePaint.props(id).forEach { prop ->
@@ -813,7 +814,8 @@ class ScenePaintTest {
             SceneId.VULKAN to GroundStyle.BASALT,
             SceneId.TIEFSEE to GroundStyle.KORALLEN,
             SceneId.KIRSCHBLUETE to GroundStyle.STEINPFAD,
-            SceneId.POLARLICHT to GroundStyle.PERMAFROST
+            SceneId.POLARLICHT to GroundStyle.PERMAFROST,
+            SceneId.FABRIK to GroundStyle.ROHRBODEN
         )
         erwartet.forEach { (id, style) -> assertEquals("$id", style, ScenePaint.ground(id)!!.style) }
         assertNull("Der WELTRAUM bleibt ohne Boden", ScenePaint.ground(SceneId.WELTRAUM))
@@ -1072,7 +1074,8 @@ class ScenePaintTest {
             BackdropKind.VULKANKETTE to 6,
             BackdropKind.RIFF to 5,
             BackdropKind.PAGODE to 6,
-            BackdropKind.AURORA to 6
+            BackdropKind.AURORA to 6,
+            BackdropKind.FABRIK to 6
         )
         val bewohner = mapOf(
             LifeKind.SCHWARM to 1,

@@ -511,8 +511,57 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier, badgeSize: Dp = 72.dp)
         drawRect(shade, Offset(coinLeft + 3.5f * cu, coinTop + 5.5f * cu), embossArmSize)
         drawRect(shade, Offset(coinLeft + 7.5f * cu, coinTop + 5.5f * cu), embossArmSize)
 
-        // Besondere Prägung für die drei Endgame-Medaillen
+        // Besondere Prägung für die Medaillen-Stufen
         when (tier) {
+            MedalId.BRONZE -> {
+                val bevel = Color(0xFF7A4110)
+                val bronzeHi = Color(0xFFE8A86A)
+                drawRect(bevel, Offset(coinLeft + 6.0f * cu, coinTop + 5.7f * cu), Size(1.0f * cu, 2.4f * cu))
+                drawRect(bevel, Offset(coinLeft + 5.3f * cu, coinTop + 6.4f * cu), Size(2.4f * cu, 1.0f * cu))
+                drawRect(bevel, Offset(coinLeft + 5.7f * cu, coinTop + 6.1f * cu), Size(1.6f * cu, 1.6f * cu))
+                drawRect(bronzeHi, Offset(coinLeft + 6.0f * cu, coinTop + 5.3f * cu), Size(1.0f * cu, 2.4f * cu))
+                drawRect(bronzeHi, Offset(coinLeft + 5.3f * cu, coinTop + 6.0f * cu), Size(2.4f * cu, 1.0f * cu))
+                drawRect(bronzeHi, Offset(coinLeft + 5.7f * cu, coinTop + 5.7f * cu), Size(1.6f * cu, 1.6f * cu))
+            }
+            MedalId.SILVER -> {
+                val silverHi = Color(0xFFF4F8FF)
+                val steelCore = Color(0xFF9EB4CC)
+                drawRect(silverHi, Offset(coinLeft + 5.9f * cu, coinTop + 4.6f * cu), Size(1.2f * cu, 3.8f * cu))
+                drawRect(silverHi, Offset(coinLeft + 4.6f * cu, coinTop + 5.9f * cu), Size(3.8f * cu, 1.2f * cu))
+                drawRect(steelCore, Offset(coinLeft + 5.9f * cu, coinTop + 5.9f * cu), Size(1.2f * cu, 1.2f * cu))
+                drawRect(silverHi, Offset(coinLeft + 7.7f * cu, coinTop + 4.6f * cu), Size(0.7f * cu, 0.7f * cu))
+                drawRect(silverHi, Offset(coinLeft + 4.6f * cu, coinTop + 7.7f * cu), Size(0.7f * cu, 0.7f * cu))
+            }
+            MedalId.GOLD -> {
+                val amberEdge = Color(0xFFD49200)
+                val creamGold = Color(0xFFFFEE9C)
+                val warmCore = Color(0xFFFFF8D6)
+                drawRect(amberEdge, Offset(coinLeft + 5.5f * cu, coinTop + 4.1f * cu), Size(2.0f * cu, 4.8f * cu))
+                drawRect(amberEdge, Offset(coinLeft + 4.1f * cu, coinTop + 5.5f * cu), Size(4.8f * cu, 2.0f * cu))
+                drawRect(amberEdge, Offset(coinLeft + 5.1f * cu, coinTop + 5.1f * cu), Size(2.8f * cu, 2.8f * cu))
+                drawRect(creamGold, Offset(coinLeft + 5.7f * cu, coinTop + 4.3f * cu), Size(1.6f * cu, 4.4f * cu))
+                drawRect(creamGold, Offset(coinLeft + 4.3f * cu, coinTop + 5.7f * cu), Size(4.4f * cu, 1.6f * cu))
+                drawRect(creamGold, Offset(coinLeft + 5.3f * cu, coinTop + 5.3f * cu), Size(2.4f * cu, 2.4f * cu))
+                drawRect(warmCore, Offset(coinLeft + 5.8f * cu, coinTop + 5.8f * cu), Size(1.4f * cu, 1.4f * cu))
+                drawRect(Color.White, Offset(coinLeft + 6.1f * cu, coinTop + 6.1f * cu), Size(0.8f * cu, 0.8f * cu))
+                drawRect(creamGold, Offset(coinLeft + 2.7f * cu, coinTop + 7.6f * cu), Size(0.8f * cu, 0.8f * cu))
+                drawRect(creamGold, Offset(coinLeft + 9.5f * cu, coinTop + 7.6f * cu), Size(0.8f * cu, 0.8f * cu))
+                drawRect(creamGold, Offset(coinLeft + 4.0f * cu, coinTop + 8.6f * cu), Size(0.8f * cu, 0.8f * cu))
+                drawRect(creamGold, Offset(coinLeft + 8.2f * cu, coinTop + 8.6f * cu), Size(0.8f * cu, 0.8f * cu))
+            }
+            MedalId.PLATINUM -> {
+                val skySilver = Color(0xFFC8E4FF)
+                drawRect(skySilver, Offset(coinLeft + 5.4f * cu, coinTop + 4.4f * cu), Size(2.2f * cu, 4.2f * cu))
+                drawRect(skySilver, Offset(coinLeft + 4.4f * cu, coinTop + 5.4f * cu), Size(4.2f * cu, 2.2f * cu))
+                drawRect(skySilver, Offset(coinLeft + 4.9f * cu, coinTop + 4.9f * cu), Size(3.2f * cu, 3.2f * cu))
+                drawRect(Color.White, Offset(coinLeft + 6.0f * cu, coinTop + 3.4f * cu), Size(1.0f * cu, 6.2f * cu))
+                drawRect(Color.White, Offset(coinLeft + 3.4f * cu, coinTop + 6.0f * cu), Size(6.2f * cu, 1.0f * cu))
+                drawRect(Color.White, Offset(coinLeft + 5.5f * cu, coinTop + 4.9f * cu), Size(2.0f * cu, 3.2f * cu))
+                drawRect(Color.White, Offset(coinLeft + 4.9f * cu, coinTop + 5.5f * cu), Size(3.2f * cu, 2.0f * cu))
+                drawRect(skySilver, Offset(coinLeft + 5.9f * cu, coinTop + 5.4f * cu), Size(1.2f * cu, 2.2f * cu))
+                drawRect(skySilver, Offset(coinLeft + 5.4f * cu, coinTop + 5.9f * cu), Size(2.2f * cu, 1.2f * cu))
+                drawRect(Color.White, Offset(coinLeft + 6.0f * cu, coinTop + 5.9f * cu), Size(0.9f * cu, 0.9f * cu))
+            }
             MedalId.EMERALD -> {
                 drawRect(Color(0xFFC8FFF4), Offset(coinLeft + 5.5f * cu, coinTop + 5.5f * cu), Size(2f * cu, 2f * cu))
             }

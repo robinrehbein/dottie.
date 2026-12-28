@@ -61,6 +61,7 @@ internal fun DrawScope.drawBackdrop(
         BackdropKind.RIFF -> drawDeepReef(colors, time, cell)
         BackdropKind.PAGODE -> drawPagodaHills(colors, time, cell)
         BackdropKind.AURORA -> drawAuroraRange(colors, time, cell)
+        BackdropKind.FABRIK -> drawFactorySkyline(colors, time, cell)
         null -> Unit
     }
 }
@@ -159,6 +160,9 @@ private fun DrawScope.drawMesas(colors: List<Long>, time: Float, cell: Float) {
     val w = size.width
     val h = size.height
     val base = backdropBase(cell)
+    // Subtiler warmer Gold-Terrakotta-Dunst am Wüstenhorizont hinter den Tafelbergen.
+    drawRect(Color(0xFFE8A26A), Offset(0f, base - cell * 28f), Size(w, cell * 28f), alpha = 0.14f)
+    drawRect(Color(0xFFF2BE7E), Offset(0f, base - cell * 12f), Size(w, cell * 12f), alpha = 0.12f)
     val body = Color(colors[0])
     val shade = Color(colors[1])
     val strata = Color(colors[2])
@@ -172,8 +176,15 @@ private fun DrawScope.drawMesas(colors: List<Long>, time: Float, cell: Float) {
         val x = ((k * spacing - drift) % total + total) % total - spacing
         drawMesa(x.roundToInt().toFloat(), base, w * MESA_W[k % perLap], h * MESA_H[k % perLap], cell, body, shade, strata)
     }
-    drawRidge(time * h * 0.007f, cell, base, Color(colors[3]), Color(colors[4])) { c ->
-        h * (0.034f + 0.012f * sin(c * 0.09f) + 0.006f * sin(c * 0.21f + 1f))
+    // Zwei gestufte Dünenzüge mit leicht kontrastierterem Vordergrundkamm.
+    val duneFar = Color(colors[3])
+    val duneNear = Color(BevelPaint.mix(colors[3], colors[1], 0.35f))
+    val duneCrest = Color(colors[4])
+    drawRidge(time * h * 0.005f, cell, base, duneFar, duneCrest) { c ->
+        h * (0.044f + 0.013f * sin(c * 0.06f + 0.5f) + 0.007f * sin(c * 0.15f + 2.1f))
+    }
+    drawRidge(time * h * 0.008f, cell, base, duneNear, duneCrest) { c ->
+        h * (0.028f + 0.010f * sin(c * 0.09f) + 0.005f * sin(c * 0.21f + 1f))
     }
 }
 
@@ -484,7 +495,7 @@ private fun DrawScope.drawMountain(
     snowShade: Color,
     outline: Boolean
 ) {
-    val step = cell * 3f
+    val step = cell * 2f
     val rows = (height / step).toInt().coerceAtLeast(3)
     val halfBase = height * 1.2f
     val snowRows = (rows * 0.34f).toInt().coerceAtLeast(1)
@@ -1354,6 +1365,259 @@ private fun DrawScope.drawAuroraRange(colors: List<Long>, time: Float, cell: Flo
                 else -> violet
             }
             drawRect(col, Offset(rx.roundToInt().toFloat(), ry), Size(rw, cell), alpha = (0.30f - row * 0.04f).coerceAtLeast(0.10f))
+        }
+    }
+}
+
+// ===== Fabrik (FABRIK) =====
+
+/**
+ * Retro-16-Bit-Fabrikhorizont (im Stil des App-Icons): 5-stufiger
+ * Dämmerungs-Horizontverlauf von Pflaume zu Pfirsich mit Schachbrett-
+ * Pixeldithering, goldene Kreuzsterne im tiefen Abend-Indigo, ein langsam
+ * drehendes Riesenzahnrad und zwei Parallax-Ebenen aus Sägezahn-
+ * Oberlichtdächern, Zwillingsschornsteinen, Fachwerk-Rohrbrücken und
+ * glühenden Schmelzofen-Gittern.
+ */
+private fun DrawScope.drawFactorySkyline(colors: List<Long>, time: Float, cell: Float) {
+    val w = size.width
+    val h = size.height
+    val base = backdropBase(cell)
+    val farColor = Color(colors[0])
+    val farShade = Color(colors[1])
+    val nearColor = Color(colors[2])
+    val windowGlow = Color(colors[3])
+    val starGold = Color(0xFFFFE8A8)
+    val beaconCoral = Color(0xFFFF7A52)
+    val steamTop = Color(0xFFF2D4DC)
+    val steamWarm = Color(0xFFF6A472)
+
+    // 5-bandiger 16-Bit-Dämmerungsverlauf am Horizont (oben Pflaume -> unten Pfirsich).
+    val bandColors = arrayOf(
+        Color(0xFF5C3468), // Pflaume
+        Color(0xFF984B78), // Altrosa
+        Color(0xFFC86472), // Warmes Pink
+        Color(0xFFE88264), // Sonnenuntergangs-Koralle
+        Color(0xFFF6A472)  // Pfirsich-Horizontglühen
+    )
+    val bandAlphas = floatArrayOf(0.16f, 0.24f, 0.34f, 0.42f, 0.50f)
+    val bandH = snap(h * 0.064f, cell).coerceAtLeast(cell * 5f)
+    val topBandY = base - bandH * bandColors.size
+    val dith = cell
+    val dithCols = (w / dith).toInt() + 1
+    val dithSize = Size(dith, dith)
+
+    for (b in bandColors.indices) {
+        val by = topBandY + b * bandH
+        val bh = if (b == bandColors.lastIndex) (base - by + cell).coerceAtLeast(bandH) else bandH
+        drawRect(bandColors[b], Offset(0f, by), Size(w, bh), alpha = bandAlphas[b])
+        // Feine zweireihige 1x-Pixel-Dither-Naht für einen samtigen 16-Bit-Übergang.
+        val da0 = bandAlphas[b] * 0.55f
+        val da1 = bandAlphas[b] * 0.30f
+        for (col in 0 until dithCols) {
+            if (col % 2 == 0) {
+                drawRect(bandColors[b], Offset(col * dith, by - dith), dithSize, alpha = da0)
+            } else {
+                drawRect(bandColors[b], Offset(col * dith, by - dith * 2f), dithSize, alpha = da1)
+            }
+        }
+    }
+
+    // Gold-cremefarbene Pixel-Kreuzsterne im oberen Indigo-Himmel (3x3 und 5x5).
+    val skyBand = h * 0.34f
+    for (i in 0 until 24) {
+        val sx = snap(worldHash(i * 17 + 41) * w, cell)
+        val sy = snap(worldHash(i * 29 + 13) * skyBand, cell)
+        val twinkle = 0.42f + 0.58f * (0.5f + 0.5f * sin(time * (1.25f + (i % 4) * 0.42f) + i * 1.9f))
+        when {
+            i % 7 == 0 -> {
+                // 5x5 großer goldener Kreuzstern
+                drawRect(starGold, Offset(sx - cell * 2f, sy), Size(cell * 5f, cell), alpha = twinkle * 0.72f)
+                drawRect(starGold, Offset(sx, sy - cell * 2f), Size(cell, cell * 5f), alpha = twinkle * 0.72f)
+                drawRect(Color.White, Offset(sx - cell, sy), Size(cell * 3f, cell), alpha = twinkle * 0.88f)
+                drawRect(Color.White, Offset(sx, sy - cell), Size(cell, cell * 3f), alpha = twinkle * 0.88f)
+            }
+            i % 3 == 0 -> {
+                // 3x3 kleiner Kreuzstern
+                drawRect(starGold, Offset(sx - cell, sy), Size(cell * 3f, cell), alpha = twinkle * 0.78f)
+                drawRect(starGold, Offset(sx, sy - cell), Size(cell, cell * 3f), alpha = twinkle * 0.78f)
+                drawRect(Color.White, Offset(sx, sy), Size(cell, cell), alpha = twinkle * 0.95f)
+            }
+            else -> {
+                drawRect(starGold, Offset(sx, sy), Size(cell, cell), alpha = twinkle * 0.65f)
+            }
+        }
+    }
+
+    // Langsam drehendes Riesenzahnrad / Schwungrad hinter dem Sägezahn-Dachfirst.
+    val gearAngle = time * 0.18f
+    val gearLap = w * 1.55f
+    val gearCx = (((w * 0.34f - time * h * 0.0018f) % gearLap + gearLap) % gearLap - w * 0.25f).roundToInt().toFloat()
+    val gearCy = base - snap(h * 0.072f, cell)
+    val gearOuterR = snap(h * 0.078f, cell).coerceAtLeast(cell * 10f)
+    val gearRimR = gearOuterR * 0.80f
+    val gearBlock = (cell * 2f)
+    val toothSize = Size(gearBlock * 2.4f, gearBlock * 2.4f)
+    val gearSilhouette = Color(0xFF282E4C)
+    val gearRimLit = Color(0xFF424E72)
+    // 8 rotierende Zahnradzähne
+    for (t in 0 until 8) {
+        val a = gearAngle + t * (PI.toFloat() / 4f)
+        val tx = snap(gearCx + cos(a) * gearOuterR - toothSize.width * 0.5f, cell)
+        val ty = snap(gearCy + sin(a) * gearOuterR - toothSize.height * 0.5f, cell)
+        drawRect(gearSilhouette, Offset(tx, ty), toothSize)
+        drawRect(gearRimLit, Offset(tx, ty), Size(toothSize.width, cell), alpha = 0.75f)
+    }
+    // Zahnradkranz
+    for (seg in 0 until 24) {
+        val a = gearAngle + seg * (2f * PI.toFloat() / 24f)
+        val rx = snap(gearCx + cos(a) * gearRimR - gearBlock, cell)
+        val ry = snap(gearCy + sin(a) * gearRimR - gearBlock, cell)
+        drawRect(gearSilhouette, Offset(rx, ry), Size(gearBlock * 2f, gearBlock * 2f))
+    }
+    // 4 rotierende Speichen
+    for (sp in 0 until 4) {
+        val a = gearAngle + sp * (PI.toFloat() * 0.5f)
+        for (step in 1..4) {
+            val sr = gearRimR * (step / 4.5f)
+            val sx = snap(gearCx + cos(a) * sr - cell, cell)
+            val sy = snap(gearCy + sin(a) * sr - cell, cell)
+            drawRect(gearSilhouette, Offset(sx, sy), Size(cell * 2.2f, cell * 2.2f))
+        }
+    }
+    // Nabe mit warmem Kantenlicht
+    drawRect(gearSilhouette, Offset(gearCx - cell * 3f, gearCy - cell * 3f), Size(cell * 6f, cell * 6f))
+    drawRect(gearRimLit, Offset(gearCx - cell * 2f, gearCy - cell * 2f), Size(cell * 4f, cell * 2f))
+
+    // Ferne Sägezahn-Dachlinie + hohe Schornsteine.
+    val farDrift = time * h * 0.003f
+    drawRidge(farDrift, cell, base, farColor, farShade) { c ->
+        val tile = ((c % 18) + 18) % 18
+        val saw = if (tile < 10) tile * 0.0045f else 0.006f
+        val chimney = if (((c / 18) % 4 + 4) % 4 == 1 && tile in 12..14) 0.056f else 0f
+        h * (0.068f + saw + chimney)
+    }
+
+    // Nahe Fabrikblöcke mit Sägezahn-Oberlichtern, Zwillings-Schornsteinen,
+    // Fachwerk-Rohrbrücken, blinkenden Warnleuchten und warmen Schmelzofen-Gittern.
+    val nearDrift = time * h * 0.007f
+    val spacing = w * 0.42f
+    var count = 4
+    while (count * spacing < w + spacing * 2f) count += 4
+    val total = count * spacing
+    for (k in 0 until count) {
+        val x = (((k * spacing - nearDrift) % total + total) % total - spacing).roundToInt().toFloat()
+        val bw = snap(w * (0.22f + (k % 2) * 0.05f), cell)
+        val bh = snap(h * (0.050f + (k % 3) * 0.015f), cell)
+        val top = base - bh
+
+        // Verbindende Stahl-Rohrbrücke mit diagonalen Fachwerkstreben.
+        val bridgeY = base - snap(bh * 0.64f, cell)
+        val bridgeLen = spacing - bw + cell * 2f
+        val bridgeX = x + bw - cell
+        drawRect(OutlineColor, Offset(bridgeX, bridgeY - cell), Size(bridgeLen, cell * 4.5f))
+        drawRect(farShade, Offset(bridgeX, bridgeY), Size(bridgeLen, cell * 2.6f))
+        drawRect(farColor, Offset(bridgeX, bridgeY), Size(bridgeLen, cell))
+        var trussX = bridgeX + cell * 2f
+        while (trussX + cell * 4f < bridgeX + bridgeLen) {
+            drawRect(farColor, Offset(trussX, bridgeY + cell * 2.2f), Size(cell, cell * 2.2f))
+            drawRect(farShade, Offset(trussX + cell, bridgeY + cell * 1.6f), Size(cell, cell))
+            drawRect(farShade, Offset(trussX + cell * 2f, bridgeY + cell * 0.8f), Size(cell, cell))
+            trussX += cell * 5f
+        }
+
+        // Schräge Sägezahn-Oberlichtdächer mit warm glühenden Bernsteinglas-Streifen.
+        val toothW = cell * 6f
+        var tx = x
+        while (tx + toothW <= x + bw) {
+            val peakH = cell * 3.2f
+            drawRect(OutlineColor, Offset(tx - cell, top - peakH - cell), Size(cell * 4.5f, peakH + cell))
+            drawRect(nearColor, Offset(tx, top - peakH), Size(cell * 3f, peakH))
+            drawRect(farColor, Offset(tx, top - peakH * 0.55f), Size(cell * 5f, peakH * 0.55f))
+            // Leuchtendes schräges Oberlicht-Paneel
+            drawRect(windowGlow, Offset(tx + cell * 0.6f, top - peakH + cell * 0.7f), Size(cell * 1.4f, cell * 2.0f), alpha = 0.82f)
+            tx += toothW
+        }
+
+        // Hauptkörper + Kontur + rechte Schattenseite.
+        drawRect(OutlineColor, Offset(x - cell, top - cell), Size(bw + cell * 2f, bh + cell))
+        drawRect(nearColor, Offset(x, top), Size(bw, bh))
+        val shadeX = x + snap(bw * 0.72f, cell)
+        drawRect(farShade, Offset(shadeX, top), Size(bw - snap(bw * 0.72f, cell), bh))
+        drawRect(farColor, Offset(x, top), Size(bw, cell))
+
+        // Zwillings-Schornsteine auf jedem zweiten Block, sonst hoher Einzelschlot.
+        val stackPositions = if (k % 2 == 0) {
+            floatArrayOf(0.14f, 0.34f)
+        } else {
+            floatArrayOf(0.68f)
+        }
+        val stackHeights = if (k % 2 == 0) {
+            floatArrayOf(h * 0.068f, h * 0.054f)
+        } else {
+            floatArrayOf(h * 0.062f)
+        }
+        for (si in stackPositions.indices) {
+            val stackX = x + snap(bw * stackPositions[si], cell)
+            val stackH = snap(stackHeights[si], cell)
+            val stackTop = top - stackH
+            // Schlotkörper mit ausgestellter Kragenkante
+            drawRect(OutlineColor, Offset(stackX - cell, stackTop - cell), Size(cell * 5f, stackH + cell))
+            drawRect(nearColor, Offset(stackX, stackTop), Size(cell * 3f, stackH))
+            drawRect(farColor, Offset(stackX, stackTop), Size(cell, stackH))
+            // Ausgestellter Randkragen + Warnband
+            drawRect(OutlineColor, Offset(stackX - cell * 1.5f, stackTop - cell), Size(cell * 6f, cell * 2.2f))
+            drawRect(farColor, Offset(stackX - cell * 0.5f, stackTop), Size(cell * 4f, cell))
+            drawRect(beaconCoral, Offset(stackX, stackTop + cell * 2.5f), Size(cell * 3f, cell), alpha = 0.72f)
+            // Blinkendes Bernstein-/Korallen-Warnlicht am hohen Schornstein
+            if (si == 0) {
+                val blink = 0.35f + 0.65f * (0.5f + 0.5f * sin(time * 3.2f + k * 1.7f))
+                drawRect(beaconCoral, Offset(stackX + cell * 1.5f, stackTop - cell * 2f), Size(cell, cell), alpha = blink)
+                drawRect(beaconCoral, Offset(stackX + cell * 0.5f, stackTop - cell * 3f), Size(cell * 3f, cell * 3f), alpha = blink * 0.25f)
+            }
+            // Weiche, organische zweistufige Pixel-Dampfwölkchen.
+            for (pf in 0 until 3) {
+                val cycle = ((time * 0.34f + k * 0.29f + si * 0.17f + pf / 3f) % 1f)
+                val puffLift = cycle * cell * 14f
+                val puffDrift = -cycle * cell * 8f
+                val puffA = (1f - cycle * 0.85f) * 0.30f
+                val pw = cell * (2.6f + cycle * 4.0f)
+                val ph = cell * (1.4f + cycle * 1.6f)
+                val py = stackTop - cell * 3.4f - puffLift
+                val px = stackX + puffDrift
+                val crownW = (pw * 0.55f).coerceAtLeast(cell * 1.6f)
+                drawRect(steamWarm, Offset(px, py + ph * 0.45f), Size(pw, ph * 0.55f), alpha = puffA)
+                drawRect(steamTop, Offset(px + (pw - crownW) * 0.5f, py), Size(crownW, ph * 0.62f), alpha = puffA * 0.82f)
+            }
+        }
+
+        // Warme Bernstein-Fensterreihe.
+        val winSize = Size(cell * 2f, cell * 2f)
+        var wx = x + cell * 2f
+        val wy = top + cell * 3f
+        var idx = 0
+        while (wx + cell * 2f < x + bw - cell * 2f && wy + cell * 2f < base - cell * 4f) {
+            if ((idx + k) % 3 != 1) {
+                drawRect(windowGlow, Offset(wx, wy), winSize, alpha = 0.88f)
+                drawRect(Color(0xFFFFE29A), Offset(wx, wy), Size(cell, cell), alpha = 0.85f)
+            }
+            wx += cell * 4f
+            idx++
+        }
+
+        // Warmes Schmelzofen-Gitterglühen nahe der Bodenlinie.
+        val furnacePulse = 0.72f + 0.28f * sin(time * 2.1f + k * 1.3f)
+        val fgW = cell * 5f
+        val fgH = cell * 3.2f
+        val fgX = x + snap(bw * 0.36f, cell)
+        val fgY = base - fgH - cell * 0.6f
+        if (fgX + fgW < shadeX - cell) {
+            drawRect(OutlineColor, Offset(fgX - cell * 0.6f, fgY - cell * 0.6f), Size(fgW + cell * 1.2f, fgH + cell * 0.8f))
+            drawRect(Color(0xFFFF7A36), Offset(fgX, fgY), Size(fgW, fgH), alpha = 0.78f * furnacePulse)
+            drawRect(Color(0xFFFFC866), Offset(fgX + cell * 0.5f, fgY + cell), Size(fgW - cell, fgH * 0.45f), alpha = 0.82f * furnacePulse)
+            // Vertikale dunkle Gitterstäbe
+            drawRect(OutlineColor, Offset(fgX + cell * 1.2f, fgY), Size(cell * 0.7f, fgH))
+            drawRect(OutlineColor, Offset(fgX + cell * 3.0f, fgY), Size(cell * 0.7f, fgH))
         }
     }
 }

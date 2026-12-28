@@ -68,6 +68,7 @@ internal fun navigationBarSurfaceArgb(scene: SceneId, score: Int): Long {
         GroundStyle.KORALLEN -> ground.sandShade
         GroundStyle.STEINPFAD -> ground.sand
         GroundStyle.PERMAFROST -> ground.sand
+        GroundStyle.ROHRBODEN -> ground.sand
     }
     val stage = SkinPaint.skyStage(score)
     val veil = DayCycle.veil(stage)

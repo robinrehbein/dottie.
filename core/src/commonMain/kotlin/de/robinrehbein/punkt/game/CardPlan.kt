@@ -344,6 +344,51 @@ object CardPlan {
             praegung(2.5f, 2.5f, 2f, 2f, MedalPaint.GLINT)
         )
         when (stufe) {
+            MedalId.BRONZE -> {
+                // Kleiner geprägter Rauten-Funke mit dunkler Unterkante
+                muenze += praegung(6.0f, 5.7f, 1.0f, 2.4f, 0xFF7A4110)
+                muenze += praegung(5.3f, 6.4f, 2.4f, 1.0f, 0xFF7A4110)
+                muenze += praegung(5.7f, 6.1f, 1.6f, 1.6f, 0xFF7A4110)
+                muenze += praegung(6.0f, 5.3f, 1.0f, 2.4f, 0xFFE8A86A)
+                muenze += praegung(5.3f, 6.0f, 2.4f, 1.0f, 0xFFE8A86A)
+                muenze += praegung(5.7f, 5.7f, 1.6f, 1.6f, 0xFFE8A86A)
+            }
+            MedalId.SILVER -> {
+                // Klarer silberweißer Kreuz-Glanz mit stahlblauem Kern + Schimmerpunkte
+                muenze += praegung(5.9f, 4.6f, 1.2f, 3.8f, 0xFFF4F8FF)
+                muenze += praegung(4.6f, 5.9f, 3.8f, 1.2f, 0xFFF4F8FF)
+                muenze += praegung(5.9f, 5.9f, 1.2f, 1.2f, 0xFF9EB4CC)
+                muenze += praegung(7.7f, 4.6f, 0.7f, 0.7f, 0xFFF4F8FF)
+                muenze += praegung(4.6f, 7.7f, 0.7f, 0.7f, 0xFFF4F8FF)
+            }
+            MedalId.GOLD -> {
+                // Kräftiger strahlender Kreuzstern mit Bernstein-Rand, weißem Kern + Lorbeer-Funken
+                muenze += praegung(5.5f, 4.1f, 2.0f, 4.8f, 0xFFD49200)
+                muenze += praegung(4.1f, 5.5f, 4.8f, 2.0f, 0xFFD49200)
+                muenze += praegung(5.1f, 5.1f, 2.8f, 2.8f, 0xFFD49200)
+                muenze += praegung(5.7f, 4.3f, 1.6f, 4.4f, 0xFFFFEE9C)
+                muenze += praegung(4.3f, 5.7f, 4.4f, 1.6f, 0xFFFFEE9C)
+                muenze += praegung(5.3f, 5.3f, 2.4f, 2.4f, 0xFFFFEE9C)
+                muenze += praegung(5.8f, 5.8f, 1.4f, 1.4f, 0xFFFFF8D6)
+                muenze += praegung(6.1f, 6.1f, 0.8f, 0.8f, WHITE)
+                muenze += praegung(2.7f, 7.6f, 0.8f, 0.8f, 0xFFFFEE9C)
+                muenze += praegung(9.5f, 7.6f, 0.8f, 0.8f, 0xFFFFEE9C)
+                muenze += praegung(4.0f, 8.6f, 0.8f, 0.8f, 0xFFFFEE9C)
+                muenze += praegung(8.2f, 8.6f, 0.8f, 0.8f, 0xFFFFEE9C)
+            }
+            MedalId.PLATINUM -> {
+                // Strahlender 4-Zacken-Platin-Stern + facettierter innerer Rauten-Glanz
+                muenze += praegung(5.4f, 4.4f, 2.2f, 4.2f, 0xFFC8E4FF)
+                muenze += praegung(4.4f, 5.4f, 4.2f, 2.2f, 0xFFC8E4FF)
+                muenze += praegung(4.9f, 4.9f, 3.2f, 3.2f, 0xFFC8E4FF)
+                muenze += praegung(6.0f, 3.4f, 1.0f, 6.2f, WHITE)
+                muenze += praegung(3.4f, 6.0f, 6.2f, 1.0f, WHITE)
+                muenze += praegung(5.5f, 4.9f, 2.0f, 3.2f, WHITE)
+                muenze += praegung(4.9f, 5.5f, 3.2f, 2.0f, WHITE)
+                muenze += praegung(5.9f, 5.4f, 1.2f, 2.2f, 0xFFC8E4FF)
+                muenze += praegung(5.4f, 5.9f, 2.2f, 1.2f, 0xFFC8E4FF)
+                muenze += praegung(6.0f, 5.9f, 0.9f, 0.9f, WHITE)
+            }
             MedalId.EMERALD -> {
                 muenze += praegung(5.5f, 5.5f, 2f, 2f, 0xFFC8FFF4)
             }

@@ -154,8 +154,8 @@ class ProgressTest {
             }
             geprueft++
         }
-        // 51 bis v2.42 + 19 Meister-Skins + 4 Welten + 4 Töne + 9 Schweife = 87.
-        assertEquals("alle Zahlen-Ziele geprüft", 87, geprueft)
+        // 51 bis v2.42 + 19 Meister-Skins + 5 Welten + 4 Töne + 9 Schweife = 88.
+        assertEquals("alle Zahlen-Ziele geprüft", 88, geprueft)
     }
 
     @Test
@@ -278,7 +278,8 @@ class ProgressTest {
                 SceneId.VULKAN to (GoalAxis.BEST_SCORE to 150),
                 SceneId.TIEFSEE to (GoalAxis.TOTAL_SCORE to 30_000),
                 SceneId.KIRSCHBLUETE to (GoalAxis.TOTAL_PERFECTS to 300),
-                SceneId.POLARLICHT to (GoalAxis.DAILY_RUNS to 25)
+                SceneId.POLARLICHT to (GoalAxis.DAILY_RUNS to 25),
+                SceneId.FABRIK to (GoalAxis.TOTAL_PERFECTS to 100)
             ),
             ziele.associate { it.scene!! to (it.axis to it.target) }
         )

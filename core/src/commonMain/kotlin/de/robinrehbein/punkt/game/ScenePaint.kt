@@ -23,7 +23,7 @@ package de.robinrehbein.punkt.game
  */
 enum class SceneId {
     WIESE, WUESTE, MEER, BERG, STADT, WELTRAUM,
-    VULKAN, TIEFSEE, KIRSCHBLUETE, POLARLICHT
+    VULKAN, TIEFSEE, KIRSCHBLUETE, POLARLICHT, FABRIK
 }
 
 /**
@@ -78,7 +78,10 @@ enum class PropShape {
     TORII,
 
     /** Facettierte Eiskuppel. */
-    EISKUPPEL
+    EISKUPPEL,
+
+    /** Genietetes Industrierohr / Dampfschlot mit Druckanzeige (FABRIK). */
+    ROHR
 }
 
 /**
@@ -138,7 +141,10 @@ enum class BackdropKind {
     PAGODE,
 
     /** POLARLICHT: Gletschergipfel mit welligen Polarlicht-Vorhängen. 6 Farben. */
-    AURORA
+    AURORA,
+
+    /** FABRIK: Industriedächer, Dampfschornsteine, Rohre & Abendglow. 6 Farben. */
+    FABRIK
 }
 
 /**
@@ -248,7 +254,10 @@ enum class GroundStyle {
     STEINPFAD,
 
     /** POLARLICHT: Gletscherkruste mit Eiskristallen. */
-    PERMAFROST
+    PERMAFROST,
+
+    /** FABRIK: Genietetes Stahldeck mit horizontalem Unterdeck-Rohr. */
+    ROHRBODEN
 }
 
 /**
@@ -284,7 +293,10 @@ enum class BlockPattern {
     BLUETE,
 
     /** Eiskristall-Facette (Polarblock). */
-    EISKRISTALL
+    EISKRISTALL,
+
+    /** Durchgehende genietete Metallröhre (Fabrik). */
+    ROEHRE
 }
 
 /**
@@ -321,7 +333,10 @@ enum class ZoneMotif {
     KIRSCHE,
 
     /** Eiskristall-Stern (POLARLICHT). */
-    NORDSTERN
+    NORDSTERN,
+
+    /** Glasrohr-Reflexe und Nieten (FABRIK). */
+    ROHRKERN
 }
 
 /**
@@ -442,6 +457,12 @@ object GroundPaint {
     const val ICE_GLOW: Long = 0xFF8CEEFF
     const val ICE_MID: Long = 0xFF567E9E
     const val ICE_DARK: Long = 0xFF426280
+
+    // --- ROHRBODEN (FABRIK) ---
+    const val PIPE_STEEL: Long = 0xFF566482
+    const val PIPE_LIGHT: Long = 0xFF94A4C4
+    const val PIPE_VALVE: Long = 0xFFFFB84A
+    const val PIPE_CYAN: Long = 0xFF68E8D8
 }
 
 /**
@@ -1192,6 +1213,41 @@ object ScenePaint {
         )
     )
 
+    private val FABRIK = Scene(
+        sky = listOf(
+            0xFF282D54, // 0+ tiefes Abend-Indigo (Icon-Himmel)
+            0xFF144E78, // 1+ kühles Stahlblau
+            0xFFCC5854, // 2+ Korallen-Abendrot
+            0xFFE88D4C, // 3+ warmes Bernstein-Zwielicht
+            0xFFD8A08E, // 4+ Rosé-Pfirsich-Dunst
+            0xFF3A2444, // 5+ Pflaumen-Dämmerung
+            0xFF0E1124  // 6+ Gießerei-Nacht
+        ),
+        cloud = 0xFFF2D4DC,
+        fog = FogPaint(0xFF3A3E56, 0xFF545A76, 0xFF7A82A0, 0xFFDCE2F2, 0xFF8892B0, speck = 0xFFFFE8B0),
+        backdrop = Backdrop(
+            BackdropKind.FABRIK,
+            listOf(
+                0xFF323A58, 0xFF20253E, // ferne Fabrik-Silhouette, Schatten
+                0xFF242B46,             // nahe Silhouette
+                0xFFFFB866,             // warme Fensterlichter
+                0xFFFF8C66,             // Korallen-Horizontdunst
+                0xFFFFE8D0              // Stern-/Funkenlicht
+            )
+        ),
+        ground = Ground(0xFF262A3E, 0xFF1A1E2E, 0xFF424E6E, 0xFF7B8CAE, style = GroundStyle.ROHRBODEN),
+        props = listOf(
+            Prop(PropShape.ROHR, 0.072f, 0f, dark = 0xFF3E4A66, body = 0xFF6B7B99, light = 0xFFAEBBD4, stem = 0xFF262A3E, stemShade = 0xFF1A1E2E, accents = listOf(0xFFFFB84A, 0xFF68E8D8)),
+            Prop(PropShape.ROHR, 0.042f, 0f, dark = 0xFF3E4A66, body = 0xFF6B7B99, light = 0xFFAEBBD4, stem = 0xFF262A3E, stemShade = 0xFF1A1E2E, accents = listOf(0xFF68E8D8, 0xFFFFB84A)),
+            Prop(PropShape.ROHR, 0.060f, 0f, dark = 0xFF3E4A66, body = 0xFF6B7B99, light = 0xFFAEBBD4, stem = 0xFF262A3E, stemShade = 0xFF1A1E2E, accents = listOf(0xFFFFB84A, 0xFF68E8D8)),
+            Prop(PropShape.ROHR, 0.036f, 0f, dark = 0xFF3E4A66, body = 0xFF6B7B99, light = 0xFFAEBBD4, stem = 0xFF262A3E, stemShade = 0xFF1A1E2E, accents = listOf(0xFF68E8D8, 0xFFFFB84A))
+        ),
+        life = listOf(
+            Life(LifeKind.FUNKEN, listOf(0xFFFFD847, 0xFFFF884D)),
+            Life(LifeKind.ASCHE, listOf(0xFF6B7B99, 0xFFAEBBD4))
+        )
+    )
+
     /** Die fünf ursprünglichen Grundwelten für den Bestandsschutz von WELTRAUM / KASKADE. */
     val CLASSIC_SCENES: Set<SceneId> = setOf(
         SceneId.WIESE, SceneId.WUESTE, SceneId.MEER, SceneId.BERG, SceneId.STADT
@@ -1215,6 +1271,7 @@ object ScenePaint {
         SceneId.TIEFSEE -> TIEFSEE
         SceneId.KIRSCHBLUETE -> KIRSCHBLUETE
         SceneId.POLARLICHT -> POLARLICHT
+        SceneId.FABRIK -> FABRIK
     }
 
     /** Himmelsfarben einer Kulisse; die Stufe kommt aus [SkinPaint.skyStage]. */
@@ -1298,6 +1355,12 @@ object ScenePaint {
         pattern = BlockPattern.EISKRISTALL, accent = 0xFF74F2DE, motif = ZoneMotif.NORDSTERN
     )
 
+    /** Genietete Stahlröhre (FABRIK). */
+    private val TRACK_FABRIK = TrackStyle(
+        block = 0xFF6B7B99, light = 0xFFAEBBD4, dark = 0xFF3E4A66,
+        pattern = BlockPattern.ROEHRE, accent = 0xFF68E8D8, motif = ZoneMotif.ROHRKERN
+    )
+
     /** Die Bahn einer Welt. */
     fun track(id: SceneId): TrackStyle = when (id) {
         SceneId.WIESE -> TRACK_WIESE
@@ -1310,6 +1373,7 @@ object ScenePaint {
         SceneId.TIEFSEE -> TRACK_TIEFSEE
         SceneId.KIRSCHBLUETE -> TRACK_KIRSCHBLUETE
         SceneId.POLARLICHT -> TRACK_POLARLICHT
+        SceneId.FABRIK -> TRACK_FABRIK
     }
 
     // Motivfarben. Die Zonentöne stehen hier als Werte, weil :core die
@@ -1353,6 +1417,9 @@ object ScenePaint {
     private val MOTIF_KIRSCHE_CORE = px(WHITE, *PLUS) + px(CACTUS_BLOSSOM, 0 to 0)
     private val MOTIF_NORDSTERN = px(DROP, -1 to -1, 1 to -1, -1 to 1, 1 to 1) + px(WHITE, 0 to 0)
     private val MOTIF_NORDSTERN_CORE = px(WHITE, *PLUS, *DIAGONALS) + px(DROP, 0 to 0)
+    // Glasrohr-Reflexe und Randnieten für FABRIK.
+    private val MOTIF_ROHRKERN = px(WHITE, -1 to -1, 0 to 0) + px(PEBBLE, -1 to 1, 1 to -1)
+    private val MOTIF_ROHRKERN_CORE = px(WHITE, -1 to -1, 0 to 0, 1 to 1) + px(DROP, 0 to -1, -1 to 0) + px(GOLD, 1 to -1, -1 to 1)
 
     /**
      * Die Pixel eines Zonen-Motivs, um die Mitte der Grasfläche; [core]
@@ -1371,6 +1438,7 @@ object ScenePaint {
         ZoneMotif.PERLE -> if (core) MOTIF_PERLE_CORE else MOTIF_PERLE
         ZoneMotif.KIRSCHE -> if (core) MOTIF_KIRSCHE_CORE else MOTIF_KIRSCHE
         ZoneMotif.NORDSTERN -> if (core) MOTIF_NORDSTERN_CORE else MOTIF_NORDSTERN
+        ZoneMotif.ROHRKERN -> if (core) MOTIF_ROHRKERN_CORE else MOTIF_ROHRKERN
     }
 
     /**
@@ -1429,6 +1497,7 @@ object ScenePaint {
         SceneId.TIEFSEE -> stats.totalScore >= 30_000
         SceneId.KIRSCHBLUETE -> stats.totalPerfects >= 300
         SceneId.POLARLICHT -> stats.dailyRuns >= 25
+        SceneId.FABRIK -> stats.totalPerfects >= 100
     }
 
     /**
@@ -1441,7 +1510,7 @@ object ScenePaint {
         SceneId.BERG -> stats.bestDailyStreak >= 30
         SceneId.STADT -> stats.bestScore >= 85
         SceneId.WELTRAUM -> CLASSIC_SCENES.all { legacyUnlocked(it, stats) }
-        SceneId.VULKAN, SceneId.TIEFSEE, SceneId.KIRSCHBLUETE, SceneId.POLARLICHT -> false
+        SceneId.VULKAN, SceneId.TIEFSEE, SceneId.KIRSCHBLUETE, SceneId.POLARLICHT, SceneId.FABRIK -> false
     }
 
     /** Wie viele der sechs klassischen Welten offen sind (Bestandsschutz WELTRAUM / KASKADE). */

@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import de.robinrehbein.punkt.game.BevelPaint
+import de.robinrehbein.punkt.game.BlockPattern
 import de.robinrehbein.punkt.game.DayCycle
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.FogPaint
@@ -582,6 +583,133 @@ private fun DrawScope.drawWearTrack(
     val neutralInnerSize = Size(neutralInner, neutralInner)
     val hasTrackMarks = (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) &&
         (game.hasTempo || game.isMirrorZone)
+    if (track.pattern == BlockPattern.ROEHRE) {
+        // Durchgehende genietete Metallröhre (FABRIK): 60 Segmente in 64-Bit-Bitmasken.
+        var neutralMask = 0L
+        var zoneMask = 0L
+        var mineMask = 0L
+        for (k in 0 until segments) {
+            val a = WEAR_TRACK_ANGLES[k]
+            val bit = 1L shl k
+            if (abs(TimingGame.wrapToPi(a - game.zoneCenter)) <= zoneHalf) {
+                zoneMask = zoneMask or bit
+                continue
+            }
+            if (hasFake && abs(TimingGame.wrapToPi(a - game.fakeZoneCenter)) <= fakeHalf) {
+                mineMask = mineMask or bit
+                continue
+            }
+            val px = cx + WEAR_TRACK_COS[k] * radius
+            val py = cy + WEAR_TRACK_SIN[k] * radius
+            if (mineCount > 0 && wearBlockHitsMine(px, py, neutralOuter / 2f, mineX, mineY, mineCount, mineHalf)) {
+                mineMask = mineMask or bit
+                continue
+            }
+            neutralMask = neutralMask or bit
+        }
+        val pipeEdge = trackEdge.coerceAtLeast(1f)
+        val pipeOuter = neutralOuter
+        val pipeHalf = pipeOuter / 2f
+        val pipeOuterSize = Size(pipeOuter, pipeOuter)
+        val pipeDarkSide = neutralInner.coerceAtLeast(pipeEdge)
+        val pipeDarkSize = Size(pipeDarkSide, pipeDarkSide)
+        val pipeMidSide = (neutralInner - pipeEdge).coerceAtLeast(pipeEdge)
+        val pipeMidSize = Size(pipeMidSide, pipeMidSide)
+        val pipeHiSide = (neutralInner - 2f * pipeEdge).coerceAtLeast(pipeEdge)
+        val pipeHiSize = Size(pipeHiSide, pipeHiSide)
+        val halfInner = neutralInner / 2f
+        val rivetColor = Color(track.accent)
+        val rivetSize = Size(pipeEdge, pipeEdge)
+
+        fun drawWearPipePass(color: Color, layerSize: Size, inset: Float) {
+            for (k in 0 until segments) {
+                if ((neutralMask and (1L shl k)) == 0L) continue
+                val px = cx + WEAR_TRACK_COS[k] * radius
+                val py = cy + WEAR_TRACK_SIN[k] * radius
+                drawRect(color, Offset(px - pipeHalf + inset, py - pipeHalf + inset), layerSize)
+
+                val next = (k + 1) % segments
+                val nextBit = 1L shl next
+                if ((neutralMask and nextBit) != 0L) {
+                    val nx = cx + WEAR_TRACK_COS[next] * radius
+                    val ny = cy + WEAR_TRACK_SIN[next] * radius
+                    for (step in 1..3) {
+                        val t = step / 4f
+                        drawRect(color, Offset(px + (nx - px) * t - pipeHalf + inset, py + (ny - py) * t - pipeHalf + inset), layerSize)
+                    }
+                } else if ((zoneMask and nextBit) != 0L && (mineMask and nextBit) == 0L) {
+                    val nx = cx + WEAR_TRACK_COS[next] * radius
+                    val ny = cy + WEAR_TRACK_SIN[next] * radius
+                    drawRect(color, Offset((px + nx) * 0.5f - pipeHalf + inset, (py + ny) * 0.5f - pipeHalf + inset), layerSize)
+                }
+
+                val prev = (k + segments - 1) % segments
+                val prevBit = 1L shl prev
+                if ((zoneMask and prevBit) != 0L && (mineMask and prevBit) == 0L) {
+                    val qx = cx + WEAR_TRACK_COS[prev] * radius
+                    val qy = cy + WEAR_TRACK_SIN[prev] * radius
+                    drawRect(color, Offset((px + qx) * 0.5f - pipeHalf + inset, (py + qy) * 0.5f - pipeHalf + inset), layerSize)
+                }
+            }
+        }
+
+        // 4-Lagen-Zylinderschattierung über die komplette zusammenhängende Röhre:
+        drawWearPipePass(WearOutlineColor, pipeOuterSize, 0f)
+        drawWearPipePass(trackDark, pipeDarkSize, pipeEdge)
+        drawWearPipePass(trackBlock, pipeMidSize, pipeEdge)
+        drawWearPipePass(trackLight, pipeHiSize, pipeEdge)
+
+        // Feine senkrechte verschraubte Rohrflansche (alle 5 neutralen Segmente + Zonen-Endkappen).
+        val rSpan = pipeHalf + pipeEdge * 0.6f
+        val fFace = (pipeEdge * 1.6f).coerceAtLeast(1.5f)
+        val fFaceHalf = fFace / 2f
+        val fOut = fFace + 2f * pipeEdge * 0.7f
+        val fOutHalf = fOut / 2f
+        val fOutSize = Size(fOut, fOut)
+        val fFaceSize = Size(fFace, fFace)
+        val rivetSpan = rSpan * 0.85f
+        for (k in 0 until segments) {
+            if ((neutralMask and (1L shl k)) == 0L) continue
+            val prev = (k + segments - 1) % segments
+            val next = (k + 1) % segments
+            val prevBit = 1L shl prev
+            val nextBit = 1L shl next
+            val bothNeutral = (neutralMask and prevBit) != 0L && (neutralMask and nextBit) != 0L
+            val bordersZone = ((zoneMask and prevBit) != 0L || (zoneMask and nextBit) != 0L) &&
+                (mineMask and prevBit) == 0L && (mineMask and nextBit) == 0L
+            if (!(k % 5 == 0 && bothNeutral) && !bordersZone) continue
+            val rx = WEAR_TRACK_COS[k]
+            val ry = WEAR_TRACK_SIN[k]
+            val fcx = cx + rx * radius
+            val fcy = cy + ry * radius
+            for (s in -1..1) {
+                val offR = s * rSpan
+                drawRect(WearOutlineColor, Offset(fcx + rx * offR - fOutHalf, fcy + ry * offR - fOutHalf), fOutSize)
+            }
+            for (s in -1..1) {
+                val offR = s * rSpan
+                drawRect(if (s <= 0) trackLight else trackBlock, Offset(fcx + rx * offR - fFaceHalf, fcy + ry * offR - fFaceHalf), fFaceSize)
+            }
+            drawRect(rivetColor, Offset(fcx - rx * rivetSpan - pipeEdge * 0.5f, fcy - ry * rivetSpan - pipeEdge * 0.5f), rivetSize)
+            drawRect(trackLight, Offset(fcx + rx * rivetSpan - pipeEdge * 0.5f, fcy + ry * rivetSpan - pipeEdge * 0.5f), rivetSize)
+        }
+        // TrackMark-Farben bleiben auf der Röhre erhalten.
+        if (hasTrackMarks) {
+            for (k in 0 until segments) {
+                if ((neutralMask and (1L shl k)) == 0L) continue
+                val a = WEAR_TRACK_ANGLES[k]
+                val mark = TrackMarks.at(game, a, segments) ?: continue
+                val px = cx + WEAR_TRACK_COS[k] * radius
+                val py = cy + WEAR_TRACK_SIN[k] * radius
+                val innerTopLeft = Offset(px - halfInner, py - halfInner)
+                when (mark) {
+                    TrackMark.ONWARD -> wearBevelRect(WearMarkOnwardFace, innerTopLeft, neutralInnerSize, trackEdge, WearMarkOnwardLight, WearMarkOnwardDark)
+                    TrackMark.FAST -> wearBevelRect(WearMarkFastFace, innerTopLeft, neutralInnerSize, trackEdge, WearMarkFastLight, WearMarkFastDark)
+                    TrackMark.SLOW -> wearBevelRect(WearMarkSlowFace, innerTopLeft, neutralInnerSize, trackEdge, WearMarkSlowLight, WearMarkSlowDark)
+                }
+            }
+        }
+    } else {
     for (k in 0 until segments) {
         val a = WEAR_TRACK_ANGLES[k]
         val px = cx + WEAR_TRACK_COS[k] * radius
@@ -628,6 +756,7 @@ private fun DrawScope.drawWearTrack(
             )
             null -> wearBevelRect(trackBlock, innerTopLeft, neutralInnerSize, trackEdge, trackLight, trackDark)
         }
+    }
     }
 
     // Die Zone wie am Telefon: im Raster der Bahn, zur Mitte hin größer,
@@ -1158,16 +1287,28 @@ private fun DrawScope.drawWearDot(
         }
     }
 
+    val targetRight = sin(game.angle) * game.direction <= 0f
+    val facing: Float
+    val pupilFacing: Float
+    if (fx != null) {
+        fx.updateFacing(targetRight = targetRight, gameElapsed = game.elapsed)
+        facing = fx.facingValue
+        pupilFacing = fx.facingPupil
+    } else {
+        facing = if (targetRight) 1f else 0f
+        pupilFacing = facing
+    }
+
     if (trapDeath && burstTime > 0f) {
         drawWearBirdBurst(px, py, r, burstTime, size.height) { col, row ->
             if (birdCells != null) Color(birdCells[row * 13 + col]) else skin.kugelCell(col, row, state, shineArgb)
         }
     } else if (flip > 0f) {
         rotate(degrees = flip, pivot = Offset(px, py)) {
-            drawWearBird(game, skin, state, birdCells, shineArgb, r, px, py)
+            drawWearBird(game, skin, state, birdCells, shineArgb, r, px, py, facing = facing, pupilFacing = pupilFacing)
         }
     } else {
-        drawWearBird(game, skin, state, birdCells, shineArgb, r, px, py)
+        drawWearBird(game, skin, state, birdCells, shineArgb, r, px, py, facing = facing, pupilFacing = pupilFacing)
     }
 
     // Todesmarker wie am Telefon: Im Freeze steht ein weißer Pixelrahmen
@@ -1186,7 +1327,9 @@ private fun DrawScope.drawWearBird(
     r: Float,
     centerX: Float,
     centerY: Float,
-    alpha: Float = 1f
+    alpha: Float = 1f,
+    facing: Float = if (sin(game.angle) * game.direction > 0f) 0f else 1f,
+    pupilFacing: Float = facing
 ) {
     // Dottie als Kugel (docs/bevel-look.md, Abschnitt 4): Die Stufen
     // hängen am festen Licht oben links, sie werden beim Blick nach
@@ -1202,41 +1345,42 @@ private fun DrawScope.drawWearBird(
     }
 
     val u = (r * 2f) / WEAR_GRID
-    // Auge/Glanzpunkt folgen der sichtbaren Flugrichtung wie am Phone
-    // (drawTimingDot in TimingGameScreen.kt): horizontale Geschwindigkeit
-    // ist ~ -sin(angle) * direction — zeigt sie nach links, wird gespiegelt.
-    // Das Auge bekommt zum Körper hin eine Kontur, sonst geht es auf
-    // hellen Skins (Koi, Chrom) im Körper unter.
-    val facingLeft = sin(game.angle) * game.direction > 0f
+    // Auge/Glanzpunkt folgen der sichtbaren Flugrichtung wie am Phone:
+    // beim Wechsel gleitet das Auge in ~110 ms im halben Pixelraster über
+    // die Kugel, die Pupille läuft leicht vor, der Glanz blendet sauber um.
+    val f = facing.coerceIn(0f, 1f)
+    val pf = pupilFacing.coerceIn(0f, 1f)
+    val eyeCol = ((2.0f + f * 5.5f) * 2f).roundToInt() * 0.5f
+    val pupilCol = ((eyeCol + pf * 2.0f) * 2f).roundToInt() * 0.5f
     val shine = Color(shineArgb)
     // Weißer Kern im Glanzpunkt, an seiner äußeren oberen Ecke, und eine
     // halbe Zeile Schatten unter dem Augenweiß: Das Auge sitzt in der
     // Kugel statt auf ihr.
     val eyeEdge = Color(BevelPaint.EYE_EDGE)
     val eyeOutline = skin.needsEyeOutline
-    if (facingLeft) {
-        drawWearBirdRect(centerX, centerY, r, u, WEAR_GRID - 4.5f, 2.5f, 2f, 2f, shine, alpha)
-        drawWearBirdRect(centerX, centerY, r, u, WEAR_GRID - 3.5f, 2.5f, 1f, 1f, Color.White, alpha)
-        if (eyeOutline) {
-            drawWearBirdRect(centerX, centerY, r, u, 5.5f, 3f, 0.5f, 4f, WearOutlineColor, alpha)
-            drawWearBirdRect(centerX, centerY, r, u, 2f, 2.5f, 3.5f, 0.5f, WearOutlineColor, alpha)
-            drawWearBirdRect(centerX, centerY, r, u, 2f, 7f, 3.5f, 0.5f, WearOutlineColor, alpha)
-        }
-        drawWearBirdRect(centerX, centerY, r, u, 2f, 3f, 3.5f, 4f, Color.White, alpha)
-        drawWearBirdRect(centerX, centerY, r, u, 2f, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
-        drawWearBirdRect(centerX, centerY, r, u, 2f, 4f, 1.5f, 2f, WearOutlineColor, alpha)
-    } else {
-        drawWearBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 2f, 2f, shine, alpha)
-        drawWearBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 1f, 1f, Color.White, alpha)
-        if (eyeOutline) {
-            drawWearBirdRect(centerX, centerY, r, u, 7f, 3f, 0.5f, 4f, WearOutlineColor, alpha)
-            drawWearBirdRect(centerX, centerY, r, u, 7.5f, 2.5f, 3.5f, 0.5f, WearOutlineColor, alpha)
-            drawWearBirdRect(centerX, centerY, r, u, 7.5f, 7f, 3.5f, 0.5f, WearOutlineColor, alpha)
-        }
-        drawWearBirdRect(centerX, centerY, r, u, 7.5f, 3f, 3.5f, 4f, Color.White, alpha)
-        drawWearBirdRect(centerX, centerY, r, u, 7.5f, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
-        drawWearBirdRect(centerX, centerY, r, u, 9.5f, 4f, 1.5f, 2f, WearOutlineColor, alpha)
+    val rightShineAlpha = ((0.5f - f) * 2f).coerceIn(0f, 1f) * alpha
+    val leftShineAlpha = ((f - 0.5f) * 2f).coerceIn(0f, 1f) * alpha
+    if (rightShineAlpha > 0f) {
+        drawWearBirdRect(centerX, centerY, r, u, WEAR_GRID - 4.5f, 2.5f, 2f, 2f, shine, rightShineAlpha)
+        drawWearBirdRect(centerX, centerY, r, u, WEAR_GRID - 3.5f, 2.5f, 1f, 1f, Color.White, rightShineAlpha)
     }
+    if (leftShineAlpha > 0f) {
+        drawWearBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 2f, 2f, shine, leftShineAlpha)
+        drawWearBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 1f, 1f, Color.White, leftShineAlpha)
+    }
+    if (eyeOutline) {
+        drawWearBirdRect(centerX, centerY, r, u, eyeCol, 2.5f, 3.5f, 0.5f, WearOutlineColor, alpha)
+        drawWearBirdRect(centerX, centerY, r, u, eyeCol, 7.0f, 3.5f, 0.5f, WearOutlineColor, alpha)
+        if (f < 0.85f) {
+            drawWearBirdRect(centerX, centerY, r, u, eyeCol + 3.5f, 3f, 0.5f, 4f, WearOutlineColor, alpha)
+        }
+        if (f > 0.15f) {
+            drawWearBirdRect(centerX, centerY, r, u, eyeCol - 0.5f, 3f, 0.5f, 4f, WearOutlineColor, alpha)
+        }
+    }
+    drawWearBirdRect(centerX, centerY, r, u, eyeCol, 3f, 3.5f, 4f, Color.White, alpha)
+    drawWearBirdRect(centerX, centerY, r, u, eyeCol, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
+    drawWearBirdRect(centerX, centerY, r, u, pupilCol, 4f, 1.5f, 2f, WearOutlineColor, alpha)
 }
 
 private fun DrawScope.drawWearBirdRect(

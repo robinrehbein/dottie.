@@ -937,6 +937,26 @@ private fun DrawScope.drawShowcase(
                 drawRect(Color(0xFFFFF4F8), Offset(px0, py0), Size(cell * 0.8f, cell * 0.6f), alpha = 0.95f)
             }
         }
+        BackdropKind.FABRIK -> {
+            kulisse.cloud?.let { cloud ->
+                drawClouds(
+                    Color(cloud),
+                    game.elapsed,
+                    cell,
+                    top = h * 0.05f,
+                    bottom = h * 0.28f,
+                    speed = 1.6f,
+                    light = Color(0xFFFFEAE4)
+                )
+            }
+            for (i in 0 until 8) {
+                val lift = (game.elapsed * (0.24f + (i % 3) * 0.07f) + i * 0.19f) % 1f
+                val ex = w * (0.10f + i * 0.11f) + kotlin.math.sin(game.elapsed * 1.9f + i) * cell * 2f
+                val ey = h * SHOWCASE_GROUND_SHARE * 0.60f - lift * h * 0.42f
+                val col = if (i % 2 == 0) Color(0xFFFFE8A8) else Color(0xFFFF8850)
+                drawRect(col, Offset(ex, ey), Size(cell * 1.1f, cell * 1.1f), alpha = (1f - lift) * 0.85f)
+            }
+        }
         else -> {
             kulisse.cloud?.let { cloud ->
                 drawClouds(Color(cloud), game.elapsed, cell, top = h * 0.06f, bottom = h * 0.3f, speed = 2f)
@@ -2140,6 +2160,207 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
             drawPreviewBlock(d, dome.light, 0.30f, horizon / d - 0.20f, 0.32f, 0.08f, alpha)
             drawPreviewBlock(d, dome.light, 0.38f, horizon / d - 0.25f, 0.16f, 0.05f, alpha)
             drawPreviewBlock(d, 0xFFFFD847L, 0.56f, horizon / d - 0.09f, 0.10f, 0.09f, alpha)
+        }
+        // FABRIK: Indigo→Pflaume→Altrosa→Koralle→Pfirsich Abendhimmel mit Dithering, Sägezahn-Fabrik & gebogener Stahlröhre.
+        backdrop?.kind == BackdropKind.FABRIK -> {
+            val c = backdrop.colors
+            val hFrac = horizon / d
+            val innerLeft = border / d
+            val innerW = (d - border * 2f) / d
+            // Lebendige 5-Band-Abenddämmerung mit feiner Pixel-Dithering-Kante.
+            drawPreviewBlock(d, 0xFF282D54L, innerLeft, border / d, innerW, (horizon - border) / d, alpha)
+            drawPreviewBlock(d, 0xFF5C3468L, innerLeft, hFrac - 0.36f, innerW, 0.10f, alpha)
+            drawPreviewBlock(d, 0xFF984B78L, innerLeft, hFrac - 0.26f, innerW, 0.09f, alpha)
+            drawPreviewBlock(d, 0xFFE88264L, innerLeft, hFrac - 0.17f, innerW, 0.09f, alpha)
+            drawPreviewBlock(d, 0xFFF6A472L, innerLeft, hFrac - 0.08f, innerW, 0.08f, alpha)
+            // Schachbrett-Pixeldithering am Horizontsaum.
+            for (di in 0 until 6) {
+                val dx = innerLeft + (di * 2) * (innerW / 12f)
+                val dw = innerW / 12f
+                drawPreviewBlock(d, 0xFF984B78L, dx, hFrac - 0.29f, dw, 0.03f, alpha)
+                drawPreviewBlock(d, 0xFFE88264L, dx + dw * 0.8f, hFrac - 0.20f, dw, 0.03f, alpha)
+            }
+            // Goldene Mini-Kreuzsterne oben.
+            drawPreviewBlock(d, 0xFFFFE8A8L, 0.18f, 0.14f, 0.045f, 0.045f, alpha)
+            drawPreviewBlock(d, 0xFFFFE8A8L, 0.72f, 0.17f, 0.055f, 0.055f, alpha)
+            drawPreviewBlock(d, 0xFFFFFFFFL, 0.74f, 0.19f, 0.02f, 0.02f, alpha)
+            // Fabrik-Silhouette mit Sägezahn-Dach, Schornstein & 3 warmen Bernstein-Fenstern.
+            drawPreviewBlock(d, c[2], 0.12f, hFrac - 0.20f, 0.44f, 0.20f, alpha)
+            drawPreviewBlock(d, c[2], 0.16f, hFrac - 0.25f, 0.12f, 0.05f, alpha)
+            drawPreviewBlock(d, c[2], 0.30f, hFrac - 0.25f, 0.12f, 0.05f, alpha)
+            drawPreviewBlock(d, c[2], 0.44f, hFrac - 0.25f, 0.10f, 0.05f, alpha)
+            drawPreviewBlock(d, c[2], 0.18f, hFrac - 0.38f, 0.09f, 0.14f, alpha)
+            drawPreviewBlock(d, 0xFFF6A472L, 0.13f, hFrac - 0.44f, 0.10f, 0.045f, alpha * 0.75f)
+            drawPreviewBlock(d, c[3], 0.18f, hFrac - 0.12f, 0.07f, 0.06f, alpha)
+            drawPreviewBlock(d, c[3], 0.31f, hFrac - 0.12f, 0.07f, 0.06f, alpha)
+            drawPreviewBlock(d, c[3], 0.44f, hFrac - 0.12f, 0.07f, 0.06f, alpha)
+            // Vertikales genietetes Stahlrohr rechts mit eiszyanfarbenem Schauglas.
+            val pipe = paint.props.first()
+            drawPreviewBlock(d, 0xFF543847L, 0.63f, hFrac - 0.35f, 0.19f, 0.35f, alpha)
+            drawPreviewBlock(d, pipe.dark, 0.65f, hFrac - 0.33f, 0.15f, 0.33f, alpha)
+            drawPreviewBlock(d, pipe.body, 0.65f, hFrac - 0.33f, 0.10f, 0.33f, alpha)
+            drawPreviewBlock(d, pipe.light, 0.67f, hFrac - 0.33f, 0.04f, 0.33f, alpha)
+            drawPreviewBlock(d, 0xFF68E8D8L, 0.69f, hFrac - 0.22f, 0.07f, 0.08f, alpha)
+            drawPreviewBlock(d, 0xFFFFFFFFL, 0.70f, hFrac - 0.21f, 0.025f, 0.025f, alpha)
+            // Markanter gebogener Stahlrohr-Bogen mit leuchtend smaragdgrünem Glasrohr-Zielsegment.
+            drawPreviewBlock(d, 0xFF543847L, 0.21f, 0.29f, 0.14f, 0.10f, alpha)
+            drawPreviewBlock(d, 0xFF543847L, 0.29f, 0.23f, 0.42f, 0.12f, alpha)
+            drawPreviewBlock(d, 0xFF543847L, 0.65f, 0.29f, 0.14f, 0.10f, alpha)
+            drawPreviewBlock(d, pipe.body, 0.23f, 0.31f, 0.12f, 0.06f, alpha)
+            drawPreviewBlock(d, pipe.body, 0.31f, 0.25f, 0.38f, 0.08f, alpha)
+            drawPreviewBlock(d, pipe.body, 0.65f, 0.31f, 0.12f, 0.06f, alpha)
+            drawPreviewBlock(d, pipe.light, 0.31f, 0.25f, 0.38f, 0.028f, alpha)
+            // Leuchtendes smaragdgrünes Glasrohr-Segment
+            drawPreviewBlock(d, 0xFF74BF2EL, 0.42f, 0.24f, 0.18f, 0.10f, alpha)
+            drawPreviewBlock(d, 0xFF9DE85AL, 0.44f, 0.25f, 0.12f, 0.045f, alpha)
+            drawPreviewBlock(d, 0xFFFFFFFFL, 0.46f, 0.255f, 0.035f, 0.025f, alpha)
+        }
+        // WIESE: gestufte Hügel, klassischer Pixel-Baum links & rot-goldene Blume rechts.
+        backdrop?.kind == BackdropKind.HUEGEL -> {
+            val c = backdrop.colors
+            val hFrac = horizon / d
+            val innerLeft = border / d
+            val innerRight = (d - border) / d
+            val innerWidth = innerRight - innerLeft
+            // Kleiner Wolken-Tupfer im klaren Himmel
+            val cloud = paint.cloud ?: 0xFFE9FCFDL
+            drawPreviewBlock(d, cloud, 0.58f, 0.18f, 0.21f, 0.055f, alpha)
+            drawPreviewBlock(d, cloud, 0.63f, 0.135f, 0.11f, 0.05f, alpha)
+            // Ferne & nahe Hügelkette mit heller Kante
+            drawPreviewBlock(d, c[0], innerLeft, hFrac - 0.14f, innerWidth, 0.14f, alpha)
+            drawPreviewBlock(d, c[0], innerLeft, hFrac - 0.22f, 0.34f, 0.08f, alpha)
+            drawPreviewBlock(d, c[1], innerLeft, hFrac - 0.24f, 0.34f, 0.025f, alpha)
+            drawPreviewBlock(d, c[1], innerLeft + 0.34f, hFrac - 0.16f, 0.14f, 0.025f, alpha)
+            drawPreviewBlock(d, c[0], 0.56f, hFrac - 0.20f, innerRight - 0.56f, 0.06f, alpha)
+            drawPreviewBlock(d, c[1], 0.56f, hFrac - 0.22f, innerRight - 0.56f, 0.025f, alpha)
+            drawPreviewBlock(d, c[2], innerLeft, hFrac - 0.08f, 0.28f, 0.08f, alpha)
+            drawPreviewBlock(d, c[3], innerLeft, hFrac - 0.10f, 0.28f, 0.025f, alpha)
+            drawPreviewBlock(d, c[2], 0.36f, hFrac - 0.10f, innerRight - 0.36f, 0.10f, alpha)
+            drawPreviewBlock(d, c[3], 0.36f, hFrac - 0.12f, innerRight - 0.36f, 0.025f, alpha)
+            drawPreviewBlock(d, c[4], 0.50f, hFrac - 0.16f, 0.09f, 0.045f, alpha)
+            // Klassischer Pixel-Baum links (Stamm + dreistufige Krone)
+            val tree = paint.props.first()
+            drawPreviewBlock(d, tree.stem, 0.275f, hFrac - 0.15f, 0.07f, 0.15f, alpha)
+            drawPreviewBlock(d, tree.stemShade, 0.315f, hFrac - 0.15f, 0.03f, 0.15f, alpha)
+            drawPreviewBlock(d, tree.dark, 0.16f, hFrac - 0.24f, 0.30f, 0.09f, alpha)
+            drawPreviewBlock(d, tree.body, 0.19f, hFrac - 0.33f, 0.24f, 0.10f, alpha)
+            drawPreviewBlock(d, tree.light, 0.23f, hFrac - 0.40f, 0.16f, 0.08f, alpha)
+            drawPreviewBlock(d, tree.light, 0.19f, hFrac - 0.33f, 0.06f, 0.04f, alpha)
+            // Rot-goldene Blume rechts
+            val flower = paint.props[1]
+            val petal = flower.accents.first()
+            drawPreviewBlock(d, flower.dark, 0.715f, hFrac - 0.14f, 0.035f, 0.14f, alpha)
+            drawPreviewBlock(d, flower.body, 0.665f, hFrac - 0.08f, 0.05f, 0.03f, alpha)
+            drawPreviewBlock(d, flower.body, 0.75f, hFrac - 0.06f, 0.05f, 0.03f, alpha)
+            drawPreviewBlock(d, petal, 0.705f, hFrac - 0.255f, 0.055f, 0.055f, alpha)
+            drawPreviewBlock(d, petal, 0.705f, hFrac - 0.165f, 0.055f, 0.055f, alpha)
+            drawPreviewBlock(d, petal, 0.66f, hFrac - 0.21f, 0.055f, 0.055f, alpha)
+            drawPreviewBlock(d, petal, 0.75f, hFrac - 0.21f, 0.055f, 0.055f, alpha)
+            drawPreviewBlock(d, flower.light, 0.705f, hFrac - 0.21f, 0.055f, 0.055f, alpha)
+            // Knackige Rasenkante unter dem hellen Streifen
+            ground?.let { drawPreviewBlock(d, it.turfDark, innerLeft, hFrac + 0.07f, innerWidth, 0.03f, alpha) }
+        }
+        // WÜSTE: warmer Dunst, geschichtete Tafelberge, Düne & asymmetrischer Saguaro mit rosa Blüte.
+        backdrop?.kind == BackdropKind.TAFELBERGE -> {
+            val c = backdrop.colors
+            val hFrac = horizon / d
+            val innerLeft = border / d
+            val innerRight = (d - border) / d
+            val innerWidth = innerRight - innerLeft
+            // Subtiler warmer Horizontdunst hinter den Tafelbergen
+            drawPreviewBlock(d, 0xFFE8A26AL, innerLeft, hFrac - 0.24f, innerWidth, 0.24f, alpha * 0.18f)
+            drawPreviewBlock(d, 0xFFF2BE7EL, innerLeft, hFrac - 0.11f, innerWidth, 0.11f, alpha * 0.16f)
+            // Ferner Tafelberg links
+            drawPreviewBlock(d, c[0], innerLeft, hFrac - 0.16f, 0.18f, 0.16f, alpha)
+            drawPreviewBlock(d, c[1], innerLeft + 0.18f, hFrac - 0.16f, 0.08f, 0.16f, alpha)
+            drawPreviewBlock(d, c[2], innerLeft, hFrac - 0.16f, 0.18f, 0.022f, alpha)
+            drawPreviewBlock(d, c[0], innerLeft, hFrac - 0.22f, 0.11f, 0.06f, alpha)
+            drawPreviewBlock(d, c[1], innerLeft + 0.11f, hFrac - 0.22f, 0.05f, 0.06f, alpha)
+            drawPreviewBlock(d, c[2], innerLeft, hFrac - 0.22f, 0.11f, 0.022f, alpha)
+            // Gestufter Haupt-Tafelberg rechts
+            drawPreviewBlock(d, c[0], 0.44f, hFrac - 0.14f, 0.30f, 0.14f, alpha)
+            drawPreviewBlock(d, c[1], 0.74f, hFrac - 0.14f, 0.13f, 0.14f, alpha)
+            drawPreviewBlock(d, c[2], 0.44f, hFrac - 0.14f, 0.30f, 0.025f, alpha)
+            drawPreviewBlock(d, c[0], 0.49f, hFrac - 0.23f, 0.23f, 0.09f, alpha)
+            drawPreviewBlock(d, c[1], 0.72f, hFrac - 0.23f, 0.10f, 0.09f, alpha)
+            drawPreviewBlock(d, c[2], 0.49f, hFrac - 0.23f, 0.23f, 0.025f, alpha)
+            drawPreviewBlock(d, c[0], 0.54f, hFrac - 0.31f, 0.16f, 0.08f, alpha)
+            drawPreviewBlock(d, c[1], 0.70f, hFrac - 0.31f, 0.07f, 0.08f, alpha)
+            drawPreviewBlock(d, c[2], 0.54f, hFrac - 0.31f, 0.16f, 0.025f, alpha)
+            // Vordergrund-Düne mit hellem Kamm
+            drawPreviewBlock(d, c[3], innerLeft, hFrac - 0.065f, innerWidth, 0.065f, alpha)
+            drawPreviewBlock(d, c[4], innerLeft, hFrac - 0.08f, 0.52f, 0.022f, alpha)
+            drawPreviewBlock(d, c[3], 0.58f, hFrac - 0.085f, innerRight - 0.58f, 0.02f, alpha)
+            drawPreviewBlock(d, c[4], 0.58f, hFrac - 0.095f, innerRight - 0.58f, 0.022f, alpha)
+            // Asymmetrischer Saguaro-Kaktus mit rosa Blüte
+            val cactus = paint.props.first()
+            drawPreviewBlock(d, cactus.body, 0.31f, hFrac - 0.36f, 0.10f, 0.36f, alpha)
+            drawPreviewBlock(d, cactus.light, 0.325f, hFrac - 0.385f, 0.07f, 0.03f, alpha)
+            drawPreviewBlock(d, cactus.light, 0.31f, hFrac - 0.355f, 0.03f, 0.355f, alpha)
+            drawPreviewBlock(d, cactus.dark, 0.385f, hFrac - 0.355f, 0.025f, 0.355f, alpha)
+            // Linker Arm (tiefer)
+            drawPreviewBlock(d, cactus.body, 0.19f, hFrac - 0.21f, 0.13f, 0.06f, alpha)
+            drawPreviewBlock(d, cactus.dark, 0.19f, hFrac - 0.17f, 0.13f, 0.02f, alpha)
+            drawPreviewBlock(d, cactus.body, 0.19f, hFrac - 0.31f, 0.06f, 0.12f, alpha)
+            drawPreviewBlock(d, cactus.light, 0.19f, hFrac - 0.31f, 0.022f, 0.11f, alpha)
+            // Rechter Arm (höher & kürzer)
+            drawPreviewBlock(d, cactus.body, 0.40f, hFrac - 0.26f, 0.12f, 0.055f, alpha)
+            drawPreviewBlock(d, cactus.dark, 0.40f, hFrac - 0.225f, 0.12f, 0.02f, alpha)
+            drawPreviewBlock(d, cactus.body, 0.46f, hFrac - 0.34f, 0.06f, 0.10f, alpha)
+            drawPreviewBlock(d, cactus.dark, 0.495f, hFrac - 0.34f, 0.025f, 0.10f, alpha)
+            // Rosa Blüte obenauf
+            drawPreviewBlock(d, cactus.accents.first(), 0.333f, hFrac - 0.43f, 0.056f, 0.05f, alpha)
+            drawPreviewBlock(d, cactus.accents[1], 0.348f, hFrac - 0.43f, 0.026f, 0.025f, alpha)
+            // Kleiner Wüstenstein rechts
+            val rock = paint.props[1]
+            drawPreviewBlock(d, rock.dark, 0.68f, hFrac - 0.05f, 0.14f, 0.05f, alpha)
+            drawPreviewBlock(d, rock.body, 0.70f, hFrac - 0.088f, 0.09f, 0.042f, alpha)
+            drawPreviewBlock(d, rock.light, 0.70f, hFrac - 0.088f, 0.048f, 0.024f, alpha)
+            // Sandsteinkante unter der Dünenoberkante
+            ground?.let { drawPreviewBlock(d, it.turfDark, innerLeft, hFrac + 0.07f, innerWidth, 0.03f, alpha) }
+        }
+        // STADT: Dämmerungshimmel, gestufte Skyline mit warmen Fenstern, Dachantenne, Bordstein & Asphalt.
+        backdrop?.kind == BackdropKind.SKYLINE -> {
+            val c = backdrop.colors
+            val hFrac = horizon / d
+            val innerLeft = border / d
+            val innerWidth = (d - border * 2f) / d
+            val skyH = (horizon - border) / d
+            // Dämmerungs-Schieferhimmel
+            drawPreviewBlock(d, 0xFF283558L, innerLeft, border / d, innerWidth, skyH, alpha)
+            drawPreviewBlock(d, 0xFF425278L, innerLeft, border / d + skyH * 0.48f, innerWidth, skyH * 0.52f, alpha)
+            drawPreviewBlock(d, 0xFF6E6284L, innerLeft, hFrac - 0.09f, innerWidth, 0.09f, alpha * 0.75f)
+            // Ferne Skyline-Türme
+            drawPreviewBlock(d, c[0], 0.11f, hFrac - 0.30f, 0.18f, 0.30f, alpha)
+            drawPreviewBlock(d, c[0], 0.68f, hFrac - 0.27f, 0.20f, 0.27f, alpha)
+            // Nahe Skyline-Türme mit Schattenseite
+            drawPreviewBlock(d, c[2], 0.15f, hFrac - 0.24f, 0.15f, 0.24f, alpha)
+            drawPreviewBlock(d, c[3], 0.30f, hFrac - 0.24f, 0.06f, 0.24f, alpha)
+            drawPreviewBlock(d, c[2], 0.38f, hFrac - 0.40f, 0.17f, 0.40f, alpha)
+            drawPreviewBlock(d, c[3], 0.55f, hFrac - 0.40f, 0.07f, 0.40f, alpha)
+            drawPreviewBlock(d, c[2], 0.41f, hFrac - 0.43f, 0.18f, 0.03f, alpha)
+            // Dachantenne mit rotem Blinklicht
+            drawPreviewBlock(d, c[3], 0.49f, hFrac - 0.485f, 0.025f, 0.06f, alpha)
+            drawPreviewBlock(d, c[5], 0.486f, hFrac - 0.508f, 0.034f, 0.030f, alpha)
+            drawPreviewBlock(d, c[2], 0.64f, hFrac - 0.32f, 0.15f, 0.32f, alpha)
+            drawPreviewBlock(d, c[3], 0.79f, hFrac - 0.32f, 0.06f, 0.32f, alpha)
+            // Warme gelbe Fenster
+            val winWarm = 0xFFFFD847L
+            val winSoft = c[4]
+            drawPreviewBlock(d, winWarm, 0.415f, hFrac - 0.355f, 0.042f, 0.048f, alpha)
+            drawPreviewBlock(d, winSoft, 0.48f, hFrac - 0.355f, 0.042f, 0.048f, alpha)
+            drawPreviewBlock(d, winSoft, 0.415f, hFrac - 0.28f, 0.042f, 0.048f, alpha)
+            drawPreviewBlock(d, winWarm, 0.48f, hFrac - 0.205f, 0.042f, 0.048f, alpha)
+            drawPreviewBlock(d, winWarm, 0.415f, hFrac - 0.13f, 0.042f, 0.048f, alpha)
+            drawPreviewBlock(d, winSoft, 0.185f, hFrac - 0.19f, 0.04f, 0.046f, alpha)
+            drawPreviewBlock(d, winWarm, 0.245f, hFrac - 0.115f, 0.04f, 0.046f, alpha)
+            drawPreviewBlock(d, winWarm, 0.675f, hFrac - 0.27f, 0.04f, 0.046f, alpha)
+            drawPreviewBlock(d, winSoft, 0.735f, hFrac - 0.195f, 0.04f, 0.046f, alpha)
+            drawPreviewBlock(d, winWarm, 0.675f, hFrac - 0.12f, 0.04f, 0.046f, alpha)
+            // Grauer Bordstein & gelbe Mittellinie auf dem Asphalt
+            ground?.let { drawPreviewBlock(d, it.turfDark, innerLeft, hFrac + 0.07f, innerWidth, 0.035f, alpha) }
+            drawPreviewBlock(d, 0xFFF2C94CL, 0.18f, hFrac + 0.18f, 0.18f, 0.035f, alpha)
+            drawPreviewBlock(d, 0xFFF2C94CL, 0.56f, hFrac + 0.18f, 0.18f, 0.035f, alpha)
         }
         // Sonst: die größte Form der Welt als drei Blöcke.
         else -> {

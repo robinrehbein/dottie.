@@ -491,10 +491,12 @@
     <string name="scene_tiefsee">TIEFSEE</string>
     <string name="scene_kirschbluete">KIRSCHBLÜTE</string>
     <string name="scene_polarlicht">POLARLICHT</string>
+    <string name="scene_fabrik">FABRIK</string>
     <string name="scene_hint_vulkan">REKORD 150</string>
     <string name="scene_hint_tiefsee">30.000 PUNKTE INSGESAMT</string>
     <string name="scene_hint_kirschbluete">300 PERFEKTE INSGESAMT</string>
     <string name="scene_hint_polarlicht">25 DAILY-LÄUFE</string>
+    <string name="scene_hint_fabrik">100 PERFEKTE INSGESAMT</string>
 
     <string name="sound_subbass">SUBBASS</string>
     <string name="sound_harfe">HARFE</string>

@@ -135,11 +135,12 @@ fun DrawScope.drawTimingWorld(
         val frame = updateWorldFrame(fx.worldFrame, time, cell, night, cx, cy, radius, groundY, sky)
 
         // Im WELTRAUM stehen eigene Sterne und keine Sonne; in TIEFSEE,
-        // POLARLICHT und VULKAN gibt es ebenfalls keine helle Tagessonne.
+        // POLARLICHT, VULKAN und FABRIK gibt es ebenfalls keine helle Tagessonne.
         if (kulisse.backdrop?.kind != BackdropKind.STERNENHIMMEL &&
             kulisse.backdrop?.kind != BackdropKind.RIFF &&
             kulisse.backdrop?.kind != BackdropKind.AURORA &&
-            kulisse.backdrop?.kind != BackdropKind.VULKANKETTE
+            kulisse.backdrop?.kind != BackdropKind.VULKANKETTE &&
+            kulisse.backdrop?.kind != BackdropKind.FABRIK
         ) {
             drawNightStars(night, time, cell)
             drawSkyBody(phase, sky, time, cell)
@@ -275,7 +276,7 @@ private const val REDUCED_FLASH_SHARE = 0.12f
 internal fun DrawScope.drawScenery(game: TimingGame, cell: Float, props: List<Prop>, night: Float = 0f) {
     val groundY = ScenePaint.groundY(size.height) + cell * 2f
     forEachProp(game.elapsed, cell, props) { k, prop, x, wind, accent ->
-        drawProp(prop, x, groundY, size.height * prop.size, wind * prop.sway, cell, accent, night, k)
+        drawProp(prop, x, groundY, size.height * prop.size, wind * prop.sway, cell, accent, night, k, game.elapsed)
     }
 }
 
@@ -353,7 +354,8 @@ internal fun DrawScope.drawProp(
     cell: Float,
     accent: Color,
     night: Float = 0f,
-    slot: Int = 0
+    slot: Int = 0,
+    time: Float = 0f
 ) {
     val dark = Color(prop.dark)
     val body = Color(prop.body)
@@ -384,6 +386,7 @@ internal fun DrawScope.drawProp(
         PropShape.KORALLE -> drawPixelCoral(cx, groundY, s, sway, cell, dark, body, light, slot)
         PropShape.TORII -> drawPixelTorii(cx, groundY, s, cell, dark, body, light, accent)
         PropShape.EISKUPPEL -> drawPixelIceDome(cx, groundY, s, cell, dark, body, light, slot)
+        PropShape.ROHR -> drawPixelPipe(cx, groundY, s, cell, dark, body, light, accent, slot, time)
     }
 }
 
@@ -644,6 +647,141 @@ private fun DrawScope.drawPixelIceDome(
         drawRect(dark, Offset(cx + s * 0.22f, groundY - rH), Size(rW, rH))
         drawRect(body, Offset(cx + s * 0.22f, groundY - rH), Size(rW * 0.42f, rH))
         drawRect(Color(0xFF64DCFF), Offset(cx + s * 0.22f, groundY - rH), Size(rW * 0.38f, cell * 2f), alpha = 0.65f)
+    }
+}
+
+/**
+ * Genietete 16-Bit-Industrierohre (FABRIK): gerade Slots als hoher
+ * Kesselschornstein mit Haube, aufsteigenden Dampfwolken und
+ * Bernstein-Manometer; ungerade Slots als kompaktes L-Winkel-Rohr mit
+ * `+`-Ventilrad und eiszyanfarbenem Kühlmittel-Schauglas.
+ */
+private fun DrawScope.drawPixelPipe(
+    cx: Float, groundY: Float, s: Float, cell: Float,
+    dark: Color, body: Color, light: Color, accent: Color, slot: Int, time: Float
+) {
+    val isStack = slot % 2 == 0
+    val pipeW = (s * (if (isStack) 0.46f else 0.54f)).coerceAtLeast(cell * 4.5f)
+    val pipeH = (s * (if (isStack) 1.56f else 1.18f)).coerceAtLeast(cell * 9f)
+    val left = (cx - pipeW / 2f).roundToInt().toFloat()
+    val top = (groundY - pipeH).roundToInt().toFloat()
+    val collarH = (cell * 2.2f).coerceAtLeast(cell)
+    val collarExtra = cell * 1.2f
+    val dialFace = Color(0xFFFFB84A)
+    val dialGlint = Color(0xFFFFF0C0)
+    val valveCoral = Color(0xFFFF7A52)
+    val coolantCyan = Color(0xFF68E8D8)
+    val coolantDeep = Color(0xFF2898A8)
+    val steamLight = Color(0xFFFFEBE4)
+    val steamCoral = Color(0xFFF6C6BE)
+
+    if (isStack) {
+        // Animierte geschichtete Pixel-Dampfwolken über der Schornsteinhaube.
+        val hoodTop = top - cell * 2.4f
+        for (p in 0 until 3) {
+            val cycle = ((time * 0.36f + slot * 0.23f + p / 3f) % 1f)
+            val lift = cycle * cell * 18f
+            val driftX = -cycle * cell * 5f + sin(time * 1.1f + p * 2.2f + slot) * cell * 1.4f
+            val pw = cell * (4.5f + cycle * 6f)
+            val ph = cell * (2.6f + cycle * 2.6f)
+            val py = hoodTop - cell * 2.2f - lift
+            val px = cx + driftX - pw * 0.5f
+            val a = ((1f - cycle) * 0.72f).coerceIn(0f, 0.72f)
+            if (a > 0.05f) {
+                drawRect(steamCoral, Offset(px, py + ph * 0.35f), Size(pw, ph * 0.65f), alpha = a * 0.8f)
+                drawRect(steamLight, Offset(px + cell, py), Size((pw - cell * 2f).coerceAtLeast(cell * 2f), ph * 0.72f), alpha = a)
+            }
+        }
+    }
+
+    // Kontur-Durchgang für geschlossene 16-Bit-Silhouette.
+    drawRect(OutlineColor, Offset(left - cell, top - cell), Size(pipeW + cell * 2f, pipeH + cell))
+    val lowerCollarY = groundY - pipeH * (if (isStack) 0.40f else 0.36f)
+    val upperCollarY = if (isStack) top + cell * 1.8f else top
+    listOf(upperCollarY, lowerCollarY).forEach { cyPos ->
+        drawRect(
+            OutlineColor,
+            Offset(left - collarExtra - cell, cyPos - cell),
+            Size(pipeW + (collarExtra + cell) * 2f, collarH + cell * 2f)
+        )
+    }
+
+    if (isStack) {
+        // Ausgestellte Kesselschornstein-Haube oben.
+        val hoodExtra = cell * 1.8f
+        val hoodH = cell * 2.4f
+        val hoodY = top - hoodH + cell * 0.4f
+        drawRect(OutlineColor, Offset(left - hoodExtra - cell, hoodY - cell), Size(pipeW + (hoodExtra + cell) * 2f, hoodH + cell * 2f))
+        drawRect(dark, Offset(left - hoodExtra, hoodY), Size(pipeW + hoodExtra * 2f, hoodH))
+        drawRect(body, Offset(left - hoodExtra, hoodY), Size((pipeW + hoodExtra * 2f) * 0.76f, hoodH * 0.72f))
+        drawRect(light, Offset(left - hoodExtra, hoodY), Size(pipeW + hoodExtra * 2f, cell))
+    } else {
+        // Kompakter L-Winkel-Seitenstutzen mit Endflansch.
+        val stubY = (top + collarH * 1.5f).roundToInt().toFloat()
+        val stubW = pipeW * 0.78f
+        val stubH = (pipeW * 0.54f).coerceAtLeast(cell * 3.2f)
+        drawRect(OutlineColor, Offset(left + pipeW - cell, stubY - cell), Size(stubW + cell * 2f, stubH + cell * 2f))
+        drawRect(OutlineColor, Offset(left + pipeW + stubW - cell * 0.4f, stubY - cell * 1.8f), Size(cell * 2.4f, stubH + cell * 3.6f))
+        drawRect(dark, Offset(left + pipeW, stubY), Size(stubW, stubH))
+        drawRect(body, Offset(left + pipeW, stubY), Size(stubW, stubH * 0.72f))
+        drawRect(light, Offset(left + pipeW, stubY + cell * 0.7f), Size(stubW, cell))
+        // Seiten-Endflansch
+        val efX = left + pipeW + stubW - cell * 0.2f
+        drawRect(body, Offset(efX, stubY - cell), Size(cell * 1.4f, stubH + cell * 2f))
+        drawRect(light, Offset(efX, stubY - cell), Size(cell * 1.4f, cell))
+
+        // Prägnantes bernstein-/korallfarbenes `+`-Drehrad-Ventil auf dem Seitenstutzen.
+        val vx = efX + cell * 1.8f
+        val vy = stubY + stubH * 0.5f
+        val arm = cell * 2.2f
+        drawRect(OutlineColor, Offset(vx - cell * 1.3f, vy - arm - cell), Size(cell * 2.6f, arm * 2f + cell * 2f))
+        drawRect(OutlineColor, Offset(vx - arm - cell, vy - cell * 1.3f), Size(arm * 2f + cell * 2f, cell * 2.6f))
+        drawRect(valveCoral, Offset(vx - cell * 0.7f, vy - arm), Size(cell * 1.4f, arm * 2f))
+        drawRect(valveCoral, Offset(vx - arm, vy - cell * 0.7f), Size(arm * 2f, cell * 1.4f))
+        drawRect(dialFace, Offset(vx - cell * 0.6f, vy - cell * 0.6f), Size(cell * 1.2f, cell * 1.2f))
+        drawRect(dialGlint, Offset(vx - cell * 0.6f, vy - cell * 0.6f), Size(cell * 0.6f, cell * 0.6f))
+    }
+
+    // Zylindrischer Rohrkörper: Schatten rechts, Metallmitte, Glanz links.
+    drawRect(dark, Offset(left, top), Size(pipeW, pipeH))
+    drawRect(body, Offset(left, top), Size(pipeW * 0.72f, pipeH))
+    drawRect(light, Offset(left + cell, top), Size((pipeW * 0.24f).coerceAtLeast(cell), pipeH))
+
+    // Doppelte verschraubte Flansch-Kragen mit Nieten.
+    listOf(upperCollarY, lowerCollarY).forEach { cyPos ->
+        val fx = left - collarExtra
+        val fw = pipeW + collarExtra * 2f
+        drawRect(dark, Offset(fx, cyPos), Size(fw, collarH))
+        drawRect(body, Offset(fx, cyPos), Size(fw * 0.78f, collarH))
+        drawRect(light, Offset(fx, cyPos), Size(fw, (cell * 0.85f).coerceAtLeast(1f)))
+        drawRect(OutlineColor, Offset(fx + cell, cyPos + collarH * 0.45f), Size(cell, cell))
+        drawRect(OutlineColor, Offset(fx + fw - cell * 2f, cyPos + collarH * 0.45f), Size(cell, cell))
+        drawRect(light, Offset(fx + cell, cyPos + collarH * 0.22f), Size(cell * 0.7f, cell * 0.5f))
+    }
+
+    if (isStack) {
+        // Klares Bernstein-Manometer mit dunkler Kontur, warmem Zifferblatt und Zeigerpixel.
+        val gaugeS = (cell * 3.2f).coerceAtLeast(cell * 2.5f)
+        val gx = (cx - gaugeS / 2f).roundToInt().toFloat()
+        val gy = (groundY - pipeH * 0.66f).roundToInt().toFloat()
+        drawRect(OutlineColor, Offset(gx - cell, gy - cell), Size(gaugeS + cell * 2f, gaugeS + cell * 2f))
+        drawRect(dialFace, Offset(gx, gy), Size(gaugeS, gaugeS))
+        drawRect(dialGlint, Offset(gx, gy), Size(gaugeS * 0.5f, gaugeS * 0.5f))
+        // Zeigerpixel diagonal nach oben rechts.
+        drawRect(OutlineColor, Offset(gx + gaugeS * 0.42f, gy + gaugeS * 0.45f), Size(cell, cell))
+        drawRect(OutlineColor, Offset(gx + gaugeS * 0.62f, gy + gaugeS * 0.20f), Size(cell, cell))
+    } else {
+        // Leuchtendes eiszyanfarbenes Kühlmittel-Schauglas mit weißem Glanzpixel.
+        val sgW = (cell * 2.8f).coerceAtLeast(cell * 2f)
+        val sgH = (cell * 4.2f).coerceAtLeast(cell * 3f)
+        val gx = (cx - sgW / 2f).roundToInt().toFloat()
+        val gy = (groundY - pipeH * 0.62f).roundToInt().toFloat()
+        drawRect(OutlineColor, Offset(gx - cell, gy - cell), Size(sgW + cell * 2f, sgH + cell * 2f))
+        drawRect(coolantDeep, Offset(gx, gy), Size(sgW, sgH))
+        drawRect(coolantCyan, Offset(gx, gy), Size(sgW, sgH * 0.70f))
+        drawRect(Color.White, Offset(gx + cell * 0.4f, gy + cell * 0.4f), Size(cell, cell * 1.4f), alpha = 0.90f)
+        // Horizontale Messstrich-Klammer in der Mitte.
+        drawRect(OutlineColor, Offset(gx, gy + sgH * 0.52f), Size(sgW, (cell * 0.6f).coerceAtLeast(1f)), alpha = 0.65f)
     }
 }
 
@@ -1428,6 +1566,178 @@ internal fun DrawScope.drawTrack(
     val sandSnowDropSize = Size(sandUnit, sandUnit * 2f)
     val hasTrackMarks = (game.phase == GamePhase.RUNNING || game.phase == GamePhase.DYING) &&
         (game.hasTempo || game.isMirrorZone)
+    if (sandPattern == BlockPattern.ROEHRE) {
+        // 60 Segmente passen exakt in 64-Bit-Bitmasken (keine Allokation pro Frame).
+        var neutralMask = 0L
+        var zoneMask = 0L
+        var mineMask = 0L
+        for (k in 0 until segments) {
+            val a = TRACK_ANGLES[k]
+            val bit = 1L shl k
+            if (abs(TimingGame.wrapToPi(a - game.zoneCenter)) <= zoneHalf) {
+                zoneMask = zoneMask or bit
+                continue
+            }
+            if (hasFake && abs(TimingGame.wrapToPi(a - game.fakeZoneCenter)) <= fakeHalf) {
+                mineMask = mineMask or bit
+                continue
+            }
+            val px = cx + TRACK_COS[k] * radius
+            val py = cy + TRACK_SIN[k] * radius
+            val bLeft = (((px - sandHalfOuter) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+            val bTop = (((py - sandHalfOuter) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+            if (mineCount > 0) {
+                val bCenterX = bLeft + sandHalfOuter
+                val bCenterY = bTop + sandHalfOuter
+                var underMine = false
+                for (m in 0 until mineCount) {
+                    if (mineTouchesBlock(mineX[m] - bCenterX, mineY[m] - bCenterY, minePx, sandHalfOuter)) {
+                        underMine = true
+                        break
+                    }
+                }
+                if (underMine) {
+                    mineMask = mineMask or bit
+                    continue
+                }
+            }
+            neutralMask = neutralMask or bit
+        }
+
+        // Schlanke, elegante 16-Bit-Metallröhre (v1-Proportionen), damit Dottie und Zielzone dominieren.
+        val pipeOuter = sandOuter
+        val pipeHalf = pipeOuter / 2f
+        val pipeOuterSize = Size(pipeOuter, pipeOuter)
+        val pipeDarkSide = sandInner.coerceAtLeast(sandUnit * 2f)
+        val pipeDarkSize = Size(pipeDarkSide, pipeDarkSide)
+        val pipeMidSide = (sandInner - sandUnit).coerceAtLeast(sandUnit)
+        val pipeMidSize = Size(pipeMidSide, pipeMidSide)
+        val pipeHiSide = (sandInner - 2f * sandUnit).coerceAtLeast(sandUnit)
+        val pipeHiSize = Size(pipeHiSide, pipeHiSide)
+
+        // Zeichnet einen einzelnen Rohrpass entlang aller neutralen Segmente inkl. 3 Brückenschritten
+        // und einem halben Übergangsschritt direkt an die grüne Zielzone (nie in eine Minenlücke!).
+        fun drawPipePass(color: Color, layerSize: Size, inset: Float) {
+            for (k in 0 until segments) {
+                if ((neutralMask and (1L shl k)) == 0L) continue
+                val px = cx + TRACK_COS[k] * radius
+                val py = cy + TRACK_SIN[k] * radius
+                val baseLeft = (((px - pipeHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                val baseTop = (((py - pipeHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                drawRect(color, Offset(baseLeft + inset, baseTop + inset), layerSize)
+
+                val next = (k + 1) % segments
+                val nextBit = 1L shl next
+                if ((neutralMask and nextBit) != 0L) {
+                    val nx = cx + TRACK_COS[next] * radius
+                    val ny = cy + TRACK_SIN[next] * radius
+                    for (step in 1..3) {
+                        val t = step / 4f
+                        val bx = px + (nx - px) * t
+                        val by = py + (ny - py) * t
+                        val bl = (((bx - pipeHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                        val bt = (((by - pipeHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                        drawRect(color, Offset(bl + inset, bt + inset), layerSize)
+                    }
+                } else if ((zoneMask and nextBit) != 0L && (mineMask and nextBit) == 0L) {
+                    val nx = cx + TRACK_COS[next] * radius
+                    val ny = cy + TRACK_SIN[next] * radius
+                    val bx = (px + nx) * 0.5f
+                    val by = (py + ny) * 0.5f
+                    val bl = (((bx - pipeHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                    val bt = (((by - pipeHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                    drawRect(color, Offset(bl + inset, bt + inset), layerSize)
+                }
+
+                val prev = (k + segments - 1) % segments
+                val prevBit = 1L shl prev
+                if ((zoneMask and prevBit) != 0L && (mineMask and prevBit) == 0L) {
+                    val qx = cx + TRACK_COS[prev] * radius
+                    val qy = cy + TRACK_SIN[prev] * radius
+                    val bx = (px + qx) * 0.5f
+                    val by = (py + qy) * 0.5f
+                    val bl = (((bx - pipeHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                    val bt = (((by - pipeHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                    drawRect(color, Offset(bl + inset, bt + inset), layerSize)
+                }
+            }
+        }
+
+        // 4-Lagen-Zylinderschattierung über die komplette zusammenhängende Röhre:
+        drawPipePass(OutlineColor, pipeOuterSize, 0f)
+        drawPipePass(sandDarkColor, pipeDarkSize, sandUnit)
+        drawPipePass(sandBlockColor, pipeMidSize, sandUnit)
+        drawPipePass(sandLightColor, pipeHiSize, sandUnit)
+
+        // Pass 5: Feine senkrecht zum Ring stehende, verschraubte Rohrflansche
+        // (alle 5 neutralen Segmente + an beiden Zonen-Endkappen ohne Minenkontakt).
+        val rSpan = pipeHalf + sandUnit * 0.7f
+        val flangeFace = (sandUnit * 1.8f).coerceAtLeast(sandUnit)
+        val flangeFaceHalf = flangeFace / 2f
+        val flangeOut = flangeFace + 2f * sandUnit
+        val flangeOutHalf = flangeOut / 2f
+        val flangeOutSize = Size(flangeOut, flangeOut)
+        val flangeFaceSize = Size(flangeFace, flangeFace)
+        val rivetSpan = rSpan * 0.85f
+
+        for (k in 0 until segments) {
+            if ((neutralMask and (1L shl k)) == 0L) continue
+            val prev = (k + segments - 1) % segments
+            val next = (k + 1) % segments
+            val prevBit = 1L shl prev
+            val nextBit = 1L shl next
+            val bothNeutral = (neutralMask and prevBit) != 0L && (neutralMask and nextBit) != 0L
+            val bordersZone = ((zoneMask and prevBit) != 0L || (zoneMask and nextBit) != 0L) &&
+                (mineMask and prevBit) == 0L && (mineMask and nextBit) == 0L
+            val isRegularFlange = k % 5 == 0 && bothNeutral
+            if (!isRegularFlange && !bordersZone) continue
+
+            val rx = TRACK_COS[k]
+            val ry = TRACK_SIN[k]
+            val fcx = cx + rx * radius
+            val fcy = cy + ry * radius
+
+            // 1) Dunkler Kontur-Rahmen des schlanken radialen Flansch-Bands
+            for (s in -1..1) {
+                val offR = s * rSpan
+                val fx = (((fcx + rx * offR - flangeOutHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                val fy = (((fcy + ry * offR - flangeOutHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                drawRect(OutlineColor, Offset(fx, fy), flangeOutSize)
+            }
+            // 2) Metallkörper + obere Lichtkante
+            for (s in -1..1) {
+                val offR = s * rSpan
+                val fx = (((fcx + rx * offR - flangeFaceHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                val fy = (((fcy + ry * offR - flangeFaceHalf) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                drawRect(if (s <= 0) sandLightColor else sandBlockColor, Offset(fx, fy), flangeFaceSize)
+            }
+            // 3) Dezente dunkle Mittelfuge des Flansches
+            val gx = (((fcx - sandUnit * 0.5f) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+            val gy = (((fcy - sandUnit * 0.5f) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+            drawRect(sandDarkColor, Offset(gx, gy), sandUnitSize)
+            // 4) Zwei scharfe Pixel-Nieten auf innerer & äußerer Flansch-Schulter
+            val n1x = (((fcx - rx * rivetSpan - sandUnit * 0.5f) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+            val n1y = (((fcy - ry * rivetSpan - sandUnit * 0.5f) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+            val n2x = (((fcx + rx * rivetSpan - sandUnit * 0.5f) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+            val n2y = (((fcy + ry * rivetSpan - sandUnit * 0.5f) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+            drawRect(sandAccentColor, Offset(n1x, n1y), sandUnitSize)
+            drawRect(sandLightColor, Offset(n2x, n2y), sandUnitSize)
+        }
+        // SPIEGEL und TEMPO bleiben unverändert auf der Röhre lesbar.
+        if (hasTrackMarks) {
+            for (k in 0 until segments) {
+                if ((neutralMask and (1L shl k)) == 0L) continue
+                val a = TRACK_ANGLES[k]
+                TrackMarks.at(game, a, segments)?.let { mark ->
+                    val px = cx + TRACK_COS[k] * radius
+                    val py = cy + TRACK_SIN[k] * radius
+                    val bLeft = (((px - sandHalfOuter) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                    val bTop = (((py - sandHalfOuter) / sandUnitInt).roundToInt() * sandUnitInt).toFloat()
+                    drawTrackMark(bLeft + sandUnit, bTop + sandUnit, sandInner, sandUnit, mark, travelOctant(a, game.direction))
+                }
+            }
+        }
+    } else {
     for (k in 0 until segments) {
         val a = TRACK_ANGLES[k]
         val px = cx + TRACK_COS[k] * radius
@@ -1490,6 +1800,7 @@ internal fun DrawScope.drawTrack(
                 drawTrackMark(bLeft + sandUnit, bTop + sandUnit, sandInner, sandUnit, mark, travelOctant(a, game.direction))
             }
         }
+    }
     }
 
     if (fx != null) {
@@ -1624,6 +1935,12 @@ private fun DrawScope.drawTrackBlock(
         BlockPattern.EISKRISTALL -> {
             drawRect(accentColor, Offset(l + unit, t + inner - 2f * unit), unitSize)
             drawRect(accentColor, Offset(l + inner - 2f * unit, t + unit), unitSize)
+        }
+        // Vernietetes Rohrsegment-Fallback für Einzelblock-Vorschauen.
+        BlockPattern.ROEHRE -> {
+            drawRect(lightColor, Offset(l, t + unit), Size(inner, unit))
+            drawRect(accentColor, Offset(l + unit, t + unit), unitSize)
+            drawRect(darkColor, Offset(l + inner - 2f * unit, t + inner - 2f * unit), unitSize)
         }
     }
 }
@@ -2080,16 +2397,21 @@ internal fun DrawScope.drawTimingDot(
         )
     }
 
+    val targetRight = sin(game.angle) * game.direction <= 0f
+    fx.updateFacing(targetRight = targetRight, gameElapsed = game.elapsed)
+    val facing = fx.facingValue
+    val pupilFacing = fx.facingPupil
+
     if (trapDeath && burstTime > 0f) {
         drawBirdBurst(px, py, r, burstTime, h) { col, row ->
             Color(birdCells[row * 13 + col])
         }
     } else if (flip > 0f) {
         rotate(degrees = flip, pivot = Offset(px, py)) {
-            drawTimingBird(game, skin, birdCells, shineArgb, r, px, py)
+            drawTimingBird(game, skin, birdCells, shineArgb, r, px, py, facing = facing, pupilFacing = pupilFacing)
         }
     } else {
-        drawTimingBird(game, skin, birdCells, shineArgb, r, px, py)
+        drawTimingBird(game, skin, birdCells, shineArgb, r, px, py, facing = facing, pupilFacing = pupilFacing)
     }
 
     // Todesmarker (Plan 3.2): Im Freeze steht ein weißer Pixelrahmen um
@@ -2108,7 +2430,9 @@ private fun DrawScope.drawTimingBird(
     r: Float,
     centerX: Float,
     centerY: Float,
-    alpha: Float = 1f
+    alpha: Float = 1f,
+    facing: Float = if (sin(game.angle) * game.direction > 0f) 0f else 1f,
+    pupilFacing: Float = facing
 ) {
     drawPixelCircle(
         outline = OutlineColor,
@@ -2120,44 +2444,41 @@ private fun DrawScope.drawTimingBird(
 
     val u = (r * 2f) / GRID
     // Glanzpunkt und Auge folgen der sichtbaren Flugrichtung: Die
-    // horizontale Geschwindigkeit ist ~ -sin(angle) * direction — zeigt
-    // sie nach links, wird das Gesicht gespiegelt. Der Wechsel passiert
-    // genau dort, wo der Vogel senkrecht fliegt, und fällt kaum auf.
-    //
-    // Auf sehr hellen Skins (Koi, Chrom) ginge das weiße Auge im
-    // Körper unter — dort bekommt es zum Körper hin eine Kontur.
-    // Wo der Körper von selbst genug Kontrast hat, bleibt sie weg:
-    // Sie wirkte dort wie ein Kasten ums Auge. Zur Silhouette hin
-    // fehlt sie immer, dort grenzt ohnehin die Kontur des Kreises an.
-    val facingLeft = sin(game.angle) * game.direction > 0f
+    // horizontale Geschwindigkeit ist ~ -sin(angle) * direction — beim
+    // Wechsel gleitet das Auge in ~110 ms im halben Pixelraster über die
+    // Kugel, die Pupille läuft leicht vor, und der Glanz blendet sauber um.
+    val f = facing.coerceIn(0f, 1f)
+    val pf = pupilFacing.coerceIn(0f, 1f)
+    val eyeCol = ((2.0f + f * 5.5f) * 2f).roundToInt() * 0.5f
+    val pupilCol = ((eyeCol + pf * 2.0f) * 2f).roundToInt() * 0.5f
     val shine = Color(shineArgb)
     // Weißer Kern im Glanzpunkt und eine halbe Zeile Schatten unter dem
     // Augenweiß: Der Glanz liegt auf der Kugel, das Auge in ihr.
     val eyeEdge = Color(BevelPaint.EYE_EDGE)
     val eyeOutline = SkinPaint.needsEyeOutline(skin)
-    if (facingLeft) {
-        drawTimingBirdRect(centerX, centerY, r, u, GRID - 4.5f, 2.5f, 2f, 2f, shine, alpha)
-        drawTimingBirdRect(centerX, centerY, r, u, GRID - 3.5f, 2.5f, 1f, 1f, Color.White, alpha)
-        if (eyeOutline) {
-            drawTimingBirdRect(centerX, centerY, r, u, 5.5f, 3f, 0.5f, 4f, OutlineColor, alpha)
-            drawTimingBirdRect(centerX, centerY, r, u, 2f, 2.5f, 3.5f, 0.5f, OutlineColor, alpha)
-            drawTimingBirdRect(centerX, centerY, r, u, 2f, 7f, 3.5f, 0.5f, OutlineColor, alpha)
-        }
-        drawTimingBirdRect(centerX, centerY, r, u, 2f, 3f, 3.5f, 4f, Color.White, alpha)
-        drawTimingBirdRect(centerX, centerY, r, u, 2f, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
-        drawTimingBirdRect(centerX, centerY, r, u, 2f, 4f, 1.5f, 2f, OutlineColor, alpha)
-    } else {
-        drawTimingBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 2f, 2f, shine, alpha)
-        drawTimingBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 1f, 1f, Color.White, alpha)
-        if (eyeOutline) {
-            drawTimingBirdRect(centerX, centerY, r, u, 7f, 3f, 0.5f, 4f, OutlineColor, alpha)
-            drawTimingBirdRect(centerX, centerY, r, u, 7.5f, 2.5f, 3.5f, 0.5f, OutlineColor, alpha)
-            drawTimingBirdRect(centerX, centerY, r, u, 7.5f, 7f, 3.5f, 0.5f, OutlineColor, alpha)
-        }
-        drawTimingBirdRect(centerX, centerY, r, u, 7.5f, 3f, 3.5f, 4f, Color.White, alpha)
-        drawTimingBirdRect(centerX, centerY, r, u, 7.5f, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
-        drawTimingBirdRect(centerX, centerY, r, u, 9.5f, 4f, 1.5f, 2f, OutlineColor, alpha)
+    val rightShineAlpha = ((0.5f - f) * 2f).coerceIn(0f, 1f) * alpha
+    val leftShineAlpha = ((f - 0.5f) * 2f).coerceIn(0f, 1f) * alpha
+    if (rightShineAlpha > 0f) {
+        drawTimingBirdRect(centerX, centerY, r, u, GRID - 4.5f, 2.5f, 2f, 2f, shine, rightShineAlpha)
+        drawTimingBirdRect(centerX, centerY, r, u, GRID - 3.5f, 2.5f, 1f, 1f, Color.White, rightShineAlpha)
     }
+    if (leftShineAlpha > 0f) {
+        drawTimingBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 2f, 2f, shine, leftShineAlpha)
+        drawTimingBirdRect(centerX, centerY, r, u, 2.5f, 2.5f, 1f, 1f, Color.White, leftShineAlpha)
+    }
+    if (eyeOutline) {
+        drawTimingBirdRect(centerX, centerY, r, u, eyeCol, 2.5f, 3.5f, 0.5f, OutlineColor, alpha)
+        drawTimingBirdRect(centerX, centerY, r, u, eyeCol, 7.0f, 3.5f, 0.5f, OutlineColor, alpha)
+        if (f < 0.85f) {
+            drawTimingBirdRect(centerX, centerY, r, u, eyeCol + 3.5f, 3f, 0.5f, 4f, OutlineColor, alpha)
+        }
+        if (f > 0.15f) {
+            drawTimingBirdRect(centerX, centerY, r, u, eyeCol - 0.5f, 3f, 0.5f, 4f, OutlineColor, alpha)
+        }
+    }
+    drawTimingBirdRect(centerX, centerY, r, u, eyeCol, 3f, 3.5f, 4f, Color.White, alpha)
+    drawTimingBirdRect(centerX, centerY, r, u, eyeCol, 6.5f, 3.5f, 0.5f, eyeEdge, alpha)
+    drawTimingBirdRect(centerX, centerY, r, u, pupilCol, 4f, 1.5f, 2f, OutlineColor, alpha)
 }
 
 private fun DrawScope.drawTimingBirdRect(

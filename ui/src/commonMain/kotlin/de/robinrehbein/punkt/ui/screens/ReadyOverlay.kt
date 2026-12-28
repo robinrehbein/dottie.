@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -121,13 +122,23 @@ internal fun readyHintFontSize(
     return (fittedVisualSp / safeScale).sp
 }
 
-internal fun readyTitleFontSize(maxWidth: Dp, compact: Boolean, fontScale: Float): TextUnit {
+internal fun readyTitleFontSize(
+    maxWidth: Dp,
+    compact: Boolean,
+    fontScale: Float,
+    hasTwoTopButtons: Boolean = false
+): TextUnit {
     val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
     val baseSp = if (compact) 44f else 64f
     val cappedVisualSp = baseSp * safeFontScale.coerceAtMost(1.15f)
     // Im kompakten Modus teilt sich „DOTTIE.“ die obere Zeile mit dem
-    // rechten Eckknopf (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft).
-    val horizontalMargin = if (compact) 152.dp else 32.dp
+    // rechten Eckknopf (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft)
+    // bzw. mit beiden Knöpfen oben rechts (132 dp rechts + 16 dp links = 148 dp).
+    val horizontalMargin = when {
+        compact && hasTwoTopButtons -> 148.dp
+        compact -> 152.dp
+        else -> 32.dp
+    }
     val availableDp = (maxWidth - horizontalMargin).value.coerceAtLeast(48f)
     val fittedVisualSp = (availableDp / (7f * 0.62f)).coerceAtLeast(16f)
     return (minOf(cappedVisualSp, fittedVisualSp) / safeFontScale).sp
@@ -137,11 +148,16 @@ internal fun readyBestScoreFontSize(
     maxWidth: Dp,
     compact: Boolean,
     text: String,
-    fontScale: Float
+    fontScale: Float,
+    hasTwoTopButtons: Boolean = false
 ): TextUnit {
-    // Im kompakten Modus liegt die Rekord-Zeile noch auf Höhe des rechten
-    // Eckknopfs (16 dp Rand + 48 dp Knopf + 4 dp Schatten + 8 dp Luft = 76 dp je Seite).
-    val horizontalMargin = if (compact) 152.dp else 48.dp
+    // Im kompakten Modus liegt die Rekord-Zeile noch auf Höhe der rechten
+    // Eckknöpfe (132 dp rechts + 16 dp links bei zwei Knöpfen, sonst 76 dp je Seite).
+    val horizontalMargin = when {
+        compact && hasTwoTopButtons -> 148.dp
+        compact -> 152.dp
+        else -> 48.dp
+    }
     return singleLineFitSize(
         availableWidth = (maxWidth - horizontalMargin).coerceAtLeast(48.dp),
         text = text,
@@ -436,25 +452,25 @@ fun ReadyOverlay(
             // sind Einstellungen, keine Spielzüge — sie gehören hinter eine Tür.
             // Derselbe Eckknopf wie das X der Overlays: Öffnet man die
             // Einstellungen, liegt das X genau hier.
-            if (onLeaderboard != null) {
-                CornerButton(
-                    icon = PixelIcon.TROPHY,
-                    contentDescription = stringResource(Res.string.leaderboard),
-                    onClick = onLeaderboard,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(CORNER_BUTTON_PADDING)
-                )
-            }
-
-            CornerButton(
-                icon = PixelIcon.SLIDERS,
-                contentDescription = stringResource(Res.string.settings),
-                onClick = onSettings,
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(CORNER_BUTTON_PADDING)
-            )
+                    .padding(CORNER_BUTTON_PADDING),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (onLeaderboard != null) {
+                    CornerButton(
+                        icon = PixelIcon.TROPHY,
+                        contentDescription = stringResource(Res.string.leaderboard),
+                        onClick = onLeaderboard
+                    )
+                }
+                CornerButton(
+                    icon = PixelIcon.SLIDERS,
+                    contentDescription = stringResource(Res.string.settings),
+                    onClick = onSettings
+                )
+            }
 
             // Auf kurzen Bildschirmen (720×1280) reicht der Ring bis dicht
             // unter den Titel. Die Titelspalte rückt dann nach oben und der
@@ -475,7 +491,8 @@ fun ReadyOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.heightIn(min = if (compact) COMPACT_HEADER_MIN_HEIGHT else 0.dp)
                 ) {
-                    val titleSize = readyTitleFontSize(availableWidth, compact, fontScale)
+                    val hasTwoTopButtons = onLeaderboard != null
+                    val titleSize = readyTitleFontSize(availableWidth, compact, fontScale, hasTwoTopButtons)
                     Text(
                         // "DOTTIE." ist mit 7 Zeichen schmal genug für die vollen
                         // 64.sp — auch auf 360-dp-Displays ohne Umbruch.
@@ -488,14 +505,26 @@ fun ReadyOverlay(
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .padding(horizontal = if (compact) 76.dp else 16.dp)
+                            .then(
+                                if (compact && hasTwoTopButtons) {
+                                    Modifier.padding(start = 16.dp, end = 132.dp)
+                                } else {
+                                    Modifier.padding(horizontal = if (compact) 76.dp else 16.dp)
+                                }
+                            )
                             .pointerInput(Unit) {
                                 detectTapGestures(onLongPress = { currentOnToggleDiagnostics() })
                             }
                     )
                     if (bestScore > 0) {
                         val bestText = bindSpacedPunctuation(stringResource(Res.string.best_score, bestScore))
-                        val bestSize = readyBestScoreFontSize(availableWidth, compact, bestText, rawFontScale)
+                        val bestSize = readyBestScoreFontSize(
+                            availableWidth,
+                            compact,
+                            bestText,
+                            rawFontScale,
+                            hasTwoTopButtons
+                        )
                         // Mit Kontur: Auf hohen Telefonen zieht die kleine
                         // Wolke genau hinter dieser Zeile durch.
                         OutlinedText(
@@ -503,7 +532,11 @@ fun ReadyOverlay(
                             fontSize = bestSize,
                             lineHeight = proportionalLineHeight(bestSize, factor = 1.12f),
                             color = Color.White,
-                            modifier = Modifier.padding(horizontal = if (compact) 76.dp else 24.dp)
+                            modifier = if (compact && hasTwoTopButtons) {
+                                Modifier.padding(start = 16.dp, end = 132.dp)
+                            } else {
+                                Modifier.padding(horizontal = if (compact) 76.dp else 24.dp)
+                            }
                         )
                     }
                 }

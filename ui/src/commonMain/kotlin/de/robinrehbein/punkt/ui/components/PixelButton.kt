@@ -375,13 +375,25 @@ internal fun DrawScope.drawPixelIcon(
             }
         }
         PixelIcon.TROPHY -> {
-            // Pixel-Pokal für die Rangliste
-            drawIconBlock(u, 4f, 3f, 8f, 4f, color)
-            drawIconBlock(u, 2.5f, 3.5f, 1.5f, 2.5f, color)
-            drawIconBlock(u, 12f, 3.5f, 1.5f, 2.5f, color)
-            drawIconBlock(u, 5.5f, 7f, 5f, 2f, color)
-            drawIconBlock(u, 7f, 9f, 2f, 2.5f, color)
-            drawIconBlock(u, 4.5f, 11.5f, 7f, 1.8f, color)
+            // Pixel-Pokal mit ausgestelltem Rand, hohlen C-Henkeln und gestuftem Sockel.
+            // Benachbarte Blöcke überlappen leicht (~0,1–0,2 u), damit bei ungeraden
+            // Dichten keine Subpixel-Haarlinie zwischen Rand und Kelch aufblitzt.
+            drawIconBlock(u, 3.5f, 2.5f, 9f, 1.35f, color)
+            drawIconBlock(u, 4.5f, 3.6f, 7f, 3.25f, color)
+            drawIconBlock(u, 5.5f, 6.6f, 5f, 1.85f, color)
+            drawIconBlock(u, 6.5f, 8.2f, 3f, 1.15f, color)
+            // Linker Henkel (offene Schleife)
+            drawIconBlock(u, 2.0f, 3.6f, 2.65f, 1.05f, color)
+            drawIconBlock(u, 2.0f, 4.5f, 1.2f, 1.95f, color)
+            drawIconBlock(u, 2.0f, 6.0f, 3.65f, 1.05f, color)
+            // Rechter Henkel (Spiegelbild)
+            drawIconBlock(u, 11.35f, 3.6f, 2.65f, 1.05f, color)
+            drawIconBlock(u, 12.8f, 4.5f, 1.2f, 1.95f, color)
+            drawIconBlock(u, 10.35f, 6.0f, 3.65f, 1.05f, color)
+            // Stiel und Sockel
+            drawIconBlock(u, 7.2f, 9.1f, 1.6f, 2.05f, color)
+            drawIconBlock(u, 5.5f, 10.9f, 5f, 1.25f, color)
+            drawIconBlock(u, 4.0f, 12.0f, 8f, 1.5f, color)
         }
     }
     if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.VIBRATION_OFF ||

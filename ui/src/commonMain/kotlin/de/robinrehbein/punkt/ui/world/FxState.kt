@@ -150,6 +150,53 @@ class FxState {
     /** War der Punkt im letzten Frame im Nebel? 1 = ja, 0 = nein, -1 = unbekannt. */
     var fogWasIn = -1
 
+    /** Animierte Blickrichtung (0 = links, 1 = rechts) inkl. Pupillen-Vorlauf. */
+    internal var facingInitialized = false
+    internal var facingTarget = 1f
+    internal var facingStart = 1f
+    internal var facingValue = 1f
+    internal var facingPupil = 1f
+    internal var facingTurnElapsed = EYE_TURN_SECONDS
+    internal var facingLastGameElapsed = -1f
+
+    internal fun updateFacing(targetRight: Boolean, gameElapsed: Float) {
+        val target = if (targetRight) 1f else 0f
+        val jump = !facingInitialized ||
+            reducedMotion ||
+            !gameElapsed.isFinite() ||
+            gameElapsed < facingLastGameElapsed ||
+            gameElapsed - facingLastGameElapsed > 0.25f
+        if (jump) {
+            facingValue = target
+            facingPupil = target
+            facingStart = target
+            facingTarget = target
+            facingTurnElapsed = EYE_TURN_SECONDS
+            facingInitialized = true
+            facingLastGameElapsed = gameElapsed
+            return
+        }
+        val dt = (gameElapsed - facingLastGameElapsed).coerceAtLeast(0f)
+        facingLastGameElapsed = gameElapsed
+        if (target != facingTarget) {
+            facingStart = facingValue
+            facingTarget = target
+            facingTurnElapsed = 0f
+        }
+        if (facingTurnElapsed < EYE_TURN_SECONDS) {
+            facingTurnElapsed = (facingTurnElapsed + dt).coerceAtMost(EYE_TURN_SECONDS)
+            val p = (facingTurnElapsed / EYE_TURN_SECONDS).coerceIn(0f, 1f)
+            val eyeEase = 1f - (1f - p) * (1f - p) * (1f - p)
+            val pp = (p * 1.38f).coerceIn(0f, 1f)
+            val pupilEase = 1f - (1f - pp) * (1f - pp)
+            facingValue = facingStart + (facingTarget - facingStart) * eyeEase
+            facingPupil = facingStart + (facingTarget - facingStart) * pupilEase
+        } else {
+            facingValue = facingTarget
+            facingPupil = facingTarget
+        }
+    }
+
     private var fogCircleX = FloatArray(0)
     private var fogCircleY = FloatArray(0)
     private var fogCircleR2 = FloatArray(0)
@@ -265,7 +312,19 @@ class FxState {
         fogInTime = -1f
         fogOutTime = -1f
         fogWasIn = -1
+        facingInitialized = false
+        facingTarget = 1f
+        facingStart = 1f
+        facingValue = 1f
+        facingPupil = 1f
+        facingTurnElapsed = EYE_TURN_SECONDS
+        facingLastGameElapsed = -1f
         cachedBirdSkin = null
         // == /AP-23 ==
+    }
+
+    companion object {
+        /** Dauer einer Blickrichtungswende (knackig für hohes Tempo). */
+        const val EYE_TURN_SECONDS = 0.11f
     }
 }

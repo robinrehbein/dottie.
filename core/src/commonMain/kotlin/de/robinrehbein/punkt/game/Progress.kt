@@ -192,7 +192,8 @@ object Progress {
         Triple(SceneId.VULKAN, GoalAxis.BEST_SCORE, 150),
         Triple(SceneId.TIEFSEE, GoalAxis.TOTAL_SCORE, 30_000),
         Triple(SceneId.KIRSCHBLUETE, GoalAxis.TOTAL_PERFECTS, 300),
-        Triple(SceneId.POLARLICHT, GoalAxis.DAILY_RUNS, 25)
+        Triple(SceneId.POLARLICHT, GoalAxis.DAILY_RUNS, 25),
+        Triple(SceneId.FABRIK, GoalAxis.TOTAL_PERFECTS, 100)
     )
 
     internal val SOUND_THRESHOLDS: List<Triple<SoundSetId, GoalAxis, Int>> = listOf(

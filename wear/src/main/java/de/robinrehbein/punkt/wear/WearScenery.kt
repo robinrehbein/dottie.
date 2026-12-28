@@ -126,8 +126,9 @@ internal fun DrawScope.drawWearScenery(
     val hasAurora = scene.backdrop?.kind == BackdropKind.AURORA
     val hasRiff = scene.backdrop?.kind == BackdropKind.RIFF
     val hasPagode = scene.backdrop?.kind == BackdropKind.PAGODE
+    val hasFabrik = scene.backdrop?.kind == BackdropKind.FABRIK
     val cloudArgb = if (hasAurora || hasRiff) null else DayCycle.cloud(sceneId, skyPhase)
-    if (hasMountains || hasVolcano || hasAurora || hasRiff || hasPagode || cloudArgb != null) {
+    if (hasMountains || hasVolcano || hasAurora || hasRiff || hasPagode || hasFabrik || cloudArgb != null) {
         val ring = (clipPathBuffer ?: Path()).apply {
             reset()
             addOval(Rect(center = Offset(cx, cy), radius = trackOuter + cell))
@@ -166,13 +167,258 @@ internal fun DrawScope.drawWearScenery(
                 val mountainColors = DayCycle.backdrop(sceneId, skyPhase)
                 drawWearMountains(mountainColors, time, groundTop, cell)
             }
-            if (hasRiff || hasPagode) {
+            if (hasRiff) {
                 val bc = scene.backdrop!!.colors
-                if (bc.isNotEmpty()) {
-                    val col = Color(bc[0])
-                    drawRect(col, Offset(0f, groundTop - cell * 6f), Size(size.width * 0.28f, cell * 6f), alpha = 0.75f)
-                    drawRect(col, Offset(size.width * 0.72f, groundTop - cell * 8f), Size(size.width * 0.28f, cell * 8f), alpha = 0.75f)
+                val reefLight = Color(bc.getOrElse(0) { 0xFF1E5B7CL })
+                val reefDark = Color(bc.getOrElse(2) { 0xFF184A68L })
+                val w = size.width
+
+                // Soft diagonal cyan caustic light shafts angling down from top-left.
+                val shaftColor = Color(0xFF8CEEFFL)
+                val shaftDrift = sin(time * 0.45f) * cell * 1.5f
+                val shaftBaseX = floatArrayOf(w * 0.10f, w * 0.21f, w * 0.33f)
+                val shaftWidths = floatArrayOf(cell * 4f, cell * 6f, cell * 3f)
+                val shaftSteps = 10
+                val stepH = ((cy * 0.92f) / shaftSteps).coerceAtLeast(cell)
+                for (s in shaftBaseX.indices) {
+                    val sx0 = shaftBaseX[s] + shaftDrift * (if (s % 2 == 0) 1f else -0.7f)
+                    val sw = shaftWidths[s]
+                    for (row in 0 until shaftSteps) {
+                        drawRect(
+                            shaftColor,
+                            Offset(sx0 + row * cell * 2f, row * stepH),
+                            Size(sw, stepH + 0.5f),
+                            alpha = 0.14f
+                        )
+                    }
                 }
+
+                // Rugged stepped dark-teal reef ridges on left & right flanks.
+                drawRect(reefDark, Offset(0f, groundTop - cell * 28f), Size(w * 0.16f, cell * 28f), alpha = 0.78f)
+                drawRect(reefDark, Offset(w * 0.12f, groundTop - cell * 20f), Size(w * 0.14f, cell * 20f), alpha = 0.78f)
+                drawRect(reefDark, Offset(w * 0.22f, groundTop - cell * 12f), Size(w * 0.12f, cell * 12f), alpha = 0.78f)
+                drawRect(reefLight, Offset(0f, groundTop - cell * 22f), Size(w * 0.12f, cell * 22f), alpha = 0.85f)
+                drawRect(reefLight, Offset(w * 0.08f, groundTop - cell * 15f), Size(w * 0.14f, cell * 15f), alpha = 0.85f)
+                drawRect(reefLight, Offset(w * 0.18f, groundTop - cell * 9f), Size(w * 0.14f, cell * 9f), alpha = 0.85f)
+
+                drawRect(reefDark, Offset(w * 0.82f, groundTop - cell * 32f), Size(w * 0.18f, cell * 32f), alpha = 0.78f)
+                drawRect(reefDark, Offset(w * 0.72f, groundTop - cell * 22f), Size(w * 0.16f, cell * 22f), alpha = 0.78f)
+                drawRect(reefDark, Offset(w * 0.64f, groundTop - cell * 13f), Size(w * 0.14f, cell * 13f), alpha = 0.78f)
+                drawRect(reefLight, Offset(w * 0.86f, groundTop - cell * 25f), Size(w * 0.14f, cell * 25f), alpha = 0.85f)
+                drawRect(reefLight, Offset(w * 0.76f, groundTop - cell * 17f), Size(w * 0.14f, cell * 17f), alpha = 0.85f)
+                drawRect(reefLight, Offset(w * 0.68f, groundTop - cell * 10f), Size(w * 0.14f, cell * 10f), alpha = 0.85f)
+
+                // Small asymmetric branching pink staghorn coral on the lower-left flank.
+                val coralBody = Color(0xFFD65488L)
+                val coralTip = Color(0xFFFF8AB4L)
+                val coralX = floor(w * 0.215f / cell) * cell
+                drawRect(coralBody, Offset(coralX - cell * 2f, groundTop - cell * 3f), Size(cell * 5f, cell * 3f))
+                drawRect(coralBody, Offset(coralX - cell, groundTop - cell * 8f), Size(cell * 3f, cell * 5f))
+                drawRect(coralBody, Offset(coralX - cell * 2f, groundTop - cell * 13f), Size(cell * 3f, cell * 5f))
+                drawRect(coralBody, Offset(coralX - cell, groundTop - cell * 16f), Size(cell * 2f, cell * 3f))
+                drawRect(coralTip, Offset(coralX - cell, groundTop - cell * 18f), Size(cell * 2f, cell * 2f))
+                // Lower-left limb
+                drawRect(coralBody, Offset(coralX - cell * 5f, groundTop - cell * 9f), Size(cell * 4f, cell * 2f))
+                drawRect(coralBody, Offset(coralX - cell * 6f, groundTop - cell * 12f), Size(cell * 2f, cell * 3f))
+                drawRect(coralTip, Offset(coralX - cell * 6f, groundTop - cell * 14f), Size(cell * 2f, cell * 2f))
+                // Staggered mid-right branch
+                drawRect(coralBody, Offset(coralX + cell, groundTop - cell * 11f), Size(cell * 4f, cell * 2f))
+                drawRect(coralBody, Offset(coralX + cell * 3f, groundTop - cell * 14f), Size(cell * 2f, cell * 3f))
+                drawRect(coralTip, Offset(coralX + cell * 3f, groundTop - cell * 16f), Size(cell * 2f, cell * 2f))
+                // Small upper side nub
+                drawRect(coralTip, Offset(coralX - cell * 4f, groundTop - cell * 15f), Size(cell * 2f, cell * 2f))
+
+                // Small swaying cyan kelp blades + 2 tiny rising bubbles on the lower-right flank.
+                val kelpBody = Color(0xFF2E9AB0L)
+                val kelpLight = Color(0xFF72F2FFL)
+                val kelpBases = floatArrayOf(w * 0.755f, w * 0.790f)
+                val kelpSegs = intArrayOf(6, 8)
+                val kelpPhase = floatArrayOf(0f, 1.4f)
+                for (k in kelpBases.indices) {
+                    val kx = kelpBases[k]
+                    val segs = kelpSegs[k]
+                    for (seg in 0 until segs) {
+                        val sway = sin(time * 1.4f + seg * 0.65f + kelpPhase[k]) * cell * 0.9f
+                        val sy = groundTop - (seg + 1) * cell * 2.4f
+                        val sw = if (seg == segs - 1) cell * 1.5f else cell * 2f
+                        drawRect(kelpBody, Offset(kx + sway, sy), Size(sw, cell * 2.5f))
+                        drawRect(
+                            if (seg == segs - 1) kelpLight else kelpLight.copy(alpha = 0.75f),
+                            Offset(kx + sway, sy),
+                            Size(cell, cell * 1.2f)
+                        )
+                    }
+                }
+                for (b in 0 until 2) {
+                    val lift = ((time * (0.22f + b * 0.06f) + b * 0.48f) % 1f)
+                    val bx = (if (b == 0) w * 0.795f else w * 0.820f) + sin(time * 2.0f + b * 2.3f) * cell * 1.4f
+                    val by = groundTop - cell * 8f - lift * cell * 18f
+                    val bSize = if (b == 0) cell * 2f else cell * 1.5f
+                    drawRect(kelpLight, Offset(bx, by), Size(bSize, bSize), alpha = 0.55f)
+                    drawRect(shaftColor, Offset(bx, by), Size(cell * 0.8f, cell * 0.8f), alpha = 0.85f)
+                }
+            }
+            if (hasPagode) {
+                val bc = scene.backdrop!!.colors
+                val w = size.width
+                val h = size.height
+
+                // Iconic stepped snow-capped Mount Fuji silhouette on the left flank.
+                val fujiBase = Color(0xFF7E7CB4L)
+                val fujiSnow = Color(0xFFFFF6FAL)
+                val fujiX = floor(w * 0.165f / cell) * cell
+                drawRect(fujiBase, Offset(fujiX - cell * 22f, groundTop - cell * 5f), Size(cell * 44f, cell * 5f))
+                drawRect(fujiBase, Offset(fujiX - cell * 16f, groundTop - cell * 10f), Size(cell * 32f, cell * 5f))
+                drawRect(fujiBase, Offset(fujiX - cell * 11f, groundTop - cell * 15f), Size(cell * 22f, cell * 5f))
+                drawRect(fujiBase, Offset(fujiX - cell * 7f, groundTop - cell * 19f), Size(cell * 14f, cell * 4f))
+                drawRect(fujiBase, Offset(fujiX - cell * 4f, groundTop - cell * 22f), Size(cell * 8f, cell * 3f))
+                drawRect(fujiSnow, Offset(fujiX - cell * 4f, groundTop - cell * 22f), Size(cell * 8f, cell * 3f))
+                drawRect(fujiSnow, Offset(fujiX - cell * 7f, groundTop - cell * 19f), Size(cell * 14f, cell * 3f))
+                drawRect(fujiSnow, Offset(fujiX - cell * 6f, groundTop - cell * 16f), Size(cell * 3f, cell * 2f))
+                drawRect(fujiSnow, Offset(fujiX - cell * 1.5f, groundTop - cell * 16f), Size(cell * 3f, cell * 3f))
+                drawRect(fujiSnow, Offset(fujiX + cell * 3f, groundTop - cell * 16f), Size(cell * 3f, cell * 2f))
+
+                // Crisp mini 2-tier vermilion-and-ivory pagoda on the right flank.
+                val wallColor = Color(bc.getOrElse(4) { 0xFFFFF2F6L })
+                val roofColor = Color(bc.getOrElse(5) { 0xFFD84248L })
+                val spireColor = Color(0xFFFFD847L)
+                val px = floor(w * 0.81f / cell) * cell
+                // Tier 1 walls, doorway & upturned roof
+                drawRect(wallColor, Offset(px - cell * 4f, groundTop - cell * 5f), Size(cell * 8f, cell * 5f))
+                drawRect(roofColor, Offset(px - cell, groundTop - cell * 3f), Size(cell * 2f, cell * 3f))
+                drawRect(roofColor, Offset(px - cell * 6f, groundTop - cell * 7f), Size(cell * 12f, cell * 2f))
+                drawRect(roofColor, Offset(px - cell * 4.5f, groundTop - cell * 8f), Size(cell * 9f, cell))
+                drawRect(roofColor, Offset(px - cell * 6.5f, groundTop - cell * 7.5f), Size(cell, cell))
+                drawRect(roofColor, Offset(px + cell * 5.5f, groundTop - cell * 7.5f), Size(cell, cell))
+                // Tier 2 walls & upturned roof
+                drawRect(wallColor, Offset(px - cell * 3f, groundTop - cell * 12f), Size(cell * 6f, cell * 4f))
+                drawRect(roofColor, Offset(px - cell * 5f, groundTop - cell * 14f), Size(cell * 10f, cell * 2f))
+                drawRect(roofColor, Offset(px - cell * 3.5f, groundTop - cell * 15f), Size(cell * 7f, cell))
+                drawRect(roofColor, Offset(px - cell * 5.5f, groundTop - cell * 14.5f), Size(cell, cell))
+                drawRect(roofColor, Offset(px + cell * 4.5f, groundTop - cell * 14.5f), Size(cell, cell))
+                // Golden spire
+                drawRect(spireColor, Offset(px - cell * 1.5f, groundTop - cell * 16f), Size(cell * 3f, cell))
+                drawRect(spireColor, Offset(px - cell * 0.5f, groundTop - cell * 20f), Size(cell, cell * 4f))
+
+                // 5 gently drifting pink sakura petals outside the track ring.
+                val petalDark = Color(0xFFFF6FA2L)
+                val petalLight = Color(0xFFFFB2CEL)
+                val petalX = floatArrayOf(0.20f, 0.37f, 0.63f, 0.80f, 0.12f)
+                val petalYMin = floatArrayOf(0.10f, 0.02f, 0.02f, 0.10f, 0.66f)
+                val petalSpan = floatArrayOf(0.22f, 0.08f, 0.08f, 0.22f, 0.16f)
+                for (i in petalX.indices) {
+                    val fall = ((time * (0.12f + (i % 2) * 0.04f) + i * 0.21f) % 1f)
+                    val pX = w * petalX[i] + sin(time * 1.1f + i * 1.7f) * cell * 2.2f
+                    val pY = h * (petalYMin[i] + fall * petalSpan[i])
+                    val main = if (i % 2 == 0) petalDark else petalLight
+                    val glint = if (i % 2 == 0) petalLight else fujiSnow
+                    drawRect(main, Offset(pX, pY), Size(cell * 2f, cell), alpha = 0.92f)
+                    drawRect(glint, Offset(pX + cell * 0.5f, pY - cell * 0.5f), Size(cell, cell), alpha = 0.9f)
+                }
+            }
+            if (hasFabrik) {
+                val fc = scene.backdrop!!.colors
+                val w = size.width
+                val pipeDark = Color(0xFF3E4A66L)
+                val pipeBody = Color(0xFF6B7B99L)
+                val pipeLight = Color(0xFFAEBBD4L)
+                val starGold = Color(0xFFFFE8A8L)
+                val winAmber = Color(fc.getOrElse(3) { 0xFFFFB866L })
+                val valveCoral = Color(0xFFFF7A52L)
+                val coolantCyan = Color(0xFF68E8D8L)
+
+                // Gestufter Pflaume→Altrosa→Koralle→Pfirsich Abenddunst mit Pixel-Dithering.
+                val bandColors = arrayOf(
+                    Color(0xFF5C3468L),
+                    Color(0xFF984B78L),
+                    Color(0xFFE88264L),
+                    Color(0xFFF6A472L)
+                )
+                val bandAlphas = floatArrayOf(0.18f, 0.26f, 0.36f, 0.44f)
+                val bandH = cell * 7f
+                val topBandY = groundTop - bandH * bandColors.size
+                val dith = cell
+                val dithCols = (w / dith).toInt() + 1
+                for (b in bandColors.indices) {
+                    val by = topBandY + b * bandH
+                    drawRect(bandColors[b], Offset(0f, by), Size(w, bandH + cell), alpha = bandAlphas[b])
+                    for (col in 0 until dithCols) {
+                        if (col % 2 == 0) {
+                            drawRect(bandColors[b], Offset(col * dith, by - dith), Size(dith, dith), alpha = bandAlphas[b] * 0.55f)
+                        } else {
+                            drawRect(bandColors[b], Offset(col * dith, by - dith * 2f), Size(dith, dith), alpha = bandAlphas[b] * 0.30f)
+                        }
+                    }
+                }
+
+                // Langsam drehendes Zahnrad hinter der unteren linken Flanke.
+                val gearCx = floor(w * 0.22f / cell) * cell
+                val gearCy = groundTop - cell * 11f
+                val gearR = cell * 9f
+                val gearAngle = time * 0.18f
+                val gearCol = Color(0xFF282E4CL)
+                for (t in 0 until 8) {
+                    val a = gearAngle + t * (kotlin.math.PI.toFloat() / 4f)
+                    val tx = floor((gearCx + kotlin.math.cos(a) * gearR) / cell) * cell - cell
+                    val ty = floor((gearCy + kotlin.math.sin(a) * gearR) / cell) * cell - cell
+                    drawRect(gearCol, Offset(tx, ty), Size(cell * 3f, cell * 3f))
+                }
+                for (s in 0 until 12) {
+                    val a = gearAngle + s * (kotlin.math.PI.toFloat() / 6f)
+                    val rx = floor((gearCx + kotlin.math.cos(a) * gearR * 0.72f) / cell) * cell - cell
+                    val ry = floor((gearCy + kotlin.math.sin(a) * gearR * 0.72f) / cell) * cell - cell
+                    drawRect(gearCol, Offset(rx, ry), Size(cell * 2.5f, cell * 2.5f))
+                }
+
+                // Goldene Pixel-Kreuzsterne oben links/rechts außerhalb der Bahn.
+                for (i in 0 until 8) {
+                    val sx = floor((if (i % 2 == 0) 0.10f + (i * 0.045f) else 0.72f + ((i - 1) * 0.032f)) * w / cell) * cell
+                    val sy = floor((0.08f + (i % 4) * 0.06f) * size.height / cell) * cell
+                    val twinkle = 0.45f + 0.55f * (0.5f + 0.5f * sin(time * (1.3f + i * 0.3f) + i))
+                    if (i % 2 == 0) {
+                        drawRect(starGold, Offset(sx - cell, sy), Size(cell * 3f, cell), alpha = twinkle * 0.8f)
+                        drawRect(starGold, Offset(sx, sy - cell), Size(cell, cell * 3f), alpha = twinkle * 0.8f)
+                        drawRect(Color.White, Offset(sx, sy), Size(cell, cell), alpha = twinkle)
+                    } else {
+                        drawRect(starGold, Offset(sx, sy), Size(cell, cell), alpha = twinkle)
+                    }
+                }
+
+                // Linkes Rohr: hoher Kesselschornstein mit Haube, Dampf & Bernstein-Manometer.
+                val lx = floor(w * 0.09f / cell) * cell
+                val pw = cell * 6f
+                val lph = cell * 24f
+                val lpt = groundTop - lph
+                val puffLift = ((time * 0.38f) % 1f) * cell * 9f
+                drawRect(Color(0xFFF6C6BEL), Offset(lx - cell, lpt - cell * 5f - puffLift), Size(cell * 6f, cell * 2.5f), alpha = (1f - puffLift / (cell * 9f)) * 0.6f)
+                drawRect(WearOutlineColor, Offset(lx - cell, lpt - cell), Size(pw + cell * 2f, lph + cell))
+                drawRect(WearOutlineColor, Offset(lx - cell * 2f, lpt - cell * 2.5f), Size(pw + cell * 4f, cell * 3f))
+                drawRect(pipeDark, Offset(lx, lpt), Size(pw, lph))
+                drawRect(pipeBody, Offset(lx, lpt), Size(pw * 0.72f, lph))
+                drawRect(pipeLight, Offset(lx + cell, lpt), Size(cell * 1.5f, lph))
+                drawRect(pipeBody, Offset(lx - cell, lpt - cell * 1.5f), Size(pw + cell * 2f, cell * 1.5f))
+                drawRect(pipeLight, Offset(lx - cell, lpt - cell * 1.5f), Size(pw + cell * 2f, cell * 0.8f))
+                drawRect(WearOutlineColor, Offset(lx - cell * 2f, lpt + cell * 7f), Size(pw + cell * 4f, cell * 3.5f))
+                drawRect(pipeBody, Offset(lx - cell, lpt + cell * 8f), Size(pw + cell * 2f, cell * 1.8f))
+                drawRect(WearOutlineColor, Offset(lx + cell, lpt + cell * 13f), Size(cell * 4f, cell * 4f))
+                drawRect(winAmber, Offset(lx + cell * 1.6f, lpt + cell * 13.6f), Size(cell * 2.8f, cell * 2.8f))
+
+                // Rechtes Rohr: L-Winkel-Rohr mit `+`-Ventilrad & eiszyanfarbenem Schauglas.
+                val rx = floor(w * 0.84f / cell) * cell
+                val rph = cell * 19f
+                val rpt = groundTop - rph
+                drawRect(WearOutlineColor, Offset(rx - cell, rpt - cell), Size(pw + cell * 2f, rph + cell))
+                drawRect(pipeDark, Offset(rx, rpt), Size(pw, rph))
+                drawRect(pipeBody, Offset(rx, rpt), Size(pw * 0.72f, rph))
+                drawRect(pipeLight, Offset(rx + cell, rpt), Size(cell * 1.5f, rph))
+                drawRect(WearOutlineColor, Offset(rx - cell * 2f, rpt + cell * 4f), Size(pw + cell * 4f, cell * 3.5f))
+                drawRect(pipeBody, Offset(rx - cell, rpt + cell * 5f), Size(pw + cell * 2f, cell * 1.8f))
+                drawRect(WearOutlineColor, Offset(rx + cell * 1.2f, rpt + cell * 9.5f), Size(cell * 3.6f, cell * 5f))
+                drawRect(coolantCyan, Offset(rx + cell * 1.8f, rpt + cell * 10.2f), Size(cell * 2.4f, cell * 3.6f))
+                drawRect(Color.White, Offset(rx + cell * 2f, rpt + cell * 10.5f), Size(cell, cell))
+                // Kleines korallenfarbenes `+`-Ventil links am rechten Rohr
+                drawRect(valveCoral, Offset(rx - cell * 2.6f, rpt + cell * 11f), Size(cell * 2.4f, cell))
+                drawRect(valveCoral, Offset(rx - cell * 1.9f, rpt + cell * 10.2f), Size(cell, cell * 2.6f))
             }
             cloudArgb?.let { cloud ->
                 // Zwei Wolken im Streifen über dem Ring, in derselben Drift

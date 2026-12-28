@@ -1108,6 +1108,7 @@ private fun sceneNameRes(scene: SceneId): Int = when (scene) {
     SceneId.TIEFSEE -> R.string.scene_tiefsee
     SceneId.KIRSCHBLUETE -> R.string.scene_kirschbluete
     SceneId.POLARLICHT -> R.string.scene_polarlicht
+    SceneId.FABRIK -> R.string.scene_fabrik
 }
 
 /** Name eines Ton-Sets, wie am Telefon übersetzt. */

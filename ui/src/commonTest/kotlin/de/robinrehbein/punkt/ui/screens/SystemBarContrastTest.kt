@@ -78,7 +78,7 @@ class SystemBarContrastTest {
                     )
                     when (scene) {
                         SceneId.MEER, SceneId.STADT, SceneId.WELTRAUM,
-                        SceneId.VULKAN, SceneId.TIEFSEE -> assertTrue(
+                        SceneId.VULKAN, SceneId.TIEFSEE, SceneId.FABRIK -> assertTrue(
                             lightNav,
                             "Expected light nav icons for $scene stage $stage $phase"
                         )

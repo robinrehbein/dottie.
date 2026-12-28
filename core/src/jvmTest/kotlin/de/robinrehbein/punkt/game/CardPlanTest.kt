@@ -323,7 +323,8 @@ class CardPlanTest {
             assertEquals(cy, medaille.centerY, 0f)
             assertEquals(62f, medaille.radius, 0f)
             gleich("Band bei $score", bestandBand(cy, 62f), medaille.ribbon)
-            gleich("Praegung bei $score", bestandPraegung(cy, 62f, shade), medaille.face)
+            gleich("Basis-Praegung bei $score", bestandPraegung(cy, 62f, shade), medaille.face.take(6))
+            assertTrue("Stufen-Emblem bei $score", medaille.face.size > 6)
         }
         // Die drei Endgame-Stufen ab v2.44 oberhalb von Platin.
         assertEquals(MedalId.EMERALD, CardPlan.medal(75)!!.tier)

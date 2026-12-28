@@ -36,6 +36,7 @@ internal fun DrawScope.drawGroundStyle(cell: Float, top: Float, ground: Ground) 
         GroundStyle.KORALLEN -> drawCoralGround(cell, top, ground)
         GroundStyle.STEINPFAD -> drawStonePathGround(cell, top, ground)
         GroundStyle.PERMAFROST -> drawPermafrostGround(cell, top, ground)
+        GroundStyle.ROHRBODEN -> drawPipeDeckGround(cell, top, ground)
     }
 }
 
@@ -525,4 +526,96 @@ private fun DrawScope.drawPermafrostGround(c: Float, top: Float, ground: Ground)
         k++
     }
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
+}
+
+/**
+ * FABRIK: dunkles genietetes Stahldeck mit Lüftungsschlitzen auf
+ * wechselnden Platten, Doppel-Ecknieten und einem horizontalen
+ * Unterdeck-Rohr mit verschraubten Kupplungen, Druckmanometern &
+ * Cyan-/Bernstein-Signalleuchten.
+ */
+private fun DrawScope.drawPipeDeckGround(c: Float, top: Float, ground: Ground) {
+    val w = size.width
+    val h = size.height
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
+    val shade = Color(ground.sandShade)
+    val railDark = Color(ground.turfDark)
+    val railLight = Color(ground.turfLight)
+    val pipeSteel = Color(GroundPaint.PIPE_STEEL)
+    val pipeLight = Color(GroundPaint.PIPE_LIGHT)
+    val valveGold = Color(GroundPaint.PIPE_VALVE)
+    val valveCyan = Color(GroundPaint.PIPE_CYAN)
+    val dialGlint = Color(0xFFFFF0C0)
+
+    // Genietete Stahldeck-Platten an der Oberkante mit Doppel-Ecknieten & Gitterschlitzen.
+    drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
+    var x = 0f
+    var k = 0
+    val plateW = c * 14f
+    val rivetSize = Size(c, c)
+    while (x < w) {
+        bevelRect(railDark, Offset(x, top), Size(plateW - c, c * 4f), c * 0.5f, railLight, shade)
+        drawRect(OutlineColor, Offset(x + plateW - c, top), Size(c, c * 4f))
+        // Doppelte Ecknieten links & rechts
+        drawRect(railLight, Offset(x + c, top + c * 0.9f), rivetSize)
+        drawRect(railLight, Offset(x + c, top + c * 2.5f), rivetSize)
+        drawRect(railLight, Offset(x + plateW - c * 3f, top + c * 0.9f), rivetSize)
+        drawRect(railLight, Offset(x + plateW - c * 3f, top + c * 2.5f), rivetSize)
+        // Industrielle Lüftungs- / Gitterschlitze auf jeder zweiten Platte
+        if (k % 2 == 1) {
+            var sx = x + c * 3.5f
+            while (sx + c < x + plateW - c * 4f) {
+                drawRect(OutlineColor, Offset(sx, top + c), Size(c, c * 2.2f))
+                drawRect(railLight, Offset(sx + c, top + c), Size(c * 0.5f, c * 2f), alpha = 0.45f)
+                sx += c * 2f
+            }
+        }
+        x += plateW
+        k++
+    }
+    drawRect(shade, Offset(0f, top + c * 4f), Size(w, c * 2f))
+
+    // Waagrechtes Unterdeck-Rohr mit Glanzstreifen, Kupplungen, Druckmanometern & Signalleuchten.
+    val pipeTop = top + c * 9f
+    if (pipeTop < h) {
+        drawRect(OutlineColor, Offset(0f, pipeTop - c), Size(w, c * 7f))
+        drawRect(shade, Offset(0f, pipeTop), Size(w, c * 5f))
+        drawRect(pipeSteel, Offset(0f, pipeTop), Size(w, c * 4f))
+        drawRect(pipeLight, Offset(0f, pipeTop + c), Size(w, c))
+        drawRect(OutlineColor, Offset(0f, pipeTop + c * 4.2f), Size(w, c * 0.6f), alpha = 0.45f)
+
+        var px = c * 6f
+        var p = 0
+        while (px < w) {
+            // Breite verschraubte Kupplungsschelle mit 4 Ecknieten.
+            drawRect(OutlineColor, Offset(px - c, pipeTop - c * 2f), Size(c * 6f, c * 9f))
+            bevelRect(pipeSteel, Offset(px, pipeTop - c), Size(c * 4f, c * 7f), c * 0.5f, pipeLight, shade)
+            drawRect(shade, Offset(px + c * 0.4f, pipeTop - c * 0.4f), rivetSize)
+            drawRect(shade, Offset(px + c * 2.6f, pipeTop - c * 0.4f), rivetSize)
+            drawRect(shade, Offset(px + c * 0.4f, pipeTop + c * 4.6f), rivetSize)
+            drawRect(shade, Offset(px + c * 2.6f, pipeTop + c * 4.6f), rivetSize)
+
+            // Leuchtendes Druckmanometer mittig auf der Kupplung.
+            val dialColor = if (p % 2 == 0) valveGold else valveCyan
+            drawRect(OutlineColor, Offset(px + c * 0.7f, pipeTop + c * 1.1f), Size(c * 2.6f, c * 2.6f))
+            drawRect(dialColor, Offset(px + c, pipeTop + c * 1.4f), Size(c * 2f, c * 2f))
+            drawRect(if (p % 2 == 0) dialGlint else Color.White, Offset(px + c, pipeTop + c * 1.4f), rivetSize, alpha = 0.9f)
+            if (p % 2 == 0) {
+                drawRect(OutlineColor, Offset(px + c * 2f, pipeTop + c * 2.2f), Size(c * 0.8f, c * 0.8f))
+            }
+
+            // Flankierende subtile Statusleuchten neben jeder zweiten Kupplung.
+            if (p % 2 == 0 && px + c * 10f < w) {
+                drawRect(valveCyan, Offset(px + c * 7f, pipeTop + c * 2f), rivetSize, alpha = 0.80f)
+                drawRect(valveGold, Offset(px + c * 12f, pipeTop + c * 2f), rivetSize, alpha = 0.65f)
+            }
+            px += c * 20f
+            p++
+        }
+    }
+    val deepTop = top + c * 19f
+    if (deepTop < h) {
+        drawRect(shade, Offset(0f, deepTop), Size(w, groundBandHeight(h, deepTop)))
+    }
 }

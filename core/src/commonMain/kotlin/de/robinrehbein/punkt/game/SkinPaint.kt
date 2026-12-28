@@ -885,26 +885,48 @@ object SkinPaint {
             }
 
             SkinId.TOFFIFEE -> {
-                // Der Karamellbecher von oben: heller Rand, Schokofüllung,
-                // Haselnuss-Kuppe in der Mitte.
-                val dx = col - MID
-                val dy = row - MID
+                // Der Karamellbecher von oben, leicht nach links unten versetzt,
+                // damit das Auge die Schokokuppe nicht verdeckt: goldener Rand,
+                // heller Nougatring, dunkle Schokoladenkuppe mit Glanzpunkt.
+                val dx = col - 4.5f
+                val dy = row - 7.5f
                 val d = sqrt(dx * dx + dy * dy)
+                val lit = (1f - sqrt((col - 3.5f) * (col - 3.5f) + (row - 3.5f) * (row - 3.5f)) / 11f)
+                    .coerceIn(0f, 1f)
                 when {
-                    d < 1.2f -> 0xFF8A5E33
-                    d < 2.5f -> 0xFF5A3A22
-                    d < 3.8f -> 0xFFD9A45C
-                    else -> shaded(col, row, 0xFFB5793E, 0xFF7E4F23)
+                    col == 4 && row == 6 -> 0xFFFFEFE0
+                    col == 4 && row == 7 -> 0xFF7E4E32
+                    col == 3 && row == 7 -> 0xFF6A3C24
+                    d < 2.1f -> when {
+                        col + row > 13 -> 0xFF241008
+                        col + row < 11 -> 0xFF56301A
+                        else -> 0xFF3C1E10
+                    }
+                    d < 3.3f -> if (col + row > 13) 0xFFDFB880 else 0xFFF7E0B4
+                    d < 4.2f -> if (col + row > 13) 0xFF9F5E1E else 0xFFE6A64C
+                    else -> mix(0xFF764012, 0xFFC77F2C, lit)
                 }
             }
 
-            SkinId.TENNISBALL ->
-                if (isTennisSeam(col, row)) 0xFFF7F3EE
-                else shaded(col, row, 0xFFCCE62E, 0xFF93AC1F)
+            SkinId.TENNISBALL -> {
+                val lit = (1f - sqrt((col - 3.5f) * (col - 3.5f) + (row - 3.5f) * (row - 3.5f)) / 12f)
+                    .coerceIn(0f, 1f)
+                when {
+                    isTennisSeam(col, row) -> if (col + row > 14) 0xFFE2DEC8 else 0xFFF9F7EE
+                    isTennisSeam(col - 1, row) -> 0xFF7E9214
+                    else -> mix(0xFF9EB814, 0xFFE4F838, lit)
+                }
+            }
 
-            SkinId.BASKETBALL ->
-                if (isBasketballSeam(col, row)) 0xFF4A2410
-                else shaded(col, row, 0xFFE8722C, 0xFFAD4C1B)
+            SkinId.BASKETBALL -> {
+                val lit = (1f - sqrt((col - 3.5f) * (col - 3.5f) + (row - 3.5f) * (row - 3.5f)) / 11.5f)
+                    .coerceIn(0f, 1f)
+                when {
+                    isBasketballSeam(col, row) -> 0xFF3A1A0B
+                    lit >= 0.5f -> mix(0xFFE86416, 0xFFFF8424, (lit - 0.5f) * 2f)
+                    else -> mix(0xFFAA3C0C, 0xFFE86416, lit * 2f)
+                }
+            }
 
             // ===== Bewegt =====
 
@@ -1018,34 +1040,103 @@ object SkinPaint {
 
             // ===== Aufgaben =====
 
-            SkinId.STERNCHEN -> when {
-                // Ein Pixelstern unten links, dazu drei Funken — unterhalb
-                // und abseits des Auges, das in beiden Blickrichtungen
-                // die Zeilen 2 bis 7 der Mitte belegt.
-                isMissionStar(col, row) -> 0xFFFFE95E
-                isMissionSpark(col, row) -> 0xFFFFF3B8
-                else -> shaded(col, row, 0xFF2C3E8C, 0xFF1B2766)
+            SkinId.STERNCHEN -> {
+                // Dunkelindigo-zu-Königsblau-Nachthimmel mit klarem goldenem
+                // 5-Pixel-Stern unten links und feinen Funken abseits des Auges.
+                val sky = mix(0xFF0E1540, 0xFF2844AC, (row / 12f).coerceIn(0f, 1f))
+                when {
+                    col == 3 && row == 9 -> 0xFFFFFCE6
+                    isMissionStar(col, row) -> 0xFFFFDE3B
+                    isMissionSpark(col, row) -> when {
+                        col == 10 && row == 8 -> 0xFFFFF6CC
+                        col == 8 && row == 10 -> 0xFFFFEE94
+                        else -> 0xFFC8D6FF
+                    }
+                    abs(col - 3) == 1 && abs(row - 9) == 1 -> mix(sky, 0xFFFFD847, 0.18f)
+                    else -> sky
+                }
             }
 
-            SkinId.ORDEN -> when {
-                // Oben das Ordensband in Rot-Weiß, unten die goldene
-                // Plakette mit hellem Kern.
-                row <= 5 -> if (col % 4 < 2) shaded(col, row, 0xFFD8323C, 0xFFA8202A)
-                else shaded(col, row, 0xFFF7F3EE, 0xFFDCD2C4)
-                row == 6 -> 0xFF8E5E12
-                (col == 6 && row in 8..10) || (row == 9 && col in 5..7) -> 0xFFFFF3B8
-                else -> shaded(col, row, 0xFFFFC400, 0xFFCC8F00)
+            SkinId.ORDEN -> {
+                // Kräftiges Königsrot mit diagonaler Gold-Creme-Schärpe und
+                // dunkel gerahmter Ordensspange samt goldenem Stern unten links.
+                val s = row - col
+                val medalOutline =
+                    (row == 6 && col in 2..4) ||
+                        (row == 7 && (col == 1 || col == 5)) ||
+                        (row == 8 && (col == 2 || col == 4)) ||
+                        (row == 9 && (col == 1 || col == 5)) ||
+                        (row == 10 && (col == 2 || col == 4)) ||
+                        (row == 11 && col == 3)
+                when {
+                    col == 3 && row == 9 -> 0xFFFFF8D6
+                    (col == 3 && row in 8..10) || (row == 9 && col in 2..4) -> 0xFFFFD236
+                    row == 7 && col in 2..4 -> if (col == 3) 0xFFFFF0A0 else 0xFFFFD43C
+                    medalOutline -> 0xFF4A1812
+                    s == 0 -> shaded(col, row, 0xFFF5E6C4, 0xFFDECBA2)
+                    s == -1 || s == 1 -> shaded(col, row, 0xFFFFCC30, 0xFFD09010)
+                    s == 2 -> 0xFF6B0C18
+                    else -> shaded(col, row, 0xFFBE1C2E, 0xFF880E1E)
+                }
             }
 
             SkinId.POKAL -> {
-                // Poliertes Gold mit einem Glanz, der langsam darüberzieht,
-                // und dem dunkleren Sockelband des Pokals. Anders als GOLD
-                // lebt er: Er ist der letzte Aufgaben-Skin.
-                var base = if (row in 9..10) 0xFFB07A00 else shaded(col, row, 0xFFFFD23F, 0xFFC99400)
-                val sweep = (t * 4.5f) % 22f - 5f
-                val d = abs(col - row * 0.6f - sweep + 4f)
-                if (d < 1.4f) base = mix(base, 0xFFFFFFFF, 0.8f * (1f - d / 1.4f))
-                if (noise(col, row, floor(t * 2f).toInt()) % 53 == 0) 0xFFFFFFFF else base
+                // Goldener Pokal (ausgestellter Rand, hohle Henkel, schmaler
+                // Schaft, dunkler Sockel) unten links auf tiefem Königsblau —
+                // mit laufendem Glanzstreifen über dem Gold.
+                val bg = mix(0xFF283564, 0xFF141B38, ((col + row) / 24f).coerceIn(0f, 1f))
+                val cup = when {
+                    row == 5 && col in 2..6 -> when (col) {
+                        2 -> 0xFFFFE45A
+                        3 -> 0xFFFFFCE2
+                        4 -> 0xFFFFD838
+                        5 -> 0xFFFFBC18
+                        else -> 0xFFC47E00
+                    }
+                    row == 6 && col == 1 -> 0xFFFFD238
+                    row == 6 && col == 7 -> 0xFFD48E08
+                    row == 6 && col in 3..5 -> when (col) {
+                        3 -> 0xFFFFF6CC
+                        4 -> 0xFFFFC81C
+                        else -> 0xFFC47E00
+                    }
+                    row == 7 && col in 2..6 -> when (col) {
+                        2 -> 0xFFE8A41C
+                        3 -> 0xFFFFDC48
+                        4 -> 0xFFFFC014
+                        5 -> 0xFFC47E00
+                        else -> 0xFFB87200
+                    }
+                    row == 8 && col == 4 -> 0xFFFFC820
+                    row == 9 && col in 3..5 -> when (col) {
+                        3 -> 0xFFE8A41C
+                        4 -> 0xFFC9820C
+                        else -> 0xFF8F5608
+                    }
+                    else -> null
+                }
+                val pedestal = if (row == 10 && col in 2..6) when (col) {
+                    2 -> 0xFF6B421A
+                    3 -> 0xFF5A3614
+                    4 -> 0xFF4A2C10
+                    5 -> 0xFF3A200A
+                    else -> 0xFF2C1808
+                } else null
+                when {
+                    cup != null -> {
+                        var base = cup
+                        val sweep = (t * 4.5f) % 18f - 4f
+                        val d = abs(col - row * 0.55f - sweep + 1f)
+                        if (d < 1.25f) base = mix(base, 0xFFFFFFFF, 0.8f * (1f - d / 1.25f))
+                        base
+                    }
+                    pedestal != null -> pedestal
+                    (col == 9 && row == 9) || (col == 1 && row == 3) -> {
+                        val pulse = 0.5f + 0.5f * sin(t * 3.2f + col * 1.1f)
+                        mix(bg, 0xFFFFF2B8, pulse * 0.85f)
+                    }
+                    else -> bg
+                }
             }
 
             // ===== Meister =====
@@ -1486,19 +1577,21 @@ object SkinPaint {
      */
     private fun isTennisSeam(col: Int, row: Int): Boolean {
         val dy = (row - 6).toFloat()
-        val left = sqrt((col + 5.5f) * (col + 5.5f) + dy * dy)
-        val right = sqrt((col - 17.5f) * (col - 17.5f) + dy * dy)
-        return abs(left - 9.75f) < 0.65f || abs(right - 9.75f) < 0.65f
+        val left = sqrt((col + 1.2f) * (col + 1.2f) + dy * dy)
+        val right = sqrt((col - 13.2f) * (col - 13.2f) + dy * dy)
+        return abs(left - 5.2f) < 0.45f || abs(right - 5.2f) < 0.45f
     }
 
-    /** Kreuznaht plus zwei Seitenbögen des BASKETBALL. */
-    private fun isBasketballSeam(col: Int, row: Int): Boolean {
-        if (col == 6 || row == 6) return true
-        val dy = (row - 6).toFloat()
-        val left = sqrt((col + 6.5f) * (col + 6.5f) + dy * dy)
-        val right = sqrt((col - 18.5f) * (col - 18.5f) + dy * dy)
-        return abs(left - 8.9f) < 0.5f || abs(right - 8.9f) < 0.5f
-    }
+    /**
+     * Handgesetzte 13×13-Nähte des BASKETBALL: Mittelrippe auf Spalte 6,
+     * leicht nach unten versetzter Äquator auf Zeile 7 (läuft sauber unter
+     * dem Auge entlang) und zwei breite, symmetrische Innenbögen an den
+     * Seiten — klar getrennt, ohne schmale 1-px-Reste.
+     */
+    private fun isBasketballSeam(col: Int, row: Int): Boolean =
+        col == 6 || row == 7 ||
+            ((col == 2 || col == 10) && (row == 4 || row == 9)) ||
+            ((col == 3 || col == 9) && row in 5..8)
 
     private fun isSprinkle(col: Int, row: Int): Boolean =
         (col == 3 && row == 2) || (col == 5 && row == 1) || (col == 8 && row == 2) ||
@@ -1523,9 +1616,10 @@ object SkinPaint {
     private fun isMissionStar(col: Int, row: Int): Boolean =
         (col == 3 && row in 8..10) || (row == 9 && col in 2..4)
 
-    /** Die Funken von STERNCHEN, ebenfalls unterhalb der Augenzeilen. */
+    /** Die Funken von STERNCHEN, abseits der Augenzeilen (Zeile 3–6, Spalte 7–10). */
     private fun isMissionSpark(col: Int, row: Int): Boolean =
-        (col == 8 && row == 10) || (col == 10 && row == 8) || (col == 5 && row == 11)
+        (col == 8 && row == 10) || (col == 10 && row == 8) ||
+            (col == 5 && row == 11) || (col == 6 && row == 1)
 
     /** Pixelherz, tief gesetzt — oben hat das Auge Vorrang. */
     private fun isHeart(col: Int, row: Int): Boolean = when (row) {

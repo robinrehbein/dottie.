@@ -441,10 +441,12 @@
     <string name="scene_tiefsee">ABISMO</string>
     <string name="scene_kirschbluete">CEREZO</string>
     <string name="scene_polarlicht">AURORA</string>
+    <string name="scene_fabrik">FÁBRICA</string>
     <string name="scene_hint_vulkan">RÉCORD 150</string>
     <string name="scene_hint_tiefsee">30.000 PUNTOS TOTALES</string>
     <string name="scene_hint_kirschbluete">300 PERFECTOS TOTALES</string>
     <string name="scene_hint_polarlicht">25 DIARIOS JUGADOS</string>
+    <string name="scene_hint_fabrik">100 PERFECTOS TOTALES</string>
 
     <string name="sound_subbass">SUBGRAVE</string>
     <string name="sound_harfe">ARPA</string>

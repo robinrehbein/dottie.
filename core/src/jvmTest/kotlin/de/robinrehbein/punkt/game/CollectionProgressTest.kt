@@ -218,7 +218,7 @@ class CollectionProgressTest {
     fun `die Zaehler der Reiter`() {
         // 49 bis v2.42 + 20 Meister + 8 neue Saison-Skins = 77.
         assertEquals(77, CollectionProgress.SKIN_TOTAL)
-        assertEquals(10, CollectionProgress.SCENE_TOTAL)
+        assertEquals(11, CollectionProgress.SCENE_TOTAL)
         assertEquals(12, CollectionProgress.SOUND_TOTAL)
         assertEquals(10, CollectionProgress.FRAME_TOTAL)
         assertEquals(10, CollectionProgress.TRAIL_TOTAL)
@@ -228,7 +228,7 @@ class CollectionProgressTest {
         assertEquals(1, CollectionProgress.frameCount(leer))
         assertEquals(1, CollectionProgress.trailCount(leer))
         assertEquals(77, CollectionProgress.skinCount(maxStats))
-        assertEquals(10, CollectionProgress.sceneCount(maxStats))
+        assertEquals(11, CollectionProgress.sceneCount(maxStats))
         assertEquals(12, CollectionProgress.soundCount(maxStats))
         assertEquals(10, CollectionProgress.frameCount(maxStats))
         assertEquals(10, CollectionProgress.trailCount(maxStats))

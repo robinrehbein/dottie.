@@ -491,10 +491,12 @@
     <string name="scene_tiefsee">DEEP SEA</string>
     <string name="scene_kirschbluete">BLOSSOM</string>
     <string name="scene_polarlicht">AURORA</string>
+    <string name="scene_fabrik">FACTORY</string>
     <string name="scene_hint_vulkan">BEST 150</string>
     <string name="scene_hint_tiefsee">30,000 POINTS TOTAL</string>
     <string name="scene_hint_kirschbluete">300 PERFECTS TOTAL</string>
     <string name="scene_hint_polarlicht">25 DAILY RUNS</string>
+    <string name="scene_hint_fabrik">100 PERFECTS TOTAL</string>
 
     <string name="sound_subbass">SUBBASS</string>
     <string name="sound_harfe">HARP</string>

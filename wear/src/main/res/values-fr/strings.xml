@@ -69,6 +69,7 @@
     <string name="scene_tiefsee">ABYSSES</string>
     <string name="scene_kirschbluete">CERISIER</string>
     <string name="scene_polarlicht">AURORE</string>
+    <string name="scene_fabrik">USINE</string>
     <string name="sound_klassik">CLASSIQUE</string>
     <string name="sound_glocke">CLOCHE</string>
     <string name="sound_amboss">ENCLUME</string>
