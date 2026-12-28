@@ -858,7 +858,27 @@ nötig:
    auf `score` (absteigend) — es sind keine zusammengesetzten Indizes
    erforderlich.
 3. **Firestore Database → Rules**: Inhalt von `firebase/firestore.rules`
-   einfügen und veröffentlichen (erlaubt öffentliches Lesen, schützt
-   Schreibzugriffe über `request.auth.uid == uid`, Feld-Allowlist,
-   Spitznamen-Regex `^[A-Z0-9_-]{3,12}$`, Score `1..9999`, Plattform
-   `android|ios|wear` und monoton steigende Scores).
+   einfügen und veröffentlichen. **Bei jeder Änderung der Datei erneut**,
+   sie wird nicht automatisch ausgerollt. Die Regeln erlauben öffentliches
+   Lesen (höchstens 50 Einträge je Abfrage), Schreiben und Löschen nur am
+   eigenen Eintrag (`request.auth.uid == uid`), prüfen Felder, Spitzname
+   `^[A-Z0-9_-]{3,12}$`, Score `1..9999` und steigende Scores, und nehmen
+   eine Daily nur an ihrem Tag an (± 1 wegen Zeitzonen).
+
+**Seit v2.48 nur mit Zustimmung:** Gesendet wird erst nach „Mitmachen" in
+der Rangliste, „Austragen" löscht Einträge und Konto. Ungefragt angelegte
+Einträge aus v2.44–2.47 löscht die App beim nächsten Start. Das Löschen
+klappt erst mit den Regeln ab v2.48; bis dahin versucht es die App bei
+jedem Start neu. Die Uhr sendet nicht mehr selbst, ihre Werte gibt das
+Telefon weiter.
+
+**Data-Safety-Formular (Play Console → App-Inhalte → Datensicherheit):**
+„Personenbezogene Daten → Nutzer-IDs" (Spitzname, zufällige Kennung) und
+„App-Aktivitäten → Sonstige Aktionen" (Punkte), beides **erhoben**,
+**optional**, Zweck **App-Funktionen**, verschlüsselt übertragen, Löschung
+in der App möglich. Weil die Liste öffentlich ist, vor dem Absenden prüfen,
+ob Play das als „geteilt" wertet.
+
+**Grenze:** Scores kommen vom Gerät und sind damit fälschbar. Wer das
+wirklich verhindern will, braucht Firebase App Check oder eine Cloud
+Function, die den Lauf nachrechnet.

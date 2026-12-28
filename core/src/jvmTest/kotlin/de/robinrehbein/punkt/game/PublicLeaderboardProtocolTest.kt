@@ -85,4 +85,30 @@ class PublicLeaderboardProtocolTest {
             assertTrue("Erwarte Abwechslung fuer $lang, bekam ${generated.size}", generated.size >= 40)
         }
     }
+
+    @Test
+    fun `nur eine abgelehnte Erneuerung darf ein neues Konto anlegen`() {
+        assertTrue(PublicLeaderboardProtocol.isRefreshRejected(400))
+        listOf(0, 200, 403, 408, 429, 500, 503).forEach {
+            assertFalse("$it", PublicLeaderboardProtocol.isRefreshRejected(it))
+        }
+    }
+
+    @Test
+    fun `beleidigende Namen gelten nicht, auch getarnt`() {
+        for (name in listOf("HITLER", "XNAZIX", "F-U_C-K", "H1TL3R", "N4Z1")) {
+            assertFalse(name, PublicLeaderboardProtocol.isValidNickname(name))
+        }
+        for (name in listOf("PIXELFOX10", "HEILIG", "CRISIS", "GRAPE", "ASSASSIN")) {
+            assertTrue(name, PublicLeaderboardProtocol.isValidNickname(name))
+        }
+    }
+
+    @Test
+    fun `gewuerfelte Namen sind immer gueltig`() {
+        for (seed in 0L until 20_000L) for (language in listOf("de", "en")) {
+            val name = PublicLeaderboardProtocol.generateFunNickname(seed * 7919L, language)
+            assertTrue(name, PublicLeaderboardProtocol.isValidNickname(name))
+        }
+    }
 }

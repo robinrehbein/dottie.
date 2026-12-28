@@ -99,7 +99,7 @@
     <string name="lb_loading">CHARGEMENT...</string>
     <string name="lb_error">HORS LIGNE</string>
     <string name="lb_empty">AUCUN SCORE</string>
-    <string name="lb_set_name_phone">NOM SUR TÉLÉPHONE</string>
+    <string name="lb_set_name_phone">REJOINS SUR TÉLÉPHONE</string>
     <string name="cd_skins">Skins</string>
     <string name="cd_worlds">Mondes</string>
     <string name="cd_sounds">Sons</string>

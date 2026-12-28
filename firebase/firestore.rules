@@ -8,6 +8,9 @@ service cloud.firestore {
         && data.keys().hasAll(['name', 'score', 'skin', 'epithet', 'platform', 'updatedAt'])
         && data.name is string
         && data.name.matches('^[A-Z0-9_-]{3,12}$')
+        // Grobes schon am Server; die volle Liste steht in
+        // PublicLeaderboardProtocol und filtert auch die Anzeige.
+        && !data.name.matches('.*(HITLER|NAZI|NIGGER|NIGGA|FUCK|CUNT|FICK|FOTZE).*')
         && data.score is int
         && data.score >= 1
         && data.score <= 9999
@@ -16,7 +19,9 @@ service cloud.firestore {
         && data.epithet is string
         && data.epithet.size() <= 24
         && data.platform in ['android', 'ios', 'wear']
-        && data.updatedAt is int;
+        && data.updatedAt is int
+        && data.updatedAt > 0
+        && data.updatedAt <= request.time.toMillis() + 86400000;
     }
 
     function isBoardCollection(board) {
@@ -24,18 +29,31 @@ service cloud.firestore {
         || board.matches('^leaderboard_daily_[0-9]{4,6}$');
     }
 
+    // Eine Daily lässt sich nur an ihrem Tag eintragen. Ein Tag Spielraum
+    // nach beiden Seiten, weil die App den Kalendertag des Geräts nimmt.
+    function isOpenBoard(board) {
+      return board == 'leaderboard_alltime'
+        || (board.matches('^leaderboard_daily_[0-9]{4,6}$')
+          && int(board.split('_')[2]) >= int(request.time.toMillis() / 86400000) - 1
+          && int(board.split('_')[2]) <= int(request.time.toMillis() / 86400000) + 1);
+    }
+
     match /{board}/{uid} {
-      allow read: if isBoardCollection(board);
-      allow create: if isBoardCollection(board)
+      allow get: if isBoardCollection(board);
+      allow list: if isBoardCollection(board) && request.query.limit <= 50;
+      allow create: if isOpenBoard(board)
         && request.auth != null
         && request.auth.uid == uid
         && isValidEntry(request.resource.data);
-      allow update: if isBoardCollection(board)
+      allow update: if isOpenBoard(board)
         && request.auth != null
         && request.auth.uid == uid
         && isValidEntry(request.resource.data)
         && request.resource.data.score >= resource.data.score;
-      allow delete: if false;
+      // Austragen: Jeder darf den eigenen Eintrag löschen, auch alte Tage.
+      allow delete: if isBoardCollection(board)
+        && request.auth != null
+        && request.auth.uid == uid;
     }
 
     match /{document=**} {

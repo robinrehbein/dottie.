@@ -510,5 +510,12 @@
     <string name="lb_error">HORS LIGNE</string>
     <string name="lb_empty">AUCUN SCORE. SOIS PREMIER !</string>
     <string name="lb_refresh">ACTUALISER</string>
+    <string name="lb_join_text">PARTICIPER ? PSEUDO, SCORES, STYLE, TITRE ET PLATEFORME SERONT PUBLICS.</string>
+    <string name="lb_join">PARTICIPER</string>
+    <string name="lb_leave">QUITTER</string>
+    <string name="lb_leave_confirm">SUPPRIMER TES SCORES DE LA LISTE ?</string>
+    <string name="lb_delete">SUPPRIMER</string>
+    <string name="lb_cancel">ANNULER</string>
+    <string name="lb_delete_pending">TON ANCIEN SCORE N'EST PAS ENCORE SUPPRIMÉ. NOUVEL ESSAI PRÉVU.</string>
     <string name="lb_play_games">PLAY GAMES</string>
 </resources>

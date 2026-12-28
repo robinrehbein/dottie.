@@ -30,8 +30,7 @@ import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrackMarks
 import de.robinrehbein.punkt.game.TrailId
-import de.robinrehbein.punkt.game.TrailPaint
-import de.robinrehbein.punkt.game.TrailShape
+import de.robinrehbein.punkt.game.TrailRects
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -227,9 +226,12 @@ fun DrawScope.drawTimingWorld(
         // == AP-22 start ==
         drawStartCoach(game, fx, cx, cy, radius, cell)
         // == /AP-22 ==
+        // Unter dem Vogel, und auch im NEBEL: Dort entsteht nichts Neues,
+        // aber was schon auf der Bahn liegt, klingt aus.
+        drawTrail(game, fx, trail, cx, cy, radius, h * DOT_RADIUS_SHARE)
         if (game.isDotVisible) {
             drawStreakShimmer(game, cx, cy, radius, cell)
-            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell, trail)
+            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell, skinTrail = trail == TrailId.KEINE)
         }
         drawHitBursts(fx, cx, cy, radius, cell)
         drawThudPuff(fx, cx, radius, groundY, cell, scene)
@@ -2332,8 +2334,7 @@ internal fun DrawScope.drawTimingDot(
     hour: Int,
     month: Int,
     cell: Float = floor(size.height / 220f).coerceAtLeast(2f),
-    trail: TrailId = TrailId.KEINE,
-    drawTrail: Boolean = true
+    skinTrail: Boolean = true
 ) {
     val h = size.height
     // == AP-31 release ==
@@ -2380,27 +2381,30 @@ internal fun DrawScope.drawTimingDot(
     val shineArgb = SkinPaint.shine(skin, state)
     val birdCells = fx.birdCellsFor(skin, state, shineArgb)
 
-    // Auswählbare Schweife (TrailPaint); bei KEINE behalten TINTE/PHOENIX ihr eigenes Nachbild.
-    if (drawTrail && fx.deathTime < 0f && (game.phase == GamePhase.RUNNING || game.phase == GamePhase.READY)) {
-        drawTimingTrail(
-            game = game,
-            cx = cx,
-            cy = cy,
-            radius = radius,
-            r = r,
-            skin = skin,
-            cell = cell,
-            trail = trail,
-            birdCells = birdCells,
-            shineArgb = shineArgb,
-            reducedMotion = fx.reducedMotion
-        )
+    // TINTE und PHÖNIX ziehen ihr eigenes Nachbild, solange keine Spur gewählt ist.
+    if (skinTrail && fx.deathTime < 0f && (game.phase == GamePhase.RUNNING || game.phase == GamePhase.READY)) {
+        fx.trailPath.record(game.angle)
+        if (SkinPaint.hasTrail(skin)) {
+            for (step in SkinPaint.TRAIL_STEPS downTo 1) {
+                val a = fx.trailPath.angleAt(step * SkinPaint.TRAIL_SPACING, game.angle, game.direction)
+                drawTimingBird(
+                    game = game,
+                    skin = skin,
+                    birdCells = birdCells,
+                    shineArgb = shineArgb,
+                    r = r,
+                    centerX = cx + cos(a) * radius,
+                    centerY = cy + sin(a) * radius,
+                    alpha = 0.34f / step
+                )
+            }
+        }
     }
 
     val targetRight = sin(game.angle) * game.direction <= 0f
-    fx.updateFacing(targetRight = targetRight, gameElapsed = game.elapsed)
-    val facing = fx.facingValue
-    val pupilFacing = fx.facingPupil
+    fx.eye.update(targetRight, game.elapsed, fx.reducedMotion)
+    val facing = fx.eye.value
+    val pupilFacing = fx.eye.pupil
 
     if (trapDeath && burstTime > 0f) {
         drawBirdBurst(px, py, r, burstTime, h) { col, row ->
@@ -2501,176 +2505,48 @@ private fun DrawScope.drawTimingBirdRect(
     )
 }
 
-internal fun DrawScope.drawTimingTrail(
+/**
+ * Die gewählte Spur auf der Bahn, ein Bild weiter. Was sie tut, steht in
+ * [de.robinrehbein.punkt.game.TrailFx]; hier wird nur ausgemalt. [r] ist
+ * der ruhende Vogel-Radius, ohne das Aufploppen beim Treffer.
+ */
+internal fun DrawScope.drawTrail(
     game: TimingGame,
+    fx: FxState,
+    trail: TrailId,
     cx: Float,
     cy: Float,
     radius: Float,
-    r: Float,
-    skin: SkinId,
-    cell: Float,
-    trail: TrailId,
-    birdCells: LongArray? = null,
-    shineArgb: Long = 0L,
-    reducedMotion: Boolean = false
+    r: Float
 ) {
     if (radius <= 0f || r <= 0f) return
-    if (trail == TrailId.KEINE) {
-        if (SkinPaint.hasTrail(skin) && birdCells != null) {
-            for (step in SkinPaint.TRAIL_STEPS downTo 1) {
-                val a = game.angle - game.direction * step * SkinPaint.TRAIL_SPACING
-                drawTimingBird(
-                    game = game,
-                    skin = skin,
-                    birdCells = birdCells,
-                    shineArgb = shineArgb,
-                    r = r,
-                    centerX = cx + cos(a) * radius,
-                    centerY = cy + sin(a) * radius,
-                    alpha = 0.34f / step
-                )
-            }
-        }
+    if (fx.deathTime >= 0f || (game.phase != GamePhase.RUNNING && game.phase != GamePhase.READY)) {
+        // Mit dem Vogel endet seine Spur; der nächste Lauf fängt leer an.
+        fx.trailFx.reset()
+        fx.trailPath.reset()
         return
     }
-    val style = TrailPaint.of(trail)
-    if (style.steps <= 0) return
-    // Erstes Glied klar hinter der Hinterkante von Dottie beginnen lassen.
-    val birdArc = (r / radius).coerceAtLeast(0.08f)
-    val startArc = birdArc * 0.85f
-    val stepArc = max(style.spacing, birdArc * 0.48f)
-    val flutter = !reducedMotion &&
-        style.shape != TrailShape.GHOST &&
-        style.shape != TrailShape.PRISM
-    val denom = max(1, style.steps - 1).toFloat()
-    for (step in style.steps downTo 1) {
-        val progress = (step - 1f) / denom
-        val arc = startArc + (step - 1f) * stepArc
-        val a = game.angle - game.direction * arc
-        val radialOffset = if (flutter) {
-            sin(game.elapsed * 5.2f + step * 1.4f) * r * 0.16f * (0.4f + 0.6f * progress)
-        } else {
-            0f
-        }
-        val rr = radius + radialOffset
-        val tx = cx + cos(a) * rr
-        val ty = cy + sin(a) * rr
-        val fade = (0.95f - 0.63f * progress).coerceIn(0.32f, 0.95f)
-        val color = Color(TrailPaint.stepColor(trail, step - 1, game.elapsed))
-        val sz = (r * (1.05f - 0.58f * progress)).coerceAtLeast(cell * 2.5f)
-        drawTrailMark(style.shape, tx, ty, sz, cell, color, fade, accent = Color(style.accent))
-    }
+    fx.trailFx.step(
+        id = trail,
+        angle = game.angle,
+        direction = game.direction,
+        elapsed = game.elapsed,
+        arc = r / radius,
+        visible = game.isDotVisible,
+        still = fx.reducedMotion
+    )
+    fx.trailFx.draw(fx.trailRects, cx, cy, radius, r)
+    drawTrailRects(fx.trailRects)
 }
 
-internal fun DrawScope.drawTrailMark(
-    shape: TrailShape,
-    cx: Float,
-    cy: Float,
-    sz: Float,
-    cell: Float,
-    color: Color,
-    alpha: Float,
-    accent: Color = Color.White
-) {
-    val u = (sz / 3f).coerceAtLeast(cell * 0.8f)
-    val pad = (cell * 0.55f).coerceAtLeast(u * 0.35f)
-    val outlineA = (alpha * 0.88f).coerceIn(0f, 1f)
-    when (shape) {
-        TrailShape.NONE -> Unit
-        TrailShape.SPARK -> {
-            // Diamant-Funke mit dunkler Kontur und weißem Kern
-            val w = u * 2.1f
-            drawRect(OutlineColor, Offset(cx - w / 2f - pad, cy - w / 2f - pad), Size(w + pad * 2f, w + pad * 2f), alpha = outlineA)
-            drawRect(color, Offset(cx - w / 2f, cy - w / 2f), Size(w, w), alpha = alpha)
-            drawRect(Color.White, Offset(cx - u * 0.45f, cy - u * 0.45f), Size(u * 0.9f, u * 0.9f), alpha = alpha)
-            // Kleiner Nebenfunke
-            drawRect(accent, Offset(cx + u * 1.15f, cy - u * 1.25f), Size(u * 0.65f, u * 0.65f), alpha = alpha * 0.85f)
-        }
-        TrailShape.PRISM -> {
-            // Kräftige Regenbogen-Prismablöcke mit sauberer Kontur
-            val w = u * 2.3f
-            drawRect(OutlineColor, Offset(cx - w / 2f - pad, cy - w / 2f - pad), Size(w + pad * 2f, w + pad * 2f), alpha = outlineA)
-            drawRect(color, Offset(cx - w / 2f, cy - w / 2f), Size(w, w), alpha = alpha)
-            drawRect(Color.White, Offset(cx - w * 0.32f, cy - w * 0.32f), Size(w * 0.36f, w * 0.36f), alpha = alpha * 0.85f)
-        }
-        TrailShape.GHOST -> {
-            // Abgerundete Schatten-Sphäre mit violetter Sichel
-            val w = u * 2.5f
-            drawRect(OutlineColor, Offset(cx - w / 2f - pad, cy - w * 0.38f - pad), Size(w + pad * 2f, w * 0.76f + pad * 2f), alpha = outlineA * 0.85f)
-            drawRect(OutlineColor, Offset(cx - w * 0.38f - pad, cy - w / 2f - pad), Size(w * 0.76f + pad * 2f, w + pad * 2f), alpha = outlineA * 0.85f)
-            drawRect(color, Offset(cx - w / 2f, cy - w * 0.38f), Size(w, w * 0.76f), alpha = alpha * 0.78f)
-            drawRect(color, Offset(cx - w * 0.38f, cy - w / 2f), Size(w * 0.76f, w), alpha = alpha * 0.78f)
-            drawRect(accent, Offset(cx - w * 0.25f, cy - w * 0.25f), Size(w * 0.38f, w * 0.38f), alpha = alpha * 0.9f)
-        }
-        TrailShape.STAR, TrailShape.NEBULA -> {
-            // Fünf-Pixel-Kreuzstern mit Kontur und hellem Kern
-            drawRect(OutlineColor, Offset(cx - u * 1.45f - pad, cy - u * 0.5f - pad), Size(u * 2.9f + pad * 2f, u + pad * 2f), alpha = outlineA)
-            drawRect(OutlineColor, Offset(cx - u * 0.5f - pad, cy - u * 1.45f - pad), Size(u + pad * 2f, u * 2.9f + pad * 2f), alpha = outlineA)
-            drawRect(color, Offset(cx - u * 1.45f, cy - u * 0.5f), Size(u * 2.9f, u), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.5f, cy - u * 1.45f), Size(u, u * 2.9f), alpha = alpha)
-            drawRect(Color.White, Offset(cx - u * 0.4f, cy - u * 0.4f), Size(u * 0.8f, u * 0.8f), alpha = alpha)
-            if (shape == TrailShape.NEBULA) {
-                drawRect(accent, Offset(cx + u * 1.05f, cy + u * 0.85f), Size(u * 0.6f, u * 0.6f), alpha = alpha * 0.85f)
-            }
-        }
-        TrailShape.FLAME -> {
-            // Mehrschichtige Flamme mit dunkler Kontur, Orange-Körper & hellem Kern
-            drawRect(OutlineColor, Offset(cx - u * 1.15f - pad, cy - u * 0.7f - pad), Size(u * 2.3f + pad * 2f, u * 2.0f + pad * 2f), alpha = outlineA)
-            drawRect(OutlineColor, Offset(cx - u * 0.6f - pad, cy - u * 1.65f - pad), Size(u * 1.2f + pad * 2f, u * 1.2f + pad * 2f), alpha = outlineA)
-            drawRect(color, Offset(cx - u * 1.15f, cy - u * 0.7f), Size(u * 2.3f, u * 2.0f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.6f, cy - u * 1.65f), Size(u * 1.2f, u * 1.2f), alpha = alpha)
-            drawRect(Color(0xFFFFF3B8), Offset(cx - u * 0.55f, cy - u * 0.1f), Size(u * 1.1f, u * 1.1f), alpha = alpha)
-        }
-        TrailShape.CRYSTAL -> {
-            // Eiskristall-Raute mit Kontur und strahlendem Zentrum
-            drawRect(OutlineColor, Offset(cx - u * 1.35f - pad, cy - u * 0.55f - pad), Size(u * 2.7f + pad * 2f, u * 1.1f + pad * 2f), alpha = outlineA)
-            drawRect(OutlineColor, Offset(cx - u * 0.55f - pad, cy - u * 1.35f - pad), Size(u * 1.1f + pad * 2f, u * 2.7f + pad * 2f), alpha = outlineA)
-            drawRect(color, Offset(cx - u * 1.35f, cy - u * 0.55f), Size(u * 2.7f, u * 1.1f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.55f, cy - u * 1.35f), Size(u * 1.1f, u * 2.7f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.9f, cy - u * 0.9f), Size(u * 1.8f, u * 1.8f), alpha = alpha * 0.85f)
-            drawRect(Color.White, Offset(cx - u * 0.4f, cy - u * 0.4f), Size(u * 0.8f, u * 0.8f), alpha = alpha)
-        }
-        TrailShape.BOLT -> {
-            // Markanter Zickzack-Blitz mit dunkler Kontur
-            drawRect(OutlineColor, Offset(cx - u * 0.25f - pad, cy - u * 1.6f - pad), Size(u * 1.2f + pad * 2f, u * 1.6f + pad * 2f), alpha = outlineA)
-            drawRect(OutlineColor, Offset(cx - u * 1.05f - pad, cy - u * 0.25f - pad), Size(u * 2.1f + pad * 2f, u * 0.85f + pad * 2f), alpha = outlineA)
-            drawRect(OutlineColor, Offset(cx - u * 0.95f - pad, cy + u * 0.2f - pad), Size(u * 1.15f + pad * 2f, u * 1.45f + pad * 2f), alpha = outlineA)
-            drawRect(color, Offset(cx - u * 0.25f, cy - u * 1.6f), Size(u * 1.2f, u * 1.6f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 1.05f, cy - u * 0.25f), Size(u * 2.1f, u * 0.85f), alpha = alpha)
-            drawRect(color, Offset(cx - u * 0.95f, cy + u * 0.2f), Size(u * 1.15f, u * 1.45f), alpha = alpha)
-            drawRect(Color.White, Offset(cx - u * 0.4f, cy - u * 0.15f), Size(u * 0.8f, u * 0.65f), alpha = alpha)
-        }
-        TrailShape.HEART -> {
-            // Klares 5x5-Pixel-Herz mit dunkler Kontur & Glanzpunkt
-            val hw = u * 0.52f
-            val hOx = cx - hw * 2.5f
-            val hOy = cy - hw * 2.5f
-            val rows = arrayOf(
-                "01010",
-                "11111",
-                "11111",
-                "01110",
-                "00100"
-            )
-            // Kontur-Pass
-            for (r in rows.indices) {
-                for (c in rows[r].indices) {
-                    if (rows[r][c] == '1') {
-                        drawRect(OutlineColor, Offset(hOx + c * hw - pad, hOy + r * hw - pad), Size(hw + pad * 2f, hw + pad * 2f), alpha = outlineA)
-                    }
-                }
-            }
-            // Füll-Pass
-            for (r in rows.indices) {
-                for (c in rows[r].indices) {
-                    if (rows[r][c] == '1') {
-                        drawRect(color, Offset(hOx + c * hw, hOy + r * hw), Size(hw + 0.5f, hw + 0.5f), alpha = alpha)
-                    }
-                }
-            }
-            // Glanzpunkt oben links
-            drawRect(Color(0xFFFFE6F0), Offset(hOx + hw, hOy + hw), Size(hw, hw), alpha = alpha)
-        }
+internal fun DrawScope.drawTrailRects(rects: TrailRects, alpha: Float = 1f) {
+    for (i in 0 until rects.count) {
+        drawRect(
+            color = Color(rects.argb[i]),
+            topLeft = Offset(rects.x[i], rects.y[i]),
+            size = Size(rects.w[i], rects.h[i]),
+            alpha = (rects.alpha[i] * alpha).coerceIn(0f, 1f)
+        )
     }
 }
 

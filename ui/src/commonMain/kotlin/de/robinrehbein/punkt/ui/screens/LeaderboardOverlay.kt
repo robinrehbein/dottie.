@@ -68,6 +68,13 @@ import de.robinrehbein.punkt.ui.resources.lb_edit_name
 import de.robinrehbein.punkt.ui.resources.lb_empty
 import de.robinrehbein.punkt.ui.resources.lb_error
 import de.robinrehbein.punkt.ui.resources.lb_loading
+import de.robinrehbein.punkt.ui.resources.lb_join_text
+import de.robinrehbein.punkt.ui.resources.lb_join
+import de.robinrehbein.punkt.ui.resources.lb_leave
+import de.robinrehbein.punkt.ui.resources.lb_leave_confirm
+import de.robinrehbein.punkt.ui.resources.lb_delete
+import de.robinrehbein.punkt.ui.resources.lb_cancel
+import de.robinrehbein.punkt.ui.resources.lb_delete_pending
 import de.robinrehbein.punkt.ui.resources.lb_name_auto_hint
 import de.robinrehbein.punkt.ui.resources.lb_name_hint
 import de.robinrehbein.punkt.ui.resources.lb_name_placeholder
@@ -102,6 +109,9 @@ fun LeaderboardOverlay(
     selectedSkin: SkinId,
     selectedEpithet: Epithet?,
     playerName: String,
+    joined: Boolean,
+    onJoin: () -> Unit,
+    onLeave: () -> Unit,
     onSaveName: (String) -> Unit,
     playGamesConfigured: Boolean,
     onShowPlayGames: () -> Unit,
@@ -122,18 +132,36 @@ fun LeaderboardOverlay(
     var nameInvalid by remember { mutableStateOf(false) }
     var rollCounter by remember { mutableIntStateOf(0) }
 
-    // Ohne Spitznamen automatisch einen witzigen Arcade-Namen vergeben,
-    // damit man sofort in der Rangliste auftaucht und ihn jederzeit ändern kann.
-    LaunchedEffect(playerName) {
-        if (playerName.isBlank()) {
+    var confirmLeave by remember { mutableStateOf(false) }
+    val deletePending = remember(refreshKey, joined, loading) { client?.deletePending == true }
+
+    // Erst die Zustimmung, dann ein witziger Arcade-Name, damit man sofort
+    // in der Liste steht. Ändern lässt er sich jederzeit.
+    fun join() {
+        onJoin()
+        if (!PublicLeaderboardProtocol.isValidNickname(playerName)) {
             val autoName = PublicLeaderboardProtocol.generateFunNickname(
                 seed = epochMillis() xor (stats.runCount.toLong() shl 16) xor stats.bestScore.toLong(),
                 language = language
             )
             onSaveName(autoName)
             draftName = autoName
-            if (client != null) {
+        }
+        if (client != null) {
+            scope.launch {
                 client.syncProfile(epochDay, stats)
+                refreshKey++
+            }
+        }
+    }
+
+    fun leave() {
+        confirmLeave = false
+        editingName = false
+        onLeave()
+        if (client != null) {
+            scope.launch {
+                client.leave(epochDay)
                 refreshKey++
             }
         }
@@ -235,7 +263,19 @@ fun LeaderboardOverlay(
                     .border(3.dp, TextDark)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                if (!editingName) {
+                if (!joined || confirmLeave) {
+                    ConsentPanel(
+                        text = stringResource(if (confirmLeave) Res.string.lb_leave_confirm else Res.string.lb_join_text),
+                        note = if (deletePending && !joined) stringResource(Res.string.lb_delete_pending) else null
+                    ) {
+                        if (confirmLeave) {
+                            PanelButton(stringResource(Res.string.lb_delete), RecordRed, Color.White, ::leave)
+                            PanelButton(stringResource(Res.string.lb_cancel), PanelSand, TextDark) { confirmLeave = false }
+                        } else {
+                            PanelButton(stringResource(Res.string.lb_join), GrassLight, TextDark, ::join)
+                        }
+                    }
+                } else if (!editingName) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -287,6 +327,10 @@ fun LeaderboardOverlay(
                             borderWidth = 2.dp,
                             steppedBorder = false
                         )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        PanelButton(stringResource(Res.string.lb_leave), PanelSand, TextDark) { confirmLeave = true }
                     }
                 } else {
                     Text(
@@ -507,6 +551,39 @@ fun LeaderboardOverlay(
                 .padding(CORNER_BUTTON_PADDING)
         )
     }
+}
+
+/** Mitmachen oder austragen: ein Satz, was passiert, und die Knöpfe dazu. */
+@Composable
+private fun ConsentPanel(text: String, note: String?, buttons: @Composable () -> Unit) {
+    Text(text = text, fontFamily = Bytesized, fontSize = 13.sp, lineHeight = 16.sp, color = TextDark)
+    if (note != null) {
+        Text(
+            text = note,
+            fontFamily = Bytesized,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            color = RecordRed,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+}
+
+@Composable
+private fun PanelButton(text: String, background: Color, textColor: Color, onClick: () -> Unit) {
+    PixelButton(
+        text = text,
+        onClick = onClick,
+        backgroundColor = background,
+        borderColor = TextDark,
+        textColor = textColor,
+        width = 128.dp,
+        height = 38.dp,
+        borderWidth = 2.dp,
+        steppedBorder = false
+    )
 }
 
 @Composable

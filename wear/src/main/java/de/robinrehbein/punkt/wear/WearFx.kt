@@ -2,10 +2,14 @@ package de.robinrehbein.punkt.wear
 
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import de.robinrehbein.punkt.game.EyeTurn
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrailFx
+import de.robinrehbein.punkt.game.TrailPath
+import de.robinrehbein.punkt.game.TrailRects
 
 /**
  * Die kurzen Effekte der Spielwelt, wie FxState am Telefon: Blitz und
@@ -122,6 +126,13 @@ internal class WearFx {
     internal val zoneMirrored = BooleanArray(WEAR_TRACK_SEGMENTS)
     internal val zoneOrder = IntArray(WEAR_TRACK_SEGMENTS)
 
+    /** Was die gewählte Spur gerade hinterlassen hat, wie FxState am Telefon. */
+    internal val trailFx = TrailFx()
+    internal val trailRects = TrailRects()
+
+    /** Der geflogene Weg, für das Nachbild von TINTE und PHÖNIX. */
+    internal val trailPath = TrailPath()
+
     private var cachedBirdSkin: SkinId? = null
     private var cachedBirdFrameKey: Int = Int.MIN_VALUE
     private var cachedBirdShine: Long = 0L
@@ -205,55 +216,15 @@ internal class WearFx {
         }
     }
 
-    /** Animierte Blickrichtung (0 = links, 1 = rechts) inkl. Pupillen-Vorlauf. */
-    internal var facingInitialized = false
-    internal var facingTarget = 1f
-    internal var facingStart = 1f
-    internal var facingValue = 1f
-    internal var facingPupil = 1f
-    internal var facingTurnElapsed = EYE_TURN_SECONDS
-    internal var facingLastGameElapsed = -1f
+    /** Animierte Blickrichtung, wie am Telefon. */
+    internal val eye = EyeTurn()
 
-    internal fun updateFacing(targetRight: Boolean, gameElapsed: Float, reducedMotion: Boolean = false) {
-        val target = if (targetRight) 1f else 0f
-        val jump = !facingInitialized ||
-            reducedMotion ||
-            !gameElapsed.isFinite() ||
-            gameElapsed < facingLastGameElapsed ||
-            gameElapsed - facingLastGameElapsed > 0.25f
-        if (jump) {
-            facingValue = target
-            facingPupil = target
-            facingStart = target
-            facingTarget = target
-            facingTurnElapsed = EYE_TURN_SECONDS
-            facingInitialized = true
-            facingLastGameElapsed = gameElapsed
-            return
-        }
-        val dt = (gameElapsed - facingLastGameElapsed).coerceAtLeast(0f)
-        facingLastGameElapsed = gameElapsed
-        if (target != facingTarget) {
-            facingStart = facingValue
-            facingTarget = target
-            facingTurnElapsed = 0f
-        }
-        if (facingTurnElapsed < EYE_TURN_SECONDS) {
-            facingTurnElapsed = (facingTurnElapsed + dt).coerceAtMost(EYE_TURN_SECONDS)
-            val p = (facingTurnElapsed / EYE_TURN_SECONDS).coerceIn(0f, 1f)
-            val eyeEase = 1f - (1f - p) * (1f - p) * (1f - p)
-            val pp = (p * 1.38f).coerceIn(0f, 1f)
-            val pupilEase = 1f - (1f - pp) * (1f - pp)
-            facingValue = facingStart + (facingTarget - facingStart) * eyeEase
-            facingPupil = facingStart + (facingTarget - facingStart) * pupilEase
-        } else {
-            facingValue = facingTarget
-            facingPupil = facingTarget
-        }
-    }
-
-    /** Neuer Lauf oder App im Hintergrund: alles auf Anfang. */
-    fun reset() {
+    /**
+     * Neuer Lauf oder App im Hintergrund: alles auf Anfang. Mit
+     * [startOfRun] fliegt derselbe Vogel weiter: Der erste Treffer dreht
+     * ihn um, sein Auge muss gleiten und seine Spur liegen bleiben.
+     */
+    fun reset(startOfRun: Boolean = false) {
         flashAlpha = 0f
         shakeTime = 0f
         celebrateTime = 0f
@@ -264,20 +235,14 @@ internal class WearFx {
         skyStart = 0f
         skyTarget = 0f
         skyElapsed = SKY_TRANSITION_SECONDS
-        facingInitialized = false
-        facingTarget = 1f
-        facingStart = 1f
-        facingValue = 1f
-        facingPupil = 1f
-        facingTurnElapsed = EYE_TURN_SECONDS
-        facingLastGameElapsed = -1f
         cachedBirdSkin = null
+        if (startOfRun) return
+        trailFx.reset()
+        trailPath.reset()
+        eye.reset()
     }
 
     companion object {
-        /** Dauer einer Blickrichtungswende (knackig für hohes Tempo). */
-        const val EYE_TURN_SECONDS = 0.11f
-
         /** Wie am Telefon (CELEBRATE_SECONDS in ui/.../world/Timing.kt). */
         const val CELEBRATE_SECONDS = 1.1f
 

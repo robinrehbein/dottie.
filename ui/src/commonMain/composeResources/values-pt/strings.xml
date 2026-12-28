@@ -510,5 +510,12 @@
     <string name="lb_error">OFFLINE OU INDISPONÍVEL</string>
     <string name="lb_empty">SEM PONTOS AINDA. SEJA O PRIMEIRO!</string>
     <string name="lb_refresh">ATUALIZAR</string>
+    <string name="lb_join_text">PARTICIPAR? APELIDO, PONTOS, VISUAL, TÍTULO E PLATAFORMA FICAM PÚBLICOS.</string>
+    <string name="lb_join">PARTICIPAR</string>
+    <string name="lb_leave">SAIR</string>
+    <string name="lb_leave_confirm">APAGAR SEUS PONTOS DA LISTA?</string>
+    <string name="lb_delete">APAGAR</string>
+    <string name="lb_cancel">CANCELAR</string>
+    <string name="lb_delete_pending">SEU REGISTRO ANTIGO AINDA NÃO FOI APAGADO. TENTAREMOS DE NOVO.</string>
     <string name="lb_play_games">PLAY GAMES</string>
 </resources>

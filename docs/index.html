@@ -35,9 +35,10 @@
   <p class="meta">Gilt für die Android-App „Dottie." (de.robinrehbein.pointless) · Stand: Dezember 2026</p>
 
   <h2>Kurz gesagt</h2>
-  <p><strong>DOTTIE. selbst erhebt, speichert und teilt keinerlei
-  personenbezogene Daten.</strong> Dein Spielstand bleibt vollständig auf
-  deinem Gerät. Die App zeigt allerdings <strong>Werbung von Google
+  <p><strong>Dein Spielstand bleibt auf deinem Gerät, solange du nichts
+  anderes wählst.</strong> Nur wenn du in der <strong>öffentlichen
+  Rangliste</strong> auf „Mitmachen" tippst, werden Spitzname und Punkte
+  veröffentlicht; austragen kannst du dich jederzeit. Die App zeigt allerdings <strong>Werbung von Google
   AdMob</strong> — dieser Dienst verarbeitet dabei eigene Daten, siehe
   unten. Eine <strong>anonyme Spielstatistik</strong> (Google Analytics
   for Firebase) sendet die App nur, wenn du im Spiel ausdrücklich
@@ -58,8 +59,13 @@
       getätigter In-App-Kauf wie „Werbung entfernen" oder das
       Supporter-Paket „Gönner-Paket" / „Patron Pack").</li>
   </ul>
-  <p>Diese Daten verlassen dein Gerät nicht. Sie werden beim
-  Deinstallieren der App gelöscht.</p>
+  <p>Diese Daten verlassen dein Gerät nur in den unten beschriebenen
+  Fällen: wenn du bei der öffentlichen Rangliste mitmachst, bei Google
+  Play Games angemeldet bist oder der Spielstatistik zustimmst. Trägst du
+  eine Uhr mit DOTTIE., gleichen Telefon und Uhr den Spielstand
+  untereinander ab. Hast du die Android-Sicherung eingeschaltet, sichert
+  Google den Spielstand in deinem Google-Konto. Auf dem Gerät werden die
+  Daten beim Deinstallieren der App gelöscht.</p>
 
   <h2>Werbung (Google AdMob)</h2>
   <p>Zur Finanzierung der App wird Werbung über <strong>Google
@@ -116,6 +122,29 @@
   zufälligen Kennung auf dem Gerät. Bereits gesendete Daten werden bei
   Google nach spätestens 14 Monaten gelöscht.</p>
 
+  <h2>Öffentliche Rangliste (nur mit deiner Einwilligung)</h2>
+  <p>In der App gibt es eine Rangliste für alle Geräte. Ansehen kannst du
+  sie ohne Weiteres; dabei erhält Google als Betreiber der Datenbank
+  technisch bedingt deine IP-Adresse. Erst wenn du auf
+  <em>Mitmachen</em> tippst, sendet die App an <strong>Google Firebase
+  (Authentication und Cloud Firestore)</strong>, Google Ireland Limited:
+  einen Spitznamen (zufällig vergeben, von dir änderbar), deinen Rekord
+  und deine Tagesbestwerte, den gewählten Skin und Beinamen, die
+  Plattform (Android oder iOS), den Zeitpunkt und eine zufällige
+  Kennung. <strong>Diese Angaben sind öffentlich sichtbar.</strong> Nimm
+  deshalb keinen Spitznamen, der dich erkennbar macht. Werte deiner Uhr
+  sendet das Telefon mit.</p>
+  <p>Rechtsgrundlage ist deine Einwilligung (Art.&nbsp;6 Abs.&nbsp;1
+  lit.&nbsp;a DSGVO). Du widerrufst sie in der Rangliste mit
+  <em>Austragen</em>: Die App sendet dann nichts mehr und löscht deine
+  Einträge samt der Kennung. Ohne Internetverbindung holt sie das
+  Löschen beim nächsten Start nach. Trage dich vor dem Deinstallieren
+  aus, sonst bleiben die Einträge stehen; in dem Fall löschen wir sie auf
+  Anfrage per E-Mail mit Angabe von Spitzname und Punktzahl.</p>
+  <p>Die Versionen 2.44 bis 2.47 haben Einträge ohne diese Frage
+  angelegt. Ab Version 2.48 löscht die App solche Einträge von selbst,
+  sofern du nicht mitmachst.</p>
+
   <h2>Bestenlisten (Google Play Games Services)</h2>
   <p>Auf Android nutzt die App optional <strong>Google Play Games
   Services</strong> (Google Ireland Limited), um zwei Bestenlisten
@@ -145,12 +174,13 @@
   technische Konfigurationsparameter (etwa Anzeigenabstände über
   <strong>Firebase Remote Config</strong>, ohne personenbezogene Daten
   oder Werbe-ID), für die Bestenlisten (nur bei Anmeldung in Google Play
-  Games) und — nur mit deiner Einwilligung — für die Spielstatistik;
+  Games), für die öffentliche Rangliste (Abruf beim Öffnen, Senden nur
+  nach „Mitmachen") und — nur mit deiner Einwilligung — für die Spielstatistik;
   alles davon geht ausschließlich an Google.</p>
 
   <h2>Kinder</h2>
-  <p>Die App richtet sich nicht gezielt an Kinder. Sie selbst erhebt
-  keine Daten; die Anzeigen werden im Rahmen der Vorgaben von Google
+  <p>Die App richtet sich nicht gezielt an Kinder. Ohne
+  Einwilligung veröffentlicht sie keine Daten; die Anzeigen werden im Rahmen der Vorgaben von Google
   ausgeliefert.</p>
 
   <h2>Änderungen</h2>
@@ -166,8 +196,8 @@
   E-Mail: <a href="mailto:support@robinrehbein.de">support@robinrehbein.de</a></p>
 
   <footer>
-    <p><em>English summary:</em> DOTTIE. itself does not collect, store, or
-    share any personal data. High scores, daily challenge progress,
+    <p><em>English summary:</em> Your game progress stays on your device
+    unless you choose otherwise. High scores, daily challenge progress,
     unlocked skins, and settings are stored only on your device and
     deleted when you uninstall the app. The optional daily reminder is
     scheduled and shown entirely on-device. The app does show ads via
@@ -188,7 +218,10 @@
     withdraw at any time via the “Share stats” switch in the settings.
     If you are signed in to <strong>Google Play Games Services</strong> on
     Android, your best score and daily best are submitted to display the
-    leaderboards. Contact: support@robinrehbein.de</p>
+    leaderboards. Only if you tap “Join” in the <strong>public
+    leaderboard</strong>, the app publishes your nickname, best scores,
+    look, title, platform, a timestamp and a random ID via Google Firebase;
+    “Leave” deletes your entries again. Contact: support@robinrehbein.de</p>
   </footer>
 </body>
 </html>

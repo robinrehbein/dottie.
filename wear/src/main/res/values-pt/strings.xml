@@ -99,7 +99,7 @@
     <string name="lb_loading">CARREGANDO...</string>
     <string name="lb_error">OFFLINE</string>
     <string name="lb_empty">SEM PONTOS</string>
-    <string name="lb_set_name_phone">DEFINA NOME NO CELULAR</string>
+    <string name="lb_set_name_phone">PARTICIPE NO CELULAR</string>
     <string name="cd_skins">Skins</string>
     <string name="cd_worlds">Mundos</string>
     <string name="cd_sounds">Sons</string>

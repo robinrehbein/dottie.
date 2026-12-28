@@ -136,6 +136,15 @@ class CollectionShots {
             s.step(0.4)
             s.save(File(dir, "36-ton$suffix.png"))
 
+            // SPUR: jede Spur im Schaufenster, die meisten gesperrt.
+            s.tap("SPUR")
+            listOf("FUNKEN", "SCHATTEN", "STERNE", "FEUER", "EIS", "BLITZ", "HERZEN", "REGENBOGEN", "KOSMOS")
+                .forEach { kachel ->
+                    s.tap(kachel)
+                    s.step(1.2)
+                    s.save(File(dir, "40-spur-${kachel.lowercase()}$suffix.png"))
+                }
+
             s.tap("RAHMEN")
             s.step(0.4)
             s.save(File(dir, "37-rahmen$suffix.png"))

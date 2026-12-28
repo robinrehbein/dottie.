@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrailId
 import de.robinrehbein.punkt.game.Twist
 import java.io.File
 import java.time.Duration
@@ -93,6 +94,21 @@ class WearStoreShots {
         }
     }
 
+    /** Die Spuren auf der Uhr, zur Kontrolle; kein Store-Motiv. */
+    @Test
+    fun spuren() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(FRAME)
+        RuntimeEnvironment.setQualifiers("de-w227dp-h227dp-round-watch-xhdpi")
+        val dir = File(System.getenv("SHOTS_DIR"), "spuren").apply { mkdirs() }
+        TrailId.entries.filter { it != TrailId.KEINE }.forEach { trail ->
+            Watch(WearDotSkin.KLASSIK, SceneId.WIESE, trail = trail).shoot {
+                playTo(5) { it.relativeToZone() in before(it, 0.5f, 0.2f) }
+                save(File(dir, "uhr-${trail.name.lowercase()}.png"))
+            }
+        }
+    }
+
     /** Fenster vor der Zone, in Bogenmaß vor ihrer vorderen Kante. */
     private fun before(g: TimingGame, from: Float, to: Float): ClosedFloatingPointRange<Float> {
         val edge = -g.effectiveZoneHalf()
@@ -100,10 +116,11 @@ class WearStoreShots {
     }
 
     /** Eine Uhr mit eigenem Stand und eigenem Fenster. */
-    private class Watch(skin: WearDotSkin, scene: SceneId, vararg twists: Twist, best: Int = 150) {
+    private class Watch(skin: WearDotSkin, scene: SceneId, vararg twists: Twist, best: Int = 150, trail: TrailId = TrailId.KEINE) {
         private val window = Robolectric.buildActivity(ComponentActivity::class.java)
         private val activity: ComponentActivity
         val controller: WearGameController
+        private val scratch = if (trail == TrailId.KEINE) null else Canvas(Bitmap.createBitmap(454, 454, Bitmap.Config.ARGB_8888))
 
         init {
             val app = RuntimeEnvironment.getApplication()
@@ -111,6 +128,7 @@ class WearStoreShots {
                 .putInt("best", best)
                 .putString("selected_skin", skin.name)
                 .putString("selected_scene", scene.name)
+                .putString("selected_trail", trail.name)
                 .putStringSet("owned_scenes", SceneId.entries.map { it.name }.toSet())
                 .putString("twists_explained", Twist.entries.joinToString(",") { it.name })
                 .commit()
@@ -132,7 +150,12 @@ class WearStoreShots {
         }
 
         fun step(seconds: Double) {
-            repeat((seconds / 0.016).toInt().coerceAtLeast(1)) { shadowOf(Looper.getMainLooper()).idleFor(FRAME) }
+            repeat((seconds / 0.016).toInt().coerceAtLeast(1)) {
+                shadowOf(Looper.getMainLooper()).idleFor(FRAME)
+                // Eine Spur entsteht beim Zeichnen, und von selbst malt
+                // Robolectric nichts: ohne das läge nie etwas auf der Bahn.
+                scratch?.let { activity.window.decorView.draw(it) }
+            }
             // Robolectric merkt sich jeden Trace-Abschnitt; bei tausenden
             // Bildern ist sonst der Speicher voll.
             ShadowTrace.reset()

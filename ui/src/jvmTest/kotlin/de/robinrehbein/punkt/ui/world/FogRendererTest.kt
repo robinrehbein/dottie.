@@ -512,6 +512,9 @@ class FogRendererTest {
         val sharedFx = FxState()
         // Großer Nebel füllt alle Puffer; danach kleiner Nebel auf demselben FxState.
         renderWithFx(largeFog, SkinId.KLASSIK, format, SceneId.BERG, sharedFx)
+        // Hier geht es um die Puffer: Der Blick darf von Spiel zu Spiel
+        // nicht mitgleiten, sonst vergleicht das Bild das Auge.
+        sharedFx.eye.reset()
         val reused = renderWithFx(smallFog, SkinId.KLASSIK, format, SceneId.BERG, sharedFx).readPixels()!!
         val fresh = renderWithFx(smallFog, SkinId.KLASSIK, format, SceneId.BERG, FxState()).readPixels()!!
         assertTrue(reused.contentEquals(fresh), "Wiederverwendete Nebelpuffer weichen von frischem FxState ab")

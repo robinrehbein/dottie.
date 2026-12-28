@@ -46,7 +46,37 @@ object PublicLeaderboardProtocol {
     }
 
     fun isValidNickname(name: String): Boolean =
-        name.length in MIN_NAME_LENGTH..MAX_NAME_LENGTH && name.all(::isAllowedNameChar)
+        name.length in MIN_NAME_LENGTH..MAX_NAME_LENGTH && name.all(::isAllowedNameChar) && !isOffensive(name)
+
+    /**
+     * Grobe Beleidigungen, auch mit Ziffern oder Strichen getarnt. Solche
+     * Namen lassen sich nicht wählen, und fremde Einträge damit zeigt die
+     * Liste nicht an. Nur Wörter, die kaum in harmlosen Namen stecken.
+     */
+    private fun isOffensive(name: String): Boolean {
+        val plain = buildString(name.length) {
+            for (ch in name) {
+                when (ch) {
+                    '_', '-' -> Unit
+                    '0' -> append('O')
+                    '1' -> append('I')
+                    '3' -> append('E')
+                    '4' -> append('A')
+                    '5' -> append('S')
+                    '7' -> append('T')
+                    else -> append(ch)
+                }
+            }
+        }
+        return BLOCKED_WORDS.any { it in plain }
+    }
+
+    private val BLOCKED_WORDS = arrayOf(
+        "HITLER", "NAZI", "SIEGHEIL", "KKK", "NIGGER", "NIGGA", "NEGER", "FAGGOT",
+        "FUCK", "CUNT", "BITCH", "WHORE", "SLUT", "PORN", "PENIS", "VAGINA",
+        "FICK", "FOTZE", "HURE", "WICHS", "SCHLAMPE", "ARSCHLOCH", "MISSGEBURT",
+        "PUTAIN", "SALOPE", "MERDA", "CARALHO", "MIERDA"
+    )
 
     private val FUN_PREFIXES_DE = arrayOf(
         "PIXEL", "TURBO", "BLITZ", "FLINK", "KOSMO", "GOLD",
@@ -102,6 +132,15 @@ object PublicLeaderboardProtocol {
     fun refreshBody(refreshToken: String): String =
         "grant_type=refresh_token&refresh_token=${urlEncode(refreshToken)}"
 
+    /**
+     * Ob [statusCode] auf eine Token-Erneuerung heißt, dass die Anmeldung
+     * selbst verloren ist (Google meldet das mit 400). Nur dann darf ein
+     * neues anonymes Konto her: Jedes weitere hinterließe in der Rangliste
+     * einen zweiten Eintrag, der niemandem mehr gehört. Funkloch,
+     * Zeitüberschreitung, 429 und 5xx gehen vorbei.
+     */
+    fun isRefreshRejected(statusCode: Int): Boolean = statusCode == 400
+
     fun runQueryUrl(projectId: String): String =
         "https://firestore.googleapis.com/v1/projects/${urlEncode(projectId)}/databases/(default)/documents:runQuery"
 
@@ -116,6 +155,23 @@ object PublicLeaderboardProtocol {
         val safeUid = urlEncode(uid)
         return "https://firestore.googleapis.com/v1/projects/${urlEncode(projectId)}/databases/(default)/documents/$col/$safeUid"
     }
+
+    /** Einen Tag vor dem Start der Rangliste: Älter ist kein Eintrag. */
+    const val FIRST_DAILY_DAY = 20814L
+
+    /** Tage, an denen ein Konto ohne Buchführung (bis v2.47) stehen kann. */
+    fun legacyDays(epochDay: Long): List<Long> = (FIRST_DAILY_DAY..epochDay + 1).toList()
+
+    /** Alle Stellen, an denen [uid] stehen kann: Gesamtliste und [days]. */
+    fun entryUrls(projectId: String, uid: String, days: Collection<Long>): List<String> =
+        listOf(documentUrl(projectId, LeaderboardBoard.ALL_TIME, 0L, uid)) +
+            days.map { documentUrl(projectId, LeaderboardBoard.DAILY, it, uid) }
+
+    /** Löscht das anonyme Konto selbst, nach den Einträgen. */
+    fun deleteAccountUrl(apiKey: String): String =
+        "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${urlEncode(apiKey)}"
+
+    fun deleteAccountBody(idToken: String): String = """{"idToken":"${escapeJsonString(idToken)}"}"""
 
     fun submitBody(
         name: String,

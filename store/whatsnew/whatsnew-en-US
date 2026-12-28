@@ -1,4 +1,5 @@
-▪ Full R8 optimization for faster startup and lower memory usage
-▪ Complete Edge-to-Edge display support on Wear OS too
-▪ New 16-bit pixel-art app icon & 11th world "FACTORY" pipe ring
-▪ Animated eye-turn & redesigned trophy button next to Settings
+▪ All 9 trails redone: flames flicker, hearts rise, lightning strikes
+▪ Trails now stay on the track instead of just being dragged along
+▪ Every trail has its own look on the watch too
+▪ Dottie's eye glides smoothly to the other side when turning
+▪ Leaderboard: joining is now optional, leave whenever you like

@@ -26,3 +26,8 @@
 -keep class * implements android.os.Parcelable {
     public static final android.os.Parcelable$Creator *;
 }
+
+# Absturzberichte aus dem Store brauchen Zeilennummern; den Dateinamen
+# ersetzt R8, die Mapping-Datei im Bundle löst ihn wieder auf.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

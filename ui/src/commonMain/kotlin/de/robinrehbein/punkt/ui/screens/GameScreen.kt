@@ -84,7 +84,6 @@ import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrailId
 import de.robinrehbein.punkt.game.TrailPaint
 import de.robinrehbein.punkt.game.Epithet
-import de.robinrehbein.punkt.game.LeaderboardBoard
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.data.PublicLeaderboardClient
 import kotlinx.coroutines.launch
@@ -412,7 +411,12 @@ private fun GameScreenContent(
     var cardFrame by remember { mutableStateOf(store.selectedCardFrame) }
     var selectedEpithet by remember { mutableStateOf(store.selectedEpithet) }
     var leaderboardName by remember { mutableStateOf(store.leaderboardName) }
+    var leaderboardJoined by remember { mutableStateOf(store.leaderboardConsent == true) }
     var showLeaderboard by remember { mutableStateOf(false) }
+    // Beim Start und wenn die Uhr etwas gebracht hat: Sie sendet nie selbst.
+    LaunchedEffect(publicLeaderboard, store.syncRevision) {
+        publicLeaderboard?.catchUp(deviceCalendar().epochDay, store.stats())
+    }
     var isNewRecord by remember { mutableStateOf(false) }
     var taunt by remember { mutableStateOf("") }
     var showPerfect by remember { mutableStateOf(false) }
@@ -918,16 +922,8 @@ private fun GameScreenContent(
         currentHooks.onSubmitBest(game.score)
         if (publicLeaderboard != null) {
             val statsNow = store.stats()
-            if (banked.newRecord) {
-                val bestNow = store.bestScore
-                val dayNow = runState.epochDay
-                scope.launch { publicLeaderboard.submitScore(LeaderboardBoard.ALL_TIME, dayNow, bestNow, statsNow) }
-            }
-            if (dailyMode && (banked.firstDailyToday || banked.dailyBestBeaten)) {
-                val dayNow = runState.epochDay
-                val dailyNow = store.dailyBestFor(dayNow)
-                scope.launch { publicLeaderboard.submitScore(LeaderboardBoard.DAILY, dayNow, dailyNow, statsNow) }
-            }
+            val dayNow = runState.epochDay
+            scope.launch { publicLeaderboard.catchUp(dayNow, statsNow) }
         }
         if (banked.firstDailyToday) {
             track(Telemetry.dailyEnd(game.score, store.dailyStreak, banked.dailyJokersUsed))
@@ -2075,6 +2071,15 @@ private fun GameScreenContent(
                 selectedSkin = skin,
                 selectedEpithet = selectedEpithet,
                 playerName = leaderboardName,
+                joined = leaderboardJoined,
+                onJoin = {
+                    store.leaderboardConsent = true
+                    leaderboardJoined = true
+                },
+                onLeave = {
+                    store.leaderboardConsent = false
+                    leaderboardJoined = false
+                },
                 onSaveName = { name ->
                     store.leaderboardName = name
                     leaderboardName = name
