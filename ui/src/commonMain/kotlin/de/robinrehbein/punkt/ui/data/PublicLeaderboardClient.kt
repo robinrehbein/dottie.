@@ -6,6 +6,7 @@ import de.robinrehbein.punkt.game.LeaderboardBoard
 import de.robinrehbein.punkt.game.LeaderboardEntry
 import de.robinrehbein.punkt.game.PublicLeaderboardProtocol
 import de.robinrehbein.punkt.game.SkinStats
+import de.robinrehbein.punkt.ui.platform.HttpResponse
 import de.robinrehbein.punkt.ui.platform.httpRequest
 
 sealed interface LeaderboardFetchResult {
@@ -105,11 +106,11 @@ class PublicLeaderboardClient(
             return AuthTokens(cachedUid, cachedId, cachedRefresh, cachedExp)
         }
         if (cachedRefresh.isNotBlank()) {
-            val refreshed = refresh(cachedRefresh, now)
-            if (refreshed != null) {
-                saveTokens(refreshed)
-                return refreshed
+            val res = refresh(cachedRefresh) ?: return null
+            if (res.statusCode in 200..299) {
+                return PublicLeaderboardProtocol.parseRefreshResponse(res.body, now)?.also(::saveTokens)
             }
+            if (!PublicLeaderboardProtocol.isRefreshRejected(res.statusCode)) return null
         }
         val created = signUp(now) ?: return null
         saveTokens(created)
@@ -128,14 +129,14 @@ class PublicLeaderboardClient(
         null
     }
 
-    private suspend fun refresh(refreshToken: String, now: Long): AuthTokens? = try {
-        val res = httpRequest(
+    /** Die rohe Antwort; null = gar keine (offline, Zeitüberschreitung). */
+    private suspend fun refresh(refreshToken: String): HttpResponse? = try {
+        httpRequest(
             method = "POST",
             url = PublicLeaderboardProtocol.refreshUrl(apiKey),
             headers = mapOf("Content-Type" to "application/x-www-form-urlencoded"),
             body = PublicLeaderboardProtocol.refreshBody(refreshToken)
         )
-        if (res.statusCode in 200..299) PublicLeaderboardProtocol.parseRefreshResponse(res.body, now) else null
     } catch (_: Throwable) {
         null
     }

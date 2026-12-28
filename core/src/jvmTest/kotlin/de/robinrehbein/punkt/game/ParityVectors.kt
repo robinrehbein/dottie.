@@ -571,18 +571,15 @@ object ParityVectors {
     }
 
     private fun StringBuilder.trails() {
-        section("Schweife (TrailPaint) — die fünfte Sammlung.")
+        section("Spuren (TrailPaint) — die fünfte Sammlung.")
         line("trail.order", *TrailId.entries.map { it.name }.toTypedArray())
         TrailId.entries.forEach { id ->
             val style = TrailPaint.of(id)
             line(
                 "trail.style.${id.name}",
-                style.shape.name,
                 argb(style.primary),
                 argb(style.secondary),
-                argb(style.accent),
-                style.steps.toString(),
-                f(style.spacing)
+                argb(style.accent)
             )
         }
         appendLine()

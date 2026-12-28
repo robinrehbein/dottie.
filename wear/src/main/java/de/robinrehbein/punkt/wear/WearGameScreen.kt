@@ -32,9 +32,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -75,6 +78,7 @@ import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrailId
 import de.robinrehbein.punkt.game.TrailPaint
+import de.robinrehbein.punkt.game.TrailTile
 import de.robinrehbein.punkt.game.countsAsOwnTap
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -1816,14 +1820,14 @@ internal fun formatWearDailyLine(todayText: String?, streakText: String?): Strin
     else -> ""
 }
 
-/** Medaillen-Münze als kleines Canvas — Zeichnung liegt im WearRenderer. */
+/** Das Standbild einer Spur im Wähler, dasselbe wie in der Sammlung am Telefon. */
 private fun DrawScope.drawWearTrailSwatch(trail: TrailId) {
     val d = size.minDimension
-    val chips = TrailPaint.chips(trail)
-    val s = d * 0.28f
-    drawRect(Color(chips[1]), androidx.compose.ui.geometry.Offset(d * 0.08f, d * 0.56f), androidx.compose.ui.geometry.Size(s, s))
-    drawRect(Color(chips[0]), androidx.compose.ui.geometry.Offset(d * 0.36f, d * 0.36f), androidx.compose.ui.geometry.Size(s, s))
-    drawRect(Color(chips[2]), androidx.compose.ui.geometry.Offset(d * 0.64f, d * 0.16f), androidx.compose.ui.geometry.Size(s, s))
+    if (trail == TrailId.KEINE) {
+        drawRect(Color(TrailPaint.of(trail).primary), Offset(d * 0.4f, d * 0.4f), Size(d * 0.2f, d * 0.2f))
+        return
+    }
+    clipRect(0f, 0f, d, d) { drawWearTrailRects(TrailTile.of(trail).rects(d)) }
 }
 
 private fun DrawScope.drawWearTrailIcon() {

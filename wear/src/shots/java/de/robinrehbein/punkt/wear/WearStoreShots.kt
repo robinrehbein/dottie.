@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import de.robinrehbein.punkt.game.GamePhase
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrailId
 import de.robinrehbein.punkt.game.Twist
 import java.io.File
 import java.time.Duration
@@ -93,6 +94,21 @@ class WearStoreShots {
         }
     }
 
+    /** Die Spuren auf der Uhr, zur Kontrolle; kein Store-Motiv. */
+    @Test
+    fun spuren() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(FRAME)
+        RuntimeEnvironment.setQualifiers("de-w227dp-h227dp-round-watch-xhdpi")
+        val dir = File(System.getenv("SHOTS_DIR"), "spuren").apply { mkdirs() }
+        TrailId.entries.filter { it != TrailId.KEINE }.forEach { trail ->
+            Watch(WearDotSkin.KLASSIK, SceneId.WIESE, trail = trail).shoot {
+                playTo(5) { it.relativeToZone() in before(it, 0.5f, 0.2f) }
+                save(File(dir, "uhr-${trail.name.lowercase()}.png"))
+            }
+        }
+    }
+
     /** Fenster vor der Zone, in Bogenmaß vor ihrer vorderen Kante. */
     private fun before(g: TimingGame, from: Float, to: Float): ClosedFloatingPointRange<Float> {
         val edge = -g.effectiveZoneHalf()
@@ -100,7 +116,7 @@ class WearStoreShots {
     }
 
     /** Eine Uhr mit eigenem Stand und eigenem Fenster. */
-    private class Watch(skin: WearDotSkin, scene: SceneId, vararg twists: Twist, best: Int = 150) {
+    private class Watch(skin: WearDotSkin, scene: SceneId, vararg twists: Twist, best: Int = 150, trail: TrailId = TrailId.KEINE) {
         private val window = Robolectric.buildActivity(ComponentActivity::class.java)
         private val activity: ComponentActivity
         val controller: WearGameController
@@ -111,6 +127,7 @@ class WearStoreShots {
                 .putInt("best", best)
                 .putString("selected_skin", skin.name)
                 .putString("selected_scene", scene.name)
+                .putString("selected_trail", trail.name)
                 .putStringSet("owned_scenes", SceneId.entries.map { it.name }.toSet())
                 .putString("twists_explained", Twist.entries.joinToString(",") { it.name })
                 .commit()

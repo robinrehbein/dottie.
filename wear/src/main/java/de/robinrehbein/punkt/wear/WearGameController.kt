@@ -656,8 +656,17 @@ internal class WearGameController(context: Context) {
                     headers = mapOf("Content-Type" to "application/x-www-form-urlencoded"),
                     body = PublicLeaderboardProtocol.refreshBody(refTok)
                 )
-                if (r.first in 200..299) PublicLeaderboardProtocol.parseRefreshResponse(r.second, now) else null
-            } catch (_: Throwable) { null }
+                // Nur eine abgelehnte Anmeldung darf ein neues Konto anlegen,
+                // siehe isRefreshRejected.
+                when {
+                    r.first in 200..299 ->
+                        PublicLeaderboardProtocol.parseRefreshResponse(r.second, now) ?: return null
+                    PublicLeaderboardProtocol.isRefreshRejected(r.first) -> null
+                    else -> return null
+                }
+            } catch (_: Throwable) {
+                return null
+            }
         } else null
         val finalTok = parsed ?: try {
             val r = wearHttpRequest(
@@ -1126,7 +1135,7 @@ internal class WearGameController(context: Context) {
                     unlockedThisRun.clear()
                     lesson = null
                     deathCause = DeathCause.NONE
-                    fx.reset()
+                    fx.reset(startOfRun = true)
                     blindTracker.reset()
                     // Wie am Telefon: Startet ein Treffer im Grün den Lauf,
                     // spielt der Treffer-Ton, nicht zusätzlich der Start.
@@ -1310,6 +1319,7 @@ internal class WearGameController(context: Context) {
         val runScore = game.score
         val wasDaily = dailyMode
         val day = runEpochDay
+        val bestBefore = prefs.getInt(KEY_BEST, 0)
         runBank.bank(
             score = runScore,
             maxPerfectStreak = runMaxPerfect,
@@ -1321,7 +1331,9 @@ internal class WearGameController(context: Context) {
         bestScore = prefs.getInt(KEY_BEST, 0)
         bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
         if (wasDaily) refreshDailyDisplay(day)
-        submitLeaderboardIfReady(runScore, wasDaily, day)
+        // Auch ein Daily-Lauf zählt für die Gesamtliste, wie am Telefon.
+        if (runScore > bestBefore) submitLeaderboardIfReady(runScore, daily = false, epochDay = day)
+        if (wasDaily) submitLeaderboardIfReady(runScore, daily = true, epochDay = day)
         // Jeder verbuchte Lauf ist ein moeglicher neuer Stand
         // fuers Telefon. Ohne Aenderung ist das ein No-op.
         onStateChanged?.invoke()

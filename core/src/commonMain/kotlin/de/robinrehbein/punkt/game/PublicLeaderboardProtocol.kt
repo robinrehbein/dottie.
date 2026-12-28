@@ -102,6 +102,15 @@ object PublicLeaderboardProtocol {
     fun refreshBody(refreshToken: String): String =
         "grant_type=refresh_token&refresh_token=${urlEncode(refreshToken)}"
 
+    /**
+     * Ob [statusCode] auf eine Token-Erneuerung heißt, dass die Anmeldung
+     * selbst verloren ist (Google meldet das mit 400). Nur dann darf ein
+     * neues anonymes Konto her: Jedes weitere hinterließe in der Rangliste
+     * einen zweiten Eintrag, den niemand mehr löschen kann. Funkloch,
+     * Zeitüberschreitung, 429 und 5xx gehen vorbei.
+     */
+    fun isRefreshRejected(statusCode: Int): Boolean = statusCode == 400
+
     fun runQueryUrl(projectId: String): String =
         "https://firestore.googleapis.com/v1/projects/${urlEncode(projectId)}/databases/(default)/documents:runQuery"
 

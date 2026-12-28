@@ -29,7 +29,7 @@ android {
         // Uhr-Abgleich bekommt deshalb 100006.
         val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         versionCode = ciRunNumber?.let { 100000 + it } ?: 100020
-        versionName = ciRunNumber?.let { "0.2.19-wear.$it" } ?: "0.2.19-wear"
+        versionName = ciRunNumber?.let { "0.2.20-wear.$it" } ?: "0.2.20-wear"
     }
 
     signingConfigs {

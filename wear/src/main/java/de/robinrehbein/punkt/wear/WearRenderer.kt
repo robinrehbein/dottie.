@@ -24,7 +24,7 @@ import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrackMark
 import de.robinrehbein.punkt.game.TrackMarks
 import de.robinrehbein.punkt.game.TrailId
-import de.robinrehbein.punkt.game.TrailPaint
+import de.robinrehbein.punkt.game.TrailRects
 import de.robinrehbein.punkt.game.TrapPaint
 import de.robinrehbein.punkt.game.Twist
 import kotlin.math.PI
@@ -194,6 +194,8 @@ internal fun DrawScope.drawWearWorld(
             beckonZone = notYetBeckonZone,
             fx = fx
         )
+        // Die Spur liegt unter Nebel und Vogel, wie am Telefon.
+        if (fx != null) drawWearTrail(game, fx, trail, cx, cy, radius, dotRadius)
         // Die Nebelbank liegt über der Bahn und unter dem Vogel. Verdeckt wird
         // der Vogel nicht vom Band, sondern von der Engine (isDotVisible) —
         // das Band zeigt nur, wo das passiert. Farben und Partikel sind die
@@ -204,7 +206,7 @@ internal fun DrawScope.drawWearWorld(
         // nächste Lauf startet. Am Phone regelt das fx.deathTime genauso.
         if (game.phase != GamePhase.OVER && game.isDotVisible) {
             drawWearStreakShimmer(game, cx, cy, radius, cell)
-            drawWearDot(game, cx, cy, radius, d, skin, hour, month, dotWobble, fx, trail)
+            drawWearDot(game, cx, cy, radius, d, skin, hour, month, dotWobble, fx, skinTrail = trail == TrailId.KEINE)
         }
         if (fx != null) {
             drawWearHitBursts(fx, cx, cy, radius, cell)
@@ -1189,6 +1191,46 @@ internal fun wearFogSpecks(game: TimingGame, angles: List<Float>, reach: Float):
     return out
 }
 
+/** Die gewählte Spur, wie drawTrail am Telefon; was sie tut, steht in TrailFx. */
+private fun DrawScope.drawWearTrail(
+    game: TimingGame,
+    fx: WearFx,
+    trail: TrailId,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    r: Float
+) {
+    if (radius <= 0f || r <= 0f) return
+    if ((game.phase != GamePhase.RUNNING && game.phase != GamePhase.READY)) {
+        // Mit dem Vogel endet seine Spur; der nächste Lauf fängt leer an.
+        fx.trailFx.reset()
+        fx.trailPath.reset()
+        return
+    }
+    fx.trailFx.step(
+        id = trail,
+        angle = game.angle,
+        direction = game.direction,
+        elapsed = game.elapsed,
+        arc = r / radius,
+        visible = game.isDotVisible
+    )
+    fx.trailFx.draw(fx.trailRects, cx, cy, radius, r)
+    drawWearTrailRects(fx.trailRects)
+}
+
+internal fun DrawScope.drawWearTrailRects(rects: TrailRects) {
+    for (i in 0 until rects.count) {
+        drawRect(
+            color = Color(rects.argb[i]),
+            topLeft = Offset(rects.x[i], rects.y[i]),
+            size = Size(rects.w[i], rects.h[i]),
+            alpha = rects.alpha[i].coerceIn(0f, 1f)
+        )
+    }
+}
+
 /**
  * Vogel als Pixel-Kreis mit Auge/Glanzpunkt in Flugrichtung — Körper-,
  * Schatten- und Glanzfarbe kommen aus dem gewählten Skin, wie
@@ -1205,7 +1247,7 @@ private fun DrawScope.drawWearDot(
     month: Int,
     wobble: Float,
     fx: WearFx?,
-    trail: TrailId = TrailId.KEINE
+    skinTrail: Boolean = true
 ) {
     val r = minDimension * WEAR_DOT_RADIUS_SHARE * wearDotHitScale(game)
     val px = cx + cos(game.angle) * radius + wobble * (r * 2f) / WEAR_GRID
@@ -1244,35 +1286,13 @@ private fun DrawScope.drawWearDot(
     val shineArgb = skin.shineArgb(state)
     val birdCells = fx?.birdCellsFor(skin.id, state, shineArgb)
 
-    // Ausgewählter Schweif (TrailPaint) als klare Pixelspur hinter Dottie (RUNNING & READY).
-    if (trail != TrailId.KEINE && (game.phase == GamePhase.RUNNING || game.phase == GamePhase.READY)) {
-        val style = TrailPaint.of(trail)
-        if (style.steps > 0 && radius > 0f) {
-            val birdArc = (r / radius).coerceAtLeast(0.10f)
-            val startArc = birdArc * 0.85f
-            val stepArc = maxOf(style.spacing, birdArc * 0.5f)
-            val denom = maxOf(1, style.steps - 1).toFloat()
-            val pad = (r * 0.14f).coerceAtLeast(1f)
-            for (step in style.steps downTo 1) {
-                val progress = (step - 1f) / denom
-                val a = game.angle - game.direction * (startArc + (step - 1f) * stepArc)
-                val tx = cx + cos(a) * radius
-                val ty = cy + sin(a) * radius
-                val s = r * (0.85f - 0.42f * progress)
-                val alpha = (0.92f - 0.55f * progress).coerceIn(0.32f, 0.92f)
-                val col = Color(TrailPaint.stepColor(trail, step - 1, game.elapsed))
-                drawRect(WearOutlineColor, Offset(tx - s / 2f - pad, ty - s / 2f - pad), Size(s + pad * 2f, s + pad * 2f), alpha = alpha * 0.85f)
-                drawRect(col, Offset(tx - s / 2f, ty - s / 2f), Size(s, s), alpha = alpha)
-                drawRect(Color.White, Offset(tx - s * 0.22f, ty - s * 0.22f), Size(s * 0.44f, s * 0.44f), alpha = alpha * 0.7f)
-            }
-        }
-    }
-
-    // Schweif-Skins (Tinte) lassen Nachbilder auf der Bahn zurück; die
-    // Positionen werden wie am Phone aus dem Winkel zurückgerechnet.
-    if (skin.hasTrail && game.phase == GamePhase.RUNNING) {
+    // TINTE und PHÖNIX ziehen ihr eigenes Nachbild, solange keine Spur
+    // gewählt ist — auf dem Weg, den der Vogel wirklich geflogen ist.
+    fx?.trailPath?.record(game.angle)
+    if (skinTrail && skin.hasTrail && (game.phase == GamePhase.RUNNING || game.phase == GamePhase.READY)) {
         for (step in SkinPaint.TRAIL_STEPS downTo 1) {
-            val a = game.angle - game.direction * step * SkinPaint.TRAIL_SPACING
+            val back = step * SkinPaint.TRAIL_SPACING
+            val a = fx?.trailPath?.angleAt(back, game.angle, game.direction) ?: (game.angle - game.direction * back)
             drawWearBird(
                 game = game,
                 skin = skin,
@@ -1291,9 +1311,9 @@ private fun DrawScope.drawWearDot(
     val facing: Float
     val pupilFacing: Float
     if (fx != null) {
-        fx.updateFacing(targetRight = targetRight, gameElapsed = game.elapsed)
-        facing = fx.facingValue
-        pupilFacing = fx.facingPupil
+        fx.eye.update(targetRight, game.elapsed)
+        facing = fx.eye.value
+        pupilFacing = fx.eye.pupil
     } else {
         facing = if (targetRight) 1f else 0f
         pupilFacing = facing

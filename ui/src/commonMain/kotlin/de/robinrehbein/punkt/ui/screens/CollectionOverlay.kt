@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -91,6 +92,7 @@ import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrailId
 import de.robinrehbein.punkt.game.TrailPaint
+import de.robinrehbein.punkt.game.TrailTile
 import de.robinrehbein.punkt.ui.components.CORNER_BUTTON_PADDING
 import de.robinrehbein.punkt.ui.components.OverlayCloseButton
 import de.robinrehbein.punkt.ui.components.PIXEL_SHADOW
@@ -163,8 +165,8 @@ import de.robinrehbein.punkt.ui.world.drawGroundStrip
 import de.robinrehbein.punkt.ui.world.drawPixelCircle
 import de.robinrehbein.punkt.ui.world.drawPolarSkyDetails
 import de.robinrehbein.punkt.ui.world.drawScenery
-import de.robinrehbein.punkt.ui.world.drawTimingTrail
-import de.robinrehbein.punkt.ui.world.drawTrailMark
+import de.robinrehbein.punkt.ui.world.drawTrail
+import de.robinrehbein.punkt.ui.world.drawTrailRects
 import de.robinrehbein.punkt.ui.world.drawVolcanoAshClouds
 import de.robinrehbein.punkt.ui.world.drawVolcanoSkyGlow
 import de.robinrehbein.punkt.ui.world.drawTimingDot
@@ -995,24 +997,13 @@ private fun DrawScope.drawShowcase(
         val cx = w / 2f
         val cy = (top + bottom) / 2f
         drawTrack(game, cx, cy, radius, cell, scene, fx = fx)
-        // Den Schweif UNSKALIERT direkt auf dem echten Ringbogen zeichnen,
-        // damit er sauber hinter Dottie entlang der Kreisbahn läuft!
+        // Die Spur liegt auf dem echten Ring, gemessen am vergrößerten Vogel.
         val dotR = (h * DOT_RADIUS_SHARE * SHOWCASE_BIRD_SCALE).coerceAtMost(radius * 0.42f)
-        drawTimingTrail(
-            game = game,
-            cx = cx,
-            cy = cy,
-            radius = radius,
-            r = dotR,
-            skin = skin,
-            cell = cell,
-            trail = trail,
-            reducedMotion = fx.reducedMotion
-        )
+        drawTrail(game, fx, trail, cx, cy, radius, dotR)
         val px = cx + cos(game.angle) * radius
         val py = cy + sin(game.angle) * radius
         scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
-            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell, trail = trail, drawTrail = false)
+            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell, skinTrail = trail == TrailId.KEINE)
         }
     }
 }
@@ -2504,35 +2495,17 @@ private fun DrawScope.drawTrailPreview(trail: TrailId, alpha: Float) {
         size = Size(innen, innen),
         alpha = alpha
     )
-    val style = TrailPaint.of(trail)
-    if (style.steps == 0) {
+    if (trail == TrailId.KEINE) {
         drawRect(
-            color = Color(style.primary),
+            color = Color(TrailPaint.of(trail).primary),
             topLeft = Offset(d * 0.42f, d * 0.42f),
             size = Size(d * 0.16f, d * 0.16f),
             alpha = alpha * 0.7f
         )
         return
     }
-    val pts = arrayOf(
-        Offset(d * 0.26f, d * 0.70f),
-        Offset(d * 0.48f, d * 0.50f),
-        Offset(d * 0.70f, d * 0.30f)
-    )
-    for (i in pts.indices) {
-        val frac = (i + 1).toFloat() / pts.size
-        val sz = d * (0.14f + 0.11f * frac)
-        val col = Color(TrailPaint.stepColor(trail, pts.size - 1 - i, elapsed = 0.4f))
-        drawTrailMark(
-            shape = style.shape,
-            cx = pts[i].x,
-            cy = pts[i].y,
-            sz = sz,
-            cell = (d / 28f).coerceAtLeast(1.5f),
-            color = col,
-            alpha = alpha * (0.55f + 0.45f * frac),
-            accent = Color(style.accent)
-        )
+    clipRect(border, border, d - border, d - border) {
+        drawTrailRects(TrailTile.of(trail).rects(d), alpha)
     }
 }
 

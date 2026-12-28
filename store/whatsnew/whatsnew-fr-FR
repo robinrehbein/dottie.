@@ -1,4 +1,5 @@
-▪ Optimisation R8 complète pour un lancement plus rapide et moins de mémoire
-▪ Affichage bord à bord complet également sur Wear OS
-▪ Nouvelle icône 16 bits et 11e monde « USINE » avec anneau en tuyau
-▪ Regard animé et bouton trophée retravaillé à côté des réglages
+▪ Les 9 traînées refaites : flammes, cœurs qui montent, éclairs
+▪ Elles restent sur la piste au lieu de simplement suivre Dottie
+▪ Chaque traînée a aussi son propre style sur la montre
+▪ L'œil de Dottie glisse en douceur quand il fait demi-tour
+▪ Classement : bug corrigé en cas de mauvaise connexion

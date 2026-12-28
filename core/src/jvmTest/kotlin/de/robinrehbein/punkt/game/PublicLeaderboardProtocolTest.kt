@@ -85,4 +85,12 @@ class PublicLeaderboardProtocolTest {
             assertTrue("Erwarte Abwechslung fuer $lang, bekam ${generated.size}", generated.size >= 40)
         }
     }
+
+    @Test
+    fun `nur eine abgelehnte Erneuerung darf ein neues Konto anlegen`() {
+        assertTrue(PublicLeaderboardProtocol.isRefreshRejected(400))
+        listOf(0, 200, 403, 408, 429, 500, 503).forEach {
+            assertFalse("$it", PublicLeaderboardProtocol.isRefreshRejected(it))
+        }
+    }
 }
