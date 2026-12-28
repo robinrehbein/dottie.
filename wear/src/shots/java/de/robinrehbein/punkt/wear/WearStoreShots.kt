@@ -120,6 +120,7 @@ class WearStoreShots {
         private val window = Robolectric.buildActivity(ComponentActivity::class.java)
         private val activity: ComponentActivity
         val controller: WearGameController
+        private val scratch = if (trail == TrailId.KEINE) null else Canvas(Bitmap.createBitmap(454, 454, Bitmap.Config.ARGB_8888))
 
         init {
             val app = RuntimeEnvironment.getApplication()
@@ -149,7 +150,12 @@ class WearStoreShots {
         }
 
         fun step(seconds: Double) {
-            repeat((seconds / 0.016).toInt().coerceAtLeast(1)) { shadowOf(Looper.getMainLooper()).idleFor(FRAME) }
+            repeat((seconds / 0.016).toInt().coerceAtLeast(1)) {
+                shadowOf(Looper.getMainLooper()).idleFor(FRAME)
+                // Eine Spur entsteht beim Zeichnen, und von selbst malt
+                // Robolectric nichts: ohne das läge nie etwas auf der Bahn.
+                scratch?.let { activity.window.decorView.draw(it) }
+            }
             // Robolectric merkt sich jeden Trace-Abschnitt; bei tausenden
             // Bildern ist sonst der Speicher voll.
             ShadowTrace.reset()
