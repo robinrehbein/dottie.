@@ -560,5 +560,12 @@
     <string name="lb_error">OFFLINE OR UNAVAILABLE</string>
     <string name="lb_empty">NO SCORES YET. BE FIRST!</string>
     <string name="lb_refresh">REFRESH</string>
+    <string name="lb_join_text">JOIN IN? YOUR NICKNAME, SCORES, LOOK, TITLE AND PLATFORM BECOME PUBLIC.</string>
+    <string name="lb_join">JOIN</string>
+    <string name="lb_leave">LEAVE</string>
+    <string name="lb_leave_confirm">DELETE YOUR ENTRIES FROM THE LIST?</string>
+    <string name="lb_delete">DELETE</string>
+    <string name="lb_cancel">CANCEL</string>
+    <string name="lb_delete_pending">YOUR OLD ENTRY IS NOT DELETED YET. WE KEEP TRYING.</string>
     <string name="lb_play_games">PLAY GAMES</string>
 </resources>

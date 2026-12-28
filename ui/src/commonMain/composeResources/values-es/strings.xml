@@ -510,5 +510,12 @@
     <string name="lb_error">SIN CONEXIÓN</string>
     <string name="lb_empty">AÚN SIN PUNTOS. ¡SÉ PRIMERO!</string>
     <string name="lb_refresh">RECARGAR</string>
+    <string name="lb_join_text">¿PARTICIPAR? APODO, PUNTOS, ASPECTO, TÍTULO Y PLATAFORMA SERÁN PÚBLICOS.</string>
+    <string name="lb_join">PARTICIPAR</string>
+    <string name="lb_leave">SALIR</string>
+    <string name="lb_leave_confirm">¿BORRAR TUS PUNTOS DE LA LISTA?</string>
+    <string name="lb_delete">BORRAR</string>
+    <string name="lb_cancel">CANCELAR</string>
+    <string name="lb_delete_pending">TU PUNTUACIÓN ANTERIOR AÚN NO SE HA BORRADO. SE REINTENTARÁ.</string>
     <string name="lb_play_games">PLAY GAMES</string>
 </resources>

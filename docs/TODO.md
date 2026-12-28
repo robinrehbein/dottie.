@@ -114,7 +114,6 @@ erste Stufe und bleibt unangetastet (WIESE, KLASSIK, SCHLICHT).
 
 | Punkt | Kurz |
 |---|---|
-| Schweif als eigene Ebene | Heute hängt der Schweif am Skin (TINTE, PHÖNIX). Als unabhängiger, kombinierbarer Modifikator wird daraus eine zweite Sammlung — 49 Skins × N Schweife, und die Zeichenroutine existiert bereits (`TRAIL_STEPS`, `TRAIL_SPACING`). |
 | Beinamen im Paritäts-Vertrag | **Der Grund ist entfallen, der Nutzen bleibt klein.** Der Rahmen steht in `parity/golden-vectors.txt`; der Beiname stand nicht drin, weil die Karte Android-allein war. Seit v2.26 zeichnet EINE geteilte Routine in `:ui` die Karte für beide Plattformen — einen zweiten Port, der driften könnte, gibt es nicht mehr. Was bliebe, wäre reine Golden-Master-Abdeckung der Beinamen-Schwellen (die `CardStyleTest` bereits prüft). Aufnehmen lohnt erst, wenn die Schwellen je Plattform unterschiedlich interpretiert werden könnten — heute nicht der Fall. |
 | Rahmen auf der Uhr | Der Rahmen ist die einzige der vier Sammlungen, die nicht mit der Uhr abgeglichen wird — sie hat keine Score-Karte (siehe `GameStore.selectedCardFrame` in `:ui`, vormals `ScoreStore`). Bekäme sie eine, fehlte der Abgleich. |
 | Eine dritte Wellenform | `ChipSynth` kann Rechteck und Dreieck. Eine Säge fehlt bewusst: Der Chip, dem das Spiel seinen Klang schuldet, hatte keine. Wer sie hinzufügt, sollte erst sagen können, welches Set sie braucht. |

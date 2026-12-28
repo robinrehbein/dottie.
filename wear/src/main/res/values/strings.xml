@@ -117,7 +117,7 @@
     <string name="lb_loading">LOADING...</string>
     <string name="lb_error">OFFLINE</string>
     <string name="lb_empty">NO SCORES</string>
-    <string name="lb_set_name_phone">SET NAME ON PHONE</string>
+    <string name="lb_set_name_phone">JOIN ON PHONE</string>
     <string name="cd_skins">Skins</string>
     <string name="cd_worlds">Worlds</string>
     <string name="cd_sounds">Sounds</string>

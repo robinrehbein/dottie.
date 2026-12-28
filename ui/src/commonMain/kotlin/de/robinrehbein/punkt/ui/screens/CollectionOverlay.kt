@@ -601,7 +601,7 @@ fun CollectionOverlay(
                                     if (available && trailId != selectedTrail) onSelectTrail(trailId)
                                 }
                             ) {
-                                drawTrailPreview(trailId, alpha = if (available) 1f else LOCKED_ALPHA)
+                                drawTrailPreview(trailId, alpha = if (available) 1f else LOCKED_TRAIL_ALPHA)
                             }
                         }
                         CollectionTab.RAHMEN -> {
@@ -692,6 +692,9 @@ private val HEADER_HEIGHT = 76.dp
 
 /** Wie blass gesperrte Vorschauen sind. */
 private const val LOCKED_ALPHA = 0.3f
+
+/** Spuren sind feine Figuren auf dunklem Grund: Bei 0.3 blieb nichts erkennbar. */
+private const val LOCKED_TRAIL_ALPHA = 0.55f
 
 /** Wie groß der Vogel im Schaufenster gegenüber dem Spielbild steht. */
 private const val SHOWCASE_BIRD_SCALE = 2.4f

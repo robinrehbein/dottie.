@@ -12,3 +12,8 @@
 
 # Play Billing, Play Services und AndroidX bringen ihre eigenen
 # Consumer-Regeln mit; hier ist nichts weiter nötig.
+
+# Absturzberichte aus dem Store brauchen Zeilennummern; den Dateinamen
+# ersetzt R8, die Mapping-Datei im Bundle löst ihn wieder auf.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

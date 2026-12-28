@@ -560,5 +560,12 @@
     <string name="lb_error">OFFLINE ODER NICHT ERREICHBAR</string>
     <string name="lb_empty">NOCH KEINE WERTE. SEI ERSTER!</string>
     <string name="lb_refresh">NEU LADEN</string>
+    <string name="lb_join_text">MITMACHEN? SPITZNAME, PUNKTE, SKIN, BEINAME UND PLATTFORM WERDEN ÖFFENTLICH.</string>
+    <string name="lb_join">MITMACHEN</string>
+    <string name="lb_leave">AUSTRAGEN</string>
+    <string name="lb_leave_confirm">DEINE EINTRÄGE AUS DER LISTE LÖSCHEN?</string>
+    <string name="lb_delete">LÖSCHEN</string>
+    <string name="lb_cancel">ABBRECHEN</string>
+    <string name="lb_delete_pending">DEIN ALTER EINTRAG IST NOCH NICHT GELÖSCHT. WIRD NACHGEHOLT.</string>
     <string name="lb_play_games">PLAY GAMES</string>
 </resources>

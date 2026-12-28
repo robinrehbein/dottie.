@@ -313,6 +313,58 @@ class GameStore(private val prefs: KeyValueStore) {
         get() = prefs.long(KEY_LB_TOKEN_EXPIRY, 0L)
         set(value) { prefs.edit { putLong(KEY_LB_TOKEN_EXPIRY, value) } }
 
+    /**
+     * Zustimmung zur öffentlichen Rangliste; null = nie gefragt. Ohne ein
+     * Ja verlässt kein Wert das Gerät. Ein Ja nimmt eine noch offene
+     * Löschung zurück, ein Nein beauftragt sie.
+     */
+    var leaderboardConsent: Boolean?
+        get() = when (prefs.int(KEY_LB_CONSENT, CONSENT_UNKNOWN)) {
+            CONSENT_YES -> true
+            CONSENT_NO -> false
+            else -> null
+        }
+        set(value) {
+            prefs.edit {
+                putInt(KEY_LB_CONSENT, when (value) { true -> CONSENT_YES; false -> CONSENT_NO; null -> CONSENT_UNKNOWN })
+                putBoolean(KEY_LB_DELETE_PENDING, value != true && leaderboardUid.isNotBlank())
+            }
+        }
+
+    /** Die eigenen Einträge sollen weg, sind es aber noch nicht sicher. */
+    val leaderboardDeletePending: Boolean
+        get() = prefs.boolean(KEY_LB_DELETE_PENDING) ||
+            // Bis v2.47 wurde ungefragt hochgeladen: Das kommt wieder herunter.
+            (leaderboardConsent == null && leaderboardUid.isNotBlank())
+
+    /** Daily-Tage mit eigenem Eintrag; null = Konto aus der Zeit vor der Buchführung. */
+    var leaderboardDays: List<Long>?
+        get() = prefs.string(KEY_LB_DAYS)?.split(',')?.mapNotNull { it.toLongOrNull() }
+        set(value) {
+            prefs.edit { if (value == null) remove(KEY_LB_DAYS) else putString(KEY_LB_DAYS, value.joinToString(",")) }
+        }
+
+    /** Was die Rangliste schon kennt, damit nur Neues gesendet wird. */
+    var leaderboardSentBest: Int
+        get() = prefs.int(KEY_LB_SENT_BEST)
+        set(value) { prefs.edit { putInt(KEY_LB_SENT_BEST, value) } }
+
+    fun leaderboardSentDaily(epochDay: Long): Int =
+        if (prefs.long(KEY_LB_SENT_DAY) == epochDay) prefs.int(KEY_LB_SENT_DAILY) else 0
+
+    fun setLeaderboardSentDaily(epochDay: Long, score: Int) = prefs.edit {
+        putLong(KEY_LB_SENT_DAY, epochDay)
+        putInt(KEY_LB_SENT_DAILY, score)
+    }
+
+    /** Nach dem Löschen: kein Konto, keine Buchführung, nichts mehr offen. */
+    fun forgetLeaderboardAccount() = prefs.edit {
+        listOf(
+            KEY_LB_UID, KEY_LB_REFRESH_TOKEN, KEY_LB_ID_TOKEN, KEY_LB_TOKEN_EXPIRY, KEY_LB_DAYS,
+            KEY_LB_SENT_BEST, KEY_LB_SENT_DAY, KEY_LB_SENT_DAILY, KEY_LB_DELETE_PENDING
+        ).forEach(::remove)
+    }
+
     /** Setzt eine abgelaufene Tagespass-Schweif-Wahl zurück. */
     fun resetExpiredTrailFallback() {
         prefs.edit {
@@ -1476,6 +1528,12 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_EPITHET = "selected_epithet"
         const val KEY_LB_NAME = "leaderboard_name"
         const val KEY_LB_NAME_CHANGED = "leaderboard_name_changed_at"
+        const val KEY_LB_CONSENT = "leaderboard_consent"
+        const val KEY_LB_DELETE_PENDING = "leaderboard_delete_pending"
+        const val KEY_LB_DAYS = "leaderboard_days"
+        const val KEY_LB_SENT_BEST = "leaderboard_sent_best"
+        const val KEY_LB_SENT_DAY = "leaderboard_sent_day"
+        const val KEY_LB_SENT_DAILY = "leaderboard_sent_daily"
         const val KEY_LB_UID = "leaderboard_uid"
         const val KEY_LB_REFRESH_TOKEN = "leaderboard_refresh_token"
         const val KEY_LB_ID_TOKEN = "leaderboard_id_token"

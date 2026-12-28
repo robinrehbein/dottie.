@@ -403,6 +403,7 @@ internal class WearGameController(context: Context) {
         refreshClock(force = true)
         runBank.settleClock(clock.epochDay)
         refreshDailyDisplay(clock.epochDay)
+        retireLeaderboardAccount()
     }
 
     /** Stunde, Monat und Tag nachziehen, höchstens einmal je CLOCK_REFRESH_MS. */
@@ -607,83 +608,52 @@ internal class WearGameController(context: Context) {
         }
     }
 
-    private fun submitLeaderboardIfReady(score: Int, daily: Boolean, epochDay: Long) {
-        val nick = PublicLeaderboardProtocol.sanitizeNickname(leaderboardName)
-        if (!PublicLeaderboardProtocol.isValidNickname(nick) || score <= 0) return
-        val core = skinStats().toSkinStats()
-        val chosenSkin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null)).id
-        val ep = de.robinrehbein.punkt.game.CardStyle.epithet(core)
-        val board = if (daily) LeaderboardBoard.DAILY else LeaderboardBoard.ALL_TIME
+    /**
+     * Bis 0.2.19 hatte die Uhr ein eigenes anonymes Konto, und wer an
+     * beiden Geräten spielte, stand doppelt in der Liste. Heute sendet nur
+     * das Telefon (mit Zustimmung, über den Abgleich). Das alte Konto
+     * räumt seine Einträge weg; klappt es nicht, beim nächsten Start.
+     */
+    private fun retireLeaderboardAccount() {
+        val refreshToken = prefs.getString(KEY_LB_REFRESH_TOKEN, "").orEmpty()
+        if (refreshToken.isBlank()) return
+        val day = LocalDate.now().toEpochDay()
         lbExecutor.execute {
-            val tokens = ensureWearLbAuth() ?: return@execute
             try {
-                wearHttpRequest(
-                    method = "PATCH",
-                    url = PublicLeaderboardProtocol.documentUrl(WEAR_FIREBASE_PROJECT_ID, board, epochDay, tokens.first),
-                    headers = mapOf(
-                        "Content-Type" to "application/json",
-                        "Authorization" to "Bearer ${tokens.second}"
-                    ),
-                    body = PublicLeaderboardProtocol.submitBody(
-                        name = nick,
-                        score = score,
-                        skin = chosenSkin,
-                        epithet = ep,
-                        platform = "wear",
-                        updatedAt = System.currentTimeMillis()
-                    )
+                val json = mapOf("Content-Type" to "application/json")
+                val refreshed = wearHttpRequest(
+                    method = "POST",
+                    url = PublicLeaderboardProtocol.refreshUrl(WEAR_FIREBASE_API_KEY),
+                    headers = mapOf("Content-Type" to "application/x-www-form-urlencoded"),
+                    body = PublicLeaderboardProtocol.refreshBody(refreshToken)
                 )
+                if (refreshed.first !in 200..299) return@execute
+                val tokens = PublicLeaderboardProtocol.parseRefreshResponse(refreshed.second, System.currentTimeMillis())
+                    ?: return@execute
+                val auth = mapOf("Authorization" to "Bearer ${tokens.idToken}")
+                val urls = PublicLeaderboardProtocol.entryUrls(
+                    WEAR_FIREBASE_PROJECT_ID, tokens.uid, PublicLeaderboardProtocol.legacyDays(day)
+                )
+                for (url in urls) {
+                    val status = wearHttpRequest("DELETE", url, auth, null).first
+                    if (status !in 200..299 && status != 404) return@execute
+                }
+                wearHttpRequest(
+                    "POST",
+                    PublicLeaderboardProtocol.deleteAccountUrl(WEAR_FIREBASE_API_KEY),
+                    json,
+                    PublicLeaderboardProtocol.deleteAccountBody(tokens.idToken)
+                )
+                prefs.edit()
+                    .remove(KEY_LB_UID)
+                    .remove(KEY_LB_ID_TOKEN)
+                    .remove(KEY_LB_REFRESH_TOKEN)
+                    .remove(KEY_LB_TOKEN_EXP)
+                    .apply()
             } catch (_: Throwable) {
                 // Offline auf der Uhr ist normal.
             }
         }
-    }
-
-    private fun ensureWearLbAuth(): Pair<String, String>? {
-        val now = System.currentTimeMillis()
-        val uid = prefs.getString(KEY_LB_UID, "").orEmpty()
-        val idTok = prefs.getString(KEY_LB_ID_TOKEN, "").orEmpty()
-        val refTok = prefs.getString(KEY_LB_REFRESH_TOKEN, "").orEmpty()
-        val exp = prefs.getLong(KEY_LB_TOKEN_EXP, 0L)
-        if (uid.isNotBlank() && idTok.isNotBlank() && refTok.isNotBlank() && now < exp) {
-            return uid to idTok
-        }
-        val parsed = if (refTok.isNotBlank()) {
-            try {
-                val r = wearHttpRequest(
-                    method = "POST",
-                    url = PublicLeaderboardProtocol.refreshUrl(WEAR_FIREBASE_API_KEY),
-                    headers = mapOf("Content-Type" to "application/x-www-form-urlencoded"),
-                    body = PublicLeaderboardProtocol.refreshBody(refTok)
-                )
-                // Nur eine abgelehnte Anmeldung darf ein neues Konto anlegen,
-                // siehe isRefreshRejected.
-                when {
-                    r.first in 200..299 ->
-                        PublicLeaderboardProtocol.parseRefreshResponse(r.second, now) ?: return null
-                    PublicLeaderboardProtocol.isRefreshRejected(r.first) -> null
-                    else -> return null
-                }
-            } catch (_: Throwable) {
-                return null
-            }
-        } else null
-        val finalTok = parsed ?: try {
-            val r = wearHttpRequest(
-                method = "POST",
-                url = PublicLeaderboardProtocol.signUpUrl(WEAR_FIREBASE_API_KEY),
-                headers = mapOf("Content-Type" to "application/json"),
-                body = PublicLeaderboardProtocol.signUpBody()
-            )
-            if (r.first in 200..299) PublicLeaderboardProtocol.parseSignUpResponse(r.second, now) else null
-        } catch (_: Throwable) { null } ?: return null
-        prefs.edit()
-            .putString(KEY_LB_UID, finalTok.uid)
-            .putString(KEY_LB_ID_TOKEN, finalTok.idToken)
-            .putString(KEY_LB_REFRESH_TOKEN, finalTok.refreshToken)
-            .putLong(KEY_LB_TOKEN_EXP, finalTok.expiresAtMs)
-            .apply()
-        return finalTok.uid to finalTok.idToken
     }
 
     private fun wearHttpRequest(
@@ -1319,7 +1289,6 @@ internal class WearGameController(context: Context) {
         val runScore = game.score
         val wasDaily = dailyMode
         val day = runEpochDay
-        val bestBefore = prefs.getInt(KEY_BEST, 0)
         runBank.bank(
             score = runScore,
             maxPerfectStreak = runMaxPerfect,
@@ -1331,9 +1300,6 @@ internal class WearGameController(context: Context) {
         bestScore = prefs.getInt(KEY_BEST, 0)
         bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
         if (wasDaily) refreshDailyDisplay(day)
-        // Auch ein Daily-Lauf zählt für die Gesamtliste, wie am Telefon.
-        if (runScore > bestBefore) submitLeaderboardIfReady(runScore, daily = false, epochDay = day)
-        if (wasDaily) submitLeaderboardIfReady(runScore, daily = true, epochDay = day)
         // Jeder verbuchte Lauf ist ein moeglicher neuer Stand
         // fuers Telefon. Ohne Aenderung ist das ein No-op.
         onStateChanged?.invoke()
