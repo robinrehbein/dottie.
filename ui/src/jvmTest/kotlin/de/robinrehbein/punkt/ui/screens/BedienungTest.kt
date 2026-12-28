@@ -2402,7 +2402,7 @@ class BedienungTest {
         val narrowFontScale = 1.2f
         val prevLocale = Locale.getDefault()
         try {
-            val labels = listOf("PÁSSARO", "MOLDURA", "OISEAU", "SONIDO", "RAHMEN")
+            val labels = listOf("DOTTIE", "MOLDURA", "SONIDO", "RAHMEN")
             val measured = LinkedHashMap<String, Float>()
             val availablePx = 40f * narrowDensity
             ProbeScene(narrowW, narrowH, narrowDensity, fontScale = narrowFontScale) {
@@ -2451,11 +2451,11 @@ class BedienungTest {
                 if (shotDir != null) {
                     s.save(File(shotDir, "collection-narrow-pt.png"))
                 }
-                val passaro = s.findText("PÁSSARO") ?: error("PÁSSARO fehlt in ${s.labels()}")
+                val dottie = s.findText("DOTTIE") ?: error("DOTTIE fehlt in ${s.labels()}")
                 val moldura = s.findText("MOLDURA") ?: error("MOLDURA fehlt in ${s.labels()}")
                 assertTrue(
-                    passaro.boundsInRoot.left >= 0f && passaro.boundsInRoot.right <= narrowW + 1f,
-                    "PÁSSARO außerhalb: ${passaro.boundsInRoot}"
+                    dottie.boundsInRoot.left >= 0f && dottie.boundsInRoot.right <= narrowW + 1f,
+                    "DOTTIE außerhalb: ${dottie.boundsInRoot}"
                 )
                 assertTrue(
                     moldura.boundsInRoot.left >= 0f && moldura.boundsInRoot.right <= narrowW + 1f,

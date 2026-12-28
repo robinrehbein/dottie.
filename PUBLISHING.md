@@ -211,7 +211,7 @@ wird öffentlich sichtbar.
   | `04-knapp` | ZU FRÜH · KNAPP! in der STADT — der Moment, der „noch mal“ auslöst |
   | `05-daily` | Tageslauf am MEER |
   | `06-tempo` | TEMPO-Pfeile im WELTRAUM |
-  | `07-sammlung` | Sammlung, Reiter VOGEL |
+  | `07-sammlung` | Sammlung, Reiter DOTTIE |
 
   Die Zahlen in den Werbe-Zeilen (Vögel ohne Gönner-Skins, Welten, Klangwelten, Twists) schreibt `StoreShots` aus dem Code nach `counts.json` — sie können nicht veralten.
 - Werbe-Zeilen der `StoreShots`-Assets stehen in **Silkscreen Bold** (SIL OFL, `store/fonts/`), nicht in Bytesized: Bytesized rendert M wie N und W wie V („WENN“ liest sich als „VENN“, „NEUER“ als „NEVER“). Im Spiel selbst ändert sich dadurch nichts; das Logo DOTTIE. bleibt Bytesized.

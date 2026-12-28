@@ -179,7 +179,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import org.jetbrains.compose.resources.stringResource
 
-// Die Sammlung (Plan 7.1, AP-15): vier Reiter VOGEL · WELT · TON ·
+// Die Sammlung (Plan 7.1, AP-15): vier Reiter DOTTIE · WELT · TON ·
 // RAHMEN, oben ein Schaufenster, darunter ein Raster mit vier Kacheln pro
 // Zeile. Bis v2.27 eine Liste mit 62 Zeilen in GameOverlays.kt.
 

@@ -493,7 +493,7 @@ private fun GameScreenContent(
     // Raster. Nachgezogen bei jedem Phasenwechsel (ein Lauf kann etwas
     // freigeschaltet haben) und nach jedem Abgleich (die Uhr auch).
     var collectionNew by remember { mutableStateOf(emptySet<String>()) }
-    // Mit welchem Reiter die Sammlung aufgeht: VOGEL über den Taster, WELT
+    // Mit welchem Reiter die Sammlung aufgeht: DOTTIE über den Taster, WELT
     // über das Banner.
     var collectionTab by remember { mutableStateOf(CollectionTab.VOGEL) }
     fun refreshCollection() {
