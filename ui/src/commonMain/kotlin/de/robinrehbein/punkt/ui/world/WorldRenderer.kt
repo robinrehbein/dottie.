@@ -146,14 +146,14 @@ fun DrawScope.drawTimingWorld(
         }
         // Hinter allem: die ferne Ebene der Welt, im Dunst der Stufe.
         drawBackdrop(kulisse.backdrop, DayCycle.backdrop(scene, phase), time, cell, night)
-        // Polarlichter leuchten eigenständig über dem Nachtschleier des Himmels.
+        // Polarlichter leuchten eigenständig über dem Nachtschleier des Himmels — sauber über dem Ring.
         if (kulisse.backdrop?.kind == BackdropKind.AURORA) {
             drawAuroraCurtains(
                 colors = kulisse.backdrop!!.colors,
                 time = time,
                 cell = cell,
-                topY = h * 0.04f,
-                bandHeight = h * 0.30f
+                topY = h * 0.02f,
+                bandHeight = h * 0.25f
             )
         }
         drawLife(kulisse.life, LifeLayer.HORIZONT, frame)
@@ -381,9 +381,9 @@ internal fun DrawScope.drawProp(
         PropShape.INSEL ->
             drawPixelIsland(cx, groundY, s, sway, cell, dark, body, light, stem, stemShade, accent)
         PropShape.VULKAN -> drawPixelVolcano(cx, groundY, s, cell, dark, body, light, accent)
-        PropShape.KORALLE -> drawPixelCoral(cx, groundY, s, sway, cell, dark, body, light)
+        PropShape.KORALLE -> drawPixelCoral(cx, groundY, s, sway, cell, dark, body, light, slot)
         PropShape.TORII -> drawPixelTorii(cx, groundY, s, cell, dark, body, light, accent)
-        PropShape.EISKUPPEL -> drawPixelIceDome(cx, groundY, s, cell, dark, body, light)
+        PropShape.EISKUPPEL -> drawPixelIceDome(cx, groundY, s, cell, dark, body, light, slot)
     }
 }
 
@@ -461,18 +461,75 @@ private fun DrawScope.drawPixelVolcano(
 
 private fun DrawScope.drawPixelCoral(
     cx: Float, groundY: Float, s: Float, sway: Float, cell: Float,
-    dark: Color, body: Color, light: Color
+    dark: Color, body: Color, light: Color, slot: Int
 ) {
-    val stemW = s * 0.26f
-    val hgt = s * 1.4f
-    val lx = cx + sway * 0.3f
-    drawRect(OutlineColor, Offset(cx - stemW / 2f - cell, groundY - hgt - cell), Size(stemW + cell * 2f, hgt + cell))
-    drawRect(body, Offset(cx - stemW / 2f, groundY - hgt), Size(stemW, hgt))
-    drawRect(dark, Offset(cx, groundY - hgt * 0.7f), Size(stemW / 2f, hgt * 0.7f))
-    drawRect(OutlineColor, Offset(lx - s * 0.65f - cell, groundY - hgt * 0.68f - cell), Size(s * 1.3f + cell * 2f, stemW * 0.8f + cell * 2f))
-    drawRect(body, Offset(lx - s * 0.65f, groundY - hgt * 0.68f), Size(s * 1.3f, stemW * 0.8f))
-    drawRect(light, Offset(lx - s * 0.65f, groundY - hgt * 1.02f), Size(stemW * 0.8f, hgt * 0.34f))
-    drawRect(light, Offset(lx + s * 0.42f, groundY - hgt * 0.96f), Size(stemW * 0.8f, hgt * 0.28f))
+    val swayX = sway * 0.35f
+    if (slot % 2 == 0) {
+        // Organisches, mehrästiges Geweihkorallen-Riff (kein Dreizack!)
+        val tW = s * 0.26f
+        val h1 = s * 1.15f
+        val glowTip = Color(0xFFFFC8E6)
+        // Konturen
+        drawRect(OutlineColor, Offset(cx - tW * 0.6f - cell, groundY - h1 * 0.55f - cell), Size(tW * 1.2f + cell * 2f, h1 * 0.55f + cell))
+        drawRect(OutlineColor, Offset(cx - s * 0.62f + swayX * 0.5f - cell, groundY - h1 * 0.88f - cell), Size(tW * 0.9f + cell * 2f, h1 * 0.58f + cell * 2f))
+        drawRect(OutlineColor, Offset(cx - s * 0.44f + swayX * 0.3f - cell, groundY - h1 * 0.52f - cell), Size(s * 0.52f + cell * 2f, tW * 0.82f + cell * 2f))
+        drawRect(OutlineColor, Offset(cx - s * 0.16f + swayX * 0.8f - cell, groundY - h1 * 1.24f - cell), Size(tW * 0.95f + cell * 2f, h1 * 0.78f + cell * 2f))
+        drawRect(OutlineColor, Offset(cx + s * 0.12f + swayX * 0.4f - cell, groundY - h1 * 0.66f - cell), Size(s * 0.50f + cell * 2f, tW * 0.78f + cell * 2f))
+        drawRect(OutlineColor, Offset(cx + s * 0.42f + swayX * 0.6f - cell, groundY - h1 * 1.04f - cell), Size(tW * 0.82f + cell * 2f, h1 * 0.48f + cell * 2f))
+        drawRect(OutlineColor, Offset(cx + s * 0.22f + swayX * 0.9f - cell, groundY - h1 * 1.12f - cell), Size(tW * 0.68f + cell * 2f, h1 * 0.32f + cell * 2f))
+        // Körper & Schattenseiten
+        drawRect(dark, Offset(cx - tW * 0.6f, groundY - h1 * 0.55f), Size(tW * 1.2f, h1 * 0.55f))
+        drawRect(body, Offset(cx - tW * 0.6f, groundY - h1 * 0.55f), Size(tW * 0.82f, h1 * 0.55f))
+        // Linker Ast
+        drawRect(body, Offset(cx - s * 0.44f + swayX * 0.3f, groundY - h1 * 0.52f), Size(s * 0.52f, tW * 0.82f))
+        drawRect(body, Offset(cx - s * 0.62f + swayX * 0.5f, groundY - h1 * 0.88f), Size(tW * 0.9f, h1 * 0.58f))
+        drawRect(light, Offset(cx - s * 0.62f + swayX * 0.5f, groundY - h1 * 0.88f), Size(tW * 0.9f, cell * 2.2f))
+        drawRect(glowTip, Offset(cx - s * 0.56f + swayX * 0.5f, groundY - h1 * 0.88f), Size(cell * 1.6f, cell * 1.2f))
+        // Hoher Mittelast mit Nebenspross
+        drawRect(body, Offset(cx - s * 0.16f + swayX * 0.8f, groundY - h1 * 1.24f), Size(tW * 0.95f, h1 * 0.78f))
+        drawRect(dark, Offset(cx - s * 0.16f + tW * 0.55f + swayX * 0.8f, groundY - h1 * 1.05f), Size(tW * 0.40f, h1 * 0.59f))
+        drawRect(light, Offset(cx - s * 0.16f + swayX * 0.8f, groundY - h1 * 1.24f), Size(tW * 0.95f, cell * 2.4f))
+        drawRect(glowTip, Offset(cx - s * 0.10f + swayX * 0.8f, groundY - h1 * 1.24f), Size(cell * 1.6f, cell * 1.2f))
+        // Rechter Ast & kleiner Zweig
+        drawRect(body, Offset(cx + s * 0.12f + swayX * 0.4f, groundY - h1 * 0.66f), Size(s * 0.50f, tW * 0.78f))
+        drawRect(body, Offset(cx + s * 0.42f + swayX * 0.6f, groundY - h1 * 1.04f), Size(tW * 0.82f, h1 * 0.48f))
+        drawRect(light, Offset(cx + s * 0.42f + swayX * 0.6f, groundY - h1 * 1.04f), Size(tW * 0.82f, cell * 2f))
+        drawRect(glowTip, Offset(cx + s * 0.46f + swayX * 0.6f, groundY - h1 * 1.04f), Size(cell * 1.4f, cell))
+        drawRect(body, Offset(cx + s * 0.22f + swayX * 0.9f, groundY - h1 * 1.12f), Size(tW * 0.68f, h1 * 0.32f))
+        drawRect(light, Offset(cx + s * 0.22f + swayX * 0.9f, groundY - h1 * 1.12f), Size(tW * 0.68f, cell * 1.6f))
+    } else {
+        // Wogender Tiefsee-Seetang mit biolumineszenter Seeanemone auf Fels
+        val rockDark = Color(0xFF142E48)
+        val rockMid = Color(0xFF214666)
+        val kelpDark = Color(0xFF1A6878)
+        val kelpMid = Color(0xFF2E9AB0)
+        val kelpGlow = Color(0xFF72F2FF)
+        val anemone = Color(0xFFFF7CD0)
+        val heights = floatArrayOf(s * 1.35f, s * 1.75f, s * 1.10f)
+        val offsets = floatArrayOf(-s * 0.42f, 0f, s * 0.40f)
+        for (i in offsets.indices) {
+            val segs = 5
+            val segH = heights[i] / segs
+            for (k in 0 until segs) {
+                val frac = k.toFloat() / segs
+                val bx = cx + offsets[i] + sway * (0.3f + frac * 1.8f) + (if (k % 2 == 0) -cell * 0.6f else cell * 0.6f)
+                val by = groundY - (k + 1) * segH
+                val sw = cell * 2.4f
+                drawRect(OutlineColor, Offset(bx - sw / 2f - cell, by - cell * 0.6f), Size(sw + cell * 2f, segH + cell * 1.2f))
+                drawRect(if (k == segs - 1) kelpGlow else if (k >= 2) kelpMid else kelpDark, Offset(bx - sw / 2f, by), Size(sw, segH + 1f))
+            }
+        }
+        // Kleiner Riff-Fels mit leuchtender Seeanemone davor
+        drawRect(OutlineColor, Offset(cx - s * 0.56f - cell, groundY - s * 0.34f - cell), Size(s * 1.12f + cell * 2f, s * 0.34f + cell))
+        drawRect(rockDark, Offset(cx - s * 0.56f, groundY - s * 0.34f), Size(s * 1.12f, s * 0.34f))
+        drawRect(rockMid, Offset(cx - s * 0.48f, groundY - s * 0.34f), Size(s * 0.68f, s * 0.16f))
+        // Leuchtende Anemonen-Fühler
+        for (a in -1..1) {
+            val ax = cx + a * cell * 2.2f
+            drawRect(anemone, Offset(ax - cell * 0.6f, groundY - s * 0.48f), Size(cell * 1.2f, s * 0.16f))
+            drawRect(Color(0xFFFFD8F2), Offset(ax - cell * 0.6f, groundY - s * 0.50f), Size(cell * 1.2f, cell))
+        }
+    }
 }
 
 private fun DrawScope.drawPixelTorii(
@@ -508,36 +565,86 @@ private fun DrawScope.drawPixelTorii(
 
 private fun DrawScope.drawPixelIceDome(
     cx: Float, groundY: Float, s: Float, cell: Float,
-    dark: Color, body: Color, light: Color
+    dark: Color, body: Color, light: Color, slot: Int
 ) {
-    // Gemütliches Arktis-Iglu mit Schneeblock-Fugen, Tunnel und warmem Laternenlicht.
-    val w = s * 1.85f
-    val hgt = s * 1.28f
-    val halfW = w / 2f
-    // Konturen
-    drawRect(OutlineColor, Offset(cx - halfW - cell, groundY - hgt * 0.44f - cell), Size(w + cell * 2f, hgt * 0.44f + cell))
-    drawRect(OutlineColor, Offset(cx - w * 0.38f - cell, groundY - hgt * 0.78f - cell), Size(w * 0.76f + cell * 2f, hgt * 0.36f + cell))
-    drawRect(OutlineColor, Offset(cx - w * 0.22f - cell, groundY - hgt - cell), Size(w * 0.44f + cell * 2f, hgt * 0.24f + cell))
-    // Körper & Licht/Schatten
-    drawRect(body, Offset(cx - halfW, groundY - hgt * 0.44f), Size(w, hgt * 0.44f))
-    drawRect(dark, Offset(cx + w * 0.08f, groundY - hgt * 0.44f), Size(w * 0.42f, hgt * 0.44f))
-    drawRect(light, Offset(cx - halfW, groundY - hgt * 0.44f), Size(w * 0.32f, hgt * 0.44f))
-    drawRect(body, Offset(cx - w * 0.38f, groundY - hgt * 0.78f), Size(w * 0.76f, hgt * 0.36f))
-    drawRect(light, Offset(cx - w * 0.38f, groundY - hgt * 0.78f), Size(w * 0.44f, hgt * 0.36f))
-    drawRect(dark, Offset(cx + w * 0.14f, groundY - hgt * 0.78f), Size(w * 0.24f, hgt * 0.36f))
-    drawRect(light, Offset(cx - w * 0.22f, groundY - hgt), Size(w * 0.44f, hgt * 0.24f))
-    // Feine Eisblock-Linien
-    val seam = dark.copy(alpha = 0.55f)
-    drawRect(seam, Offset(cx - halfW, groundY - hgt * 0.22f), Size(w, (cell * 0.6f).coerceAtLeast(1f)))
-    drawRect(seam, Offset(cx - w * 0.24f, groundY - hgt * 0.44f), Size((cell * 0.6f).coerceAtLeast(1f), hgt * 0.22f))
-    drawRect(seam, Offset(cx + w * 0.22f, groundY - hgt * 0.22f), Size((cell * 0.6f).coerceAtLeast(1f), hgt * 0.22f))
-    // Warmer leuchtender Iglu-Eingang
-    val doorW = w * 0.28f
-    val doorH = hgt * 0.34f
-    val doorX = cx - w * 0.08f
-    drawRect(OutlineColor, Offset(doorX - cell, groundY - doorH - cell), Size(doorW + cell * 2f, doorH + cell))
-    drawRect(Color(0xFFFF9838), Offset(doorX, groundY - doorH), Size(doorW, doorH))
-    drawRect(Color(0xFFFFE27A), Offset(doorX + cell, groundY - doorH + cell), Size((doorW - cell * 2f).coerceAtLeast(cell), (doorH - cell).coerceAtLeast(cell)))
+    if (slot % 2 == 0) {
+        // Geschwungenes fünfstufiges Arktis-Iglu mit Tunnel, Blockfugen & warmem Lichtschein.
+        val w = s * 1.92f
+        val hgt = s * 1.34f
+        val tiersW = floatArrayOf(1.0f, 0.90f, 0.74f, 0.54f, 0.30f)
+        val tiersH = floatArrayOf(0.24f, 0.22f, 0.20f, 0.18f, 0.16f)
+        val tW = w * 0.32f
+        val tH = hgt * 0.36f
+        val tx = cx + w * 0.34f
+
+        // Kontur-Durchgang für Kuppel + Tunnel
+        var yBot = groundY
+        for (i in tiersW.indices) {
+            val tw = w * tiersW[i]
+            val th = hgt * tiersH[i]
+            yBot -= th
+            drawRect(OutlineColor, Offset(cx - tw / 2f - cell, yBot - cell), Size(tw + cell * 2f, th + cell + 1f))
+        }
+        drawRect(OutlineColor, Offset(tx - cell, groundY - tH - cell), Size(tW + cell * 2f, tH + cell))
+
+        // Kuppel-Flächen mit kaltem Eis-Schatten rechts & hellem Schnee-Schimmer links
+        yBot = groundY
+        val seam = dark.copy(alpha = 0.55f)
+        for (i in tiersW.indices) {
+            val tw = w * tiersW[i]
+            val th = hgt * tiersH[i]
+            yBot -= th
+            drawRect(body, Offset(cx - tw / 2f, yBot), Size(tw, th + 1f))
+            drawRect(light, Offset(cx - tw / 2f, yBot), Size(tw * 0.38f, th + 1f))
+            drawRect(dark, Offset(cx + tw * 0.14f, yBot), Size(tw * 0.36f, th + 1f))
+            if (i < tiersW.lastIndex) {
+                drawRect(seam, Offset(cx - tw / 2f, yBot), Size(tw, (cell * 0.6f).coerceAtLeast(1f)))
+                val brickOff = if (i % 2 == 0) 0.22f else 0.10f
+                drawRect(seam, Offset(cx - tw * brickOff, yBot), Size((cell * 0.6f).coerceAtLeast(1f), th))
+                drawRect(seam, Offset(cx + tw * (0.34f - brickOff), yBot), Size((cell * 0.6f).coerceAtLeast(1f), th))
+            }
+        }
+        // Glanzpixel oben links auf der Eiskuppel
+        drawRect(Color.White, Offset(cx - w * 0.16f, groundY - hgt + cell * 0.5f), Size(cell * 2f, cell))
+
+        // Seitlicher Eingangstunnel + warmes Herdfeuer + Lichtpool auf dem Schnee
+        drawRect(body, Offset(tx, groundY - tH), Size(tW, tH))
+        drawRect(light, Offset(tx, groundY - tH), Size(tW, cell * 1.4f))
+        drawRect(dark, Offset(tx + tW * 0.55f, groundY - tH), Size(tW * 0.45f, tH))
+        val doorW = tW * 0.56f
+        val doorH = tH * 0.68f
+        val doorX = tx + tW * 0.32f
+        drawRect(OutlineColor, Offset(doorX - cell, groundY - doorH - cell), Size(doorW + cell * 2f, doorH + cell))
+        drawRect(Color(0xFFFF9838), Offset(doorX, groundY - doorH), Size(doorW, doorH))
+        drawRect(Color(0xFFFFE27A), Offset(doorX + cell * 0.5f, groundY - doorH + cell * 0.6f), Size((doorW - cell).coerceAtLeast(cell), (doorH - cell * 0.6f).coerceAtLeast(cell)))
+        drawRect(Color(0xFFFFD847), Offset(doorX - cell * 2f, groundY - cell * 1.2f), Size(doorW + cell * 5f, cell * 1.8f), alpha = 0.28f)
+    } else {
+        // Skulpturale kristalline Arktis-Eisspitzen mit Polarlicht-Kantenlicht
+        val cW = s * 0.48f
+        val cH = s * 1.48f
+        val lW = s * 0.36f
+        val lH = s * 0.96f
+        val rW = s * 0.36f
+        val rH = s * 0.78f
+        // Konturen
+        drawRect(OutlineColor, Offset(cx - s * 0.60f - cell, groundY - lH - cell), Size(lW + cell * 2f, lH + cell))
+        drawRect(OutlineColor, Offset(cx - cW * 0.5f - cell, groundY - cH - cell), Size(cW + cell * 2f, cH + cell))
+        drawRect(OutlineColor, Offset(cx + s * 0.22f - cell, groundY - rH - cell), Size(rW + cell * 2f, rH + cell))
+        // Linker Kristall
+        drawRect(body, Offset(cx - s * 0.60f, groundY - lH), Size(lW, lH))
+        drawRect(light, Offset(cx - s * 0.60f, groundY - lH), Size(lW * 0.45f, lH))
+        drawRect(Color(0xFF4FF5D0), Offset(cx - s * 0.60f, groundY - lH), Size(lW * 0.32f, cell * 2f), alpha = 0.65f)
+        // Hoher Mittelkristall
+        drawRect(body, Offset(cx - cW * 0.5f, groundY - cH), Size(cW, cH))
+        drawRect(light, Offset(cx - cW * 0.5f, groundY - cH), Size(cW * 0.42f, cH))
+        drawRect(dark, Offset(cx + cW * 0.08f, groundY - cH), Size(cW * 0.42f, cH))
+        drawRect(Color.White, Offset(cx - cW * 0.5f, groundY - cH), Size(cell * 1.4f, cH * 0.55f), alpha = 0.85f)
+        drawRect(Color(0xFF9B7BFF), Offset(cx + cW * 0.14f, groundY - cH), Size(cW * 0.36f, cell * 3f), alpha = 0.55f)
+        // Rechter Kristall
+        drawRect(dark, Offset(cx + s * 0.22f, groundY - rH), Size(rW, rH))
+        drawRect(body, Offset(cx + s * 0.22f, groundY - rH), Size(rW * 0.42f, rH))
+        drawRect(Color(0xFF64DCFF), Offset(cx + s * 0.22f, groundY - rH), Size(rW * 0.38f, cell * 2f), alpha = 0.65f)
+    }
 }
 
 /** Pixel-Baum: Stamm mit Schattenseite, dreistufige Krone im Wind. */

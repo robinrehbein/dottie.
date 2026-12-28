@@ -962,53 +962,100 @@ private fun DrawScope.drawVolcanoRange(colors: List<Long>, time: Float, cell: Fl
 
 // ===== Tiefsee-Riff (TIEFSEE) =====
 
-/** Diagonale Unterwasser-Lichtstrahlen (Caustics) und feine aufsteigende Bläschen. */
+/** Diagonale Unterwasser-Lichtstrahlen (Caustics) und aufsteigende Bläschen. */
 internal fun DrawScope.drawDeepLightShafts(time: Float, cell: Float) {
     val w = size.width
     val h = size.height
     val rayColor = Color(0xFF8CEEFF)
+    val raySoft = Color(0xFF56C8E8)
     val bubbleColor = Color(0xFFC8F6FF)
     for (i in 0 until 4) {
-        val baseX = w * (0.08f + i * 0.26f) + sin(time * 0.45f + i * 1.7f) * cell * 6f
-        val bands = 10
-        val stepH = (h * 0.72f) / bands
-        val shaftW = cell * (7f + (i % 2) * 3f)
+        val baseX = w * (0.06f + i * 0.25f) + sin(time * 0.42f + i * 1.7f) * cell * 6f
+        val bands = 12
+        val stepH = (h * 0.78f) / bands
+        val shaftW = cell * (10f + (i % 2) * 4f)
         for (b in 0 until bands) {
             val frac = b.toFloat() / bands
-            val rx = baseX + b * cell * 2.8f
+            val rx = baseX + b * cell * 2.6f
             val ry = b * stepH
-            val a = (0.13f * (1f - frac * 0.85f)) * (0.85f + 0.15f * sin(time * 1.4f + i + b * 0.3f))
-            drawRect(rayColor, Offset(rx, ry), Size(shaftW * (1f + frac * 0.35f), stepH + 1f), alpha = a)
+            val pulse = 0.85f + 0.15f * sin(time * 1.3f + i + b * 0.3f)
+            val a = (0.14f * (1f - frac * 0.84f)) * pulse
+            drawRect(raySoft, Offset(rx - cell * 2f, ry), Size(shaftW * (1.25f + frac * 0.35f), stepH + 1f), alpha = a * 0.55f)
+            drawRect(rayColor, Offset(rx, ry), Size(shaftW * (0.9f + frac * 0.25f), stepH + 1f), alpha = a)
         }
     }
-    for (i in 0 until 8) {
-        val life = (time * (0.12f + (i % 3) * 0.04f) + worldHash(i * 19 + 3)) % 1f
-        val bx = worldHash(i * 17 + 11) * w + sin(time * 1.5f + i) * cell * 2.5f
-        val by = h * 0.85f - life * h * 0.80f
-        val bs = cell * if (i % 2 == 0) 2f else 1.2f
-        drawRect(bubbleColor, Offset(bx, by), Size(bs, bs), alpha = (1f - life * 0.5f) * 0.55f)
+    for (i in 0 until 10) {
+        val life = (time * (0.10f + (i % 3) * 0.035f) + worldHash(i * 19 + 3)) % 1f
+        val bx = worldHash(i * 17 + 11) * w + sin(time * 1.4f + i) * cell * 2.5f
+        val by = h * 0.86f - life * h * 0.82f
+        val bs = cell * if (i % 2 == 0) 2.4f else 1.5f
+        val ba = (1f - life * 0.5f) * 0.65f
+        drawRect(OutlineColor, Offset(bx - cell * 0.5f, by - cell * 0.5f), Size(bs + cell, bs + cell), alpha = ba * 0.55f)
+        drawRect(bubbleColor, Offset(bx, by), Size(bs, bs), alpha = ba)
+        drawRect(Color.White, Offset(bx, by), Size((bs * 0.45f).coerceAtLeast(1f), (bs * 0.45f).coerceAtLeast(1f)), alpha = ba)
     }
 }
 
 private fun DrawScope.drawDeepReef(colors: List<Long>, time: Float, cell: Float) {
+    val w = size.width
     val h = size.height
     val base = backdropBase(cell)
     drawDeepLightShafts(time, cell)
-    drawRidge(time * h * 0.003f, cell, base, Color(colors[0]), Color(colors[1])) { c ->
-        h * (0.10f + 0.03f * sin(c * 0.08f) + 0.015f * sin(c * 0.2f))
+
+    // Schroffe ferne Tiefsee-Grabenwand & Felsenrücken
+    drawRidge(time * h * 0.0025f, cell, base, Color(colors[0]), Color(colors[1])) { c ->
+        h * (0.115f + 0.032f * abs(sin(c * 0.065f)) + 0.020f * sin(c * 0.17f))
     }
-    drawRidge(time * h * 0.007f, cell, base, Color(colors[2]), Color(colors[3])) { c ->
-        h * (0.055f + 0.02f * sin(c * 0.12f + 1.5f))
+
+    // Dramatischer versunkener Tiefsee-Felsbogen im Mittelgrund
+    val lap = w * 1.6f
+    val archDrift = time * h * 0.0038f
+    val ax = (((w * 0.72f - archDrift) % lap + lap) % lap - w * 0.25f).roundToInt().toFloat()
+    val archSpan = w * 0.34f
+    val archH = snap(h * 0.135f, cell)
+    val archDark = Color(colors[3])
+    val archLit = Color(colors[2])
+    // Linker & rechter Pfeiler
+    drawRect(archLit, Offset(ax - archSpan * 0.5f, base - archH * 0.78f), Size(archSpan * 0.26f, archH * 0.78f))
+    drawRect(archDark, Offset(ax + archSpan * 0.24f, base - archH * 0.84f), Size(archSpan * 0.26f, archH * 0.84f))
+    // Stufige Brücke des Felsbogens
+    drawRect(archLit, Offset(ax - archSpan * 0.44f, base - archH * 0.92f), Size(archSpan * 0.88f, archH * 0.20f))
+    drawRect(archDark, Offset(ax - archSpan * 0.30f, base - archH), Size(archSpan * 0.60f, archH * 0.12f))
+    drawRect(Color(colors[4]), Offset(ax - archSpan * 0.32f, base - archH * 0.92f), Size(cell * 2f, cell * 1.4f), alpha = 0.55f)
+    drawRect(Color(0xFFFF8AD4), Offset(ax + archSpan * 0.26f, base - archH * 0.84f), Size(cell * 2f, cell * 1.4f), alpha = 0.55f)
+
+    // Nahe zerklüftete Riffkante
+    drawRidge(time * h * 0.0065f, cell, base, Color(colors[2]), Color(colors[3])) { c ->
+        h * (0.056f + 0.024f * abs(sin(c * 0.11f + 1.2f)) + 0.012f * sin(c * 0.24f))
     }
-    val glow = Color(colors[4])
+
+    // Ferner, sanft wogender Seetang im Hintergrund
+    val kelpDrift = time * h * 0.0065f
+    val kelpCol = Color(0xFF164A5E)
+    for (k in 0 until 8) {
+        val kx = ((worldHash(k * 11 + 29) * w - kelpDrift) % w + w) % w
+        val segs = 5 + (k % 3)
+        for (s in 0 until segs) {
+            val sway = sin(time * 1.8f + k * 1.3f + s * 0.55f) * cell * (0.6f + s * 0.35f)
+            drawRect(kelpCol, Offset(px(kx + sway), base - cell * (2f + s * 2.4f)), Size(cell * 1.8f, cell * 2.6f), alpha = 0.8f)
+        }
+    }
+
+    // Pulsierende biolumineszente Riff-Polypen (Cyan & Magenta)
+    val glowCyan = Color(colors[4])
+    val glowMag = Color(0xFFFF7CD0)
     val drift = time * h * 0.005f
-    for (i in 0 until 12) {
-        val x = ((worldHash(i * 13 + 7) * size.width - drift) % size.width + size.width) % size.width
-        val y = base - cell * (4f + (i % 4) * 3f)
-        val a = 0.25f + 0.35f * (0.5f + 0.5f * sin(time * 1.8f + i))
-        drawRect(glow, Offset(x.roundToInt().toFloat(), y), Size(cell * 2f, cell * 2f), alpha = a)
+    for (i in 0 until 14) {
+        val x = ((worldHash(i * 13 + 7) * w - drift) % w + w) % w
+        val y = base - cell * (3.5f + (i % 4) * 3f)
+        val a = 0.32f + 0.42f * (0.5f + 0.5f * sin(time * 1.9f + i * 1.4f))
+        val col = if (i % 3 == 0) glowMag else glowCyan
+        drawRect(col, Offset(x.roundToInt().toFloat() - cell * 0.5f, y - cell * 0.5f), Size(cell * 3f, cell * 3f), alpha = a * 0.32f)
+        drawRect(col, Offset(x.roundToInt().toFloat(), y), Size(cell * 1.8f, cell * 1.8f), alpha = a)
     }
 }
+
+private fun px(v: Float): Float = v.roundToInt().toFloat()
 
 // ===== Pagoden-Hügel & Mount Fuji (KIRSCHBLUETE) =====
 
@@ -1098,9 +1145,10 @@ private fun DrawScope.drawPagodaHills(colors: List<Long>, time: Float, cell: Flo
 // ===== Polarlicht (POLARLICHT) =====
 
 /**
- * Zwei leuchtende, mehrschichtige Polarlicht-Vorhänge im Himmel:
- * helle untere Bogenkante (Mint-Türkis & Violett-Magenta) mit vertikal
- * nach oben auslaufenden Lichtsäulen.
+ * Seidige, fünfschichtige Polarlicht-Vorhänge im oberen Himmel:
+ * geschwungene S-Kurven in Smaragd-Mint, Arktis-Cyan, Violett und
+ * zarten Magenta-Spitzen, die nach oben weich auslaufen — sauber über
+ * dem Spielring gerahmt.
  */
 internal fun DrawScope.drawAuroraCurtains(
     colors: List<Long>,
@@ -1110,148 +1158,202 @@ internal fun DrawScope.drawAuroraCurtains(
     bandHeight: Float
 ) {
     val w = size.width
-    val mint = Color(colors.getOrElse(4) { 0xFF62F2D6L })
-    val violet = Color(colors.getOrElse(5) { 0xFF8C92FFL })
-    val magenta = Color(0xFFD47BFF)
+    val mint = Color(0xFF4FF5D0)
+    val cyan = Color(0xFF64DCFF)
+    val violet = Color(0xFF9B7BFF)
+    val magenta = Color(0xFFE078FF)
     val colW = (cell * 2f).coerceAtLeast(3f)
     val cols = (w / colW).toInt() + 1
 
-    // Hinterer, weiter Vorhang (Violett -> Magenta)
+    // Hinterer, weiter Vorhang (Arktis-Cyan -> Violett -> Magenta-Spitzen)
     for (i in 0 until cols) {
         val x = i * colW
-        val wave = sin(i * 0.14f - time * 0.55f + 1.2f)
-        val fold = 0.5f + 0.5f * sin(i * 0.32f + time * 0.9f)
-        val archBottom = topY + bandHeight * (0.48f + 0.22f * wave)
-        val pillarH = bandHeight * (0.34f + 0.24f * fold)
-        val tint = if (i % 5 == 0) magenta else violet
-        drawRect(tint, Offset(x, archBottom - pillarH), Size(colW + 0.5f, pillarH), alpha = 0.20f + 0.14f * fold)
-        drawRect(tint, Offset(x, archBottom - pillarH * 0.52f), Size(colW + 0.5f, pillarH * 0.52f), alpha = 0.30f + 0.14f * fold)
-        drawRect(violet, Offset(x, archBottom - cell * 1.8f), Size(colW + 0.5f, cell * 1.8f), alpha = 0.52f + 0.14f * fold)
+        val t = i.toFloat() / cols
+        val sCurve = sin(t * PI.toFloat() * 2.1f - time * 0.42f + 0.8f) * 0.16f +
+            cos(t * PI.toFloat() * 4.2f + time * 0.28f) * 0.06f
+        val shimmer = 0.5f + 0.5f * sin(i * 0.52f + time * 1.15f)
+        val archBottom = topY + bandHeight * (0.58f + sCurve)
+        val pillarH = bandHeight * (0.42f + 0.22f * shimmer)
+        val bH = pillarH / 5f
+        val shaftBoost = 0.85f + 0.30f * (0.5f + 0.5f * sin(i * 0.68f - time * 1.4f))
+        drawRect(magenta, Offset(x, archBottom - bH * 5f), Size(colW + 0.5f, bH + 0.5f), alpha = (0.06f * shaftBoost).coerceAtMost(0.18f))
+        drawRect(violet, Offset(x, archBottom - bH * 4f), Size(colW + 0.5f, bH + 0.5f), alpha = (0.14f * shaftBoost).coerceAtMost(0.28f))
+        drawRect(violet, Offset(x, archBottom - bH * 3f), Size(colW + 0.5f, bH + 0.5f), alpha = (0.24f * shaftBoost).coerceAtMost(0.38f))
+        drawRect(cyan, Offset(x, archBottom - bH * 2f), Size(colW + 0.5f, bH + 0.5f), alpha = (0.34f * shaftBoost).coerceAtMost(0.48f))
+        drawRect(cyan, Offset(x, archBottom - bH), Size(colW + 0.5f, bH + 0.5f), alpha = (0.42f * shaftBoost).coerceAtMost(0.56f))
     }
 
-    // Vorderer, strahlender Vorhang (Türkis-Mint mit sanftem Violett-Saum oben)
+    // Vorderer, seidiger Hauptvorhang (leuchtendes Smaragd-Mint -> Cyan -> Violett)
     for (i in 0 until cols) {
         val x = i * colW
-        val wave = sin(i * 0.18f + time * 0.72f) + 0.35f * cos(i * 0.09f - time * 0.4f)
-        val shimmer = 0.5f + 0.5f * sin(i * 0.45f - time * 1.3f)
-        val archBottom = topY + bandHeight * (0.64f + 0.20f * wave)
-        val pillarH = bandHeight * (0.38f + 0.26f * shimmer)
-        drawRect(violet, Offset(x, archBottom - pillarH), Size(colW + 0.5f, pillarH * 0.42f), alpha = 0.22f + 0.12f * shimmer)
-        drawRect(mint, Offset(x, archBottom - pillarH * 0.62f), Size(colW + 0.5f, pillarH * 0.62f), alpha = 0.34f + 0.18f * shimmer)
-        // Leuchtende Unterkante des Polarlichts
-        drawRect(mint, Offset(x, archBottom - cell * 2.2f), Size(colW + 0.5f, cell * 2.2f), alpha = 0.58f + 0.14f * shimmer)
-        drawRect(Color(0xFFD8FFF8), Offset(x, archBottom - cell), Size(colW + 0.5f, cell), alpha = 0.48f + 0.16f * shimmer)
+        val t = i.toFloat() / cols
+        val sCurve = sin(t * PI.toFloat() * 2.4f + time * 0.55f) * 0.17f +
+            sin(t * PI.toFloat() * 1.1f - time * 0.25f) * 0.08f
+        val ray = 0.5f + 0.5f * sin(i * 0.65f + time * 1.4f)
+        val archBottom = topY + bandHeight * (0.72f + sCurve)
+        val pillarH = bandHeight * (0.46f + 0.24f * ray)
+        val bH = pillarH / 5f
+        val glow = 0.80f + 0.35f * ray
+        drawRect(magenta, Offset(x, archBottom - bH * 5f), Size(colW + 0.5f, bH + 0.5f), alpha = (0.06f * glow).coerceAtMost(0.16f))
+        drawRect(violet, Offset(x, archBottom - bH * 4f), Size(colW + 0.5f, bH + 0.5f), alpha = (0.14f * glow).coerceAtMost(0.28f))
+        drawRect(cyan, Offset(x, archBottom - bH * 3f), Size(colW + 0.5f, bH + 0.5f), alpha = (0.24f * glow).coerceAtMost(0.40f))
+        drawRect(mint, Offset(x, archBottom - bH * 2f), Size(colW + 0.5f, bH + 0.5f), alpha = (0.36f * glow).coerceAtMost(0.54f))
+        drawRect(mint, Offset(x, archBottom - bH), Size(colW + 0.5f, bH + 0.5f), alpha = (0.50f * glow).coerceAtMost(0.68f))
+        // Zarte leuchtende Unterkante statt hartem Zickzack-Balken
+        drawRect(Color(0xFFD8FFF8), Offset(x, archBottom - cell * 1.2f), Size(colW + 0.5f, cell * 1.2f), alpha = 0.42f * glow.coerceAtMost(1.1f))
     }
 }
 
-/** Funkelnde Polarsterne und schmale silberne Mondsichel für POLARLICHT. */
+/** Funkelnde Polarsterne (inkl. einzelner Kreuzsterne) und klare silberne Mondsichel. */
 internal fun DrawScope.drawPolarSkyDetails(time: Float, cell: Float, skyBandHeight: Float) {
     val w = size.width
     val starColor = Color(0xFFEAF6FF)
     val mintStar = Color(0xFF8CFFEC)
-    for (i in 0 until 26) {
+    for (i in 0 until 28) {
         val sx = worldHash(i * 19 + 5) * w
         val sy = worldHash(i * 23 + 11) * skyBandHeight
         val twinkle = 0.45f + 0.55f * sin(time * (1.8f + (i % 4) * 0.6f) + i * 2.1f)
         val col = if (i % 5 == 0) mintStar else starColor
-        val s = if (i % 7 == 0) cell * 1.6f else cell
-        drawRect(col, Offset(sx.roundToInt().toFloat(), sy.roundToInt().toFloat()), Size(s, s), alpha = twinkle)
+        val px0 = sx.roundToInt().toFloat()
+        val py0 = sy.roundToInt().toFloat()
+        if (i % 9 == 0) {
+            drawRect(col, Offset(px0 - cell, py0), Size(cell * 3f, cell), alpha = twinkle * 0.85f)
+            drawRect(col, Offset(px0, py0 - cell), Size(cell, cell * 3f), alpha = twinkle * 0.85f)
+            drawRect(Color.White, Offset(px0, py0), Size(cell, cell), alpha = twinkle)
+        } else {
+            val s = if (i % 7 == 0) cell * 1.5f else cell
+            drawRect(col, Offset(px0, py0), Size(s, s), alpha = twinkle)
+        }
     }
-    // Schmale silberne Mondsichel oben rechts
-    val mx = (w * 0.80f).roundToInt().toFloat()
-    val my = (skyBandHeight * 0.28f).roundToInt().toFloat()
-    val moon = Color(0xFFE6F4FF)
-    val shadow = Color(0xFF141E44)
-    val ms = cell * 3.5f
-    drawRect(moon, Offset(mx, my), Size(ms, ms))
-    drawRect(moon, Offset(mx + cell, my - cell), Size(ms - cell * 2f, cell))
-    drawRect(moon, Offset(mx + cell, my + ms), Size(ms - cell * 2f, cell))
-    drawRect(shadow, Offset(mx + cell * 1.5f, my), Size(ms * 0.65f, ms * 0.85f))
+    // Feine fünfstufige Mondsichel mit sanftem Polarlicht-Hof oben rechts
+    val mx = (w * 0.82f).roundToInt().toFloat()
+    val my = (skyBandHeight * 0.24f).roundToInt().toFloat()
+    val moon = Color(0xFFF0F8FF)
+    val glow = Color(0xFF8ED8FF)
+    drawRect(glow, Offset(mx - cell * 2f, my - cell * 1.5f), Size(cell * 7f, cell * 8f), alpha = 0.14f)
+    drawRect(moon, Offset(mx + cell, my), Size(cell * 2.5f, cell))
+    drawRect(moon, Offset(mx, my + cell), Size(cell * 2f, cell))
+    drawRect(moon, Offset(mx, my + cell * 2f), Size(cell * 1.5f, cell))
+    drawRect(moon, Offset(mx, my + cell * 3f), Size(cell * 2f, cell))
+    drawRect(moon, Offset(mx + cell, my + cell * 4f), Size(cell * 2.5f, cell))
+}
+
+private fun DrawScope.drawGlacierPeak(
+    cx: Float,
+    base: Float,
+    baseW: Float,
+    height: Float,
+    steps: Int,
+    cell: Float,
+    lit: Color,
+    dark: Color,
+    rimHighlight: Color,
+    peakSkew: Float,
+    outline: Boolean
+) {
+    val stepH = height / steps
+    if (outline) {
+        for (st in 0 until steps) {
+            val frac = st.toFloat() / (steps - 1)
+            val sw = baseW * (1f - frac * 0.86f)
+            val sx = cx - sw * peakSkew
+            val sy = base - (st + 1) * stepH
+            drawRect(OutlineColor, Offset(sx - cell, sy - cell), Size(sw + cell * 2f, stepH + cell + 1f))
+        }
+    }
+    for (st in 0 until steps) {
+        val frac = st.toFloat() / (steps - 1)
+        val sw = baseW * (1f - frac * 0.86f)
+        val sx = cx - sw * peakSkew
+        val sy = base - (st + 1) * stepH
+        val litW = sw * 0.56f
+        drawRect(lit, Offset(sx, sy), Size(litW, stepH + 1f))
+        drawRect(dark, Offset(sx + litW, sy), Size(sw - litW, stepH + 1f))
+        // Heller Eis-/Polarlicht-Widerschein auf der linken Schneefacette
+        if (st >= steps / 2) {
+            drawRect(rimHighlight, Offset(sx, sy), Size((litW * 0.65f).coerceAtLeast(cell), (cell * 1.1f).coerceAtMost(stepH + 1f)), alpha = 0.72f)
+        }
+    }
 }
 
 /**
- * POLARLICHT-Hintergrund: kantige Gletscher-Eisberge über einem dunklen
- * Polarfjord mit spiegelndem Polarlicht-Schimmer — bewusst komplett anders
- * als die runden Schneegipfel der BERG-Welt.
+ * POLARLICHT-Hintergrund: weite, facettierte arktische Fjordberge &
+ * Gletscherrücken über einem dunklen Polarfjord mit wogender
+ * Polarlicht-Spiegelung.
  */
 private fun DrawScope.drawAuroraRange(colors: List<Long>, time: Float, cell: Float) {
     val h = size.height
     val w = size.width
     val base = backdropBase(cell)
-    drawPolarSkyDetails(time, cell, h * 0.52f)
+    drawPolarSkyDetails(time, cell, h * 0.44f)
 
     val farLit = Color(colors[0])
     val farDark = Color(colors[1])
     val nearLit = Color(colors[2])
     val nearDark = Color(colors[3])
-    val mint = Color(colors[4])
-    val violet = Color(colors[5])
+    val mint = Color(0xFF4FF5D0)
+    val cyan = Color(0xFF64DCFF)
+    val violet = Color(0xFF9B7BFF)
 
-    // Dunkler Polarfjord-Streifen am Horizont
-    val fjordH = cell * 10f
+    // Breiter, dunkler Polarfjord-Streifen am Horizont
+    val fjordH = cell * 14f
     val fjordTop = base - fjordH
-    drawRect(Color(0xFF0B1A34), Offset(0f, fjordTop), Size(w, fjordH))
+    drawRect(Color(0xFF0A1934), Offset(0f, fjordTop), Size(w, fjordH))
 
-    // Ferne, spitz zulaufende Gletscher-Eisnadeln (kantige Kristallkegel, keine Skyline!)
-    val driftFar = time * h * 0.0025f
-    val farSlabs = floatArrayOf(0.08f, 0.30f, 0.56f, 0.80f, 1.02f)
-    val farWidths = floatArrayOf(0.18f, 0.22f, 0.16f, 0.24f, 0.18f)
-    val farHeights = floatArrayOf(0.095f, 0.130f, 0.085f, 0.118f, 0.092f)
-    val lap = w * 1.35f
-    for (i in farSlabs.indices) {
-        val sx = (((farSlabs[i] * w - driftFar) % lap + lap) % lap - w * 0.18f).roundToInt().toFloat()
-        val sw = w * farWidths[i]
-        val sh = snap(h * farHeights[i], cell)
-        val steps = 5
-        for (st in 0 until steps) {
-            val frac = st.toFloat() / steps
-            val stepW = sw * (1f - frac * 0.78f)
-            val stepH = (sh / steps) + 1f
-            val stepX = sx + (sw - stepW) * (0.42f + 0.1f * (i % 2))
-            val stepY = fjordTop - (st + 1) * (sh / steps)
-            val litW = stepW * 0.56f
-            drawRect(farLit, Offset(stepX, stepY), Size(litW, stepH))
-            drawRect(farDark, Offset(stepX + litW, stepY), Size(stepW - litW, stepH))
-            if (st == steps - 1 || st == steps - 2) {
-                drawRect(Color(0xFF9AD8F2), Offset(stepX, stepY), Size(litW * 0.7f, cell), alpha = 0.7f)
-            }
-        }
+    // Weite, geschwungene ferne Fjordberge (11–12 Stufen, breite Basis)
+    val driftFar = time * h * 0.0022f
+    val lap = w * 1.50f
+    val farCx = floatArrayOf(0.18f, 0.62f, 1.08f)
+    val farW = floatArrayOf(0.46f, 0.52f, 0.44f)
+    val farH = floatArrayOf(0.115f, 0.145f, 0.108f)
+    val farSkew = floatArrayOf(0.42f, 0.54f, 0.46f)
+    for (i in farCx.indices) {
+        val cx = (((farCx[i] * w - driftFar) % lap + lap) % lap - w * 0.22f).roundToInt().toFloat()
+        drawGlacierPeak(
+            cx = cx, base = fjordTop + cell, baseW = w * farW[i], height = snap(h * farH[i], cell),
+            steps = 11, cell = cell, lit = farLit, dark = farDark,
+            rimHighlight = Color(0xFF8BE2EE), peakSkew = farSkew[i], outline = false
+        )
     }
 
-    // Nahe, steile kristalline Eisberge mit heller Eis-Facette und dunklem Schatten
-    val driftNear = time * h * 0.005f
-    val nearX = floatArrayOf(0.14f, 0.46f, 0.76f, 1.06f)
-    val nearW = floatArrayOf(0.18f, 0.14f, 0.20f, 0.15f)
-    val nearH = floatArrayOf(0.068f, 0.092f, 0.062f, 0.078f)
-    for (i in nearX.indices) {
-        val sx = (((nearX[i] * w - driftNear) % lap + lap) % lap - w * 0.16f).roundToInt().toFloat()
-        val sw = w * nearW[i]
-        val sh = snap(h * nearH[i], cell)
-        val steps = 4
-        for (st in 0 until steps) {
-            val frac = st.toFloat() / steps
-            val stepW = sw * (1f - frac * 0.72f)
-            val stepH = (sh / steps) + 1f
-            val stepX = sx + (sw - stepW) * 0.36f
-            val stepY = fjordTop - (st + 1) * (sh / steps)
-            val litW = stepW * 0.54f
-            drawRect(OutlineColor, Offset(stepX - cell, stepY - cell), Size(stepW + cell * 2f, stepH + cell))
-            drawRect(nearLit, Offset(stepX, stepY), Size(litW, stepH))
-            drawRect(nearDark, Offset(stepX + litW, stepY), Size(stepW - litW, stepH))
-            if (st >= steps - 2) {
-                drawRect(Color(0xFFC8F4FF), Offset(stepX, stepY), Size(litW * 0.85f, cell * 1.2f), alpha = 0.85f)
-            }
-        }
+    // Nahe facettierte Gletscherrücken mit Polarlicht-Eisschimmer links
+    val driftNear = time * h * 0.0046f
+    val nearCx = floatArrayOf(0.30f, 0.84f, 1.32f)
+    val nearW = floatArrayOf(0.38f, 0.42f, 0.34f)
+    val nearH = floatArrayOf(0.082f, 0.098f, 0.072f)
+    val nearSkew = floatArrayOf(0.56f, 0.40f, 0.52f)
+    for (i in nearCx.indices) {
+        val cx = (((nearCx[i] * w - driftNear) % lap + lap) % lap - w * 0.22f).roundToInt().toFloat()
+        drawGlacierPeak(
+            cx = cx, base = fjordTop + cell, baseW = w * nearW[i], height = snap(h * nearH[i], cell),
+            steps = 10, cell = cell, lit = nearLit, dark = nearDark,
+            rimHighlight = Color(0xFFB8F6FF), peakSkew = nearSkew[i], outline = true
+        )
     }
 
-    // Animierte Polarlicht-Spiegelung auf dem dunklen Fjordwasser
-    for (row in 0 until 4) {
-        val ry = fjordTop + cell * (1.5f + row * 2.2f)
-        for (k in 0 until 7) {
-            val rx = (((worldHash(row * 17 + k * 7) * w + sin(time * 0.9f + k + row) * cell * 6f) % w + w) % w)
-            val rw = cell * (8f + (k % 3) * 5f)
-            val col = if ((k + row) % 2 == 0) mint else violet
-            drawRect(col, Offset(rx.roundToInt().toFloat(), ry), Size(rw, cell), alpha = 0.28f - row * 0.04f)
+    // Sanfte, schimmernde vertikale Polarlicht-Spiegelungen im Fjordwasser
+    val reflCols = (w / (cell * 4f)).toInt() + 1
+    for (i in 0 until reflCols) {
+        val rx = i * cell * 4f + sin(time * 0.8f + i * 0.7f) * cell * 1.5f
+        val col = when (i % 3) {
+            0 -> mint
+            1 -> cyan
+            else -> violet
+        }
+        val wave = 0.5f + 0.5f * sin(time * 1.2f + i * 0.55f)
+        drawRect(col, Offset(rx.roundToInt().toFloat(), fjordTop + cell), Size(cell * 2.5f, fjordH - cell * 2f), alpha = 0.08f + 0.10f * wave)
+    }
+    for (row in 0 until 5) {
+        val ry = fjordTop + cell * (1.8f + row * 2.4f)
+        for (k in 0 until 8) {
+            val rx = (((worldHash(row * 17 + k * 7) * w + sin(time * 0.85f + k + row) * cell * 6f) % w + w) % w)
+            val rw = cell * (7f + (k % 3) * 5f)
+            val col = when ((k + row) % 3) {
+                0 -> mint
+                1 -> cyan
+                else -> violet
+            }
+            drawRect(col, Offset(rx.roundToInt().toFloat(), ry), Size(rw, cell), alpha = (0.30f - row * 0.04f).coerceAtLeast(0.10f))
         }
     }
 }

@@ -903,13 +903,13 @@ private fun DrawScope.drawShowcase(
     drawRect(color = sky)
     when (kulisse.backdrop?.kind) {
         BackdropKind.AURORA -> {
-            drawPolarSkyDetails(game.elapsed, cell, h * SHOWCASE_GROUND_SHARE)
+            drawPolarSkyDetails(game.elapsed, cell, h * SHOWCASE_GROUND_SHARE * 0.65f)
             drawAuroraCurtains(
                 colors = kulisse.backdrop!!.colors,
                 time = game.elapsed,
                 cell = cell,
                 topY = h * 0.02f,
-                bandHeight = h * 0.46f
+                bandHeight = h * 0.42f
             )
         }
         BackdropKind.RIFF -> {
@@ -2081,16 +2081,27 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
             drawPreviewBlock(d, c[5], 0.32f, 0.17f, 0.045f, 0.045f, alpha)
             drawPreviewBlock(d, c[4], 0.68f, 0.22f, 0.04f, 0.04f, alpha)
         }
-        // TIEFSEE: Koralle mit aufsteigenden Blasen.
+        // TIEFSEE: Lichtstrahl, verzweigte pinke Geweihkoralle (kein Dreizack!), Cyan-Seetang & Blasen.
         backdrop?.kind == BackdropKind.RIFF -> {
             val c = backdrop.colors
-            drawPreviewBlock(d, c[0], 0.14f, horizon / d - 0.18f, 0.3f, 0.18f, alpha)
-            drawPreviewBlock(d, c[1], 0.56f, horizon / d - 0.22f, 0.28f, 0.22f, alpha)
+            drawPreviewBlock(d, 0xFF1A588CL, border / d, border / d, (d - border * 2f) / d, (horizon - border) * 0.45f / d, alpha)
+            drawPreviewBlock(d, 0xFF163268L, border / d, (horizon - border) * 0.45f / d + border / d, (d - border * 2f) / d, (horizon - border) * 0.55f / d, alpha)
+            drawPreviewBlock(d, 0xFF8CEEFFL, 0.22f, border / d, 0.16f, (horizon - border) / d, alpha * 0.16f)
+            drawPreviewBlock(d, c[0], 0.10f, horizon / d - 0.14f, 0.34f, 0.14f, alpha)
+            drawPreviewBlock(d, c[2], 0.54f, horizon / d - 0.18f, 0.36f, 0.18f, alpha)
+            // Verzweigte pinke Geweihkoralle links-mittig
             val coral = paint.props.first()
-            drawPreviewBlock(d, coral.dark, 0.38f, horizon / d - 0.24f, 0.08f, 0.24f, alpha)
-            drawPreviewBlock(d, coral.body, 0.30f, horizon / d - 0.28f, 0.24f, 0.08f, alpha)
-            drawPreviewBlock(d, 0xFFAEE8FFL, 0.64f, 0.22f, 0.07f, 0.07f, alpha)
-            drawPreviewBlock(d, 0xFFAEE8FFL, 0.48f, 0.14f, 0.05f, 0.05f, alpha)
+            drawPreviewBlock(d, coral.dark, 0.36f, horizon / d - 0.14f, 0.08f, 0.14f, alpha)
+            drawPreviewBlock(d, coral.body, 0.24f, horizon / d - 0.22f, 0.16f, 0.06f, alpha)
+            drawPreviewBlock(d, coral.body, 0.22f, horizon / d - 0.32f, 0.07f, 0.12f, alpha)
+            drawPreviewBlock(d, coral.light, 0.36f, horizon / d - 0.36f, 0.07f, 0.24f, alpha)
+            drawPreviewBlock(d, coral.body, 0.42f, horizon / d - 0.24f, 0.14f, 0.06f, alpha)
+            drawPreviewBlock(d, coral.light, 0.50f, horizon / d - 0.32f, 0.06f, 0.10f, alpha)
+            // Cyan-Seetang rechts
+            drawPreviewBlock(d, 0xFF2E9AB0L, 0.72f, horizon / d - 0.30f, 0.05f, 0.30f, alpha)
+            drawPreviewBlock(d, 0xFF72F2FFL, 0.70f, horizon / d - 0.34f, 0.05f, 0.06f, alpha)
+            drawPreviewBlock(d, 0xFFAEE8FFL, 0.64f, 0.20f, 0.06f, 0.06f, alpha)
+            drawPreviewBlock(d, 0xFFAEE8FFL, 0.48f, 0.13f, 0.045f, 0.045f, alpha)
         }
         // KIRSCHBLUETE: kleiner Mount Fuji hinter zinnoberrotem Torii & rosa Blüten.
         backdrop?.kind == BackdropKind.PAGODE -> {
@@ -2108,19 +2119,27 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
             drawPreviewBlock(d, 0xFFFFB2CEL, 0.74f, 0.16f, 0.07f, 0.05f, alpha)
             drawPreviewBlock(d, 0xFFFF6FA2L, 0.62f, 0.26f, 0.06f, 0.05f, alpha)
         }
-        // POLARLICHT: leuchtende Polarlichtbänder & Sterne über warm beleuchtetem Iglu.
+        // POLARLICHT: geschwungene Polarlicht-Vorhänge, Sterne, Mond, Fjordberge & rundes warmes Iglu.
         backdrop?.kind == BackdropKind.AURORA -> {
             val c = backdrop.colors
-            drawPreviewBlock(d, 0xFF141E44L, border / d, border / d, (d - border * 2f) / d, (horizon - border) / d, alpha)
-            drawPreviewBlock(d, 0xFFFFFFFFL, 0.20f, 0.14f, 0.05f, 0.05f, alpha)
-            drawPreviewBlock(d, 0xFFB8E8FFL, 0.72f, 0.16f, 0.04f, 0.04f, alpha)
-            drawPreviewBlock(d, c[5], 0.10f, 0.22f, 0.80f, 0.07f, alpha * 0.85f)
-            drawPreviewBlock(d, c[4], 0.12f, 0.29f, 0.76f, 0.08f, alpha * 0.95f)
-            drawPreviewBlock(d, 0xFFD47BFFL, 0.26f, 0.19f, 0.42f, 0.04f, alpha * 0.75f)
+            drawPreviewBlock(d, 0xFF101A3CL, border / d, border / d, (d - border * 2f) / d, (horizon - border) / d, alpha)
+            drawPreviewBlock(d, 0xFFFFFFFFL, 0.18f, 0.14f, 0.045f, 0.045f, alpha)
+            drawPreviewBlock(d, 0xFFF0F8FFL, 0.72f, 0.13f, 0.06f, 0.07f, alpha)
+            drawPreviewBlock(d, 0xFF101A3CL, 0.75f, 0.14f, 0.04f, 0.05f, alpha)
+            // Geschwungener mehrschichtiger Polarlicht-Bogen
+            drawPreviewBlock(d, 0xFF9B7BFFL, 0.10f, 0.24f, 0.36f, 0.06f, alpha * 0.75f)
+            drawPreviewBlock(d, 0xFF64DCFFL, 0.42f, 0.21f, 0.44f, 0.06f, alpha * 0.78f)
+            drawPreviewBlock(d, 0xFF4FF5D0L, 0.12f, 0.29f, 0.74f, 0.07f, alpha * 0.92f)
+            // Weite Gletscherberge über dunklem Fjord
+            drawPreviewBlock(d, c[0], 0.10f, horizon / d - 0.16f, 0.46f, 0.16f, alpha)
+            drawPreviewBlock(d, c[2], 0.46f, horizon / d - 0.18f, 0.44f, 0.18f, alpha)
+            drawPreviewBlock(d, 0xFF0A1934L, border / d, horizon / d - 0.07f, (d - border * 2f) / d, 0.07f, alpha)
+            // Rundes Arktis-Iglu mit warmem Eingang
             val dome = paint.props.first()
-            drawPreviewBlock(d, dome.body, 0.26f, horizon / d - 0.14f, 0.48f, 0.14f, alpha)
-            drawPreviewBlock(d, dome.light, 0.34f, horizon / d - 0.22f, 0.32f, 0.08f, alpha)
-            drawPreviewBlock(d, 0xFFFFD847L, 0.45f, horizon / d - 0.09f, 0.10f, 0.09f, alpha)
+            drawPreviewBlock(d, dome.body, 0.24f, horizon / d - 0.12f, 0.44f, 0.12f, alpha)
+            drawPreviewBlock(d, dome.light, 0.30f, horizon / d - 0.20f, 0.32f, 0.08f, alpha)
+            drawPreviewBlock(d, dome.light, 0.38f, horizon / d - 0.25f, 0.16f, 0.05f, alpha)
+            drawPreviewBlock(d, 0xFFFFD847L, 0.56f, horizon / d - 0.09f, 0.10f, 0.09f, alpha)
         }
         // Sonst: die größte Form der Welt als drei Blöcke.
         else -> {

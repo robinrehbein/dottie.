@@ -805,17 +805,29 @@ private fun DrawScope.drawAsh(c: List<Long>, f: WorldFrame) {
 private fun DrawScope.drawJellyfish(c: List<Long>, f: WorldFrame) {
     val w = size.width
     val cell = f.cell
+    val rim = Color(c[1])
+    val bell = Color(c[0])
+    val tent = Color(c[2])
     for (i in 0 until 2) {
-        val baseX = ((w * (0.2f + i * 0.55f) + f.time * cell * 2f) % (w + cell * 16f)) - cell * 8f
-        val bob = sin(f.time * 1.6f + i * 2.1f) * cell * 3f
-        val baseY = f.skyY(0.35f + i * 0.25f) + bob
-        drawRect(Color(c[0]), Offset(px(baseX), px(baseY)), Size(cell * 6f, cell * 3f), alpha = 0.85f)
-        drawRect(Color(c[1]), Offset(px(baseX + cell), px(baseY)), Size(cell * 4f, cell), alpha = 0.9f)
-        val tent = Color(c[2])
-        for (t in 0 until 3) {
-            val tx = baseX + cell * (1f + t * 2f)
-            val wave = sin(f.time * 3f + t + i) * cell
-            drawRect(tent, Offset(px(tx + wave * 0.5f), px(baseY + cell * 3f)), Size(cell, cell * 4f), alpha = 0.7f)
+        val baseX = ((w * (0.20f + i * 0.56f) + f.time * cell * 2f) % (w + cell * 18f)) - cell * 9f
+        val pulse = sin(f.time * 2.2f + i * 2.1f)
+        val bob = pulse * cell * 3f
+        val baseY = f.skyY(0.32f + i * 0.24f) + bob
+        // Durchscheinende 3-stufige Schirmglocke
+        drawRect(bell, Offset(px(baseX + cell * 2f), px(baseY - cell * 2f)), Size(cell * 4f, cell * 1.5f), alpha = 0.80f)
+        drawRect(bell, Offset(px(baseX + cell), px(baseY - cell)), Size(cell * 6f, cell * 2f), alpha = 0.86f)
+        drawRect(bell, Offset(px(baseX), px(baseY + cell)), Size(cell * 8f, cell * 2f), alpha = 0.88f)
+        drawRect(rim, Offset(px(baseX + cell * 2f), px(baseY - cell)), Size(cell * 3f, cell), alpha = 0.95f)
+        drawRect(Color.White, Offset(px(baseX + cell * 2.2f), px(baseY - cell)), Size(cell * 1.4f, cell), alpha = 0.72f)
+        drawRect(rim, Offset(px(baseX), px(baseY + cell * 2.4f)), Size(cell * 8f, cell * 0.8f), alpha = 0.82f)
+        // Vier wogende Tentakel
+        for (t in 0 until 4) {
+            val tx0 = baseX + cell * (0.8f + t * 1.9f)
+            for (s in 0 until 3) {
+                val wave = sin(f.time * 3.4f + t * 0.9f + s * 0.85f + i) * cell * (0.6f + s * 0.3f)
+                val ty = baseY + cell * (3.2f + s * 1.8f)
+                drawRect(if (s == 2) rim else tent, Offset(px(tx0 + wave), px(ty)), Size(cell, cell * 1.9f), alpha = 0.78f - s * 0.16f)
+            }
         }
     }
 }
@@ -823,14 +835,26 @@ private fun DrawScope.drawJellyfish(c: List<Long>, f: WorldFrame) {
 private fun DrawScope.drawFishSchool(c: List<Long>, f: WorldFrame) {
     val w = size.width
     val cell = f.cell
-    val y0 = f.groundY + cell * 6f
-    val x0 = w + cell * 8f - ((f.time * w * 0.08f) % (w + cell * 36f))
-    for (i in 0 until 4) {
-        val fx = px(x0 + i * cell * 5f)
-        val fy = px(y0 + (i % 2) * cell * 3f + sin(f.time * 2.5f + i) * cell)
-        drawRect(Color(c[0]), Offset(fx, fy), Size(cell * 4f, cell * 2f))
-        drawRect(Color(c[1]), Offset(fx + cell, fy), Size(cell * 2f, cell))
-        drawRect(Color(c[2]), Offset(fx, fy), Size(cell, cell))
+    val y0 = f.groundY + cell * 5.5f
+    val x0 = w + cell * 10f - ((f.time * w * 0.085f) % (w + cell * 44f))
+    val body = Color(c[0])
+    val hi = Color(c[1])
+    val eye = Color(c[2])
+    val dx = floatArrayOf(0f, 7f, 13f, 20f, 26f)
+    val dy = floatArrayOf(0f, 3.2f, -1.2f, 2.5f, 0.4f)
+    for (i in dx.indices) {
+        val fx = px(x0 + dx[i] * cell)
+        val fy = px(y0 + dy[i] * cell + sin(f.time * 2.8f + i * 1.1f) * cell * 0.9f)
+        // Fischkörper (nach links schwimmend) + Rückenflosse + gegabelte Schwanzflosse + Auge
+        drawRect(body, Offset(fx + cell, fy), Size(cell * 4f, cell * 2.2f))
+        drawRect(body, Offset(fx, fy + cell * 0.5f), Size(cell, cell * 1.2f))
+        drawRect(hi, Offset(fx + cell * 2f, fy - cell * 0.8f), Size(cell * 1.8f, cell))
+        drawRect(hi, Offset(fx + cell * 1.5f, fy + cell * 0.4f), Size(cell * 2.4f, cell * 0.7f))
+        // Gegabelte Schwanzflosse rechts
+        drawRect(hi, Offset(fx + cell * 5f, fy - cell * 0.4f), Size(cell * 1.4f, cell * 1.2f))
+        drawRect(hi, Offset(fx + cell * 5f, fy + cell * 1.4f), Size(cell * 1.4f, cell * 1.2f))
+        // Auge
+        drawRect(eye, Offset(fx + cell * 1.1f, fy + cell * 0.6f), Size(cell * 0.9f, cell * 0.9f))
     }
 }
 

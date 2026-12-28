@@ -426,21 +426,32 @@ private fun DrawScope.drawCoralGround(c: Float, top: Float, ground: Ground) {
     val h = size.height
     val groundH = groundBandHeight(h, top)
     if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
-    drawRect(Color(GroundPaint.ABYSS_DARK), Offset(0f, top + c * 9), Size(w, c * 6))
-    drawRect(Color(ground.sandShade), Offset(0f, top + c * 18), Size(w, groundBandHeight(h, top + c * 18)))
+    drawRect(Color(GroundPaint.ABYSS_DARK), Offset(0f, top + c * 9), Size(w, c * 7))
+    drawRect(Color(ground.sandShade), Offset(0f, top + c * 17), Size(w, groundBandHeight(h, top + c * 17)))
     val ripple = Color(GroundPaint.ABYSS_MID)
     val crest = Color(ground.turfLight)
     val glow = Color(GroundPaint.ABYSS_GLOW)
+    val magGlow = Color(0xFFFF7CD0)
+    val pebbleLight = Color(0xFF3E7FA0)
     var x = 0f
     var k = 0
     while (x < w) {
-        bevelRect(Color(ground.turfDark), Offset(x, top), Size(c * 9, c * 4), c * 0.5f)
-        drawRect(crest, Offset(x + c, top), Size(c * 5, c))
-        if (k % 3 == 0) {
-            drawRect(glow, Offset(x + c * 3, top + c * 8), Size(c * 2, c))
-            drawRect(ripple, Offset(x + c * 2, top + c * 13), Size(c * 6, c))
+        val bw = c * (10 + (k % 2) * 2)
+        bevelRect(Color(ground.turfDark), Offset(x, top), Size(bw - c, c * 4), c * 0.5f)
+        drawRect(crest, Offset(x + c, top), Size(bw * 0.55f, c))
+        // Abgesetzte Riff-Platten und Sandkiesel darunter
+        if (k % 2 == 0) {
+            drawRect(pebbleLight, Offset(x + c * 2, top + c * 6), Size(c * 3, c * 2), alpha = 0.7f)
+            drawRect(Color.White, Offset(x + c * 2, top + c * 6), Size(c, c), alpha = 0.35f)
         }
-        x += c * 10
+        if (k % 3 == 0) {
+            drawRect(glow, Offset(x + c * 3, top + c * 8), Size(c * 3, c), alpha = 0.85f)
+            drawRect(glow, Offset(x + c * 5, top + c * 9), Size(c * 2, c), alpha = 0.55f)
+            drawRect(ripple, Offset(x + c * 2, top + c * 13), Size(c * 6, c))
+        } else if (k % 5 == 2) {
+            drawRect(magGlow, Offset(x + c * 4, top + c * 10), Size(c * 2, c), alpha = 0.55f)
+        }
+        x += bw
         k++
     }
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
@@ -478,24 +489,38 @@ private fun DrawScope.drawPermafrostGround(c: Float, top: Float, ground: Ground)
     val h = size.height
     val groundH = groundBandHeight(h, top)
     if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
-    drawRect(Color(ground.sandShade), Offset(0f, top + c * 10), Size(w, c * 4))
+    // Tiefere Gletscher-Eisschichten unterhalb der hellen Kruste (SystemBarContrastTest bleibt grün)
+    drawRect(Color(0xFFB4D2E8), Offset(0f, top + c * 10), Size(w, c * 6))
+    drawRect(Color(0xFF9AC0DC), Offset(0f, top + c * 16), Size(w, groundBandHeight(h, top + c * 16)))
     val mid = Color(GroundPaint.ICE_MID)
     val dark = Color(GroundPaint.ICE_DARK)
     val glow = Color(GroundPaint.ICE_GLOW)
-    val auroraMint = Color(0xFF62F2D6)
-    val auroraViolet = Color(0xFF9C84FF)
+    val auroraMint = Color(0xFF4FF5D0)
+    val auroraCyan = Color(0xFF64DCFF)
+    val auroraViolet = Color(0xFF9B7BFF)
     val shine = Color(ground.turfLight)
     var x = 0f
     var k = 0
     while (x < w) {
         val bw = c * 10
-        bevelRect(if (k % 2 == 0) mid else dark, Offset(x, top + c * 4), Size(bw - c, c * 6), c)
-        drawRect(Color(ground.turfDark), Offset(x, top), Size(bw, c * 4))
+        // Bevelte Gletscherschelf-Blöcke oben
+        bevelRect(if (k % 2 == 0) mid else dark, Offset(x, top + c * 5), Size(bw - c, c * 5), c)
+        drawRect(Color(ground.turfDark), Offset(x, top), Size(bw, c * 5))
         drawRect(shine, Offset(x, top), Size(bw, c))
+        drawRect(Color.White, Offset(x + c, top), Size(c * 4, c), alpha = 0.85f)
         if (k % 3 == 0) drawRect(glow, Offset(x + c * 2, top + c), Size(c * 3, c))
-        // Zarte Polarlicht-Spiegelung auf dem Permafrost-Eis
-        if (k % 4 == 1) drawRect(auroraMint, Offset(x + c, top + c * 2), Size(c * 5, c), alpha = 0.42f)
-        if (k % 5 == 2) drawRect(auroraViolet, Offset(x + c * 3, top + c * 2), Size(c * 4, c), alpha = 0.36f)
+        // Diagonale kristalline Frostrisse durch das Gletschereis
+        if (k % 2 == 0) {
+            drawRect(Color(0xFFE6F6FF), Offset(x + c * 6, top + c * 5), Size(c, c * 3), alpha = 0.65f)
+            drawRect(Color(0xFFE6F6FF), Offset(x + c * 7, top + c * 8), Size(c, c * 3), alpha = 0.50f)
+            drawRect(Color(0xFF6EA8CE), Offset(x + c * 8, top + c * 11), Size(c, c * 3), alpha = 0.45f)
+        }
+        // Weicher Polarlicht-Schimmer auf der obersten Eiskruste
+        when (k % 4) {
+            0 -> drawRect(auroraMint, Offset(x + c, top + c * 2), Size(c * 6, c * 1.4f), alpha = 0.42f)
+            1 -> drawRect(auroraCyan, Offset(x + c * 2, top + c * 2.5f), Size(c * 5, c), alpha = 0.36f)
+            2 -> drawRect(auroraViolet, Offset(x + c * 2, top + c * 2), Size(c * 5, c * 1.4f), alpha = 0.38f)
+        }
         x += bw
         k++
     }
