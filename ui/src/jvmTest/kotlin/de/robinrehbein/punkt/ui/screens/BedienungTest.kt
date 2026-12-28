@@ -4917,13 +4917,13 @@ class BedienungTest {
                     if (shotDir != null) {
                         s.save(File(shotDir, shotName))
                     }
-                    val platina = s.findText("PLATINA") ?: error("PLATINA fehlt in ${s.labels()}")
+                    val diamante = s.findText("DIAMANTE") ?: error("DIAMANTE fehlt in ${s.labels()}")
                     val pontos = s.findText("PONTOS") ?: error("PONTOS fehlt in ${s.labels()}")
                     val score125 = s.findText("125") ?: error("125 fehlt in ${s.labels()}")
                     val recorde = s.findText("RECORDE") ?: error("RECORDE fehlt in ${s.labels()}")
                     val best1234 = s.findText("1234") ?: error("1234 fehlt in ${s.labels()}")
                     for ((label, node) in listOf(
-                        "PLATINA" to platina,
+                        "DIAMANTE" to diamante,
                         "PONTOS" to pontos,
                         "125" to score125,
                         "RECORDE" to recorde,
@@ -4936,9 +4936,9 @@ class BedienungTest {
                         )
                     }
                     assertTrue(
-                        platina.boundsInRoot.right <= pontos.boundsInRoot.left - 1f &&
-                            platina.boundsInRoot.right <= recorde.boundsInRoot.left - 1f,
-                        "$shotName: PLATINA überlappt rechte Spalte: platina=${platina.boundsInRoot}, pontos=${pontos.boundsInRoot}, recorde=${recorde.boundsInRoot}"
+                        diamante.boundsInRoot.right <= pontos.boundsInRoot.left - 1f &&
+                            diamante.boundsInRoot.right <= recorde.boundsInRoot.left - 1f,
+                        "$shotName: DIAMANTE überlappt rechte Spalte: diamante=${diamante.boundsInRoot}, pontos=${pontos.boundsInRoot}, recorde=${recorde.boundsInRoot}"
                     )
                 }
             }

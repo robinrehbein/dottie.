@@ -50,11 +50,12 @@ class RunUnlocksTest {
                 is RunUnlock.Scene -> 0
                 is RunUnlock.Skin -> 1
                 is RunUnlock.Sound -> 2
-                is RunUnlock.Frame -> 3
+                is RunUnlock.Trail -> 3
+                is RunUnlock.Frame -> 4
             }
         }
         assertEquals(arten.sorted(), arten)
-        assertEquals(setOf(0, 1, 2, 3), arten.toSet())
+        assertEquals(setOf(0, 1, 2, 3, 4), arten.toSet())
     }
 
     @Test

@@ -280,7 +280,38 @@ class SyncStateTest {
         // reißt nichts: Der jüngere Tag gewinnt mit seiner Serie.
         val uhr = watch.copy(dailyDay = 100L, dailyStreak = 6)
         val telefon = phone.copy(dailyDay = 102L, dailyStreak = 7)
+        val merged = phone.mergedWith(watch)
         assertEquals(7, telefon.mergedWith(uhr).dailyStreak)
         assertEquals(7, uhr.mergedWith(telefon).dailyStreak)
+        assertEquals(merged, merged.mergedWith(merged))
+    }
+
+    @Test
+    fun `neue Skill-Achsen, Schweif und Ranglisten-Name werden korrekt gemerged`() {
+        val a = phone.copy(
+            totalPerfects = 120,
+            totalBlindHits = 15,
+            dailyRuns = 8,
+            trail = "FEUER",
+            trailChangedAt = 3_000L,
+            leaderboardName = "ROBIN",
+            leaderboardNameChangedAt = 1_000L
+        )
+        val b = watch.copy(
+            totalPerfects = 90,
+            totalBlindHits = 42,
+            dailyRuns = 19,
+            trail = "EIS",
+            trailChangedAt = 2_000L,
+            leaderboardName = "PRO",
+            leaderboardNameChangedAt = 4_000L
+        )
+        val m = a.mergedWith(b)
+        assertEquals(m, b.mergedWith(a))
+        assertEquals(120, m.totalPerfects)
+        assertEquals(42, m.totalBlindHits)
+        assertEquals(19, m.dailyRuns)
+        assertEquals("FEUER", m.trail)
+        assertEquals("PRO", m.leaderboardName)
     }
 }

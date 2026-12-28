@@ -22,7 +22,8 @@ package de.robinrehbein.punkt.game
  * Compose- und Android-Typen bleibt und in Unit-Tests prüfbar ist.
  */
 enum class SceneId {
-    WIESE, WUESTE, MEER, BERG, STADT, WELTRAUM
+    WIESE, WUESTE, MEER, BERG, STADT, WELTRAUM,
+    VULKAN, TIEFSEE, KIRSCHBLUETE, POLARLICHT
 }
 
 /**
@@ -65,7 +66,19 @@ enum class PropShape {
      * [Prop.body] sind die Palmwedel, [Prop.light] der Sand, [Prop.stem]
      * und [Prop.stemShade] die Stämme, der Akzent die Sandschattenseite.
      */
-    INSEL
+    INSEL,
+
+    /** Vulkan-Kegel mit glühendem Kraterrand. */
+    VULKAN,
+
+    /** Verzweigte Koralle. */
+    KORALLE,
+
+    /** Japanisches Torii-Tor. */
+    TORII,
+
+    /** Facettierte Eiskuppel. */
+    EISKUPPEL
 }
 
 /**
@@ -113,7 +126,19 @@ enum class BackdropKind {
      * ferne Häuser, ihre Fenster am Tag, nahe Häuser, ihre Schattenseite,
      * Fenster bei Nacht, Dachlicht.
      */
-    SKYLINE
+    SKYLINE,
+
+    /** VULKAN: Vulkankette mit glühenden Kratern. 6 Farben. */
+    VULKANKETTE,
+
+    /** TIEFSEE: Tiefsee-Riffbögen mit Biolumineszenz. 5 Farben. */
+    RIFF,
+
+    /** KIRSCHBLUETE: Neblige Hügel mit Blütenkronen und Pagode. 6 Farben. */
+    PAGODE,
+
+    /** POLARLICHT: Gletschergipfel mit welligen Polarlicht-Vorhängen. 6 Farben. */
+    AURORA
 }
 
 /**
@@ -211,7 +236,19 @@ enum class GroundStyle {
     SCHNEE,
 
     /** STADT: Bordsteine, Asphalt mit gelber Mittellinie und Gully. */
-    BORDSTEIN
+    BORDSTEIN,
+
+    /** VULKAN: Basaltplatten mit glühenden Magmarissen. */
+    BASALT,
+
+    /** TIEFSEE: Tiefseeboden mit Leuchtrippeln. */
+    KORALLEN,
+
+    /** KIRSCHBLUETE: Steinpfad mit Blütenblättern. */
+    STEINPFAD,
+
+    /** POLARLICHT: Gletscherkruste mit Eiskristallen. */
+    PERMAFROST
 }
 
 /**
@@ -235,7 +272,19 @@ enum class BlockPattern {
     NIETEN,
 
     /** Ein Lämpchen in der Mitte (Metallpanel). */
-    LAEMPCHEN
+    LAEMPCHEN,
+
+    /** Glühender Riss (Basaltblock). */
+    RISS,
+
+    /** Perlenblase (Tiefseeblock). */
+    BLASE,
+
+    /** Blütenpixel (Lackholz). */
+    BLUETE,
+
+    /** Eiskristall-Facette (Polarblock). */
+    EISKRISTALL
 }
 
 /**
@@ -260,7 +309,19 @@ enum class ZoneMotif {
     LED,
 
     /** Hellgrüne Kristall-Facette als Diagonale. */
-    KRISTALL
+    KRISTALL,
+
+    /** Goldene Glut-Funken (VULKAN). */
+    GLUT,
+
+    /** Schimmernde Perle (TIEFSEE). */
+    PERLE,
+
+    /** Weiße Kirschblüte (KIRSCHBLUETE). */
+    KIRSCHE,
+
+    /** Eiskristall-Stern (POLARLICHT). */
+    NORDSTERN
 }
 
 /**
@@ -361,6 +422,26 @@ object GroundPaint {
     /** Gestrichelte Mittellinie und ihre Lichtkante. */
     const val CENTER_LINE: Long = 0xFFF2C94C
     const val CENTER_LINE_LIGHT: Long = 0xFFFFE08A
+
+    // --- BASALT (VULKAN) ---
+    const val MAGMA_GLOW: Long = 0xFFFFB84A
+    const val MAGMA_DEEP: Long = 0xFFE04820
+    const val BASALT_MID: Long = 0xFF4C404A
+
+    // --- KORALLEN (TIEFSEE) ---
+    const val ABYSS_GLOW: Long = 0xFF5CE6FF
+    const val ABYSS_MID: Long = 0xFF286084
+    const val ABYSS_DARK: Long = 0xFF1A4060
+
+    // --- STEINPFAD (KIRSCHBLUETE) ---
+    const val PETAL_LIGHT: Long = 0xFFFFDCE6
+    const val PATH_STONE: Long = 0xFF8C7A82
+    const val PATH_STONE_DARK: Long = 0xFF6E5E68
+
+    // --- PERMAFROST (POLARLICHT) ---
+    const val ICE_GLOW: Long = 0xFF8CEEFF
+    const val ICE_MID: Long = 0xFF567E9E
+    const val ICE_DARK: Long = 0xFF426280
 }
 
 /**
@@ -1028,6 +1109,94 @@ object ScenePaint {
         )
     )
 
+    private val VULKAN = Scene(
+        sky = listOf(0xFF583846, 0xFF8C4234, 0xFFC45B2C, 0xFFE07C38, 0xFF9E342A, 0xFF421C28, 0xFF1A101A),
+        cloud = 0xFFD8B8B0,
+        fog = FogPaint(0xFF523A3E, 0xFF6E4E52, 0xFF8C686C, 0xFFC8A6A2, 0xFFA48082, speck = 0xFFFFB84A),
+        backdrop = Backdrop(
+            BackdropKind.VULKANKETTE,
+            listOf(0xFF6E4B52, 0xFF54363E, 0xFF462E36, 0xFF322028, 0xFFFF6A28, 0xFFFFC857)
+        ),
+        ground = Ground(0xFF3A323A, 0xFF2A232C, 0xFF5C4E58, 0xFFFF6A28, style = GroundStyle.BASALT),
+        props = listOf(
+            Prop(PropShape.VULKAN, 0.072f, 0f, dark = 0xFF382D36, body = 0xFF524450, light = 0xFF746472, stem = 0xFF2D242C, stemShade = 0xFF423642, accents = listOf(0xFFFF6A28, 0xFFFFC857)),
+            Prop(PropShape.VULKAN, 0.042f, 0f, dark = 0xFF382D36, body = 0xFF524450, light = 0xFF746472, stem = 0xFF2D242C, stemShade = 0xFF423642, accents = listOf(0xFFFFC857, 0xFFFF6A28)),
+            Prop(PropShape.VULKAN, 0.058f, 0f, dark = 0xFF382D36, body = 0xFF524450, light = 0xFF746472, stem = 0xFF2D242C, stemShade = 0xFF423642, accents = listOf(0xFFFF6A28, 0xFFFFC857)),
+            Prop(PropShape.VULKAN, 0.032f, 0f, dark = 0xFF382D36, body = 0xFF524450, light = 0xFF746472, stem = 0xFF2D242C, stemShade = 0xFF423642, accents = listOf(0xFFFFC857, 0xFFFF6A28))
+        ),
+        life = listOf(
+            Life(LifeKind.FUNKEN, listOf(0xFFFFB84A, 0xFFFF5A24)),
+            Life(LifeKind.ASCHE, listOf(0xFF8C7A82, 0xFFB8A6AE))
+        )
+    )
+
+    private val TIEFSEE = Scene(
+        sky = listOf(0xFF2482A8, 0xFF1A588C, 0xFF163268, 0xFF2A5E7A, 0xFF1A3A6E, 0xFF102048, 0xFF060B1E),
+        cloud = 0xFF8ADCF0,
+        fog = FogPaint(0xFF14465C, 0xFF22627C, 0xFF38829E, 0xFF8AE2F4, 0xFF58A8C2, speck = 0xFFE6FAFF),
+        backdrop = Backdrop(
+            BackdropKind.RIFF,
+            listOf(0xFF1E5B7C, 0xFF144260, 0xFF184A68, 0xFF0F324A, 0xFF6CE8FF)
+        ),
+        ground = Ground(0xFF16344E, 0xFF0E2438, 0xFF224F70, 0xFF3CA4C4, style = GroundStyle.KORALLEN),
+        props = listOf(
+            Prop(PropShape.KORALLE, 0.068f, 0.5f, dark = 0xFF9E3868, body = 0xFFD65488, light = 0xFFFF8AB4, accents = listOf(0xFF344E78)),
+            Prop(PropShape.KORALLE, 0.040f, -0.6f, dark = 0xFF266C8A, body = 0xFF3E9AB8, light = 0xFF72D8EE, accents = listOf(0xFF344E78)),
+            Prop(PropShape.KORALLE, 0.054f, 0.4f, dark = 0xFF9E3868, body = 0xFFD65488, light = 0xFFFF8AB4, accents = listOf(0xFF344E78)),
+            Prop(PropShape.KORALLE, 0.030f, -0.5f, dark = 0xFF266C8A, body = 0xFF3E9AB8, light = 0xFF72D8EE, accents = listOf(0xFF344E78))
+        ),
+        life = listOf(
+            Life(LifeKind.QUALLE, listOf(0xFFFF8AD4, 0xFFFFC8EA, 0xFF6CE8FF)),
+            Life(LifeKind.FISCHSCHWARM, listOf(0xFF3288B8, 0xFF7FD8F0, 0xFFFFFFFF))
+        )
+    )
+
+    private val KIRSCHBLUETE = Scene(
+        sky = listOf(0xFFAEE2F4, 0xFF8AC4EA, 0xFF6698D4, 0xFFD8889E, 0xFFE8A068, 0xFF3E4A82, 0xFF1A1C36),
+        cloud = 0xFFFFEEF4,
+        fog = FogPaint(0xFFB07890, 0xFFC894AA, 0xFFDEB2C4, 0xFFFFEAF2, 0xFFF2D0DE, speck = 0xFFFFFFFF),
+        backdrop = Backdrop(
+            BackdropKind.PAGODE,
+            listOf(0xFFC8A6C4, 0xFFAE8AAA, 0xFF8C6E8E, 0xFF705674, 0xFFFFDCE6, 0xFF7E5A68)
+        ),
+        ground = Ground(0xFFC8A890, 0xFFAD8B74, 0xFF9E6E78, 0xFFF4B6C8, style = GroundStyle.STEINPFAD),
+        props = listOf(
+            Prop(PropShape.BAUM, 0.075f, 1.0f, dark = 0xFFC85A7E, body = 0xFFF28AAE, light = 0xFFFFC8DC, stem = 0xFF6E4A3A, stemShade = 0xFF523428),
+            Prop(PropShape.TORII, 0.048f, 0f, dark = 0xFFB83034, body = 0xFFE0484C, light = 0xFFFF7A7C, accents = listOf(0xFF382D36)),
+            Prop(PropShape.BAUM, 0.056f, -0.9f, dark = 0xFFC85A7E, body = 0xFFF28AAE, light = 0xFFFFC8DC, stem = 0xFF6E4A3A, stemShade = 0xFF523428),
+            Prop(PropShape.BLUME, 0.030f, 0.7f, dark = 0xFF6E4A3A, body = 0xFFC85A7E, light = 0xFFFFD847, accents = listOf(0xFFFFC8DC, 0xFFFFEEF4))
+        ),
+        life = listOf(
+            Life(LifeKind.BLUETEN, listOf(0xFFFFB6CE, 0xFFFFDCE8, 0xFFFF90B6)),
+            Life(LifeKind.LATERNEN_SCHWEB, listOf(0xFFFFD847, 0xFFFFF4C4))
+        )
+    )
+
+    private val POLARLICHT = Scene(
+        sky = listOf(0xFF3A769E, 0xFF224E84, 0xFF1A2C60, 0xFF543C7C, 0xFF1F667E, 0xFF18345E, 0xFF0A1024),
+        cloud = 0xFFC6E4F8,
+        fog = FogPaint(0xFF3C6A7E, 0xFF568A9E, 0xFF78AEC0, 0xFFC8EEFA, 0xFF9ACCE0, speck = 0xFFFFFFFF),
+        backdrop = Backdrop(
+            BackdropKind.AURORA,
+            listOf(0xFF447A98, 0xFF305C78, 0xFF284A66, 0xFF1C364E, 0xFF62F2D6, 0xFF8C92FF)
+        ),
+        ground = Ground(0xFFC8DEF0, 0xFFA4C0D8, 0xFF6E98B8, 0xFFE6F4FF, style = GroundStyle.PERMAFROST),
+        props = listOf(
+            Prop(PropShape.EISKUPPEL, 0.062f, 0f, dark = 0xFF4E8CB4, body = 0xFF88C8EC, light = 0xFFDFF6FF),
+            Prop(PropShape.NADELBAUM, 0.064f, 0.7f, dark = 0xFF1E5158, body = 0xFF2A6E74, light = 0xFFDFF6FF, stem = 0xFF44526A, stemShade = 0xFF2C384E, accents = listOf(0xFFDFF6FF)),
+            Prop(PropShape.EISKUPPEL, 0.044f, 0f, dark = 0xFF4E8CB4, body = 0xFF88C8EC, light = 0xFFDFF6FF),
+            Prop(PropShape.NADELBAUM, 0.046f, -0.6f, dark = 0xFF1E5158, body = 0xFF2A6E74, light = 0xFFDFF6FF, stem = 0xFF44526A, stemShade = 0xFF2C384E, accents = listOf(0xFFDFF6FF))
+        ),
+        life = listOf(
+            Life(LifeKind.POLARSTERN, listOf(0xFFFFFFFF, 0xFFB8E8FF, 0xFF72F4DE, 0xFFA6A0FF))
+        )
+    )
+
+    /** Die fünf ursprünglichen Grundwelten für den Bestandsschutz von WELTRAUM / KASKADE. */
+    val CLASSIC_SCENES: Set<SceneId> = setOf(
+        SceneId.WIESE, SceneId.WUESTE, SceneId.MEER, SceneId.BERG, SceneId.STADT
+    )
+
     /**
      * Alle Kulissen in Sammlungs-Reihenfolge — der Gegenpart zu
      * [SkinPaint.ORDER], und aus demselben Grund eine `List`.
@@ -1042,6 +1211,10 @@ object ScenePaint {
         SceneId.BERG -> BERG
         SceneId.STADT -> STADT
         SceneId.WELTRAUM -> WELTRAUM
+        SceneId.VULKAN -> VULKAN
+        SceneId.TIEFSEE -> TIEFSEE
+        SceneId.KIRSCHBLUETE -> KIRSCHBLUETE
+        SceneId.POLARLICHT -> POLARLICHT
     }
 
     /** Himmelsfarben einer Kulisse; die Stufe kommt aus [SkinPaint.skyStage]. */
@@ -1105,6 +1278,26 @@ object ScenePaint {
         pattern = BlockPattern.LAEMPCHEN, accent = 0xFF7FD4FF, motif = ZoneMotif.KRISTALL
     )
 
+    private val TRACK_VULKAN = TrackStyle(
+        block = 0xFFE4B89A, light = 0xFFFFDFC8, dark = 0xFF9E7058,
+        pattern = BlockPattern.RISS, accent = 0xFFFF6A28, motif = ZoneMotif.GLUT
+    )
+
+    private val TRACK_TIEFSEE = TrackStyle(
+        block = 0xFFAEE2F4, light = 0xFFE2F8FF, dark = 0xFF6CA4BE,
+        pattern = BlockPattern.BLASE, accent = 0xFF5CE6FF, motif = ZoneMotif.PERLE
+    )
+
+    private val TRACK_KIRSCHBLUETE = TrackStyle(
+        block = 0xFF9E3A4C, light = 0xFFD26A7C, dark = 0xFF6A2030,
+        pattern = BlockPattern.BLUETE, accent = 0xFFFFD8E4, motif = ZoneMotif.KIRSCHE
+    )
+
+    private val TRACK_POLARLICHT = TrackStyle(
+        block = 0xFFCCE8F6, light = 0xFFF2FBFF, dark = 0xFF7EAEC8,
+        pattern = BlockPattern.EISKRISTALL, accent = 0xFF74F2DE, motif = ZoneMotif.NORDSTERN
+    )
+
     /** Die Bahn einer Welt. */
     fun track(id: SceneId): TrackStyle = when (id) {
         SceneId.WIESE -> TRACK_WIESE
@@ -1113,6 +1306,10 @@ object ScenePaint {
         SceneId.BERG -> TRACK_BERG
         SceneId.STADT -> TRACK_STADT
         SceneId.WELTRAUM -> TRACK_WELTRAUM
+        SceneId.VULKAN -> TRACK_VULKAN
+        SceneId.TIEFSEE -> TRACK_TIEFSEE
+        SceneId.KIRSCHBLUETE -> TRACK_KIRSCHBLUETE
+        SceneId.POLARLICHT -> TRACK_POLARLICHT
     }
 
     // Motivfarben. Die Zonentöne stehen hier als Werte, weil :core die
@@ -1148,6 +1345,14 @@ object ScenePaint {
     private val MOTIF_LED_CORE = px(WHITE, *Array(9) { (it % 3 - 1) to (it / 3 - 1) })
     private val MOTIF_KRISTALL = px(LED_GREEN, *Array(4) { i -> (i - 1) to (-(i - 1) + 1) })
     private val MOTIF_KRISTALL_CORE = px(WHITE, *Array(5) { i -> (i - 2) to -(i - 2) }) + px(WHITE, -1 to -1)
+    private val MOTIF_GLUT = px(GOLD, -1 to 0, 1 to 0, 0 to -1) + px(CACTUS_BLOSSOM, 0 to 1)
+    private val MOTIF_GLUT_CORE = px(WHITE, 0 to 0) + px(GOLD, *PLUS)
+    private val MOTIF_PERLE = px(DROP, -1 to 0, 1 to 0, 0 to 1) + px(WHITE, 0 to -1)
+    private val MOTIF_PERLE_CORE = px(WHITE, *PLUS) + px(GOLD, 0 to 0)
+    private val MOTIF_KIRSCHE = px(WHITE, -1 to -1, 1 to -1, -1 to 1, 1 to 1)
+    private val MOTIF_KIRSCHE_CORE = px(WHITE, *PLUS) + px(CACTUS_BLOSSOM, 0 to 0)
+    private val MOTIF_NORDSTERN = px(DROP, -1 to -1, 1 to -1, -1 to 1, 1 to 1) + px(WHITE, 0 to 0)
+    private val MOTIF_NORDSTERN_CORE = px(WHITE, *PLUS, *DIAGONALS) + px(DROP, 0 to 0)
 
     /**
      * Die Pixel eines Zonen-Motivs, um die Mitte der Grasfläche; [core]
@@ -1162,6 +1367,10 @@ object ScenePaint {
         ZoneMotif.EDELWEISS -> if (core) MOTIF_EDELWEISS_CORE else MOTIF_EDELWEISS
         ZoneMotif.LED -> if (core) MOTIF_LED_CORE else MOTIF_LED
         ZoneMotif.KRISTALL -> if (core) MOTIF_KRISTALL_CORE else MOTIF_KRISTALL
+        ZoneMotif.GLUT -> if (core) MOTIF_GLUT_CORE else MOTIF_GLUT
+        ZoneMotif.PERLE -> if (core) MOTIF_PERLE_CORE else MOTIF_PERLE
+        ZoneMotif.KIRSCHE -> if (core) MOTIF_KIRSCHE_CORE else MOTIF_KIRSCHE
+        ZoneMotif.NORDSTERN -> if (core) MOTIF_NORDSTERN_CORE else MOTIF_NORDSTERN
     }
 
     /**
@@ -1215,20 +1424,15 @@ object ScenePaint {
         SceneId.MEER -> stats.totalScore >= 2_500
         SceneId.BERG -> stats.bestDailyStreak >= 1
         SceneId.STADT -> stats.bestScore >= 100
-        SceneId.WELTRAUM -> SceneId.entries.all {
-            it == SceneId.WELTRAUM || isUnlocked(it, stats)
-        }
+        SceneId.WELTRAUM -> CLASSIC_SCENES.all { isUnlocked(it, stats) }
+        SceneId.VULKAN -> stats.bestScore >= 150
+        SceneId.TIEFSEE -> stats.totalScore >= 30_000
+        SceneId.KIRSCHBLUETE -> stats.totalPerfects >= 300
+        SceneId.POLARLICHT -> stats.dailyRuns >= 25
     }
 
     /**
-     * Die Schwellen vor der Welten-Leiter (500 Läufe, 10.000 Punkte,
-     * Daily-Serie 30, Rekord 85, WELTRAUM alle anderen) — eingefroren und
-     * nur für einen einzigen Schritt da: die einmalige Übernahme in die
-     * Besitz-Menge beim ersten Start nach dem Update (GameStore). Die
-     * Besitz-Menge spielt hier absichtlich keine Rolle, gefragt ist allein,
-     * was der alte Stand hergab.
-     *
-     * Nicht ändern: Diese Funktion beschreibt die Vergangenheit.
+     * Die Schwellen vor der Welten-Leiter (eingefroren für Bestandsschutz).
      */
     fun legacyUnlocked(id: SceneId, stats: SkinStats): Boolean = when (id) {
         SceneId.WIESE -> true
@@ -1236,10 +1440,13 @@ object ScenePaint {
         SceneId.MEER -> stats.totalScore >= 10_000
         SceneId.BERG -> stats.bestDailyStreak >= 30
         SceneId.STADT -> stats.bestScore >= 85
-        SceneId.WELTRAUM -> SceneId.entries.all {
-            it == SceneId.WELTRAUM || legacyUnlocked(it, stats)
-        }
+        SceneId.WELTRAUM -> CLASSIC_SCENES.all { legacyUnlocked(it, stats) }
+        SceneId.VULKAN, SceneId.TIEFSEE, SceneId.KIRSCHBLUETE, SceneId.POLARLICHT -> false
     }
+
+    /** Wie viele der sechs klassischen Welten offen sind (Bestandsschutz WELTRAUM / KASKADE). */
+    fun classicUnlockedCount(stats: SkinStats): Int =
+        (CLASSIC_SCENES + SceneId.WELTRAUM).count { isUnlocked(it, stats) }
 
     /**
      * Die Namen aller offenen Welten — das, was ein Speicher in die

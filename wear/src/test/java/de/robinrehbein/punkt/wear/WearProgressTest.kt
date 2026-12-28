@@ -106,11 +106,14 @@ class WearProgressTest {
     }
 
     @Test
-    fun `Ausserhalb des Saison-Monats gibt es keinen Fortschritt`() {
-        val p = WearProgress().afterRun(1, LocalDate.of(2025, 11, 3))
-        assertEquals(0, p.seasonWindow)
-        assertEquals(0, p.seasonDays)
+    fun `November zaehlt jetzt fuer den Saison-Skin AHORN`() {
+        var p = WearProgress().afterRun(1, LocalDate.of(2025, 11, 3))
+        assertEquals(202_511, p.seasonWindow)
+        assertEquals(1, p.seasonDays)
         assertEquals(0, p.seasonEarned)
+        for (day in 4..7) p = p.afterRun(1, LocalDate.of(2025, 11, day))
+        assertEquals(5, p.seasonDays)
+        assertEquals(Season.AHORN.bit, p.seasonEarned and Season.AHORN.bit)
     }
 
     @Test

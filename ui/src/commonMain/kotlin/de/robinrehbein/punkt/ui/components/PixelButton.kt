@@ -206,7 +206,7 @@ internal fun DrawScope.drawPressedFrame(
 
 /** Icon motifs for [PixelIconButton], drawn as blocky shapes on a 16-unit grid. */
 enum class PixelIcon {
-    SPEAKER_ON, SPEAKER_OFF, VIBRATION_ON, VIBRATION_OFF, BELL_ON, BELL_OFF, STATS_ON, STATS_OFF, SLIDERS, CLOSE
+    SPEAKER_ON, SPEAKER_OFF, VIBRATION_ON, VIBRATION_OFF, BELL_ON, BELL_OFF, STATS_ON, STATS_OFF, SLIDERS, CLOSE, TROPHY
 }
 
 /**
@@ -349,6 +349,15 @@ internal fun DrawScope.drawPixelIcon(
                     drawRect(color = color, topLeft = Offset((11f - i * 2f) * u, y), size = blockSize)
                 }
             }
+        }
+        PixelIcon.TROPHY -> {
+            // Pixel-Pokal für die Rangliste
+            drawIconBlock(u, 4f, 3f, 8f, 4f, color)
+            drawIconBlock(u, 2.5f, 3.5f, 1.5f, 2.5f, color)
+            drawIconBlock(u, 12f, 3.5f, 1.5f, 2.5f, color)
+            drawIconBlock(u, 5.5f, 7f, 5f, 2f, color)
+            drawIconBlock(u, 7f, 9f, 2f, 2.5f, color)
+            drawIconBlock(u, 4.5f, 11.5f, 7f, 1.8f, color)
         }
     }
     if (icon == PixelIcon.SPEAKER_OFF || icon == PixelIcon.VIBRATION_OFF ||

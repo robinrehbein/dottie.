@@ -21,14 +21,17 @@ class ProgressTest {
     private val maxStats = SkinStats(
         bestScore = 999,
         bestPerfectStreak = 99,
-        bestDailyStreak = 99,
+        bestDailyStreak = 120,
         runCount = 9_999,
         totalScore = 999_999,
         daysPlayed = 365,
         monthsPlayed = 12,
-        seasonEarned = 0b1111,
+        seasonEarned = (1 shl Season.entries.size) - 1,
         patronOwned = true,
-        missionsDone = 9_999
+        missionsDone = 9_999,
+        totalPerfects = 9_999,
+        totalBlindHits = 999,
+        dailyRuns = 365
     )
 
     /** Der Stand auf der Achse eines Ziels, ohne Umweg über die Anzeige. */
@@ -41,6 +44,9 @@ class ProgressTest {
         GoalAxis.DAYS_PLAYED -> leer.copy(daysPlayed = value)
         GoalAxis.MONTHS_PLAYED -> leer.copy(monthsPlayed = value)
         GoalAxis.MISSIONS_DONE -> leer.copy(missionsDone = value)
+        GoalAxis.TOTAL_PERFECTS -> leer.copy(totalPerfects = value)
+        GoalAxis.TOTAL_BLIND_HITS -> leer.copy(totalBlindHits = value)
+        GoalAxis.DAILY_RUNS -> leer.copy(dailyRuns = value)
         else -> leer
     }
 
@@ -85,10 +91,11 @@ class ProgressTest {
             assertEquals(GoalAxis.SEASON_DAYS, drin.first().axis)
             assertEquals(season.requiredDays, drin.first().target)
 
-            // Ein Monat ohne eigenen Saison-Skin (März) zeigt keinen.
-            val draussen = Progress.goals(leer, month = 3, seasonDays = 4)
+            // Außerhalb des eigenen Monats erscheint kein Saison-Ziel.
+            val andererMonat = (season.month % 12) + 1
+            val draussen = Progress.goals(leer, month = andererMonat, seasonDays = 4)
                 .filter { it.skin == season.skin }
-            assertTrue("$season darf im März nicht auftauchen", draussen.isEmpty())
+            assertTrue("$season darf im Monat $andererMonat nicht auftauchen", draussen.isEmpty())
         }
         // Ohne Kalender (0) bleiben alle Saison-Ziele weg.
         assertTrue(
@@ -113,6 +120,7 @@ class ProgressTest {
         Progress.goals(leer).forEach { goal ->
             if (goal.axis == GoalAxis.SKIN_COLLECTION ||
                 goal.axis == GoalAxis.SCENE_COLLECTION ||
+                goal.axis == GoalAxis.MASTERY_COLLECTION ||
                 goal.axis == GoalAxis.SEASON_DAYS
             ) {
                 return@forEach
@@ -122,6 +130,7 @@ class ProgressTest {
             val skin = goal.skin
             val scene = goal.scene
             val sound = goal.sound
+            val trail = goal.trail
             if (skin != null) {
                 assertFalse("$skin darf bei ${goal.target - 1} noch zu sein",
                     SkinPaint.isUnlocked(skin, davor))
@@ -137,11 +146,16 @@ class ProgressTest {
                     SoundBank.isUnlocked(sound, davor))
                 assertTrue("$sound muss bei ${goal.target} offen sein",
                     SoundBank.isUnlocked(sound, genau))
+            } else if (trail != null) {
+                assertFalse("$trail darf bei ${goal.target - 1} noch zu sein",
+                    TrailPaint.isUnlocked(trail, davor))
+                assertTrue("$trail muss bei ${goal.target} offen sein",
+                    TrailPaint.isUnlocked(trail, genau))
             }
             geprueft++
         }
-        // 48 bis v2.35, dazu die drei Aufgaben-Skins.
-        assertEquals("alle Zahlen-Ziele geprüft", 51, geprueft)
+        // 51 bis v2.42 + 19 Meister-Skins + 4 Welten + 4 Töne + 9 Schweife = 87.
+        assertEquals("alle Zahlen-Ziele geprüft", 87, geprueft)
     }
 
     @Test
@@ -249,7 +263,7 @@ class ProgressTest {
 
         val weltraum = Progress.goals(fast).first { it.scene == SceneId.WELTRAUM }
         assertEquals(GoalAxis.SCENE_COLLECTION, weltraum.axis)
-        assertEquals(SceneId.entries.size - 1, weltraum.target)
+        assertEquals(ScenePaint.CLASSIC_SCENES.size, weltraum.target)
     }
 
     @Test
@@ -260,7 +274,11 @@ class ProgressTest {
                 SceneId.WUESTE to (GoalAxis.RUN_COUNT to 100),
                 SceneId.MEER to (GoalAxis.TOTAL_SCORE to 2_500),
                 SceneId.BERG to (GoalAxis.DAILY_STREAK to 1),
-                SceneId.STADT to (GoalAxis.BEST_SCORE to 100)
+                SceneId.STADT to (GoalAxis.BEST_SCORE to 100),
+                SceneId.VULKAN to (GoalAxis.BEST_SCORE to 150),
+                SceneId.TIEFSEE to (GoalAxis.TOTAL_SCORE to 30_000),
+                SceneId.KIRSCHBLUETE to (GoalAxis.TOTAL_PERFECTS to 300),
+                SceneId.POLARLICHT to (GoalAxis.DAILY_RUNS to 25)
             ),
             ziele.associate { it.scene!! to (it.axis to it.target) }
         )

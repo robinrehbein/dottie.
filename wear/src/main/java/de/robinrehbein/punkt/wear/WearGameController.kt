@@ -19,6 +19,9 @@ import de.robinrehbein.punkt.game.GameEventSettled
 import de.robinrehbein.punkt.game.GameEventStarted
 import de.robinrehbein.punkt.game.GameEventTwistUnlocked
 import de.robinrehbein.punkt.game.GamePhase
+import de.robinrehbein.punkt.game.LeaderboardBoard
+import de.robinrehbein.punkt.game.LeaderboardEntry
+import de.robinrehbein.punkt.game.PublicLeaderboardProtocol
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.SkinPaint
@@ -26,10 +29,17 @@ import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.game.countsWhenPaused
+import android.os.Handler
+import android.os.Looper
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.concurrent.Executors
 
 /** SharedPreferences-Datei und -Schlüssel für den lokalen Uhren-Rekord. */
 private const val PREFS_NAME = "punkt_wear"
@@ -155,6 +165,21 @@ internal const val KEY_JOKER_DAYS = "joker_days"
  */
 private const val KEY_TWISTS_EXPLAINED = "twists_explained"
 
+// Neue Lebenszeit-Achsen, Schweif-Wahl und Rangliste (ab v2.44).
+internal const val KEY_TOTAL_PERFECTS = "total_perfects"
+internal const val KEY_TOTAL_BLIND_HITS = "total_blind_hits"
+internal const val KEY_DAILY_RUNS = "daily_runs"
+private const val KEY_TRAIL = "selected_trail"
+private const val KEY_TRAIL_CHANGED = "trail_changed_at"
+private const val KEY_LEADERBOARD_NAME = "leaderboard_name"
+private const val KEY_LEADERBOARD_NAME_CHANGED = "leaderboard_name_changed_at"
+private const val KEY_LB_UID = "lb_uid"
+private const val KEY_LB_ID_TOKEN = "lb_id_token"
+private const val KEY_LB_REFRESH_TOKEN = "lb_refresh_token"
+private const val KEY_LB_TOKEN_EXP = "lb_token_exp"
+private const val WEAR_FIREBASE_PROJECT_ID = "dottie-30c78"
+private const val WEAR_FIREBASE_API_KEY = "AIzaSyBBpHLfyqjZB5Q89II6A8hzZtYnCPUPu20"
+
 /**
  * Zustands-Holder außerhalb der Composition. MainActivity braucht ihn in
  * onKeyDown (Hardware-Zusatztasten wie der Quick-Button der Galaxy Watch
@@ -223,6 +248,26 @@ internal class WearGameController(context: Context) {
     var soundSet by mutableStateOf(initialSoundSet)
         private set
 
+    /** Der gewählte Schweif (siehe [KEY_TRAIL]). */
+    var trail by mutableStateOf(TrailPaint.fromName(prefs.getString(KEY_TRAIL, null)))
+        private set
+
+    /** Vom Telefon synchronisierter Ranglisten-Spitzname. */
+    var leaderboardName by mutableStateOf(prefs.getString(KEY_LEADERBOARD_NAME, "").orEmpty())
+        private set
+
+    var leaderboardBoard by mutableStateOf(LeaderboardBoard.ALL_TIME)
+        private set
+    var leaderboardEntries by mutableStateOf<List<LeaderboardEntry>>(emptyList())
+        private set
+    var leaderboardLoading by mutableStateOf(false)
+        private set
+    var leaderboardError by mutableStateOf(false)
+        private set
+
+    private val lbExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     /** Welcher Wähler offen ist, null = keiner. Nur aus dem READY-Overlay erreichbar. */
     var picker by mutableStateOf<WearPickerKind?>(null)
         private set
@@ -256,6 +301,10 @@ internal class WearGameController(context: Context) {
 
     /** Die offenen Ton-Sets, beim Öffnen des Ton-Wählers abgeleitet. */
     var unlockedSounds by mutableStateOf(listOf(SoundSetId.KLASSIK))
+        private set
+
+    /** Die offenen Schweife, beim Öffnen des Schweif-Wählers abgeleitet. */
+    var unlockedTrails by mutableStateOf(listOf(TrailId.KEINE))
         private set
 
     // ===== Rückmeldung im Lauf (wie am Telefon) =====
@@ -310,6 +359,10 @@ internal class WearGameController(context: Context) {
 
     /** Höchste Perfekt-Serie des laufenden Versuchs. */
     private var runMaxPerfect = 0
+
+    /** Perfekt- und Blindtreffer des laufenden Versuchs. */
+    private var runPerfectHits = 0
+    private var runBlindHits = 0
 
     /** Tag, dem der laufende Versuch zugerechnet wird (fixiert beim Start). */
     private var runEpochDay = 0L
@@ -451,7 +504,10 @@ internal class WearGameController(context: Context) {
         seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
         patronOwned = patronOwned,
         ownedScenes = ownedScenes(),
-        missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0)
+        missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0),
+        totalPerfects = prefs.getInt(KEY_TOTAL_PERFECTS, 0),
+        totalBlindHits = prefs.getInt(KEY_TOTAL_BLIND_HITS, 0),
+        dailyRuns = prefs.getInt(KEY_DAILY_RUNS, 0)
     )
 
     /** Die gespeicherte Besitz-Menge der Welten, als Kopie (siehe [KEY_OWNED_SCENES]). */
@@ -477,6 +533,9 @@ internal class WearGameController(context: Context) {
                 unlockedScenes = ScenePaint.ORDER.filter { ScenePaint.isUnlocked(it, core) }
             WearPickerKind.SOUND ->
                 unlockedSounds = SoundSetId.entries.filter { SoundBank.isUnlocked(it, core) }
+            WearPickerKind.TRAIL ->
+                unlockedTrails = TrailId.entries.filter { TrailPaint.isUnlocked(it, core) }
+            WearPickerKind.LEADERBOARD -> Unit
         }
     }
 
@@ -488,12 +547,165 @@ internal class WearGameController(context: Context) {
     fun openPicker(kind: WearPickerKind) {
         if (!WearPickerCursor.canOpenPicker(game.phase)) return
         populatePicker(kind)
-        openedWith = Triple(skin, scene, soundSet)
+        openedWith = SelectionSnapshot(skin, scene, soundSet, trail)
         picker = kind
+        if (kind == WearPickerKind.LEADERBOARD) {
+            fetchLeaderboard(leaderboardBoard)
+        }
     }
 
-    /** Skin, Welt und Ton-Set beim Öffnen des Wählers — was sich davon ändert, ist gewählt. */
-    private var openedWith = Triple(skin, scene, soundSet)
+    private data class SelectionSnapshot(
+        val skin: WearDotSkin,
+        val scene: SceneId,
+        val sound: SoundSetId,
+        val trail: TrailId
+    )
+
+    /** Skin, Welt, Ton-Set und Schweif beim Öffnen des Wählers. */
+    private var openedWith = SelectionSnapshot(skin, scene, soundSet, trail)
+
+    /** Ein Tap auf eine Zeile des Schweif-Wählers: übernehmen und schließen. */
+    fun chooseTrail(next: TrailId) {
+        previewTrail(next)
+        closePicker()
+    }
+
+    fun switchLeaderboardBoard(board: LeaderboardBoard) {
+        if (leaderboardBoard == board && leaderboardEntries.isNotEmpty() && !leaderboardError) return
+        leaderboardBoard = board
+        fetchLeaderboard(board)
+    }
+
+    fun fetchLeaderboard(board: LeaderboardBoard = leaderboardBoard) {
+        leaderboardLoading = true
+        leaderboardError = false
+        val day = LocalDate.now().toEpochDay()
+        lbExecutor.execute {
+            val result = try {
+                val res = wearHttpRequest(
+                    method = "POST",
+                    url = PublicLeaderboardProtocol.runQueryUrl(WEAR_FIREBASE_PROJECT_ID),
+                    headers = mapOf("Content-Type" to "application/json"),
+                    body = PublicLeaderboardProtocol.runQueryBody(board, day, limit = 10)
+                )
+                if (res.first in 200..299) {
+                    PublicLeaderboardProtocol.parseQueryResponse(res.second)
+                } else null
+            } catch (_: Throwable) {
+                null
+            }
+            mainHandler.post {
+                if (leaderboardBoard != board) return@post
+                leaderboardLoading = false
+                if (result != null) {
+                    leaderboardEntries = result
+                    leaderboardError = false
+                } else {
+                    leaderboardError = true
+                }
+            }
+        }
+    }
+
+    private fun submitLeaderboardIfReady(score: Int, daily: Boolean, epochDay: Long) {
+        val nick = PublicLeaderboardProtocol.sanitizeNickname(leaderboardName)
+        if (!PublicLeaderboardProtocol.isValidNickname(nick) || score <= 0) return
+        val core = skinStats().toSkinStats()
+        val chosenSkin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null)).id
+        val ep = de.robinrehbein.punkt.game.CardStyle.epithet(core)
+        val board = if (daily) LeaderboardBoard.DAILY else LeaderboardBoard.ALL_TIME
+        lbExecutor.execute {
+            val tokens = ensureWearLbAuth() ?: return@execute
+            try {
+                wearHttpRequest(
+                    method = "PATCH",
+                    url = PublicLeaderboardProtocol.documentUrl(WEAR_FIREBASE_PROJECT_ID, board, epochDay, tokens.first),
+                    headers = mapOf(
+                        "Content-Type" to "application/json",
+                        "Authorization" to "Bearer ${tokens.second}"
+                    ),
+                    body = PublicLeaderboardProtocol.submitBody(
+                        name = nick,
+                        score = score,
+                        skin = chosenSkin,
+                        epithet = ep,
+                        platform = "wear",
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            } catch (_: Throwable) {
+                // Offline auf der Uhr ist normal.
+            }
+        }
+    }
+
+    private fun ensureWearLbAuth(): Pair<String, String>? {
+        val now = System.currentTimeMillis()
+        val uid = prefs.getString(KEY_LB_UID, "").orEmpty()
+        val idTok = prefs.getString(KEY_LB_ID_TOKEN, "").orEmpty()
+        val refTok = prefs.getString(KEY_LB_REFRESH_TOKEN, "").orEmpty()
+        val exp = prefs.getLong(KEY_LB_TOKEN_EXP, 0L)
+        if (uid.isNotBlank() && idTok.isNotBlank() && refTok.isNotBlank() && now < exp) {
+            return uid to idTok
+        }
+        val parsed = if (refTok.isNotBlank()) {
+            try {
+                val r = wearHttpRequest(
+                    method = "POST",
+                    url = PublicLeaderboardProtocol.refreshUrl(WEAR_FIREBASE_API_KEY),
+                    headers = mapOf("Content-Type" to "application/x-www-form-urlencoded"),
+                    body = PublicLeaderboardProtocol.refreshBody(refTok)
+                )
+                if (r.first in 200..299) PublicLeaderboardProtocol.parseRefreshResponse(r.second, now) else null
+            } catch (_: Throwable) { null }
+        } else null
+        val finalTok = parsed ?: try {
+            val r = wearHttpRequest(
+                method = "POST",
+                url = PublicLeaderboardProtocol.signUpUrl(WEAR_FIREBASE_API_KEY),
+                headers = mapOf("Content-Type" to "application/json"),
+                body = PublicLeaderboardProtocol.signUpBody()
+            )
+            if (r.first in 200..299) PublicLeaderboardProtocol.parseSignUpResponse(r.second, now) else null
+        } catch (_: Throwable) { null } ?: return null
+        prefs.edit()
+            .putString(KEY_LB_UID, finalTok.uid)
+            .putString(KEY_LB_ID_TOKEN, finalTok.idToken)
+            .putString(KEY_LB_REFRESH_TOKEN, finalTok.refreshToken)
+            .putLong(KEY_LB_TOKEN_EXP, finalTok.expiresAtMs)
+            .apply()
+        return finalTok.uid to finalTok.idToken
+    }
+
+    private fun wearHttpRequest(
+        method: String,
+        url: String,
+        headers: Map<String, String>,
+        body: String?
+    ): Pair<Int, String> {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        return try {
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            if (method == "PATCH") {
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("X-HTTP-Method-Override", "PATCH")
+            } else {
+                conn.requestMethod = method
+            }
+            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+            if (body != null) {
+                conn.doOutput = true
+                conn.outputStream.use { it.write(body.encodeToByteArray()) }
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            code to text
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     /** Ein Tap auf eine Zeile des Skin-Wählers: übernehmen und schließen. */
     fun chooseSkin(next: WearDotSkin) {
@@ -526,8 +738,16 @@ internal class WearGameController(context: Context) {
             WearPickerKind.SKIN -> previewSkin(WearPickerCursor.step(unlockedSkins, skin, steps))
             WearPickerKind.SCENE -> previewScene(WearPickerCursor.step(unlockedScenes, scene, steps))
             WearPickerKind.SOUND -> previewSound(WearPickerCursor.step(unlockedSounds, soundSet, steps))
-            null -> Unit
+            WearPickerKind.TRAIL -> previewTrail(WearPickerCursor.step(unlockedTrails, trail, steps))
+            WearPickerKind.LEADERBOARD, null -> Unit
         }
+    }
+
+    /** Zeigt einen Schweif an, ohne ihn zu speichern. */
+    private fun previewTrail(next: TrailId) {
+        if (next == trail) return
+        trail = next
+        haptics.hit()
     }
 
     /** Zeigt einen Skin an, ohne ihn zu speichern. */
@@ -563,7 +783,7 @@ internal class WearGameController(context: Context) {
     fun closePicker() {
         if (picker == null) return
         picker = null
-        val (skinBefore, sceneBefore, soundBefore) = openedWith
+        val (skinBefore, sceneBefore, soundBefore, trailBefore) = openedWith
         val now = System.currentTimeMillis()
         val editor = prefs.edit()
         var changed = false
@@ -592,6 +812,13 @@ internal class WearGameController(context: Context) {
             soundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
             audio.soundSet = soundSet
         }
+        if (trail != trailBefore) {
+            val stamp = WearSyncMerge.nextSelectionTimestamp(now, prefs.getLong(KEY_TRAIL_CHANGED, 0L))
+            editor.putString(KEY_TRAIL, trail.name).putLong(KEY_TRAIL_CHANGED, stamp)
+            changed = true
+        } else {
+            trail = TrailPaint.fromName(prefs.getString(KEY_TRAIL, null))
+        }
         if (!changed) return
         editor.apply()
         onStateChanged?.invoke()
@@ -607,6 +834,7 @@ internal class WearGameController(context: Context) {
     /** Gibt den SoundPool frei; aus MainActivity.onDestroy gerufen. */
     fun release() {
         audio.release()
+        lbExecutor.shutdownNow()
     }
 
     // ===== Abgleich mit dem Telefon =====
@@ -639,6 +867,11 @@ internal class WearGameController(context: Context) {
             sound = SoundBank.fromName(prefs.getString(KEY_SOUND, null)),
             stats = stats,
             changedAt = prefs.getLong(KEY_SOUND_CHANGED, 0L)
+        )
+        val (shareTrail, shareTrailChangedAt) = WearSyncMerge.shareableTrail(
+            trail = TrailPaint.fromName(prefs.getString(KEY_TRAIL, null)),
+            stats = stats,
+            changedAt = prefs.getLong(KEY_TRAIL_CHANGED, 0L)
         )
         return SyncState(
             bestScore = bestScore,
@@ -673,7 +906,14 @@ internal class WearGameController(context: Context) {
             missionsDone = prefs.getInt(KEY_MISSIONS_DONE, 0),
             jokersEarned = prefs.getInt(KEY_JOKERS_EARNED, 0),
             jokerDays = runBank.jokerDays(),
-            dailyLog = runBank.dailyLog()
+            dailyLog = runBank.dailyLog(),
+            totalPerfects = prefs.getInt(KEY_TOTAL_PERFECTS, 0),
+            totalBlindHits = prefs.getInt(KEY_TOTAL_BLIND_HITS, 0),
+            dailyRuns = prefs.getInt(KEY_DAILY_RUNS, 0),
+            trail = shareTrail,
+            trailChangedAt = shareTrailChangedAt,
+            leaderboardName = prefs.getString(KEY_LEADERBOARD_NAME, "").orEmpty(),
+            leaderboardNameChangedAt = prefs.getLong(KEY_LEADERBOARD_NAME_CHANGED, 0L)
         )
     }
 
@@ -731,6 +971,36 @@ internal class WearGameController(context: Context) {
         }
         if (state.missionsDone > before.missionsDone) {
             editor.putInt(KEY_MISSIONS_DONE, state.missionsDone)
+            changed = true
+        }
+        if (state.totalPerfects > before.totalPerfects) {
+            editor.putInt(KEY_TOTAL_PERFECTS, state.totalPerfects)
+            changed = true
+        }
+        if (state.totalBlindHits > before.totalBlindHits) {
+            editor.putInt(KEY_TOTAL_BLIND_HITS, state.totalBlindHits)
+            changed = true
+        }
+        if (state.dailyRuns > before.dailyRuns) {
+            editor.putInt(KEY_DAILY_RUNS, state.dailyRuns)
+            changed = true
+        }
+        WearSyncMerge.trailToAdopt(
+            before,
+            state,
+            patronOwned,
+            localChangedAt = prefs.getLong(KEY_TRAIL_CHANGED, 0L)
+        )?.let { adopted ->
+            editor.putString(KEY_TRAIL, adopted.name)
+            editor.putLong(KEY_TRAIL_CHANGED, state.trailChangedAt)
+            changed = true
+        }
+        WearSyncMerge.leaderboardNameToAdopt(
+            state,
+            localChangedAt = prefs.getLong(KEY_LEADERBOARD_NAME_CHANGED, 0L)
+        )?.let { adoptedName ->
+            editor.putString(KEY_LEADERBOARD_NAME, adoptedName)
+            editor.putLong(KEY_LEADERBOARD_NAME_CHANGED, state.leaderboardNameChangedAt)
             changed = true
         }
         // Freischaltungen leitet die Uhr aus den Ständen ab — mit den
@@ -809,8 +1079,11 @@ internal class WearGameController(context: Context) {
             skin = WearDotSkin.fromName(prefs.getString(KEY_SKIN, null))
             scene = ScenePaint.fromName(prefs.getString(KEY_SCENE, null))
             soundSet = SoundBank.fromName(prefs.getString(KEY_SOUND, null))
+            trail = TrailPaint.fromName(prefs.getString(KEY_TRAIL, null))
+            leaderboardName = prefs.getString(KEY_LEADERBOARD_NAME, "").orEmpty()
             audio.soundSet = soundSet
         } else {
+            leaderboardName = prefs.getString(KEY_LEADERBOARD_NAME, "").orEmpty()
             refreshOpenPicker()
         }
         refreshDailyDisplay(
@@ -848,6 +1121,8 @@ internal class WearGameController(context: Context) {
                     recordBannerTimeLeft = 0f
                     chainBannerTimeLeft = 0f
                     runMaxPerfect = 0
+                    runPerfectHits = 0
+                    runBlindHits = 0
                     unlockedThisRun.clear()
                     lesson = null
                     deathCause = DeathCause.NONE
@@ -864,6 +1139,7 @@ internal class WearGameController(context: Context) {
                 GameEventHit -> {
                     haptics.hit()
                     audio.hit(game.score)
+                    if (game.lastHitBlind) runBlindHits++
                     fx.hit(
                         angle = game.angle,
                         kind = if (game.lastHitBlind) WearHitKind.BLIND else WearHitKind.NORMAL
@@ -872,6 +1148,8 @@ internal class WearGameController(context: Context) {
                 GameEventPerfectHit -> {
                     haptics.perfectHit()
                     audio.perfect(game.perfectStreak)
+                    runPerfectHits++
+                    if (game.lastHitBlind) runBlindHits++
                     fx.hit(
                         angle = game.angle,
                         kind = WearHitKind.PERFECT,
@@ -1008,6 +1286,8 @@ internal class WearGameController(context: Context) {
             isNewRecord = false
             taunt = ""
             runMaxPerfect = 0
+            runPerfectHits = 0
+            runBlindHits = 0
             unlockedThisRun.clear()
             deathCause = DeathCause.NONE
             lesson = null
@@ -1027,15 +1307,21 @@ internal class WearGameController(context: Context) {
      * dieselbe Tagesregel ([runEpochDay]) benutzen.
      */
     private fun bankRun() {
+        val runScore = game.score
+        val wasDaily = dailyMode
+        val day = runEpochDay
         runBank.bank(
-            score = game.score,
+            score = runScore,
             maxPerfectStreak = runMaxPerfect,
-            epochDay = runEpochDay,
-            daily = dailyMode
+            epochDay = day,
+            daily = wasDaily,
+            perfectHits = runPerfectHits,
+            blindHits = runBlindHits
         )
         bestScore = prefs.getInt(KEY_BEST, 0)
         bestPerfectStreak = prefs.getInt(KEY_BEST_PERFECT, 0)
-        if (dailyMode) refreshDailyDisplay(runEpochDay)
+        if (wasDaily) refreshDailyDisplay(day)
+        submitLeaderboardIfReady(runScore, wasDaily, day)
         // Jeder verbuchte Lauf ist ein moeglicher neuer Stand
         // fuers Telefon. Ohne Aenderung ist das ein No-op.
         onStateChanged?.invoke()

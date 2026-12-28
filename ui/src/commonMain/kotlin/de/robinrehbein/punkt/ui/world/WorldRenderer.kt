@@ -29,6 +29,9 @@ import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrackMarks
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
+import de.robinrehbein.punkt.game.TrailShape
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -94,7 +97,8 @@ fun DrawScope.drawTimingWorld(
     skin: SkinId,
     scene: SceneId,
     hour: Int,
-    month: Int
+    month: Int,
+    trail: TrailId = TrailId.KEINE
 ) {
     val h = size.height
     val w = size.width
@@ -196,7 +200,7 @@ fun DrawScope.drawTimingWorld(
         // == /AP-22 ==
         if (game.isDotVisible) {
             drawStreakShimmer(game, cx, cy, radius, cell)
-            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell)
+            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell, trail)
         }
         drawHitBursts(fx, cx, cy, radius, cell)
         drawThudPuff(fx, cx, radius, groundY, cell, scene)
@@ -348,7 +352,77 @@ internal fun DrawScope.drawProp(
                 dark, body, light, accent)
         PropShape.INSEL ->
             drawPixelIsland(cx, groundY, s, sway, cell, dark, body, light, stem, stemShade, accent)
+        PropShape.VULKAN -> drawPixelVolcano(cx, groundY, s, cell, dark, body, light, accent)
+        PropShape.KORALLE -> drawPixelCoral(cx, groundY, s, sway, cell, dark, body, light)
+        PropShape.TORII -> drawPixelTorii(cx, groundY, s, cell, dark, body, light, accent)
+        PropShape.EISKUPPEL -> drawPixelIceDome(cx, groundY, s, cell, dark, body, light)
     }
+}
+
+private fun DrawScope.drawPixelVolcano(
+    cx: Float, groundY: Float, s: Float, cell: Float,
+    dark: Color, body: Color, light: Color, lava: Color
+) {
+    val w = s * 1.6f
+    val hgt = s * 1.5f
+    drawRect(OutlineColor, Offset(cx - w / 2f - cell, groundY - hgt * 0.45f - cell), Size(w + cell * 2f, hgt * 0.45f + cell))
+    drawRect(dark, Offset(cx - w / 2f, groundY - hgt * 0.45f), Size(w, hgt * 0.45f))
+    drawRect(body, Offset(cx - w * 0.36f, groundY - hgt * 0.8f), Size(w * 0.72f, hgt * 0.35f))
+    drawRect(light, Offset(cx - w * 0.36f, groundY - hgt * 0.8f), Size(w * 0.28f, hgt * 0.35f))
+    drawRect(body, Offset(cx - w * 0.22f, groundY - hgt), Size(w * 0.44f, hgt * 0.2f))
+    drawRect(lava, Offset(cx - w * 0.16f, groundY - hgt - cell), Size(w * 0.32f, cell * 2f))
+    drawRect(lava, Offset(cx - cell * 0.5f, groundY - hgt), Size(cell, hgt * 0.55f))
+}
+
+private fun DrawScope.drawPixelCoral(
+    cx: Float, groundY: Float, s: Float, sway: Float, cell: Float,
+    dark: Color, body: Color, light: Color
+) {
+    val stemW = s * 0.26f
+    val hgt = s * 1.4f
+    val lx = cx + sway * 0.3f
+    drawRect(OutlineColor, Offset(cx - stemW / 2f - cell, groundY - hgt - cell), Size(stemW + cell * 2f, hgt + cell))
+    drawRect(body, Offset(cx - stemW / 2f, groundY - hgt), Size(stemW, hgt))
+    drawRect(dark, Offset(cx, groundY - hgt * 0.7f), Size(stemW / 2f, hgt * 0.7f))
+    drawRect(OutlineColor, Offset(lx - s * 0.65f - cell, groundY - hgt * 0.68f - cell), Size(s * 1.3f + cell * 2f, stemW * 0.8f + cell * 2f))
+    drawRect(body, Offset(lx - s * 0.65f, groundY - hgt * 0.68f), Size(s * 1.3f, stemW * 0.8f))
+    drawRect(light, Offset(lx - s * 0.65f, groundY - hgt * 1.02f), Size(stemW * 0.8f, hgt * 0.34f))
+    drawRect(light, Offset(lx + s * 0.42f, groundY - hgt * 0.96f), Size(stemW * 0.8f, hgt * 0.28f))
+}
+
+private fun DrawScope.drawPixelTorii(
+    cx: Float, groundY: Float, s: Float, cell: Float,
+    dark: Color, body: Color, light: Color, cap: Color
+) {
+    val span = s * 1.45f
+    val hgt = s * 1.95f
+    val postW = s * 0.22f
+    val left = cx - span * 0.35f
+    val right = cx + span * 0.35f - postW
+    drawRect(OutlineColor, Offset(left - cell, groundY - hgt - cell), Size(postW + cell * 2f, hgt + cell))
+    drawRect(OutlineColor, Offset(right - cell, groundY - hgt - cell), Size(postW + cell * 2f, hgt + cell))
+    drawRect(body, Offset(left, groundY - hgt), Size(postW, hgt))
+    drawRect(body, Offset(right, groundY - hgt), Size(postW, hgt))
+    drawRect(dark, Offset(left + postW * 0.5f, groundY - hgt), Size(postW * 0.5f, hgt))
+    drawRect(dark, Offset(right + postW * 0.5f, groundY - hgt), Size(postW * 0.5f, hgt))
+    drawRect(OutlineColor, Offset(cx - span / 2f - cell, groundY - hgt - cell * 2f), Size(span + cell * 2f, s * 0.22f + cell * 2f))
+    drawRect(body, Offset(cx - span / 2f, groundY - hgt), Size(span, s * 0.22f))
+    drawRect(cap, Offset(cx - span * 0.56f, groundY - hgt - cell * 2f), Size(span * 1.12f, cell * 2f))
+    drawRect(light, Offset(cx - span * 0.42f, groundY - hgt + s * 0.46f), Size(span * 0.84f, s * 0.14f))
+}
+
+private fun DrawScope.drawPixelIceDome(
+    cx: Float, groundY: Float, s: Float, cell: Float,
+    dark: Color, body: Color, light: Color
+) {
+    val w = s * 1.55f
+    val hgt = s * 1.25f
+    drawRect(OutlineColor, Offset(cx - w / 2f - cell, groundY - hgt * 0.5f - cell), Size(w + cell * 2f, hgt * 0.5f + cell))
+    drawRect(body, Offset(cx - w / 2f, groundY - hgt * 0.5f), Size(w, hgt * 0.5f))
+    drawRect(dark, Offset(cx, groundY - hgt * 0.5f), Size(w / 2f, hgt * 0.5f))
+    drawRect(OutlineColor, Offset(cx - w * 0.32f - cell, groundY - hgt - cell), Size(w * 0.64f + cell * 2f, hgt * 0.5f + cell))
+    drawRect(light, Offset(cx - w * 0.32f, groundY - hgt), Size(w * 0.42f, hgt * 0.5f))
+    drawRect(body, Offset(cx + w * 0.1f, groundY - hgt), Size(w * 0.22f, hgt * 0.5f))
 }
 
 /** Pixel-Baum: Stamm mit Schattenseite, dreistufige Krone im Wind. */
@@ -1312,6 +1386,23 @@ private fun DrawScope.drawTrackBlock(
         }
         // Ein Lämpchen in der Mitte.
         BlockPattern.LAEMPCHEN -> drawRect(accentColor, Offset(l + mid, t + mid), unitSize)
+        // Glühender Riss (Vulkan-Basalt).
+        BlockPattern.RISS -> {
+            drawRect(accentColor, Offset(l + unit, t + mid), unitSize)
+            drawRect(accentColor, Offset(l + mid, t + unit), unitSize)
+        }
+        // Schimmernde Blase (Tiefsee).
+        BlockPattern.BLASE -> drawRect(accentColor, Offset(l + unit, t + unit), unitSize)
+        // Blütenpixel (Kirschblüte).
+        BlockPattern.BLUETE -> {
+            drawRect(accentColor, Offset(l + mid, t + unit), unitSize)
+            drawRect(accentColor, Offset(l + inner - 2f * unit, t + mid), unitSize)
+        }
+        // Eiskristall-Facette (Polarlicht).
+        BlockPattern.EISKRISTALL -> {
+            drawRect(accentColor, Offset(l + unit, t + inner - 2f * unit), unitSize)
+            drawRect(accentColor, Offset(l + inner - 2f * unit, t + unit), unitSize)
+        }
     }
 }
 
@@ -1701,7 +1792,8 @@ internal fun DrawScope.drawTimingDot(
     skin: SkinId,
     hour: Int,
     month: Int,
-    cell: Float = floor(size.height / 220f).coerceAtLeast(2f)
+    cell: Float = floor(size.height / 220f).coerceAtLeast(2f),
+    trail: TrailId = TrailId.KEINE
 ) {
     val h = size.height
     // == AP-31 release ==
@@ -1748,22 +1840,35 @@ internal fun DrawScope.drawTimingDot(
     val shineArgb = SkinPaint.shine(skin, state)
     val birdCells = fx.birdCellsFor(skin, state, shineArgb)
 
-    // Schweif-Skins (Tinte) lassen Nachbilder auf der Bahn zurück. Die
-    // Positionen werden aus dem Winkel zurückgerechnet statt gespeichert —
-    // damit sehen alle Ports identisch aus, ohne eigenen Zustand.
-    if (SkinPaint.hasTrail(skin) && game.phase == GamePhase.RUNNING) {
-        for (step in SkinPaint.TRAIL_STEPS downTo 1) {
-            val a = game.angle - game.direction * step * SkinPaint.TRAIL_SPACING
-            drawTimingBird(
-                game = game,
-                skin = skin,
-                birdCells = birdCells,
-                shineArgb = shineArgb,
-                r = r,
-                centerX = cx + cos(a) * radius,
-                centerY = cy + sin(a) * radius,
-                alpha = 0.34f / step
-            )
+    // Auswählbare Schweife (TrailPaint); bei KEINE behalten TINTE/PHOENIX ihr eigenes Nachbild.
+    if (game.phase == GamePhase.RUNNING) {
+        if (trail == TrailId.KEINE) {
+            if (SkinPaint.hasTrail(skin)) {
+                for (step in SkinPaint.TRAIL_STEPS downTo 1) {
+                    val a = game.angle - game.direction * step * SkinPaint.TRAIL_SPACING
+                    drawTimingBird(
+                        game = game,
+                        skin = skin,
+                        birdCells = birdCells,
+                        shineArgb = shineArgb,
+                        r = r,
+                        centerX = cx + cos(a) * radius,
+                        centerY = cy + sin(a) * radius,
+                        alpha = 0.34f / step
+                    )
+                }
+            }
+        } else {
+            val style = TrailPaint.of(trail)
+            for (step in style.steps downTo 1) {
+                val a = game.angle - game.direction * step * style.spacing
+                val tx = cx + cos(a) * radius
+                val ty = cy + sin(a) * radius
+                val fade = (1f - step.toFloat() / (style.steps + 1f)).coerceIn(0.18f, 0.9f)
+                val color = Color(TrailPaint.stepColor(trail, step - 1, game.elapsed))
+                val sz = (r * (0.72f - step * 0.08f)).coerceAtLeast(cell * 1.5f)
+                drawTrailMark(style.shape, tx, ty, sz, cell, color, fade)
+            }
         }
     }
 
@@ -1865,6 +1970,49 @@ private fun DrawScope.drawTimingBirdRect(
         size = Size(cols * u, rows * u),
         alpha = alpha
     )
+}
+
+internal fun DrawScope.drawTrailMark(
+    shape: TrailShape,
+    cx: Float,
+    cy: Float,
+    sz: Float,
+    cell: Float,
+    color: Color,
+    alpha: Float
+) {
+    val u = (sz / 3f).coerceAtLeast(cell * 0.6f)
+    when (shape) {
+        TrailShape.NONE -> Unit
+        TrailShape.SPARK, TrailShape.PRISM -> {
+            drawRect(color, Offset(cx - u * 0.9f, cy - u * 0.9f), Size(u * 1.8f, u * 1.8f), alpha = alpha)
+        }
+        TrailShape.GHOST -> {
+            drawRect(color, Offset(cx - u * 1.1f, cy - u * 1.1f), Size(u * 2.2f, u * 2.2f), alpha = alpha * 0.6f)
+        }
+        TrailShape.STAR, TrailShape.NEBULA -> {
+            drawRect(color, Offset(cx - u * 1.3f, cy - u * 0.45f), Size(u * 2.6f, u * 0.9f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.45f, cy - u * 1.3f), Size(u * 0.9f, u * 2.6f), alpha = alpha)
+        }
+        TrailShape.FLAME -> {
+            drawRect(color, Offset(cx - u, cy - u * 0.7f), Size(u * 2f, u * 1.8f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.5f, cy - u * 1.5f), Size(u, u), alpha = alpha)
+        }
+        TrailShape.CRYSTAL -> {
+            drawRect(color, Offset(cx - u * 1.2f, cy - u * 0.5f), Size(u * 2.4f, u), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.5f, cy - u * 1.2f), Size(u, u * 2.4f), alpha = alpha)
+        }
+        TrailShape.BOLT -> {
+            drawRect(color, Offset(cx - u * 0.2f, cy - u * 1.4f), Size(u, u * 1.5f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.9f, cy - u * 0.2f), Size(u, u * 1.5f), alpha = alpha)
+        }
+        TrailShape.HEART -> {
+            drawRect(color, Offset(cx - u * 1.1f, cy - u * 0.9f), Size(u * 0.9f, u * 0.9f), alpha = alpha)
+            drawRect(color, Offset(cx + u * 0.2f, cy - u * 0.9f), Size(u * 0.9f, u * 0.9f), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.8f, cy - u * 0.2f), Size(u * 1.6f, u), alpha = alpha)
+            drawRect(color, Offset(cx - u * 0.35f, cy + u * 0.6f), Size(u * 0.7f, u * 0.7f), alpha = alpha)
+        }
+    }
 }
 
 /**

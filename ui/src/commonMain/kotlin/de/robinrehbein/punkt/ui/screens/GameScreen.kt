@@ -81,7 +81,14 @@ import de.robinrehbein.punkt.game.SkinState
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
+import de.robinrehbein.punkt.game.Epithet
+import de.robinrehbein.punkt.game.LeaderboardBoard
 import de.robinrehbein.punkt.game.Twist
+import de.robinrehbein.punkt.ui.data.PublicLeaderboardClient
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import de.robinrehbein.punkt.game.countsAsOwnTap
 import de.robinrehbein.punkt.game.countsWhenPaused
 import de.robinrehbein.punkt.ui.data.BankedRun
@@ -311,14 +318,15 @@ fun GameScreen(
     game: TimingGame = remember { TimingGame() },
     // Fester Seed für freie Läufe, sonst echter Zufall. Nur für
     // reproduzierbare Screenshots; die Daily behält ihren Tages-Seed.
-    runSeed: Long? = null
+    runSeed: Long? = null,
+    publicLeaderboard: PublicLeaderboardClient? = null
 ) {
     // Ab hier kennt niemand mehr die nackte Haptik: Der VIBRATION-Schalter
     // sitzt vor jedem Muster und vor dem Knopf-Tick.
     val switchable = remember(feedback, store) { SwitchableFeedback(feedback) { store.vibrationOn } }
     val pressFeedback = remember(switchable) { PressFeedback { switchable.tap() } }
     CompositionLocalProvider(LocalPressFeedback provides pressFeedback) {
-        GameScreenContent(store, sounds, switchable, hooks, modifier, game, runSeed)
+        GameScreenContent(store, sounds, switchable, hooks, modifier, game, runSeed, publicLeaderboard)
     }
 }
 // == /AP-14 ==
@@ -338,8 +346,10 @@ private fun GameScreenContent(
     hooks: PlatformHooks,
     modifier: Modifier,
     game: TimingGame,
-    runSeed: Long?
+    runSeed: Long?,
+    publicLeaderboard: PublicLeaderboardClient?
 ) {
+    val scope = rememberCoroutineScope()
     remember(sounds) {
         sounds.muted = store.soundMuted
         sounds.soundSet = store.selectedSound
@@ -400,6 +410,9 @@ private fun GameScreenContent(
     // gewaehlt" und ist etwas anderes als SCHLICHT: Ohne Wahl traegt die
     // Karte automatisch die hoechste verdiente Stufe.
     var cardFrame by remember { mutableStateOf(store.selectedCardFrame) }
+    var selectedEpithet by remember { mutableStateOf(store.selectedEpithet) }
+    var leaderboardName by remember { mutableStateOf(store.leaderboardName) }
+    var showLeaderboard by remember { mutableStateOf(false) }
     var isNewRecord by remember { mutableStateOf(false) }
     var taunt by remember { mutableStateOf("") }
     var showPerfect by remember { mutableStateOf(false) }
@@ -445,6 +458,7 @@ private fun GameScreenContent(
     // Und das Ton-Set als dritte Sammlung — dieselbe Bauart, nur hört
     // man sie, statt sie zu sehen.
     var sound by remember { mutableStateOf(store.selectedSound) }
+    var trail by remember { mutableStateOf(store.selectedTrail) }
 
     // Der Kulissenname und die Rekord-Feier stehen auch auf der geteilten
     // Karte. Die Karte kennt aber keine Ressourcen — sie bekommt jede
@@ -460,6 +474,9 @@ private fun GameScreenContent(
     }
     var soundPass by remember {
         mutableStateOf(store.soundPassFor(deviceCalendar().epochDay))
+    }
+    var trailPass by remember {
+        mutableStateOf(store.trailPassFor(deviceCalendar().epochDay))
     }
     var showSkins by remember { mutableStateOf(false) }
     var collectionCalendar by remember { mutableStateOf(initialCalendar) }
@@ -586,6 +603,12 @@ private fun GameScreenContent(
             sound = SoundSetId.KLASSIK
             store.resetExpiredSoundFallback()
             sounds.soundSet = SoundSetId.KLASSIK
+        }
+        val tPass = store.trailPassFor(today)
+        trailPass = tPass
+        if (!TrailPaint.isUnlocked(trail, currentStats) && trail != tPass) {
+            trail = TrailId.KEINE
+            store.resetExpiredTrailFallback()
         }
     }
 
@@ -750,6 +773,8 @@ private fun GameScreenContent(
         sound = store.selectedSound
         sounds.soundSet = sound
         skin = store.selectedSkin
+        trail = store.selectedTrail
+        leaderboardName = store.leaderboardName
         // Der Abgleich kann eine hier ungedeckte Wahl hinterlassen (ein
         // abgelaufener Tagespass zum Beispiel) — refreshDayPasses holt sie
         // zurück auf KLASSIK/WIESE.
@@ -891,6 +916,19 @@ private fun GameScreenContent(
             currentHooks.onSubmitDaily(game.score)
         }
         currentHooks.onSubmitBest(game.score)
+        if (publicLeaderboard != null) {
+            val statsNow = store.stats()
+            if (banked.newRecord) {
+                val bestNow = store.bestScore
+                val dayNow = runState.epochDay
+                scope.launch { publicLeaderboard.submitScore(LeaderboardBoard.ALL_TIME, dayNow, bestNow, statsNow) }
+            }
+            if (dailyMode && (banked.firstDailyToday || banked.dailyBestBeaten)) {
+                val dayNow = runState.epochDay
+                val dailyNow = store.dailyBestFor(dayNow)
+                scope.launch { publicLeaderboard.submitScore(LeaderboardBoard.DAILY, dayNow, dailyNow, statsNow) }
+            }
+        }
         if (banked.firstDailyToday) {
             track(Telemetry.dailyEnd(game.score, store.dailyStreak, banked.dailyJokersUsed))
         }
@@ -1271,7 +1309,7 @@ private fun GameScreenContent(
     }
 
     val overlayOpen by rememberUpdatedState(
-        showHelp || showSettings || showStats || showSkins ||
+        showHelp || showSettings || showStats || showSkins || showLeaderboard ||
             showDailyIntro || (prompt != null && phase == GamePhase.READY)
     )
 
@@ -1383,7 +1421,7 @@ private fun GameScreenContent(
             frameTick // Frame-Abhängigkeit: erzwingt Neuzeichnen pro Tick.
             // Stunde und Monat kommen aus dem Lauf-Zustand, nicht frisch
             // von der Uhr — sie werden je Lauf einmal abgelesen.
-            drawTimingWorld(game, fx, skin, scene, runState.hour, runState.month)
+            drawTimingWorld(game, fx, skin, scene, runState.hour, runState.month, trail)
             // == AP-22 start ==
             // Die Abdunklung hinter dem Game-Over gehört zur Welt, nicht ins
             // Overlay: So dunkelt sie auch hinter den Systemleisten ab, und
@@ -1509,6 +1547,10 @@ private fun GameScreenContent(
                 },
                 diagnostics = if (showDiagnostics) hooks.diagnostics else null,
                 onToggleDiagnostics = { showDiagnostics = !showDiagnostics },
+                onLeaderboard = {
+                    track(Telemetry.openScreen("leaderboard"))
+                    showLeaderboard = true
+                },
                 collectionHasNew = collectionHasNew,
                 banner = {
                     // Die Daily-Serie reißt heute, ein Spot könnte sie
@@ -1653,7 +1695,7 @@ private fun GameScreenContent(
                                             month = monat,
                                             perfectStreak = runState.maxPerfect,
                                             dailyLine = if (dailyMode) kartenDaily else null,
-                                            epithet = CardStyle.epithet(stand)?.let {
+                                            epithet = CardStyle.epithet(selectedEpithet, stand)?.let {
                                                 CardStyle.label(it, sprache)
                                             },
                                             pointsLine = kartenPunkte,
@@ -1883,13 +1925,15 @@ private fun GameScreenContent(
             showDailyIntro = showDailyIntro,
             // == /AP-22 ==
             phase = phase,
-            showPrompt = prompt != null && phase == GamePhase.READY
+            showPrompt = prompt != null && phase == GamePhase.READY,
+            showLeaderboard = showLeaderboard
         )
         // Status- und Navigationsleisten-Symbole anhand der tatsächlichen Luminanz.
         val darkOverlayOpen = showHelp ||
             showSettings ||
             showStats ||
             showSkins ||
+            showLeaderboard ||
             showDailyIntro ||
             (prompt != null && phase == GamePhase.READY)
         val lightStatusIcons = statusBarNeedsLightIcons(
@@ -1991,6 +2035,7 @@ private fun GameScreenContent(
                 BackAction.CLOSE_SETTINGS -> showSettings = false
                 BackAction.CLOSE_STATS -> showStats = false
                 BackAction.CLOSE_COLLECTION -> showSkins = false
+                BackAction.CLOSE_LEADERBOARD -> showLeaderboard = false
                 BackAction.TO_MENU -> backToMenu()
                 // == AP-22 start ==
                 BackAction.CLOSE_DAILY_INTRO -> showDailyIntro = false
@@ -2012,14 +2057,32 @@ private fun GameScreenContent(
                 stats = statsSnapshot,
                 goals = statsGoals,
                 onClose = { showStats = false },
-                // Die Rangliste war bisher gebaut, aber nie angeschlossen:
-                // Der Aufruf reichte die beiden Werte nicht durch.
-                leaderboardAvailable = hooks.leaderboardAvailable,
-                onLeaderboard = hooks.onShowLeaderboard,
-                // Vor dem Ende der Stützräder keine Aufgaben — dieselbe
-                // Regel wie beim Abzeichen am Taster.
+                leaderboardAvailable = true,
+                onLeaderboard = {
+                    showStats = false
+                    showLeaderboard = true
+                },
                 missionDay = if (trainingWheels) null else missionDay,
                 jokers = jokers
+            )
+        }
+
+        if (showLeaderboard) {
+            LeaderboardOverlay(
+                client = publicLeaderboard,
+                epochDay = deviceCalendar().epochDay,
+                stats = store.stats(),
+                selectedSkin = skin,
+                selectedEpithet = selectedEpithet,
+                playerName = leaderboardName,
+                onSaveName = { name ->
+                    store.leaderboardName = name
+                    leaderboardName = name
+                    hooks.onPublishSync()
+                },
+                playGamesConfigured = hooks.playGamesConfigured,
+                onShowPlayGames = hooks.onShowLeaderboard,
+                onClose = { showLeaderboard = false }
             )
         }
 
@@ -2090,8 +2153,31 @@ private fun GameScreenContent(
                     refreshCollection()
                 },
                 skinPass = skinPass,
+                trailPass = trailPass,
                 scenePass = scenePass,
                 soundPass = soundPass,
+                selectedTrail = trail,
+                onSelectTrail = {
+                    trail = it
+                    store.selectedTrail = it
+                    hooks.onPublishSync()
+                },
+                onWatchAdForTrail = { wanted ->
+                    hooks.onWatchAdForTrail(wanted) {
+                        val now = deviceCalendar()
+                        collectionCalendar = now
+                        store.grantTrailPass(now.epochDay, wanted)
+                        trailPass = wanted
+                        trail = wanted
+                        store.selectedTrail = wanted
+                        track(Telemetry.adRewardedCompleted("trail"))
+                    }
+                },
+                selectedEpithet = selectedEpithet,
+                onSelectEpithet = { ep ->
+                    selectedEpithet = ep
+                    store.selectedEpithet = ep
+                },
                 adOfferReady = hooks.adsEnabled && hooks.rewardedReady,
                 onWatchAdFor = { wanted ->
                     // Erst der bestätigte Spot, dann der Pass: Bei Abbruch

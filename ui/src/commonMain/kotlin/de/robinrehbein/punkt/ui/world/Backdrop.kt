@@ -57,6 +57,10 @@ internal fun DrawScope.drawBackdrop(
         BackdropKind.TAFELBERGE -> drawMesas(colors, time, cell)
         BackdropKind.HORIZONT -> drawHorizon(colors, backdrop.colors, time, cell, night)
         BackdropKind.SKYLINE -> drawSkyline(colors, backdrop.colors, time, cell, night)
+        BackdropKind.VULKANKETTE -> drawVolcanoRange(colors, time, cell)
+        BackdropKind.RIFF -> drawDeepReef(colors, time, cell)
+        BackdropKind.PAGODE -> drawPagodaHills(colors, time, cell)
+        BackdropKind.AURORA -> drawAuroraRange(colors, time, cell)
         null -> Unit
     }
 }
@@ -731,3 +735,90 @@ private fun hash(n: Int): Float {
 
 /** Derselbe feste Hash für die übrigen Ebenen der Welt (Life.kt). */
 internal fun worldHash(n: Int): Float = hash(n)
+
+// ===== Vulkankette (VULKAN) =====
+
+private fun DrawScope.drawVolcanoRange(colors: List<Long>, time: Float, cell: Float) {
+    val h = size.height
+    val w = size.width
+    val base = backdropBase(cell)
+    val lava = Color(colors[4])
+    val lavaBright = Color(colors[5])
+    drawRange(FAR_PEAKS, w * 0.42f, time * h * 0.003f, base, cell, Color(colors[0]), Color(colors[1]), lava, lavaBright, outline = false)
+    drawRange(NEAR_PEAKS, w * 0.56f, time * h * 0.006f, base, cell, Color(colors[2]), Color(colors[3]), lava, lavaBright, outline = true)
+    // Pulsierendes Kraterglühen entlang der nahen Vulkankette
+    val glowAlpha = 0.2f + 0.14f * sin(time * 2.2f)
+    drawRect(lava, Offset(0f, base - cell * 3f), Size(w, cell * 3f), alpha = glowAlpha)
+}
+
+// ===== Tiefsee-Riff (TIEFSEE) =====
+
+private fun DrawScope.drawDeepReef(colors: List<Long>, time: Float, cell: Float) {
+    val h = size.height
+    val base = backdropBase(cell)
+    drawRidge(time * h * 0.003f, cell, base, Color(colors[0]), Color(colors[1])) { c ->
+        h * (0.10f + 0.03f * sin(c * 0.08f) + 0.015f * sin(c * 0.2f))
+    }
+    drawRidge(time * h * 0.007f, cell, base, Color(colors[2]), Color(colors[3])) { c ->
+        h * (0.055f + 0.02f * sin(c * 0.12f + 1.5f))
+    }
+    val glow = Color(colors[4])
+    val drift = time * h * 0.005f
+    for (i in 0 until 12) {
+        val x = ((worldHash(i * 13 + 7) * size.width - drift) % size.width + size.width) % size.width
+        val y = base - cell * (4f + (i % 4) * 3f)
+        val a = 0.25f + 0.35f * (0.5f + 0.5f * sin(time * 1.8f + i))
+        drawRect(glow, Offset(x.roundToInt().toFloat(), y), Size(cell * 2f, cell * 2f), alpha = a)
+    }
+}
+
+// ===== Pagoden-Hügel (KIRSCHBLUETE) =====
+
+private fun DrawScope.drawPagodaHills(colors: List<Long>, time: Float, cell: Float) {
+    val h = size.height
+    val w = size.width
+    val base = backdropBase(cell)
+    drawRidge(time * h * 0.003f, cell, base, Color(colors[0]), Color(colors[1])) { c ->
+        h * (0.095f + 0.028f * sin(c * 0.06f) + 0.012f * sin(c * 0.15f))
+    }
+    drawRidge(time * h * 0.007f, cell, base, Color(colors[2]), Color(colors[3])) { c ->
+        h * (0.05f + 0.018f * sin(c * 0.09f + 1.1f))
+    }
+    // Ferne Pagode mit geschwungenen Etagen und Blütenkrone
+    val lap = w * 1.5f
+    val px = (((w * 0.72f - time * h * 0.004f) % lap + lap) % lap - w * 0.25f).roundToInt().toFloat()
+    val roof = Color(colors[5])
+    val wall = Color(colors[4])
+    val hillTop = base - snap(h * 0.055f, cell)
+    for (tier in 0 until 3) {
+        val tw = cell * (12f - tier * 3f)
+        val ty = hillTop - cell * (tier * 5f + 5f)
+        drawRect(wall, Offset(px - tw * 0.32f, ty + cell * 2f), Size(tw * 0.64f, cell * 3f))
+        drawRect(roof, Offset(px - tw / 2f, ty), Size(tw, cell * 2f))
+        drawRect(roof, Offset(px - tw * 0.35f, ty - cell), Size(tw * 0.7f, cell))
+    }
+    drawRect(roof, Offset(px - cell * 0.5f, hillTop - cell * 19f), Size(cell, cell * 3f))
+}
+
+// ===== Polarlicht (POLARLICHT) =====
+
+private fun DrawScope.drawAuroraRange(colors: List<Long>, time: Float, cell: Float) {
+    val h = size.height
+    val w = size.width
+    val base = backdropBase(cell)
+    // Wellige Polarlicht-Vorhänge hoch oben im Himmel (frei über dem Ring)
+    val ribbonA = Color(colors[4])
+    val ribbonB = Color(colors[5])
+    val cols = (w / (cell * 2f)).toInt() + 1
+    for (i in 0 until cols) {
+        val x = i * cell * 2f
+        val wave = sin(i * 0.28f + time * 0.9f)
+        val curtainTop = h * 0.04f + wave * cell * 6f
+        val curtainH = cell * (14f + 6f * sin(i * 0.17f - time * 0.6f))
+        val c = if (i % 3 == 0) ribbonB else ribbonA
+        drawRect(c, Offset(x, curtainTop), Size(cell * 2f, curtainH), alpha = 0.26f)
+        drawRect(c, Offset(x, curtainTop + curtainH * 0.55f), Size(cell * 2f, curtainH * 0.45f), alpha = 0.16f)
+    }
+    drawRange(FAR_PEAKS, w * 0.38f, time * h * 0.003f, base, cell, Color(colors[0]), Color(colors[1]), Color(0xFFE6F4FF), Color(0xFFA4C0D8), outline = false)
+    drawRange(NEAR_PEAKS, w * 0.52f, time * h * 0.006f, base, cell, Color(colors[2]), Color(colors[3]), Color(0xFFE6F4FF), Color(0xFFA4C0D8), outline = true)
+}

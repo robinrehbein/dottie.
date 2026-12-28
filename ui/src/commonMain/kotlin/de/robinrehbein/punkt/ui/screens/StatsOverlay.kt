@@ -47,16 +47,26 @@ import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 import de.robinrehbein.punkt.ui.components.PixelButton
 import de.robinrehbein.punkt.ui.components.UI_BEVEL_EDGE
 import de.robinrehbein.punkt.ui.components.drawFaceBevel
 import de.robinrehbein.punkt.ui.resources.Res
+import de.robinrehbein.punkt.ui.resources.goal_axis_daily_runs
 import de.robinrehbein.punkt.ui.resources.goal_axis_days
+import de.robinrehbein.punkt.ui.resources.goal_axis_mastery
 import de.robinrehbein.punkt.ui.resources.goal_axis_missions
 import de.robinrehbein.punkt.ui.resources.goal_axis_months
+import de.robinrehbein.punkt.ui.resources.goal_axis_total_blind
+import de.robinrehbein.punkt.ui.resources.goal_axis_total_perfects
 import de.robinrehbein.punkt.ui.resources.missions_title
+import de.robinrehbein.punkt.ui.resources.stats_blind_hits
+import de.robinrehbein.punkt.ui.resources.stats_daily_runs
 import de.robinrehbein.punkt.ui.resources.stats_jokers
 import de.robinrehbein.punkt.ui.resources.stats_missions
+import de.robinrehbein.punkt.ui.resources.stats_total_perfects
+import de.robinrehbein.punkt.ui.resources.stats_trails
 import de.robinrehbein.punkt.ui.resources.goal_axis_perfect
 import de.robinrehbein.punkt.ui.resources.goal_axis_points
 import de.robinrehbein.punkt.ui.resources.goal_axis_runs
@@ -66,6 +76,7 @@ import de.robinrehbein.punkt.ui.resources.goal_axis_total
 import de.robinrehbein.punkt.ui.resources.goal_next_scene
 import de.robinrehbein.punkt.ui.resources.goal_next_skin
 import de.robinrehbein.punkt.ui.resources.goal_next_sound
+import de.robinrehbein.punkt.ui.resources.goal_next_trail
 import de.robinrehbein.punkt.ui.resources.goal_progress
 import de.robinrehbein.punkt.ui.resources.leaderboard
 import de.robinrehbein.punkt.ui.resources.record_label
@@ -88,6 +99,7 @@ import de.robinrehbein.punkt.ui.text.skinHint
 import de.robinrehbein.punkt.ui.text.skinTitle
 import de.robinrehbein.punkt.ui.text.soundHint
 import de.robinrehbein.punkt.ui.text.soundTitle
+import de.robinrehbein.punkt.ui.text.trailTitle
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import de.robinrehbein.punkt.ui.world.DotBody
 import de.robinrehbein.punkt.ui.world.GroundSandShade
@@ -187,8 +199,10 @@ fun StatsOverlay(
                 )
             }
             StatRow(stringResource(Res.string.stats_missions), stats.missionsDone.toString(), horizontalPadding = rowHorizontalPadding)
-            // Alle drei Sammlungen als Stand "12/35": Die Zahl allein
-            // sagt nichts, erst das Verhältnis zeigt, wie weit es noch ist.
+            StatRow(stringResource(Res.string.stats_total_perfects), stats.totalPerfects.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_blind_hits), stats.totalBlindHits.toString(), horizontalPadding = rowHorizontalPadding)
+            StatRow(stringResource(Res.string.stats_daily_runs), stats.dailyRuns.toString(), horizontalPadding = rowHorizontalPadding)
+            // Alle Sammlungen als Stand "12/39" usw.
             StatRow(
                 stringResource(Res.string.skins),
                 "${SkinPaint.unlockedCount(stats)}/${SkinPaint.collectableCount()}",
@@ -202,6 +216,11 @@ fun StatsOverlay(
             StatRow(
                 stringResource(Res.string.sounds),
                 "${SoundBank.unlockedCount(stats)}/${SoundBank.ORDER.size}",
+                horizontalPadding = rowHorizontalPadding
+            )
+            StatRow(
+                stringResource(Res.string.stats_trails),
+                "${TrailPaint.unlockedCount(stats)}/${TrailPaint.ORDER.size}",
                 horizontalPadding = rowHorizontalPadding
             )
 
@@ -315,7 +334,8 @@ fun goalHeadline(goal: Goal): String = stringResource(
     when {
         goal.skin != null -> Res.string.goal_next_skin
         goal.scene != null -> Res.string.goal_next_scene
-        else -> Res.string.goal_next_sound
+        goal.sound != null -> Res.string.goal_next_sound
+        else -> Res.string.goal_next_trail
     },
     goalName(goal),
     goal.current,
@@ -323,24 +343,20 @@ fun goalHeadline(goal: Goal): String = stringResource(
     stringResource(goalAxisText(goal.axis))
 )
 
-/** Name der Belohnung — Skin, Kulisse oder Ton-Set, je nach Ziel. */
+/** Name der Belohnung — Skin, Kulisse, Ton-Set oder Schweif, je nach Ziel. */
 @Composable
 private fun goalName(goal: Goal): String {
     val skin = goal.skin
     val scene = goal.scene
+    val sound = goal.sound
     return when {
         skin != null -> skinTitle(skin)
         scene != null -> sceneTitle(scene)
-        else -> soundTitle(goal.sound!!)
+        sound != null -> soundTitle(sound)
+        else -> trailTitle(goal.trail!!)
     }
 }
 
-/**
- * Worauf ein Ziel zählt. Bewusst eine Zuordnung statt eines abgeleiteten
- * Namens: Drei Achsen zählen Tage und teilen sich deshalb dasselbe Wort.
- * `internal`, weil die Kacheln der Sammlung dieselben Wörter tragen
- * (AP-15).
- */
 internal fun goalAxisText(axis: GoalAxis) = when (axis) {
     GoalAxis.BEST_SCORE -> Res.string.goal_axis_points
     GoalAxis.TOTAL_SCORE -> Res.string.goal_axis_total
@@ -351,6 +367,10 @@ internal fun goalAxisText(axis: GoalAxis) = when (axis) {
     GoalAxis.SKIN_COLLECTION -> Res.string.goal_axis_skins
     GoalAxis.SCENE_COLLECTION -> Res.string.goal_axis_scenes
     GoalAxis.MISSIONS_DONE -> Res.string.goal_axis_missions
+    GoalAxis.TOTAL_PERFECTS -> Res.string.goal_axis_total_perfects
+    GoalAxis.TOTAL_BLIND_HITS -> Res.string.goal_axis_total_blind
+    GoalAxis.DAILY_RUNS -> Res.string.goal_axis_daily_runs
+    GoalAxis.MASTERY_COLLECTION -> Res.string.goal_axis_mastery
 }
 
 /**

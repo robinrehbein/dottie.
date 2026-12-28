@@ -28,9 +28,11 @@ import de.robinrehbein.punkt.play.Leaderboards
 import de.robinrehbein.punkt.review.ReviewGate
 import de.robinrehbein.punkt.review.ReviewManager
 import de.robinrehbein.punkt.share.ScoreCard
+import de.robinrehbein.punkt.R
 import de.robinrehbein.punkt.sync.StatsSync
 import de.robinrehbein.punkt.ui.data.AndroidKeyValueStore
 import de.robinrehbein.punkt.ui.data.GameStore
+import de.robinrehbein.punkt.ui.data.PublicLeaderboardClient
 import de.robinrehbein.punkt.ui.data.deviceCalendar
 import de.robinrehbein.punkt.ui.platform.PlatformHooks
 import de.robinrehbein.punkt.ui.platform.Telemetry
@@ -79,6 +81,16 @@ fun TimingGameScreen(
     }
 
     val leaderboards = remember { Leaderboards(activity) }
+    val publicLeaderboard = remember {
+        PublicLeaderboardClient(
+            store = store,
+            platform = "android",
+            projectId = context.getString(R.string.project_id)
+                .ifBlank { PublicLeaderboardClient.DEFAULT_FIREBASE_PROJECT_ID },
+            apiKey = context.getString(R.string.google_api_key)
+                .ifBlank { PublicLeaderboardClient.DEFAULT_FIREBASE_API_KEY }
+        )
+    }
     // Werbung, Remote Config, In-App-Review und Kauf haengen an der
     // Activity bzw. Play-Diensten — ohne IDs/Play-Store komplett harmlos.
     val ads = remember {
@@ -176,6 +188,7 @@ fun TimingGameScreen(
                 Lifecycle.Event.ON_START -> {
                     statsSync.start()
                     billing.connect()
+                    leaderboards.refreshAuth()
                     reconcileReminderPreference(
                         enabled = store.reminderEnabled,
                         canNotify = DailyReminder.canNotify(context),
@@ -208,6 +221,7 @@ fun TimingGameScreen(
         store = store,
         sounds = sounds,
         feedback = feedback,
+        publicLeaderboard = publicLeaderboard,
         modifier = modifier,
         hooks = PlatformHooks(
             adsEnabled = ads.enabled,
@@ -221,6 +235,9 @@ fun TimingGameScreen(
                 activity?.let { ads.showRewarded(it) { onEarned() } }
             },
             onWatchAdForSound = { _, onEarned ->
+                activity?.let { ads.showRewarded(it) { onEarned() } }
+            },
+            onWatchAdForTrail = { _, onEarned ->
                 activity?.let { ads.showRewarded(it) { onEarned() } }
             },
             // Derselbe belohnte Spot wie beim Tagespass, nur eine andere
@@ -238,7 +255,13 @@ fun TimingGameScreen(
             patronPrice = billing.patronPriceLabel,
             onPatron = { activity?.let { billing.purchasePatron(it) } },
             leaderboardAvailable = leaderboards.available,
-            onShowLeaderboard = { leaderboards.show() },
+            playGamesConfigured = leaderboards.configured,
+            onShowLeaderboard = {
+                leaderboards.signInAndShow(
+                    bestScore = store.bestScore,
+                    dailyBest = store.dailyBestFor(deviceCalendar().epochDay)
+                )
+            },
             onSubmitBest = { leaderboards.submitBest(it) },
             onSubmitDaily = {
                 DailyReminder.dismissNotification(context)
@@ -305,6 +328,7 @@ fun TimingGameScreen(
                 "REMOTE CONFIG: ${remoteAdConfig.status} (${ads.gateConfigSummary})\n" +
                 "KAUF: ${billing.status}\n" +
                 "REVIEW: ${reviewGate.requestCount}/${ReviewGate.MAX_REQUESTS}\n" +
+                "PLAY GAMES: ${leaderboards.status}\n" +
                 "STATISTIK: ${if (!analytics.available) "aus (kein Projekt)" else if (store.analyticsConsent == true) "an" else "ohne Einwilligung"}"
         )
     )

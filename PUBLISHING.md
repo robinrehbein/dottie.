@@ -843,3 +843,22 @@ Die Wear-App zählt in einem eigenen Bereich **ab 100001**
 Quere kommen — Play verlangt eindeutige versionCodes über alle
 Artefakte einer Paket-ID hinweg. Auch hier gilt: vor jedem Upload
 anheben.
+
+## Öffentliche Rangliste (Firebase Firestore)
+
+Die plattformübergreifende Rangliste (Android, iOS, Wear OS) nutzt das
+bereits angelegte Firebase-Projekt `dottie-30c78` über die
+Firestore-REST-API v1 und Firebase Anonymous Auth REST — ohne zusätzliche
+SDKs. Zur einmaligen Aktivierung in der Firebase Console sind drei Schritte
+nötig:
+
+1. **Authentication → Sign-in method → Anonymous** aktivieren.
+2. **Firestore Database → Datenbank erstellen** (Native Mode, z. B. Region
+   `eur3`). Die Abfrage nutzt nur die automatische Einzel-Feld-Sortierung
+   auf `score` (absteigend) — es sind keine zusammengesetzten Indizes
+   erforderlich.
+3. **Firestore Database → Rules**: Inhalt von `firebase/firestore.rules`
+   einfügen und veröffentlichen (erlaubt öffentliches Lesen, schützt
+   Schreibzugriffe über `request.auth.uid == uid`, Feld-Allowlist,
+   Spitznamen-Regex `^[A-Z0-9_-]{3,12}$`, Score `1..9999`, Plattform
+   `android|ios|wear` und monoton steigende Scores).

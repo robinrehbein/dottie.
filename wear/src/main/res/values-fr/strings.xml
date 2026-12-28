@@ -20,6 +20,9 @@
     <string name="medal_silver">ARGENT</string>
     <string name="medal_gold">OR</string>
     <string name="medal_platinum">PLATINE</string>
+    <string name="medal_emerald">ÉMERAUDE</string>
+    <string name="medal_diamond">DIAMANT</string>
+    <string name="medal_master">MAÎTRE</string>
 
     <string-array name="taunts_zero">
         <item>SÉRIEUX ?</item>
@@ -62,6 +65,10 @@
     <string name="scene_berg">MONTAGNE</string>
     <string name="scene_stadt">VILLE</string>
     <string name="scene_weltraum">ESPACE</string>
+    <string name="scene_vulkan">VOLCAN</string>
+    <string name="scene_tiefsee">ABYSSES</string>
+    <string name="scene_kirschbluete">CERISIER</string>
+    <string name="scene_polarlicht">AURORE</string>
     <string name="sound_klassik">CLASSIQUE</string>
     <string name="sound_glocke">CLOCHE</string>
     <string name="sound_amboss">ENCLUME</string>
@@ -70,7 +77,31 @@
     <string name="sound_pfeife">SIFFLET</string>
     <string name="sound_laser">LASER</string>
     <string name="sound_roboter">ROBOT</string>
+    <string name="sound_subbass">SUBBASS</string>
+    <string name="sound_harfe">HARPE</string>
+    <string name="sound_synth">SYNTHÉ</string>
+    <string name="sound_kristall">CRISTAL</string>
+    <string name="trails">TRAÎNÉES %1$d/%2$d</string>
+    <string name="trail_keine">AUCUNE</string>
+    <string name="trail_funken">ÉTINCELLES</string>
+    <string name="trail_schatten">OMBRE</string>
+    <string name="trail_sterne">ÉTOILES</string>
+    <string name="trail_feuer">FEU</string>
+    <string name="trail_eis">GLACE</string>
+    <string name="trail_blitz">ÉCLAIR</string>
+    <string name="trail_herzen">CŒURS</string>
+    <string name="trail_regenbogen">ARC-EN-CIEL</string>
+    <string name="trail_kosmos">COSMOS</string>
+    <string name="leaderboard">TOP 10</string>
+    <string name="lb_alltime">TOUS</string>
+    <string name="lb_daily">DÉFI</string>
+    <string name="lb_loading">CHARGEMENT...</string>
+    <string name="lb_error">HORS LIGNE</string>
+    <string name="lb_empty">AUCUN SCORE</string>
+    <string name="lb_set_name_phone">NOM SUR TÉLÉPHONE</string>
     <string name="cd_skins">Skins</string>
     <string name="cd_worlds">Mondes</string>
     <string name="cd_sounds">Sons</string>
+    <string name="cd_trails">Traînées</string>
+    <string name="cd_leaderboard">Classement</string>
 </resources>

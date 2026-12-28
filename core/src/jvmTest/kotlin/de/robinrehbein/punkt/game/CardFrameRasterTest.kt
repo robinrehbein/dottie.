@@ -219,12 +219,13 @@ class CardFrameRasterTest {
             )
             vorher = dick
         }
-        // Die Karte ist 180 Felder breit. Ein Rahmen, der mehr als ein
-        // Zehntel davon je Seite frisst, lässt für die Zahl keinen Platz
-        // mehr — das ist die harte Grenze, an der die Muster enden.
+        // Die Karte ist 180 Felder breit. Die drei Endgame-Rahmen ab
+        // v2.44 wachsen leicht über KRONE (18) hinaus, bleiben aber unter
+        // einem Achtel (22), damit für Zahl und Aufforderung (0.90 * 225)
+        // Luft bleibt.
         assertTrue(
             "der breiteste Rahmen frisst zu viel Karte",
-            CardStyle.thickness(CardFrame.entries.last()) <= COLS / 10
+            CardStyle.thickness(CardFrame.entries.last()) <= COLS / 8
         )
     }
 

@@ -67,11 +67,14 @@ import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.GamePhase
+import de.robinrehbein.punkt.game.LeaderboardBoard
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 import de.robinrehbein.punkt.game.countsAsOwnTap
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -618,7 +621,8 @@ internal fun WearGameScreen(controller: WearGameController) {
                     scene = controller.scene,
                     dotWobble = WearNotYet.wobble(controller.notYetTimeLeft),
                     fx = controller.fx,
-                    notYetBeckonZone = WearNotYet.beckonZone(controller.game.phase, controller.notYetTimeLeft)
+                    notYetBeckonZone = WearNotYet.beckonZone(controller.game.phase, controller.notYetTimeLeft),
+                    trail = controller.trail
                 )
             }
 
@@ -778,6 +782,28 @@ internal fun WearGameScreen(controller: WearGameController) {
                         onPick = { controller.chooseSound(entry) }
                     ) { drawWearSoundBars(entry, if (isSelected) WearDotBody else Color.White) }
                 }
+                WearPickerKind.TRAIL -> WearPickerList(
+                    header = stringResource(R.string.trails, controller.unlockedTrails.size, TrailId.entries.size),
+                    entries = controller.unlockedTrails,
+                    selected = controller.trail,
+                    extraTop = 0,
+                    onClose = { controller.closePicker() }
+                ) { entry, isSelected ->
+                    WearPickerRow(
+                        label = stringResource(trailNameRes(entry)),
+                        selected = isSelected,
+                        onPick = { controller.chooseTrail(entry) }
+                    ) { drawWearTrailSwatch(entry) }
+                }
+                WearPickerKind.LEADERBOARD -> WearLeaderboardOverlay(
+                    board = controller.leaderboardBoard,
+                    entries = controller.leaderboardEntries,
+                    loading = controller.leaderboardLoading,
+                    error = controller.leaderboardError,
+                    hasName = controller.leaderboardName.isNotBlank(),
+                    onSwitchBoard = { controller.switchLeaderboardBoard(it) },
+                    onClose = { controller.closePicker() }
+                )
                 null -> Unit
             }
         }
@@ -1078,6 +1104,10 @@ private fun sceneNameRes(scene: SceneId): Int = when (scene) {
     SceneId.BERG -> R.string.scene_berg
     SceneId.STADT -> R.string.scene_stadt
     SceneId.WELTRAUM -> R.string.scene_weltraum
+    SceneId.VULKAN -> R.string.scene_vulkan
+    SceneId.TIEFSEE -> R.string.scene_tiefsee
+    SceneId.KIRSCHBLUETE -> R.string.scene_kirschbluete
+    SceneId.POLARLICHT -> R.string.scene_polarlicht
 }
 
 /** Name eines Ton-Sets, wie am Telefon übersetzt. */
@@ -1090,6 +1120,24 @@ private fun soundNameRes(set: SoundSetId): Int = when (set) {
     SoundSetId.PFEIFE -> R.string.sound_pfeife
     SoundSetId.LASER -> R.string.sound_laser
     SoundSetId.ROBOTER -> R.string.sound_roboter
+    SoundSetId.SUBBASS -> R.string.sound_subbass
+    SoundSetId.HARFE -> R.string.sound_harfe
+    SoundSetId.SYNTH -> R.string.sound_synth
+    SoundSetId.KRISTALL -> R.string.sound_kristall
+}
+
+/** Name eines Schweifs, wie am Telefon übersetzt. */
+private fun trailNameRes(trail: TrailId): Int = when (trail) {
+    TrailId.KEINE -> R.string.trail_keine
+    TrailId.FUNKEN -> R.string.trail_funken
+    TrailId.SCHATTEN -> R.string.trail_schatten
+    TrailId.STERNE -> R.string.trail_sterne
+    TrailId.FEUER -> R.string.trail_feuer
+    TrailId.EIS -> R.string.trail_eis
+    TrailId.BLITZ -> R.string.trail_blitz
+    TrailId.HERZEN -> R.string.trail_herzen
+    TrailId.REGENBOGEN -> R.string.trail_regenbogen
+    TrailId.KOSMOS -> R.string.trail_kosmos
 }
 
 @Composable
@@ -1242,6 +1290,18 @@ private fun WearReadyOverlay(
                 ) {
                     drawWearSpeaker(muted = !soundOn, color = WearTextDark)
                 }
+                WearIconButton(
+                    contentDescription = stringResource(R.string.cd_trails),
+                    onTap = { onOpen(WearPickerKind.TRAIL) }
+                ) {
+                    drawWearTrailIcon()
+                }
+                WearIconButton(
+                    contentDescription = stringResource(R.string.cd_leaderboard),
+                    onTap = { onOpen(WearPickerKind.LEADERBOARD) }
+                ) {
+                    drawWearTrophyIcon()
+                }
             }
         }
     }
@@ -1286,7 +1346,7 @@ private fun WearIconButton(
                     true
                 }
             }
-            .padding(3.dp)
+            .padding(2.dp)
     ) {
         Canvas(modifier = Modifier.size(ICON_TASTER + TASTER_SHADOW)) {
             drawWearTaster(m, pressed)
@@ -1756,6 +1816,172 @@ internal fun formatWearDailyLine(todayText: String?, streakText: String?): Strin
 }
 
 /** Medaillen-Münze als kleines Canvas — Zeichnung liegt im WearRenderer. */
+private fun DrawScope.drawWearTrailSwatch(trail: TrailId) {
+    val d = size.minDimension
+    val chips = TrailPaint.chips(trail)
+    val s = d * 0.28f
+    drawRect(Color(chips[1]), androidx.compose.ui.geometry.Offset(d * 0.08f, d * 0.56f), androidx.compose.ui.geometry.Size(s, s))
+    drawRect(Color(chips[0]), androidx.compose.ui.geometry.Offset(d * 0.36f, d * 0.36f), androidx.compose.ui.geometry.Size(s, s))
+    drawRect(Color(chips[2]), androidx.compose.ui.geometry.Offset(d * 0.64f, d * 0.16f), androidx.compose.ui.geometry.Size(s, s))
+}
+
+private fun DrawScope.drawWearTrailIcon() {
+    val d = size.minDimension
+    drawRect(WearTextDark, androidx.compose.ui.geometry.Offset(d * 0.12f, d * 0.62f), androidx.compose.ui.geometry.Size(d * 0.2f, d * 0.2f))
+    drawRect(Color(0xFFFF8A2B), androidx.compose.ui.geometry.Offset(d * 0.38f, d * 0.40f), androidx.compose.ui.geometry.Size(d * 0.24f, d * 0.24f))
+    drawRect(WearDotBody, androidx.compose.ui.geometry.Offset(d * 0.64f, d * 0.14f), androidx.compose.ui.geometry.Size(d * 0.28f, d * 0.28f))
+}
+
+private fun DrawScope.drawWearTrophyIcon() {
+    val d = size.minDimension
+    val u = d / 7f
+    drawRect(WearTextDark, androidx.compose.ui.geometry.Offset(u, 0f), androidx.compose.ui.geometry.Size(5 * u, 3 * u))
+    drawRect(WearDotBody, androidx.compose.ui.geometry.Offset(2 * u, u), androidx.compose.ui.geometry.Size(3 * u, 2 * u))
+    drawRect(WearTextDark, androidx.compose.ui.geometry.Offset(3 * u, 3 * u), androidx.compose.ui.geometry.Size(u, 2 * u))
+    drawRect(WearTextDark, androidx.compose.ui.geometry.Offset(2 * u, 5 * u), androidx.compose.ui.geometry.Size(3 * u, u))
+}
+
+@Composable
+private fun WearLeaderboardOverlay(
+    board: LeaderboardBoard,
+    entries: List<de.robinrehbein.punkt.game.LeaderboardEntry>,
+    loading: Boolean,
+    error: Boolean,
+    hasName: Boolean,
+    onSwitchBoard: (LeaderboardBoard) -> Unit,
+    onClose: () -> Unit
+) {
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+    BackHandler(onBack = onClose)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.90f))
+            .pointerInput(Unit) { detectTapGestures(onTap = {}) }
+    ) {
+        ScalingLazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item {
+                val headSize = wearSp(14f)
+                Text(
+                    text = stringResource(R.string.leaderboard),
+                    color = WearDotBody,
+                    fontSize = headSize,
+                    lineHeight = wearLineHeight(headSize),
+                    fontFamily = WearBytesized
+                )
+            }
+            item {
+                Row(modifier = Modifier.padding(vertical = 4.dp)) {
+                    listOf(LeaderboardBoard.ALL_TIME to R.string.lb_alltime, LeaderboardBoard.DAILY to R.string.lb_daily).forEach { (b, resId) ->
+                        val active = board == b
+                        Text(
+                            text = stringResource(resId),
+                            color = if (active) WearTextDark else Color.White,
+                            fontSize = wearSp(11f),
+                            fontFamily = WearBytesized,
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .background(if (active) WearDotBody else WearOutlineColor)
+                                .pointerInput(b) { detectTapGestures(onTap = { onSwitchBoard(b) }) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+            if (!hasName) {
+                item {
+                    Text(
+                        text = stringResource(R.string.lb_set_name_phone),
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = wearSp(9f),
+                        fontFamily = WearBytesized,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            when {
+                loading -> item {
+                    Text(
+                        text = stringResource(R.string.lb_loading),
+                        color = Color.White,
+                        fontSize = wearSp(11f),
+                        fontFamily = WearBytesized,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+                error -> item {
+                    Text(
+                        text = stringResource(R.string.lb_error),
+                        color = WearRecordRed,
+                        fontSize = wearSp(11f),
+                        fontFamily = WearBytesized,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+                entries.isEmpty() -> item {
+                    Text(
+                        text = stringResource(R.string.lb_empty),
+                        color = Color.White.copy(alpha = 0.75f),
+                        fontSize = wearSp(11f),
+                        fontFamily = WearBytesized,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+                else -> items(entries.size) { index ->
+                    val e = entries[index]
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth(0.84f)
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${index + 1}.",
+                            color = if (index < 3) WearDotBody else Color.White.copy(alpha = 0.65f),
+                            fontSize = wearSp(10f),
+                            fontFamily = WearBytesized,
+                            modifier = Modifier.width(24.dp)
+                        )
+                        Text(
+                            text = e.name,
+                            color = Color.White,
+                            fontSize = wearSp(10f),
+                            fontFamily = WearBytesized,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = e.score.toString(),
+                            color = WearDotBody,
+                            fontSize = wearSp(10f),
+                            fontFamily = WearBytesized
+                        )
+                    }
+                }
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.back),
+                    color = WearTextDark,
+                    fontSize = wearSp(11f),
+                    fontFamily = WearBytesized,
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .background(WearDotBody)
+                        .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) }
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun WearMedalCoin(tier: WearMedalTier, coinSize: Dp) {
     Canvas(modifier = Modifier.size(coinSize)) {

@@ -10,7 +10,7 @@ import de.robinrehbein.punkt.game.Twist
  * „Wear-OS“): Auf dem runden Display wäre eine Liste mit Bedingungen und
  * Balken nicht mehr bedienbar.
  */
-internal enum class WearPickerKind { SKIN, SCENE, SOUND }
+internal enum class WearPickerKind { SKIN, SCENE, SOUND, TRAIL, LEADERBOARD }
 
 /**
  * Der Cursor eines Wählers, ohne Compose und ohne Prefs: Die Krone

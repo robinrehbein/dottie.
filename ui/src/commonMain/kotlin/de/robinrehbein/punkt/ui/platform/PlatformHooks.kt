@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SoundSetId
+import de.robinrehbein.punkt.game.TrailId
 
 /**
  * Alles, was ein Store-Oekosystem kann und das Spiel nicht.
@@ -82,6 +83,7 @@ class PlatformHooks(
     // ===== Bestenlisten =====
 
     val leaderboardAvailable: Boolean = false,
+    val playGamesConfigured: Boolean = false,
     val onShowLeaderboard: () -> Unit = {},
     val onSubmitBest: (Int) -> Unit = {},
     val onSubmitDaily: (Int) -> Unit = {},
@@ -156,6 +158,9 @@ class PlatformHooks(
 
     /** Spot fuer den Tagespass dieses Ton-Sets zeigen. */
     val onWatchAdForSound: (SoundSetId, onEarned: () -> Unit) -> Unit = { _, _ -> },
+
+    /** Spot fuer den Tagespass dieses Schweifs zeigen. */
+    val onWatchAdForTrail: (TrailId, onEarned: () -> Unit) -> Unit = { _, _ -> },
 
     /** Dezenten "Werbung entfernen"-Hinweis im Game-Over anzeigen? */
     val showRemoveAdsNudge: Boolean = false,

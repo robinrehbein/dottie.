@@ -18,14 +18,17 @@ class CollectionProgressTest {
     private val maxStats = SkinStats(
         bestScore = 999,
         bestPerfectStreak = 99,
-        bestDailyStreak = 99,
+        bestDailyStreak = 120,
         runCount = 9_999,
         totalScore = 999_999,
         daysPlayed = 365,
         monthsPlayed = 12,
-        seasonEarned = 0b1111,
+        seasonEarned = (1 shl Season.entries.size) - 1,
         patronOwned = true,
-        missionsDone = 9_999
+        missionsDone = 9_999,
+        totalPerfects = 9_999,
+        totalBlindHits = 999,
+        dailyRuns = 365
     )
 
     private fun statsWith(axis: GoalAxis, value: Int): SkinStats = when (axis) {
@@ -37,6 +40,9 @@ class CollectionProgressTest {
         GoalAxis.DAYS_PLAYED -> leer.copy(daysPlayed = value)
         GoalAxis.MONTHS_PLAYED -> leer.copy(monthsPlayed = value)
         GoalAxis.MISSIONS_DONE -> leer.copy(missionsDone = value)
+        GoalAxis.TOTAL_PERFECTS -> leer.copy(totalPerfects = value)
+        GoalAxis.TOTAL_BLIND_HITS -> leer.copy(totalBlindHits = value)
+        GoalAxis.DAILY_RUNS -> leer.copy(dailyRuns = value)
         else -> error("keine Tabellen-Achse: $axis")
     }
 
@@ -83,7 +89,7 @@ class CollectionProgressTest {
 
     @Test
     fun `WELTRAUM ist voll, sobald alle anderen Welten im Besitz sind`() {
-        val andere = SceneId.entries.filter { it != SceneId.WELTRAUM }.map { it.name }
+        val andere = ScenePaint.CLASSIC_SCENES.map { it.name }
         val fastAlle = leer.copy(ownedScenes = andere.dropLast(1).toSet())
         assertJustBelow("WELTRAUM", CollectionProgress.scene(SceneId.WELTRAUM, fastAlle))
         val alle = leer.copy(ownedScenes = andere.toSet())
@@ -175,7 +181,10 @@ class CollectionProgressTest {
             CardFrame.PRACHT to 33,
             CardFrame.KASKADE to 6,
             CardFrame.PERLENKRANZ to 8,
-            CardFrame.KRONE to SkinPaint.collectableCount()
+            CardFrame.KRONE to SkinPaint.collectableCount(),
+            CardFrame.STERNENBAND to SceneId.entries.size,
+            CardFrame.KLANGKRONE to SoundSetId.entries.size,
+            CardFrame.OLYMP to TrailId.entries.size + SkinPaint.masteryCount()
         )
         staende.forEach { s ->
             CardFrame.entries.forEach { frame ->
@@ -207,19 +216,22 @@ class CollectionProgressTest {
 
     @Test
     fun `die Zaehler der Reiter`() {
-        // 46 bis v2.35, dazu seit v2.36 die drei Aufgaben-Skins.
-        assertEquals(49, CollectionProgress.SKIN_TOTAL)
-        assertEquals(6, CollectionProgress.SCENE_TOTAL)
-        assertEquals(8, CollectionProgress.SOUND_TOTAL)
-        assertEquals(7, CollectionProgress.FRAME_TOTAL)
+        // 49 bis v2.42 + 20 Meister + 8 neue Saison-Skins = 77.
+        assertEquals(77, CollectionProgress.SKIN_TOTAL)
+        assertEquals(10, CollectionProgress.SCENE_TOTAL)
+        assertEquals(12, CollectionProgress.SOUND_TOTAL)
+        assertEquals(10, CollectionProgress.FRAME_TOTAL)
+        assertEquals(10, CollectionProgress.TRAIL_TOTAL)
         assertEquals(1, CollectionProgress.skinCount(leer))
         assertEquals(1, CollectionProgress.sceneCount(leer))
         assertEquals(1, CollectionProgress.soundCount(leer))
         assertEquals(1, CollectionProgress.frameCount(leer))
-        assertEquals(49, CollectionProgress.skinCount(maxStats))
-        assertEquals(6, CollectionProgress.sceneCount(maxStats))
-        assertEquals(8, CollectionProgress.soundCount(maxStats))
-        assertEquals(7, CollectionProgress.frameCount(maxStats))
+        assertEquals(1, CollectionProgress.trailCount(leer))
+        assertEquals(77, CollectionProgress.skinCount(maxStats))
+        assertEquals(10, CollectionProgress.sceneCount(maxStats))
+        assertEquals(12, CollectionProgress.soundCount(maxStats))
+        assertEquals(10, CollectionProgress.frameCount(maxStats))
+        assertEquals(10, CollectionProgress.trailCount(maxStats))
     }
 
     @Test

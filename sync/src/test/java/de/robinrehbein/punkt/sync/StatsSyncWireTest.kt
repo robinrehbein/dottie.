@@ -125,12 +125,72 @@ class StatsSyncWireTest {
             }
         ).season
 
-        assertEquals("kein Saison-Monat", SeasonProgress(), season(202_611, 0b1))
+        assertEquals("kein Saison-Monat", SeasonProgress(), season(202_613, 0b1))
         assertEquals("negativ heißt nicht alle Tage", SeasonProgress(), season(202_610, -1))
         assertEquals("der 30. Februar", SeasonProgress(202_602, 0b1), season(202_602, (1 shl 29) or 0b1))
         assertEquals(
             SeasonProgress(202_610, 0b1, setOf(503)),
             season(202_610, 0b1, 503, 506, 3205, 0, -503, 500)
         )
+    }
+
+    @Test
+    fun endgameFieldsSurviveRoundTripAndSanitize() {
+        val state = SyncState(
+            totalPerfects = 420,
+            totalBlindHits = 18,
+            dailyRuns = 12,
+            trail = "FEUER",
+            trailChangedAt = 1234L,
+            leaderboardName = "ROBIN_1",
+            leaderboardNameChangedAt = 5678L
+        )
+        assertEquals(state, read(write(state)))
+
+        val map = DataMap().apply {
+            putInt("total_perfects", -5)
+            putInt("total_blind_hits", -2)
+            putInt("daily_runs", -1)
+            putString("trail", "  ")
+            putLong("trail_changed_at", 99L)
+            putString("leaderboard_name", "")
+            putLong("leaderboard_name_changed_at", 42L)
+        }
+        val clean = read(map)
+        assertEquals(0, clean.totalPerfects)
+        assertEquals(0, clean.totalBlindHits)
+        assertEquals(0, clean.dailyRuns)
+        assertEquals("", clean.trail)
+        assertEquals(0L, clean.trailChangedAt)
+        assertEquals("", clean.leaderboardName)
+        assertEquals(0L, clean.leaderboardNameChangedAt)
+    }
+
+    @Test
+    fun missingEndgameFieldsFromOlderPeerKeepLocalValues() {
+        val map = write(SyncState(bestScore = 50))
+        listOf(
+            "total_perfects", "total_blind_hits", "daily_runs",
+            "trail", "trail_changed_at", "leaderboard_name", "leaderboard_name_changed_at"
+        ).forEach { map.remove(it) }
+
+        val incoming = read(map)
+        val local = SyncState(
+            bestScore = 40,
+            totalPerfects = 90,
+            totalBlindHits = 7,
+            dailyRuns = 5,
+            trail = "STERNE",
+            trailChangedAt = 100L,
+            leaderboardName = "ALPHA",
+            leaderboardNameChangedAt = 200L
+        )
+        val merged = mergeIncomingStates(local, listOf(incoming))
+        assertEquals(50, merged.bestScore)
+        assertEquals(90, merged.totalPerfects)
+        assertEquals(7, merged.totalBlindHits)
+        assertEquals(5, merged.dailyRuns)
+        assertEquals("STERNE", merged.trail)
+        assertEquals("ALPHA", merged.leaderboardName)
     }
 }

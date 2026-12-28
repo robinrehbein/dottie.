@@ -9,6 +9,8 @@ import de.robinrehbein.punkt.game.SkinFamily
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SoundBank
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.allStringResources
@@ -63,6 +65,13 @@ class TextsTest {
                 assertNotNull(Texts.resource(it), "kein Hinweis fuer ${sound.name}")
             }
         }
+        TrailPaint.ORDER.forEach { trail ->
+            assertNotNull(Texts.resource(Texts.trailTitleKey(trail)), "kein Name fuer ${trail.name}")
+            Texts.trailHintKey(trail)?.let {
+                assertNotNull(Texts.resource(it), "kein Hinweis fuer ${trail.name}")
+            }
+        }
+        assertNull(Texts.trailHintKey(TrailId.KEINE))
     }
 
     /**

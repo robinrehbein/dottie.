@@ -27,7 +27,8 @@ import kotlin.math.log2
  * in Unit-Tests prüfbar.
  */
 enum class SoundSetId {
-    KLASSIK, GLOCKE, AMBOSS, TROMMEL, ORGEL, PFEIFE, LASER, ROBOTER
+    KLASSIK, GLOCKE, AMBOSS, TROMMEL, ORGEL, PFEIFE, LASER, ROBOTER,
+    SUBBASS, HARFE, SYNTH, KRISTALL
 }
 
 /**
@@ -525,6 +526,138 @@ object SoundBank {
         )
     )
 
+    /**
+     * Subbass: ganz tief und warm, weiche Dreiecke mit druckvollem Sweep-Aufschlag.
+     */
+    private val SUBBASS = SoundSet(
+        mapOf(
+            SoundEvent.START to voice(dreieck(55f, 0.12f, 0.36f, 10f)),
+            SoundEvent.HIT to voice(dreieck(65f, 0.10f, 0.42f, 12f)),
+            SoundEvent.PERFECT to voice(
+                dreieck(73f, 0.08f, 0.38f, 10f),
+                dreieck(110f, 0.18f, 0.42f, 8f)
+            ),
+            SoundEvent.CHAIN to voice(
+                dreieck(65f, 0.07f, 0.36f, 14f),
+                dreieck(98f, 0.09f, 0.38f, 12f)
+            ),
+            SoundEvent.UNLOCK to voice(
+                dreieck(55f, 0.09f, 0.36f, 10f),
+                dreieck(82f, 0.09f, 0.36f, 10f),
+                dreieck(110f, 0.24f, 0.42f, 6f)
+            ),
+            SoundEvent.RECORD to voice(
+                dreieck(65f, 0.10f, 0.38f, 8f),
+                dreieck(98f, 0.10f, 0.38f, 8f),
+                dreieck(131f, 0.34f, 0.44f, 5f)
+            ),
+            SoundEvent.DEATH to voice(
+                glide(73f, 50f, 0.45f, 0.46f, 4f, Wave.DREIECK),
+                noise = Noise(0.18f, 0.26f, 14f)
+            ),
+            SoundEvent.THUD to voice(glide(500f, 55f, 0.14f, 0.48f, 12f, Wave.DREIECK))
+        )
+    )
+
+    /**
+     * Harfe: gezupfte Dreieck-Arpeggien ohne Rauschen, weich und melodiös.
+     */
+    private val HARFE = SoundSet(
+        mapOf(
+            SoundEvent.START to voice(dreieck(330f, 0.14f, 0.24f, 6f)),
+            SoundEvent.HIT to voice(dreieck(500f, 0.15f, 0.28f, 7f)),
+            SoundEvent.PERFECT to voice(
+                dreieck(194f, 0.09f, 0.26f, 6f),
+                dreieck(392f, 0.10f, 0.26f, 5f),
+                dreieck(587f, 0.22f, 0.28f, 4f)
+            ),
+            SoundEvent.CHAIN to voice(
+                dreieck(659f, 0.08f, 0.24f, 7f),
+                dreieck(988f, 0.12f, 0.26f, 6f)
+            ),
+            SoundEvent.UNLOCK to voice(
+                dreieck(415f, 0.08f, 0.24f, 6f),
+                dreieck(523f, 0.08f, 0.24f, 6f),
+                dreieck(659f, 0.08f, 0.24f, 6f),
+                dreieck(831f, 0.28f, 0.28f, 3.5f)
+            ),
+            SoundEvent.RECORD to voice(
+                dreieck(622f, 0.09f, 0.24f, 5f),
+                dreieck(784f, 0.09f, 0.24f, 5f),
+                dreieck(932f, 0.09f, 0.24f, 5f),
+                dreieck(1245f, 0.38f, 0.28f, 3f)
+            ),
+            SoundEvent.DEATH to voice(glide(155f, 65f, 0.50f, 0.32f, 3.5f, Wave.DREIECK)),
+            SoundEvent.THUD to voice(dreieck(820f, 0.14f, 0.22f, 10f))
+        )
+    )
+
+    /**
+     * Synth: pulsierender 80er-Retro-Synth mit Viertel-Pulsbreite.
+     */
+    private val SYNTH = SoundSet(
+        mapOf(
+            SoundEvent.START to voice(tone(139f, 0.09f, 0.28f, 10f, duty = 0.25f)),
+            SoundEvent.HIT to voice(tone(100f, 0.08f, 0.34f, 12f, duty = 0.25f)),
+            SoundEvent.PERFECT to voice(
+                tone(147f, 0.07f, 0.30f, 10f, duty = 0.25f),
+                tone(294f, 0.16f, 0.34f, 7f, duty = 0.25f)
+            ),
+            SoundEvent.CHAIN to voice(
+                tone(124f, 0.06f, 0.28f, 12f, duty = 0.25f),
+                tone(247f, 0.08f, 0.30f, 10f, duty = 0.25f)
+            ),
+            SoundEvent.UNLOCK to voice(
+                tone(330f, 0.07f, 0.26f, 9f, duty = 0.25f),
+                tone(440f, 0.07f, 0.26f, 9f, duty = 0.25f),
+                tone(659f, 0.22f, 0.30f, 6f, duty = 0.25f)
+            ),
+            SoundEvent.RECORD to voice(
+                tone(494f, 0.08f, 0.28f, 8f, duty = 0.25f),
+                tone(659f, 0.08f, 0.28f, 8f, duty = 0.25f),
+                tone(988f, 0.30f, 0.32f, 5f, duty = 0.25f)
+            ),
+            SoundEvent.DEATH to voice(glide(120f, 55f, 0.42f, 0.38f, 4f)),
+            SoundEvent.THUD to voice(glide(640f, 90f, 0.12f, 0.38f, 14f))
+        )
+    )
+
+    /**
+     * Kristall: hohe, leise Glasglocken-Dreiecke.
+     */
+    private val KRISTALL = SoundSet(
+        mapOf(
+            SoundEvent.START to voice(dreieck(1760f, 0.10f, 0.16f, 8f)),
+            SoundEvent.HIT to voice(dreieck(2217f, 0.09f, 0.18f, 9f)),
+            SoundEvent.PERFECT to voice(
+                dreieck(740f, 0.07f, 0.18f, 8f),
+                dreieck(1480f, 0.18f, 0.20f, 5f)
+            ),
+            SoundEvent.CHAIN to voice(
+                dreieck(2480f, 0.06f, 0.15f, 12f),
+                dreieck(1976f, 0.09f, 0.16f, 10f)
+            ),
+            SoundEvent.UNLOCK to voice(
+                dreieck(1760f, 0.08f, 0.16f, 7f),
+                dreieck(2093f, 0.08f, 0.16f, 7f),
+                dreieck(2480f, 0.26f, 0.18f, 4f)
+            ),
+            SoundEvent.RECORD to voice(
+                dreieck(2217f, 0.09f, 0.16f, 6f),
+                dreieck(1760f, 0.09f, 0.16f, 6f),
+                dreieck(2480f, 0.36f, 0.18f, 3.5f)
+            ),
+            SoundEvent.DEATH to voice(glide(2217f, 440f, 0.45f, 0.20f, 4f, Wave.DREIECK)),
+            SoundEvent.THUD to voice(dreieck(1047f, 0.14f, 0.20f, 9f))
+        )
+    )
+
+    /** Die acht ursprünglichen Ton-Sets für den Bestandsschutz des PERLENKRANZ. */
+    val CLASSIC_SOUNDS: Set<SoundSetId> = setOf(
+        SoundSetId.KLASSIK, SoundSetId.GLOCKE, SoundSetId.AMBOSS, SoundSetId.TROMMEL,
+        SoundSetId.ORGEL, SoundSetId.PFEIFE, SoundSetId.LASER, SoundSetId.ROBOTER
+    )
+
     /** Das komplette Set. */
     /** Alle Ton-Sets in Sammlungs-Reihenfolge (siehe [SkinPaint.ORDER]). */
     val ORDER: List<SoundSetId> = SoundSetId.entries.toList()
@@ -541,6 +674,10 @@ object SoundBank {
         SoundSetId.PFEIFE -> PFEIFE
         SoundSetId.LASER -> LASER
         SoundSetId.ROBOTER -> ROBOTER
+        SoundSetId.SUBBASS -> SUBBASS
+        SoundSetId.HARFE -> HARFE
+        SoundSetId.SYNTH -> SYNTH
+        SoundSetId.KRISTALL -> KRISTALL
     }
 
     /** Der Klang eines Ereignisses — der Weg, den alle Ports gehen. */
@@ -590,7 +727,15 @@ object SoundBank {
         SoundSetId.PFEIFE -> stats.bestScore >= 90
         SoundSetId.LASER -> stats.daysPlayed >= 30
         SoundSetId.ROBOTER -> stats.totalScore >= 10_000
+        SoundSetId.SUBBASS -> stats.runCount >= 750
+        SoundSetId.HARFE -> stats.totalPerfects >= 1_000
+        SoundSetId.SYNTH -> stats.totalBlindHits >= 50
+        SoundSetId.KRISTALL -> stats.bestScore >= 180
     }
+
+    /** Wie viele der acht klassischen Ton-Sets offen sind (Bestandsschutz PERLENKRANZ). */
+    fun classicUnlockedCount(stats: SkinStats): Int =
+        CLASSIC_SOUNDS.count { isUnlocked(it, stats) }
 
     /** Wie viele Ton-Sets offen sind — reine Leistungsanzeige. */
     fun unlockedCount(stats: SkinStats): Int =

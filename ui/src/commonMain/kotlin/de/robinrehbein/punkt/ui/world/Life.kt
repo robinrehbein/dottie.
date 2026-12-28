@@ -121,6 +121,13 @@ internal fun DrawScope.drawLife(life: List<Life>, layer: LifeLayer, f: WorldFram
             }
             LifeKind.PLANET -> if (layer == LifeLayer.HIMMEL) drawPlanet(c, f)
             LifeKind.SATELLIT -> if (layer == LifeLayer.HIMMEL) drawSatellite(c, f)
+            LifeKind.FUNKEN -> if (layer == LifeLayer.LICHT) drawEmbers(c, f)
+            LifeKind.ASCHE -> if (layer == LifeLayer.HIMMEL) drawAsh(c, f)
+            LifeKind.QUALLE -> if (layer == LifeLayer.HIMMEL) drawJellyfish(c, f)
+            LifeKind.FISCHSCHWARM -> if (layer == LifeLayer.BODEN) drawFishSchool(c, f)
+            LifeKind.BLUETEN -> if (layer == LifeLayer.LICHT) drawPetals(c, f)
+            LifeKind.LATERNEN_SCHWEB -> if (layer == LifeLayer.LICHT) drawFloatingLanterns(c, f)
+            LifeKind.POLARSTERN -> if (layer == LifeLayer.HIMMEL) drawPolarStars(c, f)
         }
     }
 }
@@ -755,5 +762,109 @@ private fun DrawScope.drawSatellite(c: List<Long>, f: WorldFrame) {
     mask(bx, by, cell, SATELLITE, c)
     if ((f.time * 1.2f) % 1f < 0.25f) {
         drawRect(Color(c[3]), Offset(bx + cell * 7f, by - cell), Size(cell, cell))
+    }
+}
+
+// ===== VULKAN, TIEFSEE, KIRSCHBLUETE, POLARLICHT =====
+
+private fun DrawScope.drawEmbers(c: List<Long>, f: WorldFrame) {
+    val w = size.width
+    val cell = f.cell
+    val span = (f.groundY - f.bandTop).coerceAtLeast(cell * 4f)
+    for (i in 0 until 14) {
+        val life = ((f.time * (0.28f + worldHash(i * 5 + 3) * 0.25f) + worldHash(i * 5 + 1)) % 1f)
+        val x = worldHash(i * 5 + 2) * w + sin(f.time * 1.6f + i) * cell * 4f
+        val y = f.groundY - life * span
+        val color = if (i % 2 == 0) Color(c[0]) else Color(c[1])
+        drawRect(color, Offset(px(x), px(y)), Size(cell * 1.5f, cell * 1.5f), alpha = (1f - life) * 0.9f)
+    }
+}
+
+private fun DrawScope.drawAsh(c: List<Long>, f: WorldFrame) {
+    val w = size.width
+    val cell = f.cell
+    val band = (f.skyBottom - f.skyTop).coerceAtLeast(cell * 4f)
+    for (i in 0 until 16) {
+        val fall = ((f.time * 0.14f + worldHash(i * 7 + 2)) % 1f)
+        val x = ((worldHash(i * 7 + 1) * w - f.time * cell * 3f) % w + w) % w
+        val y = f.skyTop + fall * band
+        drawRect(Color(c[i % 2]), Offset(px(x), px(y)), Size(cell, cell), alpha = 0.65f)
+    }
+}
+
+private fun DrawScope.drawJellyfish(c: List<Long>, f: WorldFrame) {
+    val w = size.width
+    val cell = f.cell
+    for (i in 0 until 2) {
+        val baseX = ((w * (0.2f + i * 0.55f) + f.time * cell * 2f) % (w + cell * 16f)) - cell * 8f
+        val bob = sin(f.time * 1.6f + i * 2.1f) * cell * 3f
+        val baseY = f.skyY(0.35f + i * 0.25f) + bob
+        drawRect(Color(c[0]), Offset(px(baseX), px(baseY)), Size(cell * 6f, cell * 3f), alpha = 0.85f)
+        drawRect(Color(c[1]), Offset(px(baseX + cell), px(baseY)), Size(cell * 4f, cell), alpha = 0.9f)
+        val tent = Color(c[2])
+        for (t in 0 until 3) {
+            val tx = baseX + cell * (1f + t * 2f)
+            val wave = sin(f.time * 3f + t + i) * cell
+            drawRect(tent, Offset(px(tx + wave * 0.5f), px(baseY + cell * 3f)), Size(cell, cell * 4f), alpha = 0.7f)
+        }
+    }
+}
+
+private fun DrawScope.drawFishSchool(c: List<Long>, f: WorldFrame) {
+    val w = size.width
+    val cell = f.cell
+    val y0 = f.groundY + cell * 6f
+    val x0 = w + cell * 8f - ((f.time * w * 0.08f) % (w + cell * 36f))
+    for (i in 0 until 4) {
+        val fx = px(x0 + i * cell * 5f)
+        val fy = px(y0 + (i % 2) * cell * 3f + sin(f.time * 2.5f + i) * cell)
+        drawRect(Color(c[0]), Offset(fx, fy), Size(cell * 4f, cell * 2f))
+        drawRect(Color(c[1]), Offset(fx + cell, fy), Size(cell * 2f, cell))
+        drawRect(Color(c[2]), Offset(fx, fy), Size(cell, cell))
+    }
+}
+
+private fun DrawScope.drawPetals(c: List<Long>, f: WorldFrame) {
+    val w = size.width
+    val h = size.height
+    val cell = f.cell
+    val innerSq = (f.ringRadius + cell * 6f) * (f.ringRadius + cell * 6f)
+    for (i in 0 until 20) {
+        val y = ((worldHash(i * 3 + 91) * f.groundY + f.time * h * 0.045f) % f.groundY)
+        val x = ((worldHash(i * 3 + 92) * w + sin(f.time * 1.4f + i) * cell * 8f - f.time * h * 0.025f) % w + w) % w
+        val dx = x - f.ringCx
+        val dy = y - f.ringCy
+        val damp = if (dx * dx + dy * dy < innerSq) 0.45f else 0.9f
+        drawRect(Color(c[i % c.size]), Offset(px(x), px(y)), Size(cell * 1.5f, cell), alpha = damp)
+    }
+}
+
+private fun DrawScope.drawFloatingLanterns(c: List<Long>, f: WorldFrame) {
+    if (f.night < 0.25f) return
+    val a = ((f.night - 0.25f) / 0.5f).coerceIn(0f, 1f)
+    val w = size.width
+    val cell = f.cell
+    for (i in 0 until 4) {
+        val x = worldHash(i * 9 + 15) * w * 0.85f + w * 0.075f
+        val lift = ((f.time * 0.07f + i * 0.25f) % 1f)
+        val y = f.skyBottom - lift * (f.skyBottom - f.skyTop).coerceAtLeast(cell * 8f)
+        drawRect(Color(c[1]), Offset(px(x - cell), px(y - cell)), Size(cell * 4f, cell * 5f), alpha = a * 0.25f)
+        drawRect(Color(c[0]), Offset(px(x), px(y)), Size(cell * 2f, cell * 3f), alpha = a * 0.9f)
+    }
+}
+
+private fun DrawScope.drawPolarStars(c: List<Long>, f: WorldFrame) {
+    val w = size.width
+    val cell = f.cell
+    for (i in 0 until 18) {
+        val x = worldHash(i * 4 + 211) * w
+        val y = f.skyY(worldHash(i * 4 + 212))
+        val a = (0.35f + 0.65f * (0.5f + 0.5f * sin(f.time * 2.1f + i * 1.3f))).coerceIn(0f, 1f)
+        val color = Color(c[i % c.size])
+        drawRect(color, Offset(px(x), px(y)), Size(cell * 2f, cell * 2f), alpha = a)
+        if (i % 4 == 0) {
+            drawRect(color, Offset(px(x - cell), px(y)), Size(cell * 4f, cell), alpha = a * 0.7f)
+            drawRect(color, Offset(px(x), px(y - cell)), Size(cell, cell * 4f), alpha = a * 0.7f)
+        }
     }
 }

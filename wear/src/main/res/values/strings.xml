@@ -31,6 +31,9 @@
     <string name="medal_silver">SILVER</string>
     <string name="medal_gold">GOLD</string>
     <string name="medal_platinum">PLATINUM</string>
+    <string name="medal_emerald">EMERALD</string>
+    <string name="medal_diamond">DIAMOND</string>
+    <string name="medal_master">MASTER</string>
 
     <!-- Spott-Texte: Wear-taugliche Teilmenge der Phone-Arrays (kurz genug
          fürs runde Display, max. ~18 Zeichen); Auswahl deterministisch
@@ -80,6 +83,10 @@
     <string name="scene_berg">MOUNTAIN</string>
     <string name="scene_stadt">CITY</string>
     <string name="scene_weltraum">SPACE</string>
+    <string name="scene_vulkan">VOLCANO</string>
+    <string name="scene_tiefsee">DEEP SEA</string>
+    <string name="scene_kirschbluete">BLOSSOM</string>
+    <string name="scene_polarlicht">AURORA</string>
     <string name="sound_klassik">CLASSIC</string>
     <string name="sound_glocke">BELL</string>
     <string name="sound_amboss">ANVIL</string>
@@ -88,7 +95,31 @@
     <string name="sound_pfeife">WHISTLE</string>
     <string name="sound_laser">LASER</string>
     <string name="sound_roboter">ROBOT</string>
+    <string name="sound_subbass">SUBBASS</string>
+    <string name="sound_harfe">HARP</string>
+    <string name="sound_synth">SYNTH</string>
+    <string name="sound_kristall">CRYSTAL</string>
+    <string name="trails">TRAILS %1$d/%2$d</string>
+    <string name="trail_keine">NONE</string>
+    <string name="trail_funken">SPARKS</string>
+    <string name="trail_schatten">SHADOW</string>
+    <string name="trail_sterne">STARS</string>
+    <string name="trail_feuer">FIRE</string>
+    <string name="trail_eis">ICE</string>
+    <string name="trail_blitz">BOLT</string>
+    <string name="trail_herzen">HEARTS</string>
+    <string name="trail_regenbogen">RAINBOW</string>
+    <string name="trail_kosmos">COSMOS</string>
+    <string name="leaderboard">TOP 10</string>
+    <string name="lb_alltime">ALL</string>
+    <string name="lb_daily">DAILY</string>
+    <string name="lb_loading">LOADING...</string>
+    <string name="lb_error">OFFLINE</string>
+    <string name="lb_empty">NO SCORES</string>
+    <string name="lb_set_name_phone">SET NAME ON PHONE</string>
     <string name="cd_skins">Skins</string>
     <string name="cd_worlds">Worlds</string>
     <string name="cd_sounds">Sounds</string>
+    <string name="cd_trails">Trails</string>
+    <string name="cd_leaderboard">Leaderboard</string>
 </resources>

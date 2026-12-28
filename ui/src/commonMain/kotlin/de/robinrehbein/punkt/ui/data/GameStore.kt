@@ -14,6 +14,7 @@ import de.robinrehbein.punkt.game.MissionDay
 import de.robinrehbein.punkt.game.RunFacts
 import de.robinrehbein.punkt.game.CardFrame
 import de.robinrehbein.punkt.game.CardStyle
+import de.robinrehbein.punkt.game.Epithet
 import de.robinrehbein.punkt.game.SceneId
 import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.Season
@@ -24,6 +25,8 @@ import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 import de.robinrehbein.punkt.game.Twist
 
 /**
@@ -70,6 +73,18 @@ class GameStore(private val prefs: KeyValueStore) {
     /** Summe aller je erspielten Punkte. */
     val totalScore: Int
         get() = prefs.int(KEY_TOTAL_SCORE, 0)
+
+    /** Perfekt-Treffer insgesamt über alle Läufe. */
+    val totalPerfects: Int
+        get() = prefs.int(KEY_TOTAL_PERFECTS, 0)
+
+    /** BLIND!-Treffer im Nebel insgesamt über alle Läufe. */
+    val totalBlindHits: Int
+        get() = prefs.int(KEY_TOTAL_BLIND_HITS, 0)
+
+    /** Gespielte Daily-Läufe insgesamt. */
+    val dailyRuns: Int
+        get() = prefs.int(KEY_DAILY_RUNS, 0)
 
     /** Kalendertage mit mindestens einem Lauf. */
     val daysPlayed: Int
@@ -250,6 +265,75 @@ class GameStore(private val prefs: KeyValueStore) {
                 if (value == null) remove(KEY_CARD_FRAME) else putString(KEY_CARD_FRAME, value.name)
             }
         }
+
+    /** Gewählter Schweif (Trail), KEINE als Fallback. */
+    var selectedTrail: TrailId
+        get() = TrailPaint.fromName(prefs.string(KEY_TRAIL))
+        set(value) {
+            prefs.edit {
+                putString(KEY_TRAIL, value.name)
+                putLong(KEY_TRAIL_CHANGED, monotonicSelectionTimestamp(epochMillis(), prefs.long(KEY_TRAIL_CHANGED, 0L)))
+            }
+        }
+
+    /** Gewählter Beiname (Titel); null = automatische höchste Stufe. */
+    var selectedEpithet: Epithet?
+        get() = CardStyle.epithetFromName(prefs.string(KEY_EPITHET))
+        set(value) {
+            prefs.edit {
+                if (value == null) remove(KEY_EPITHET) else putString(KEY_EPITHET, value.name)
+            }
+        }
+
+    /** Öffentlicher Ranglisten-Spitzname (wird mit der Uhr synchronisiert). */
+    var leaderboardName: String
+        get() = prefs.string(KEY_LB_NAME).orEmpty()
+        set(value) {
+            val clean = value.trim().uppercase()
+            prefs.edit {
+                putString(KEY_LB_NAME, clean)
+                putLong(KEY_LB_NAME_CHANGED, monotonicSelectionTimestamp(epochMillis(), prefs.long(KEY_LB_NAME_CHANGED, 0L)))
+            }
+        }
+
+    /** Lokaler Cache für Firebase Anonymous Auth (nie im SyncState). */
+    var leaderboardUid: String
+        get() = prefs.string(KEY_LB_UID).orEmpty()
+        set(value) { prefs.edit { putString(KEY_LB_UID, value) } }
+
+    var leaderboardRefreshToken: String
+        get() = prefs.string(KEY_LB_REFRESH_TOKEN).orEmpty()
+        set(value) { prefs.edit { putString(KEY_LB_REFRESH_TOKEN, value) } }
+
+    var leaderboardIdToken: String
+        get() = prefs.string(KEY_LB_ID_TOKEN).orEmpty()
+        set(value) { prefs.edit { putString(KEY_LB_ID_TOKEN, value) } }
+
+    var leaderboardTokenExpiryMs: Long
+        get() = prefs.long(KEY_LB_TOKEN_EXPIRY, 0L)
+        set(value) { prefs.edit { putLong(KEY_LB_TOKEN_EXPIRY, value) } }
+
+    /** Setzt eine abgelaufene Tagespass-Schweif-Wahl zurück. */
+    fun resetExpiredTrailFallback() {
+        prefs.edit {
+            putString(KEY_TRAIL, TrailId.KEINE.name)
+            putLong(KEY_TRAIL_CHANGED, 0L)
+        }
+    }
+
+    /** Der per Spot geliehene Schweif — nur gültig am [epochDay]. */
+    fun trailPassFor(epochDay: Long): TrailId? {
+        if (prefs.long(KEY_TRAIL_PASS_DAY, Long.MIN_VALUE) != epochDay) return null
+        val name = prefs.string(KEY_TRAIL_PASS_TRAIL) ?: return null
+        return TrailPaint.ORDER.firstOrNull { it.name == name }
+    }
+
+    fun grantTrailPass(epochDay: Long, trail: TrailId) {
+        prefs.edit {
+            putLong(KEY_TRAIL_PASS_DAY, epochDay)
+            putString(KEY_TRAIL_PASS_TRAIL, trail.name)
+        }
+    }
 
     /** Setzt eine abgelaufene Tagespass-Skin-Wahl zurück, ohne eine neuere Uhr-Wahl zu überschreiben. */
     fun resetExpiredSkinFallback() {
@@ -766,6 +850,24 @@ class GameStore(private val prefs: KeyValueStore) {
         }
     }
 
+    /** Schreibt die neuen Lebenszeit-Skill-Achsen eines Laufs fort. */
+    fun submitRunSkills(perfectHits: Int, blindHits: Int, daily: Boolean) {
+        val addPerf = perfectHits.coerceAtLeast(0)
+        val addBlind = blindHits.coerceAtLeast(0)
+        if (addPerf == 0 && addBlind == 0 && !daily) return
+        prefs.edit {
+            if (addPerf > 0) {
+                putInt(KEY_TOTAL_PERFECTS, (totalPerfects.toLong() + addPerf).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            }
+            if (addBlind > 0) {
+                putInt(KEY_TOTAL_BLIND_HITS, (totalBlindHits.toLong() + addBlind).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            }
+            if (daily) {
+                putInt(KEY_DAILY_RUNS, (dailyRuns.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            }
+        }
+    }
+
     /**
      * Meldet einen beendeten Daily-Lauf: schreibt die Tages-Serie fort
      * (nur der erste Lauf des Tages zählt dafür) und aktualisiert den
@@ -927,6 +1029,9 @@ class GameStore(private val prefs: KeyValueStore) {
         ownedScenes = rememberOwnedScenes(),
         // == /AP-13 ==
         missionsDone = missionsDone,
+        totalPerfects = totalPerfects,
+        totalBlindHits = totalBlindHits,
+        dailyRuns = dailyRuns
     )
 
     // == AP-13 welten ==
@@ -1045,6 +1150,7 @@ class GameStore(private val prefs: KeyValueStore) {
         val shareSkin = SkinPaint.isUnlocked(chosen, currentStats)
         val sceneShared = ScenePaint.isUnlocked(selectedScene, currentStats)
         val soundShared = SoundBank.isUnlocked(selectedSound, currentStats)
+        val trailShared = TrailPaint.isUnlocked(selectedTrail, currentStats)
         return SyncState(
             bestScore = bestScore,
             runCount = runCount,
@@ -1087,6 +1193,13 @@ class GameStore(private val prefs: KeyValueStore) {
             jokersEarned = jokersEarned,
             jokerDays = jokerDays,
             dailyLog = dailyLog,
+            totalPerfects = totalPerfects,
+            totalBlindHits = totalBlindHits,
+            dailyRuns = dailyRuns,
+            trail = if (trailShared) selectedTrail.name else "",
+            trailChangedAt = if (trailShared) prefs.long(KEY_TRAIL_CHANGED, 0L) else 0L,
+            leaderboardName = leaderboardName,
+            leaderboardNameChangedAt = if (leaderboardName.isNotBlank()) prefs.long(KEY_LB_NAME_CHANGED, 0L) else 0L
         )
     }
 
@@ -1155,6 +1268,18 @@ class GameStore(private val prefs: KeyValueStore) {
             }
             if (state.missionsDone > before.missionsDone) {
                 putInt(KEY_MISSIONS_DONE, state.missionsDone)
+                changed = true
+            }
+            if (state.totalPerfects > before.totalPerfects) {
+                putInt(KEY_TOTAL_PERFECTS, state.totalPerfects)
+                changed = true
+            }
+            if (state.totalBlindHits > before.totalBlindHits) {
+                putInt(KEY_TOTAL_BLIND_HITS, state.totalBlindHits)
+                changed = true
+            }
+            if (state.dailyRuns > before.dailyRuns) {
+                putInt(KEY_DAILY_RUNS, state.dailyRuns)
                 changed = true
             }
             // Im selben Schreibblock wie Tag und Serie: Eine Serie, die ein
@@ -1231,6 +1356,19 @@ class GameStore(private val prefs: KeyValueStore) {
                     changed = true
                 }
             }
+            if (state.trail.isNotBlank() && state.trailChangedAt > prefs.long(KEY_TRAIL_CHANGED, 0L)) {
+                val incoming = TrailId.entries.firstOrNull { it.name == state.trail }
+                if (incoming != null && TrailPaint.isUnlocked(incoming, merged)) {
+                    putString(KEY_TRAIL, incoming.name)
+                    putLong(KEY_TRAIL_CHANGED, state.trailChangedAt)
+                    changed = true
+                }
+            }
+            if (state.leaderboardName.isNotBlank() && state.leaderboardNameChangedAt > prefs.long(KEY_LB_NAME_CHANGED, 0L)) {
+                putString(KEY_LB_NAME, state.leaderboardName)
+                putLong(KEY_LB_NAME_CHANGED, state.leaderboardNameChangedAt)
+                changed = true
+            }
             // == AP-13 welten ==
             // Die Besitz-Menge wird vereinigt (wie in SyncState.mergedWith),
             // dazu kommt, was die zusammengeführten Zahlen hergeben. Gegen den
@@ -1274,6 +1412,9 @@ class GameStore(private val prefs: KeyValueStore) {
         ownedScenes = before.ownedScenes + state.ownedScenes,
         // == /AP-13 ==
         missionsDone = maxOf(state.missionsDone, before.missionsDone),
+        totalPerfects = maxOf(state.totalPerfects, before.totalPerfects),
+        totalBlindHits = maxOf(state.totalBlindHits, before.totalBlindHits),
+        dailyRuns = maxOf(state.dailyRuns, before.dailyRuns)
     )
 
     // == AP-15 sammlung ==
@@ -1328,6 +1469,20 @@ class GameStore(private val prefs: KeyValueStore) {
         const val KEY_SOUND = "selected_sound"
         const val KEY_SOUND_CHANGED = "sound_changed_at"
         const val KEY_CARD_FRAME = "selected_card_frame"
+        const val KEY_TRAIL = "selected_trail"
+        const val KEY_TRAIL_CHANGED = "trail_changed_at"
+        const val KEY_TRAIL_PASS_TRAIL = "trail_pass_trail"
+        const val KEY_TRAIL_PASS_DAY = "trail_pass_day"
+        const val KEY_EPITHET = "selected_epithet"
+        const val KEY_LB_NAME = "leaderboard_name"
+        const val KEY_LB_NAME_CHANGED = "leaderboard_name_changed_at"
+        const val KEY_LB_UID = "leaderboard_uid"
+        const val KEY_LB_REFRESH_TOKEN = "leaderboard_refresh_token"
+        const val KEY_LB_ID_TOKEN = "leaderboard_id_token"
+        const val KEY_LB_TOKEN_EXPIRY = "leaderboard_token_expiry"
+        const val KEY_TOTAL_PERFECTS = "total_perfects"
+        const val KEY_TOTAL_BLIND_HITS = "total_blind_hits"
+        const val KEY_DAILY_RUNS = "daily_runs"
         const val KEY_ADS_REMOVED = "ads_removed"
         const val KEY_DAILY_BEST = "daily_best"
         const val KEY_DAILY_DAY = "daily_day"

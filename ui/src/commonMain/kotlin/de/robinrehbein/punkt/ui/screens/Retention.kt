@@ -81,6 +81,7 @@ import de.robinrehbein.punkt.ui.resources.unlock_mixed
 import de.robinrehbein.punkt.ui.resources.unlock_new_frames
 import de.robinrehbein.punkt.ui.resources.unlock_new_skins
 import de.robinrehbein.punkt.ui.resources.unlock_new_sounds
+import de.robinrehbein.punkt.ui.resources.unlock_new_trails
 import de.robinrehbein.punkt.ui.resources.unlock_new_worlds
 import de.robinrehbein.punkt.ui.resources.unlock_skin
 import de.robinrehbein.punkt.ui.resources.unlock_skins
@@ -88,12 +89,16 @@ import de.robinrehbein.punkt.ui.resources.unlock_skins_one
 import de.robinrehbein.punkt.ui.resources.unlock_sound
 import de.robinrehbein.punkt.ui.resources.unlock_sounds
 import de.robinrehbein.punkt.ui.resources.unlock_sounds_one
+import de.robinrehbein.punkt.ui.resources.unlock_trail
+import de.robinrehbein.punkt.ui.resources.unlock_trails
+import de.robinrehbein.punkt.ui.resources.unlock_trails_one
 import de.robinrehbein.punkt.ui.resources.unlock_worlds
 import de.robinrehbein.punkt.ui.resources.unlock_worlds_one
 import de.robinrehbein.punkt.ui.text.frameTitle
 import de.robinrehbein.punkt.ui.text.sceneTitle
 import de.robinrehbein.punkt.ui.text.skinTitle
 import de.robinrehbein.punkt.ui.text.soundTitle
+import de.robinrehbein.punkt.ui.text.trailTitle
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import de.robinrehbein.punkt.ui.world.DotBody
 import de.robinrehbein.punkt.ui.world.OutlineColor
@@ -555,6 +560,7 @@ private fun unlockSummaryText(summary: UnlockSummary): String = when (summary) {
         is RunUnlock.Scene -> stringResource(Res.string.collection_new_world, sceneTitle(unlock.id))
         is RunUnlock.Skin -> stringResource(Res.string.unlock_skin, skinTitle(unlock.id))
         is RunUnlock.Sound -> stringResource(Res.string.unlock_sound, soundTitle(unlock.id))
+        is RunUnlock.Trail -> stringResource(Res.string.unlock_trail, trailTitle(unlock.id))
         is RunUnlock.Frame -> stringResource(Res.string.unlock_frame, frameTitle(unlock.id))
     }
     UnlockSummary.SeasonSkin -> stringResource(Res.string.new_skin_unlocked)
@@ -563,6 +569,7 @@ private fun unlockSummaryText(summary: UnlockSummary): String = when (summary) {
             if (summary.scenes > 0) add(counted(summary.scenes, Res.string.unlock_worlds_one, Res.string.unlock_worlds))
             if (summary.skins > 0) add(counted(summary.skins, Res.string.unlock_skins_one, Res.string.unlock_skins))
             if (summary.sounds > 0) add(counted(summary.sounds, Res.string.unlock_sounds_one, Res.string.unlock_sounds))
+            if (summary.trails > 0) add(counted(summary.trails, Res.string.unlock_trails_one, Res.string.unlock_trails))
             if (summary.frames > 0) add(counted(summary.frames, Res.string.unlock_frames_one, Res.string.unlock_frames))
         }
         if (parts.size > 1) {
@@ -573,6 +580,7 @@ private fun unlockSummaryText(summary: UnlockSummary): String = when (summary) {
                 summary.scenes > 0 -> stringResource(Res.string.unlock_new_worlds, summary.scenes)
                 summary.skins > 0 -> stringResource(Res.string.unlock_new_skins, summary.skins)
                 summary.sounds > 0 -> stringResource(Res.string.unlock_new_sounds, summary.sounds)
+                summary.trails > 0 -> stringResource(Res.string.unlock_new_trails, summary.trails)
                 else -> stringResource(Res.string.unlock_new_frames, summary.frames)
             }
         }

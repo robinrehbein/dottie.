@@ -22,6 +22,8 @@ import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
 import de.robinrehbein.punkt.game.TrackMark
 import de.robinrehbein.punkt.game.TrackMarks
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 import de.robinrehbein.punkt.game.TrapPaint
 import de.robinrehbein.punkt.game.Twist
 import kotlin.math.PI
@@ -143,7 +145,8 @@ internal fun DrawScope.drawWearWorld(
     scene: SceneId = SceneId.WIESE,
     dotWobble: Float = 0f,
     fx: WearFx? = null,
-    notYetBeckonZone: Boolean = false
+    notYetBeckonZone: Boolean = false,
+    trail: TrailId = TrailId.KEINE
 ) {
     val d = size.minDimension
     if (!wearHasDrawableBounds(size.width, size.height)) return
@@ -200,7 +203,7 @@ internal fun DrawScope.drawWearWorld(
         // nächste Lauf startet. Am Phone regelt das fx.deathTime genauso.
         if (game.phase != GamePhase.OVER && game.isDotVisible) {
             drawWearStreakShimmer(game, cx, cy, radius, cell)
-            drawWearDot(game, cx, cy, radius, d, skin, hour, month, dotWobble, fx)
+            drawWearDot(game, cx, cy, radius, d, skin, hour, month, dotWobble, fx, trail)
         }
         if (fx != null) {
             drawWearHitBursts(fx, cx, cy, radius, cell)
@@ -1072,7 +1075,8 @@ private fun DrawScope.drawWearDot(
     hour: Int,
     month: Int,
     wobble: Float,
-    fx: WearFx?
+    fx: WearFx?,
+    trail: TrailId = TrailId.KEINE
 ) {
     val r = minDimension * WEAR_DOT_RADIUS_SHARE * wearDotHitScale(game)
     val px = cx + cos(game.angle) * radius + wobble * (r * 2f) / WEAR_GRID
@@ -1110,6 +1114,24 @@ private fun DrawScope.drawWearDot(
     // der 169 Felder, und bewegte Skins rechnen sie aus der Zeit.
     val shineArgb = skin.shineArgb(state)
     val birdCells = fx?.birdCellsFor(skin.id, state, shineArgb)
+
+    // Ausgewählter Schweif (TrailPaint) als kompakte Pixelspur auf der Bahn.
+    if (trail != TrailId.KEINE && game.phase == GamePhase.RUNNING) {
+        val style = TrailPaint.of(trail)
+        for (step in style.steps downTo 1) {
+            val a = game.angle - game.direction * step * style.spacing
+            val tx = cx + cos(a) * radius
+            val ty = cy + sin(a) * radius
+            val frac = (style.steps - step + 1).toFloat() / style.steps
+            val s = r * (0.28f + 0.36f * frac)
+            drawRect(
+                color = Color(TrailPaint.stepColor(trail, step - 1, game.elapsed)),
+                topLeft = Offset(tx - s / 2f, ty - s / 2f),
+                size = Size(s, s),
+                alpha = 0.25f + 0.65f * frac
+            )
+        }
+    }
 
     // Schweif-Skins (Tinte) lassen Nachbilder auf der Bahn zurück; die
     // Positionen werden wie am Phone aus dem Winkel zurückgerechnet.

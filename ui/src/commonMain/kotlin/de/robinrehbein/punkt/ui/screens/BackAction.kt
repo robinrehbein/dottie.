@@ -22,6 +22,9 @@ enum class BackAction {
     /** Sammlung schließen. */
     CLOSE_COLLECTION,
 
+    /** Rangliste schließen. */
+    CLOSE_LEADERBOARD,
+
     /** Die einmalige Daily-Karte schließen. */
     CLOSE_DAILY_INTRO,
 
@@ -62,12 +65,12 @@ fun backAction(
     showSkins: Boolean,
     showDailyIntro: Boolean,
     phase: GamePhase,
-    // Frage-Karte (Erinnerung, Statistik, Serien-Rettung) — wie die
-    // DAILY-Karte liegt sie über dem Startbildschirm.
-    showPrompt: Boolean = false
+    showPrompt: Boolean = false,
+    showLeaderboard: Boolean = false
 ): BackAction = when {
     showHelp -> BackAction.CLOSE_HELP
     showSettings -> BackAction.CLOSE_SETTINGS
+    showLeaderboard -> BackAction.CLOSE_LEADERBOARD
     showStats -> BackAction.CLOSE_STATS
     showSkins -> BackAction.CLOSE_COLLECTION
     // == AP-22 start ==

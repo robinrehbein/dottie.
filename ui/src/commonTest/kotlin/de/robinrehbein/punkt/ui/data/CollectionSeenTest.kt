@@ -79,7 +79,7 @@ class CollectionSeenTest {
             bestScore = 0,
             bestPerfectStreak = 0,
             bestDailyStreak = 0,
-            seasonEarned = 0b1111,
+            seasonEarned = (1 shl Season.entries.size) - 1,
             patronOwned = true
         )
         val neu = CollectionSeen.newKeys(alles, seen = emptySet())
@@ -99,7 +99,7 @@ class CollectionSeenTest {
         val alles = SkinStats(
             bestScore = 999,
             bestPerfectStreak = 99,
-            bestDailyStreak = 99,
+            bestDailyStreak = 120,
             runCount = 9_999,
             totalScore = 999_999,
             daysPlayed = 365,

@@ -26,7 +26,10 @@ internal data class WearProgress(
     /** Dauerhafte Maske der verdienten Saison-Skins (Season.bit). */
     val seasonEarned: Int = 0,
     /** Die gespielten Tage im laufenden Saison-Fenster. */
-    val season: SeasonProgress = SeasonProgress()
+    val season: SeasonProgress = SeasonProgress(),
+    val totalPerfects: Int = 0,
+    val totalBlindHits: Int = 0,
+    val dailyRuns: Int = 0
 ) {
 
     /** Laufendes Saison-Fenster als Jahr*100+Monat, 0 = keins. */
@@ -41,8 +44,16 @@ internal data class WearProgress(
      * prepareRun), nicht "jetzt": Ein Lauf über Mitternacht darf nicht in
      * zwei Tagestöpfe fallen.
      */
-    fun afterRun(score: Int, date: LocalDate): WearProgress {
+    fun afterRun(
+        score: Int,
+        date: LocalDate,
+        perfectHits: Int = 0,
+        blindHits: Int = 0,
+        daily: Boolean = false
+    ): WearProgress {
         val safeScore = score.coerceAtLeast(0)
+        val safePerfects = perfectHits.coerceAtLeast(0)
+        val safeBlinds = blindHits.coerceAtLeast(0)
         val epochDay = date.toEpochDay()
         // Der letzte Tag steht als Marke daneben, damit mehrere Läufe an
         // einem Tag nur einen Tag zählen.
@@ -60,7 +71,10 @@ internal data class WearProgress(
                 daysPlayed
             },
             lastPlayedDay = if (moveMark) epochDay else lastPlayedDay,
-            monthsPlayed = monthsPlayed or (1 shl (date.monthValue - 1))
+            monthsPlayed = monthsPlayed or (1 shl (date.monthValue - 1)),
+            totalPerfects = (totalPerfects.toLong() + safePerfects).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            totalBlindHits = (totalBlindHits.toLong() + safeBlinds).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            dailyRuns = if (daily) (dailyRuns.toLong() + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else dailyRuns
         ).withSeasonProgress(date, epochDay)
     }
 

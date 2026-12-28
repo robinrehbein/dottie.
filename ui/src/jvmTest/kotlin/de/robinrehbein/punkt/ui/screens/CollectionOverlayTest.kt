@@ -190,7 +190,7 @@ class CollectionOverlayTest {
             roles.forEach { (label, role, _) ->
                 assertTrue(role == Role.Button || role == Role.Tab, "„$label“ hat die Rolle $role")
             }
-            assertEquals(4, roles.count { it.second == Role.Tab })
+            assertEquals(5, roles.count { it.second == Role.Tab })
         }
     }
 
@@ -534,7 +534,7 @@ class CollectionOverlayTest {
                 }
                 val tab = s.find("OISEAU") ?: error("OISEAU-Reiter fehlt in ${s.labels()}")
                 val label = s.findText("OISEAU") ?: error("OISEAU-Text fehlt in ${s.labels()}")
-                val count = s.findText("3/49") ?: error("Zähler '3/49' fehlt in ${s.labels()}")
+                val count = s.findText("3/77") ?: error("Zähler '3/77' fehlt in ${s.labels()}")
                 assertTrue(
                     tab.boundsInRoot.height <= 53f * 2f,
                     "Tab zu hoch bei 2× fontScale: ${tab.boundsInRoot}"

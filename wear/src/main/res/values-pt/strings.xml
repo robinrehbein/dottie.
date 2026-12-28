@@ -20,6 +20,9 @@
     <string name="medal_silver">PRATA</string>
     <string name="medal_gold">OURO</string>
     <string name="medal_platinum">PLATINA</string>
+    <string name="medal_emerald">ESMERALDA</string>
+    <string name="medal_diamond">DIAMANTE</string>
+    <string name="medal_master">MESTRE</string>
 
     <string-array name="taunts_zero">
         <item>SÉRIO?</item>
@@ -62,6 +65,10 @@
     <string name="scene_berg">MONTANHA</string>
     <string name="scene_stadt">CIDADE</string>
     <string name="scene_weltraum">ESPAÇO</string>
+    <string name="scene_vulkan">VULCÃO</string>
+    <string name="scene_tiefsee">ABISMO</string>
+    <string name="scene_kirschbluete">CEREJEIRA</string>
+    <string name="scene_polarlicht">AURORA</string>
     <string name="sound_klassik">CLÁSSICO</string>
     <string name="sound_glocke">SINO</string>
     <string name="sound_amboss">BIGORNA</string>
@@ -70,7 +77,31 @@
     <string name="sound_pfeife">APITO</string>
     <string name="sound_laser">LASER</string>
     <string name="sound_roboter">ROBÔ</string>
+    <string name="sound_subbass">SUBGRAVE</string>
+    <string name="sound_harfe">HARPA</string>
+    <string name="sound_synth">SYNTH</string>
+    <string name="sound_kristall">CRISTAL</string>
+    <string name="trails">RASTROS %1$d/%2$d</string>
+    <string name="trail_keine">NENHUM</string>
+    <string name="trail_funken">FAÍSCAS</string>
+    <string name="trail_schatten">SOMBRA</string>
+    <string name="trail_sterne">ESTRELAS</string>
+    <string name="trail_feuer">FOGO</string>
+    <string name="trail_eis">GELO</string>
+    <string name="trail_blitz">RAIO</string>
+    <string name="trail_herzen">CORAÇÕES</string>
+    <string name="trail_regenbogen">ARCO-ÍRIS</string>
+    <string name="trail_kosmos">COSMOS</string>
+    <string name="leaderboard">TOP 10</string>
+    <string name="lb_alltime">GERAL</string>
+    <string name="lb_daily">DIÁRIO</string>
+    <string name="lb_loading">CARREGANDO...</string>
+    <string name="lb_error">OFFLINE</string>
+    <string name="lb_empty">SEM PONTOS</string>
+    <string name="lb_set_name_phone">DEFINA NOME NO CELULAR</string>
     <string name="cd_skins">Skins</string>
     <string name="cd_worlds">Mundos</string>
     <string name="cd_sounds">Sons</string>
+    <string name="cd_trails">Rastros</string>
+    <string name="cd_leaderboard">Placar</string>
 </resources>

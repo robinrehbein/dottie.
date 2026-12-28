@@ -121,17 +121,37 @@ internal fun DrawScope.drawWearScenery(
     if (scene.backdrop?.kind == BackdropKind.STERNENHIMMEL) {
         drawWearStarfield(scene.backdrop!!.colors, time, cell)
     }
-    val hasMountains = scene.backdrop?.kind == BackdropKind.GEBIRGE
+    val hasMountains = scene.backdrop?.kind == BackdropKind.GEBIRGE || scene.backdrop?.kind == BackdropKind.VULKANKETTE
+    val hasAurora = scene.backdrop?.kind == BackdropKind.AURORA
+    val hasRiff = scene.backdrop?.kind == BackdropKind.RIFF
+    val hasPagode = scene.backdrop?.kind == BackdropKind.PAGODE
     val cloudArgb = DayCycle.cloud(sceneId, skyPhase)
-    if (hasMountains || cloudArgb != null) {
+    if (hasMountains || hasAurora || hasRiff || hasPagode || cloudArgb != null) {
         val ring = (clipPathBuffer ?: Path()).apply {
             reset()
             addOval(Rect(center = Offset(cx, cy), radius = trackOuter + cell))
         }
         clipPath(ring, clipOp = ClipOp.Difference) {
+            if (hasAurora) {
+                val ac = scene.backdrop!!.colors
+                if (ac.size >= 3) {
+                    val shift = sin(time * 0.6f) * cell * 4f
+                    drawRect(Color(ac[0]), Offset(0f, cy - trackOuter * 0.95f + shift), Size(size.width, cell * 4f), alpha = 0.72f)
+                    drawRect(Color(ac[1]), Offset(0f, cy - trackOuter * 0.78f - shift), Size(size.width, cell * 3f), alpha = 0.65f)
+                    drawRect(Color(ac[2]), Offset(0f, cy - trackOuter * 0.65f + shift * 0.5f), Size(size.width, cell * 2f), alpha = 0.6f)
+                }
+            }
             if (hasMountains) {
                 val mountainColors = DayCycle.backdrop(sceneId, skyPhase)
                 drawWearMountains(mountainColors, time, groundTop, cell)
+            }
+            if (hasRiff || hasPagode) {
+                val bc = scene.backdrop!!.colors
+                if (bc.isNotEmpty()) {
+                    val col = Color(bc[0])
+                    drawRect(col, Offset(0f, groundTop - cell * 6f), Size(size.width * 0.28f, cell * 6f), alpha = 0.75f)
+                    drawRect(col, Offset(size.width * 0.72f, groundTop - cell * 8f), Size(size.width * 0.28f, cell * 8f), alpha = 0.75f)
+                }
             }
             cloudArgb?.let { cloud ->
                 // Zwei Wolken im Streifen über dem Ring, in derselben Drift

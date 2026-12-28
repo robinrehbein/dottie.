@@ -64,6 +64,7 @@ import de.robinrehbein.punkt.ui.resources.collection
 import de.robinrehbein.punkt.ui.resources.collection_new
 import de.robinrehbein.punkt.ui.resources.daily
 import de.robinrehbein.punkt.ui.resources.daily_done_cd
+import de.robinrehbein.punkt.ui.resources.leaderboard
 import de.robinrehbein.punkt.ui.resources.settings
 import de.robinrehbein.punkt.ui.resources.start_daily_armed
 import de.robinrehbein.punkt.ui.resources.stats
@@ -402,6 +403,7 @@ fun ReadyOverlay(
     // Offene Tagesaufgaben (ab v2.36): als Zahl am STATISTIK-Taster, in
     // derselben Ecke wie die Serie am DAILY-Taster. 0 = kein Abzeichen.
     missionsOpen: Int = 0,
+    onLeaderboard: (() -> Unit)? = null,
     systemBarsInsets: WindowInsets = WindowInsets.systemBars
 ) {
 
@@ -434,6 +436,17 @@ fun ReadyOverlay(
             // sind Einstellungen, keine Spielzüge — sie gehören hinter eine Tür.
             // Derselbe Eckknopf wie das X der Overlays: Öffnet man die
             // Einstellungen, liegt das X genau hier.
+            if (onLeaderboard != null) {
+                CornerButton(
+                    icon = PixelIcon.TROPHY,
+                    contentDescription = stringResource(Res.string.leaderboard),
+                    onClick = onLeaderboard,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(CORNER_BUTTON_PADDING)
+                )
+            }
+
             CornerButton(
                 icon = PixelIcon.SLIDERS,
                 contentDescription = stringResource(Res.string.settings),

@@ -310,7 +310,7 @@ class CardPlanTest {
 
     @Test
     fun `Band und Praegung der Medaille stehen wie im Bestand`() {
-        listOf(10, 19, 20, 29, 30, 39, 40, 99).forEach { score ->
+        listOf(10, 19, 20, 29, 30, 39, 40, 74).forEach { score ->
             val medaille = CardPlan.medal(score)!!
             val (body, shade) = bestandMedaille(score)!!
             // Die Karte fuehrte Schwellen und Muenzfarben bis v2.26 ein
@@ -325,6 +325,11 @@ class CardPlanTest {
             gleich("Band bei $score", bestandBand(cy, 62f), medaille.ribbon)
             gleich("Praegung bei $score", bestandPraegung(cy, 62f, shade), medaille.face)
         }
+        // Die drei Endgame-Stufen ab v2.44 oberhalb von Platin.
+        assertEquals(MedalId.EMERALD, CardPlan.medal(75)!!.tier)
+        assertEquals(MedalId.EMERALD, CardPlan.medal(99)!!.tier)
+        assertEquals(MedalId.DIAMOND, CardPlan.medal(125)!!.tier)
+        assertEquals(MedalId.MASTER, CardPlan.medal(200)!!.tier)
     }
 
     /**

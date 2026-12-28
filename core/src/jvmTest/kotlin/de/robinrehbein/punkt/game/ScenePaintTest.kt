@@ -25,7 +25,10 @@ class ScenePaintTest {
         runCount = 9_999,
         totalScore = 999_999,
         daysPlayed = 365,
-        monthsPlayed = 12
+        monthsPlayed = 12,
+        totalPerfects = 9_999,
+        totalBlindHits = 999,
+        dailyRuns = 365
     )
 
     /** Alle Farben einer Kulisse — Himmel, Wolke, Boden, Requisiten, Hintergrund. */
@@ -613,6 +616,10 @@ class ScenePaintTest {
             GroundStyle.BORDSTEIN -> listOf(
                 GroundPaint.CURB_LIGHT, GroundPaint.CENTER_LINE, GroundPaint.CENTER_LINE_LIGHT
             )
+            GroundStyle.BASALT -> listOf(GroundPaint.MAGMA_GLOW, GroundPaint.MAGMA_DEEP, GroundPaint.BASALT_MID)
+            GroundStyle.KORALLEN -> listOf(GroundPaint.ABYSS_GLOW, GroundPaint.ABYSS_MID, GroundPaint.ABYSS_DARK)
+            GroundStyle.STEINPFAD -> listOf(GroundPaint.PETAL_LIGHT, GroundPaint.PATH_STONE, GroundPaint.PATH_STONE_DARK)
+            GroundStyle.PERMAFROST -> listOf(GroundPaint.ICE_GLOW, GroundPaint.ICE_MID, GroundPaint.ICE_DARK)
         }
         // Findling und Brecher: der Riss und der Schaumschatten sind neu.
         ScenePaint.props(id).forEach { prop ->
@@ -728,9 +735,9 @@ class ScenePaintTest {
     @Test
     fun `jede Welt hat ihr eigenes Material, Muster und Motiv`() {
         val styles = SceneId.entries.map { ScenePaint.track(it) }
-        assertEquals("Zwei Welten teilen eine Blockfarbe", 6, styles.map { it.block }.toSet().size)
-        assertEquals("Zwei Welten teilen ein Muster", 6, styles.map { it.pattern }.toSet().size)
-        assertEquals("Zwei Welten teilen ein Motiv", 6, styles.map { it.motif }.toSet().size)
+        assertEquals("Zwei Welten teilen eine Blockfarbe", SceneId.entries.size, styles.map { it.block }.toSet().size)
+        assertEquals("Zwei Welten teilen ein Muster", SceneId.entries.size, styles.map { it.pattern }.toSet().size)
+        assertEquals("Zwei Welten teilen ein Motiv", SceneId.entries.size, styles.map { it.motif }.toSet().size)
         styles.forEach {
             assertTrue(
                 "${it.pattern}: Die Lichtkante ist nicht heller als die Fläche",
@@ -802,7 +809,11 @@ class ScenePaintTest {
             SceneId.WUESTE to GroundStyle.DUENE,
             SceneId.MEER to GroundStyle.WELLEN,
             SceneId.BERG to GroundStyle.SCHNEE,
-            SceneId.STADT to GroundStyle.BORDSTEIN
+            SceneId.STADT to GroundStyle.BORDSTEIN,
+            SceneId.VULKAN to GroundStyle.BASALT,
+            SceneId.TIEFSEE to GroundStyle.KORALLEN,
+            SceneId.KIRSCHBLUETE to GroundStyle.STEINPFAD,
+            SceneId.POLARLICHT to GroundStyle.PERMAFROST
         )
         erwartet.forEach { (id, style) -> assertEquals("$id", style, ScenePaint.ground(id)!!.style) }
         assertNull("Der WELTRAUM bleibt ohne Boden", ScenePaint.ground(SceneId.WELTRAUM))
@@ -1057,7 +1068,11 @@ class ScenePaintTest {
             BackdropKind.HUEGEL to 5,
             BackdropKind.TAFELBERGE to 5,
             BackdropKind.HORIZONT to 7,
-            BackdropKind.SKYLINE to 6
+            BackdropKind.SKYLINE to 6,
+            BackdropKind.VULKANKETTE to 6,
+            BackdropKind.RIFF to 5,
+            BackdropKind.PAGODE to 6,
+            BackdropKind.AURORA to 6
         )
         val bewohner = mapOf(
             LifeKind.SCHWARM to 1,
@@ -1071,7 +1086,14 @@ class ScenePaintTest {
             LifeKind.FLUGZEUG to 5,
             LifeKind.AUTO to 8,
             LifeKind.PLANET to 6,
-            LifeKind.SATELLIT to 4
+            LifeKind.SATELLIT to 4,
+            LifeKind.FUNKEN to 2,
+            LifeKind.ASCHE to 2,
+            LifeKind.QUALLE to 3,
+            LifeKind.FISCHSCHWARM to 3,
+            LifeKind.BLUETEN to 3,
+            LifeKind.LATERNEN_SCHWEB to 2,
+            LifeKind.POLARSTERN to 4
         )
         assertEquals(BackdropKind.entries.toSet(), ebene.keys)
         assertEquals(LifeKind.entries.toSet(), bewohner.keys)

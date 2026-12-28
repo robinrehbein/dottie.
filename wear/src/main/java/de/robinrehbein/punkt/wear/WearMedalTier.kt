@@ -19,7 +19,10 @@ internal enum class WearMedalTier(
     BRONZE(MedalId.BRONZE, R.string.medal_bronze),
     SILVER(MedalId.SILVER, R.string.medal_silver),
     GOLD(MedalId.GOLD, R.string.medal_gold),
-    PLATINUM(MedalId.PLATINUM, R.string.medal_platinum);
+    PLATINUM(MedalId.PLATINUM, R.string.medal_platinum),
+    EMERALD(MedalId.EMERALD, R.string.medal_emerald),
+    DIAMOND(MedalId.DIAMOND, R.string.medal_diamond),
+    MASTER(MedalId.MASTER, R.string.medal_master);
 
     val threshold: Int get() = MedalPaint.threshold(id)
 

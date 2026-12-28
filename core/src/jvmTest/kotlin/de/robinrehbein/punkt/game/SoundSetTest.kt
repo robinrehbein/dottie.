@@ -26,7 +26,10 @@ class SoundSetTest {
         runCount = 9_999,
         totalScore = 999_999,
         daysPlayed = 365,
-        monthsPlayed = 12
+        monthsPlayed = 12,
+        totalPerfects = 9_999,
+        totalBlindHits = 999,
+        dailyRuns = 365
     )
 
     /** Alle Töne eines Sets, quer über alle Ereignisse. */

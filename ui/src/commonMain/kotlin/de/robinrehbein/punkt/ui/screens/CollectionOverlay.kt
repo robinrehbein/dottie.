@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -73,6 +74,7 @@ import de.robinrehbein.punkt.game.CardStyle
 import de.robinrehbein.punkt.game.CollectionAxis
 import de.robinrehbein.punkt.game.CollectionItemProgress
 import de.robinrehbein.punkt.game.CollectionProgress
+import de.robinrehbein.punkt.game.Epithet
 import de.robinrehbein.punkt.game.FrameRect
 import de.robinrehbein.punkt.game.FrameTone
 import de.robinrehbein.punkt.game.GoalAxis
@@ -87,6 +89,8 @@ import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.TimingGame
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 import de.robinrehbein.punkt.ui.components.CORNER_BUTTON_PADDING
 import de.robinrehbein.punkt.ui.components.OverlayCloseButton
 import de.robinrehbein.punkt.ui.components.PIXEL_SHADOW
@@ -120,10 +124,16 @@ import de.robinrehbein.punkt.ui.resources.skin_selected
 import de.robinrehbein.punkt.ui.resources.sound_pass_offer
 import de.robinrehbein.punkt.ui.resources.sound_pass_today
 import de.robinrehbein.punkt.ui.resources.sounds
+import de.robinrehbein.punkt.ui.resources.stats_trails
 import de.robinrehbein.punkt.ui.resources.tab_bird
 import de.robinrehbein.punkt.ui.resources.tab_frame
 import de.robinrehbein.punkt.ui.resources.tab_sound
+import de.robinrehbein.punkt.ui.resources.tab_trail
 import de.robinrehbein.punkt.ui.resources.tab_world
+import de.robinrehbein.punkt.ui.resources.title_auto
+import de.robinrehbein.punkt.ui.resources.title_heading
+import de.robinrehbein.punkt.ui.resources.trail_pass_offer
+import de.robinrehbein.punkt.ui.resources.trail_pass_today
 import de.robinrehbein.punkt.ui.text.familyTitle
 import de.robinrehbein.punkt.ui.text.frameHint
 import de.robinrehbein.punkt.ui.text.frameTitle
@@ -133,6 +143,8 @@ import de.robinrehbein.punkt.ui.text.skinHint
 import de.robinrehbein.punkt.ui.text.skinTitle
 import de.robinrehbein.punkt.ui.text.soundHint
 import de.robinrehbein.punkt.ui.text.soundTitle
+import de.robinrehbein.punkt.ui.text.trailHint
+import de.robinrehbein.punkt.ui.text.trailTitle
 import de.robinrehbein.punkt.ui.theme.Bytesized
 import de.robinrehbein.punkt.ui.world.DotBody
 import de.robinrehbein.punkt.ui.world.FxState
@@ -160,8 +172,8 @@ import org.jetbrains.compose.resources.stringResource
 // RAHMEN, oben ein Schaufenster, darunter ein Raster mit vier Kacheln pro
 // Zeile. Bis v2.27 eine Liste mit 62 Zeilen in GameOverlays.kt.
 
-/** Die vier Reiter der Sammlung, in der Reihenfolge von links nach rechts. */
-enum class CollectionTab { VOGEL, WELT, TON, RAHMEN }
+/** Die fünf Reiter der Sammlung, in der Reihenfolge von links nach rechts. */
+enum class CollectionTab { VOGEL, WELT, TON, SPUR, RAHMEN }
 
 /**
  * Die Sammlung: Skins, Welten, Ton-Sets und Rahmen in vier Reitern.
@@ -220,7 +232,13 @@ fun CollectionOverlay(
     scenePass: SceneId? = null,
     onWatchAdForScene: (SceneId) -> Unit = {},
     soundPass: SoundSetId? = null,
-    onWatchAdForSound: (SoundSetId) -> Unit = {}
+    onWatchAdForSound: (SoundSetId) -> Unit = {},
+    selectedTrail: TrailId = TrailId.KEINE,
+    onSelectTrail: (TrailId) -> Unit = {},
+    trailPass: TrailId? = null,
+    onWatchAdForTrail: (TrailId) -> Unit = {},
+    selectedEpithet: Epithet? = null,
+    onSelectEpithet: (Epithet?) -> Unit = {}
 ) {
     // Uhr und Kalender als Rückfallwert einmal pro Öffnen ablesen, nicht pro
     // Vorschau; wenn GameScreen eine aufgefrischte Uhr liefert, gilt diese.
@@ -269,8 +287,10 @@ fun CollectionOverlay(
         )
     }
     var viewSound by remember { mutableStateOf(selectedSound) }
+    var viewTrail by remember { mutableStateOf(selectedTrail) }
     var viewFrame by remember { mutableStateOf(CardStyle.frame(selectedCardFrame, stats)) }
     val shownFrame = CardStyle.frame(selectedCardFrame, stats)
+    val language = Locale.current.language
 
     // Jede Kachel wird nur einmal als angesehen gemeldet, auch wenn Tap
     // und Schaufenster sie im selben Moment melden.
@@ -283,6 +303,7 @@ fun CollectionOverlay(
         CollectionTab.VOGEL -> CollectionSeen.key(viewSkin)
         CollectionTab.WELT -> CollectionSeen.key(viewScene)
         CollectionTab.TON -> CollectionSeen.key(viewSound)
+        CollectionTab.SPUR -> CollectionSeen.key(viewTrail)
         CollectionTab.RAHMEN -> CollectionSeen.key(viewFrame)
     }
     // Was im Schaufenster steht, ist angesehen — auch das, was beim
@@ -292,6 +313,7 @@ fun CollectionOverlay(
     fun skinAvailable(id: SkinId) = SkinPaint.isUnlocked(id, stats) || id == skinPass
     fun sceneAvailable(id: SceneId) = ScenePaint.isUnlocked(id, stats) || id == scenePass
     fun soundAvailable(id: SoundSetId) = SoundBank.isUnlocked(id, stats) || id == soundPass
+    fun trailAvailable(id: TrailId) = TrailPaint.isUnlocked(id, stats) || id == trailPass
 
     val currentOnClose by rememberUpdatedState(onClose)
     BoxWithConstraints(
@@ -354,10 +376,12 @@ fun CollectionOverlay(
             ) {
                 val showSkin = if (tab == CollectionTab.VOGEL) viewSkin else selected
                 val showScene = if (tab == CollectionTab.WELT) viewScene else selectedScene
+                val showTrail = if (tab == CollectionTab.SPUR) viewTrail else selectedTrail
                 val viewedOpen = when (tab) {
                     CollectionTab.VOGEL -> skinAvailable(viewSkin)
                     CollectionTab.WELT -> sceneAvailable(viewScene)
                     CollectionTab.TON -> soundAvailable(viewSound)
+                    CollectionTab.SPUR -> trailAvailable(viewTrail)
                     CollectionTab.RAHMEN -> CardStyle.isUnlocked(viewFrame, stats)
                 }
                 Showcase(
@@ -366,6 +390,7 @@ fun CollectionOverlay(
                     fx = showcaseFx,
                     skin = showSkin,
                     scene = showScene,
+                    trail = showTrail,
                     frame = if (tab == CollectionTab.RAHMEN) viewFrame else null,
                     hour = displayHour,
                     month = displayMonth,
@@ -381,18 +406,22 @@ fun CollectionOverlay(
                     viewSkin = viewSkin,
                     viewScene = viewScene,
                     viewSound = viewSound,
+                    viewTrail = viewTrail,
                     viewFrame = viewFrame,
                     selectedSkin = selected,
                     selectedScene = selectedScene,
                     selectedSound = selectedSound,
+                    selectedTrail = selectedTrail,
                     shownFrame = shownFrame,
                     skinPass = skinPass,
                     scenePass = scenePass,
                     soundPass = soundPass,
+                    trailPass = trailPass,
                     adOfferReady = adOfferReady,
                     onWatchAdFor = onWatchAdFor,
                     onWatchAdForScene = onWatchAdForScene,
                     onWatchAdForSound = onWatchAdForSound,
+                    onWatchAdForTrail = onWatchAdForTrail,
                     onPreviewSound = onPreviewSound
                 )
 
@@ -541,22 +570,69 @@ fun CollectionOverlay(
                                 drawSoundPreview(sound, alpha = if (available) 1f else LOCKED_ALPHA)
                             }
                         }
-                        CollectionTab.RAHMEN -> items(CardFrame.entries, key = { "frame-${it.name}" }) { frame ->
-                            val progress = CollectionProgress.frame(frame, stats)
+                        CollectionTab.SPUR -> items(TrailPaint.ORDER, key = { "trail-${it.name}" }) { trailId ->
+                            val progress = CollectionProgress.trail(trailId, stats, currentDailyStreak)
+                            val available = trailAvailable(trailId)
                             CollectionTile(
-                                label = frameTitle(frame),
-                                open = progress.unlocked,
+                                label = trailTitle(trailId),
+                                open = available,
                                 progress = progress,
-                                isSelected = frame == shownFrame,
-                                isViewed = frame == viewFrame,
-                                isNew = CollectionSeen.key(frame) in newKeys,
+                                isSelected = trailId == selectedTrail,
+                                isViewed = trailId == viewTrail,
+                                isNew = CollectionSeen.key(trailId) in newKeys,
                                 onClick = {
-                                    viewFrame = frame
-                                    see(CollectionSeen.key(frame))
-                                    if (progress.unlocked && frame != shownFrame) onSelectCardFrame(frame)
+                                    viewTrail = trailId
+                                    see(CollectionSeen.key(trailId))
+                                    if (available && trailId != selectedTrail) onSelectTrail(trailId)
                                 }
                             ) {
-                                drawCardFramePreview(frame, alpha = if (progress.unlocked) 1f else LOCKED_ALPHA)
+                                drawTrailPreview(trailId, alpha = if (available) 1f else LOCKED_ALPHA)
+                            }
+                        }
+                        CollectionTab.RAHMEN -> {
+                            items(CardFrame.entries, key = { "frame-${it.name}" }) { frame ->
+                                val progress = CollectionProgress.frame(frame, stats)
+                                CollectionTile(
+                                    label = frameTitle(frame),
+                                    open = progress.unlocked,
+                                    progress = progress,
+                                    isSelected = frame == shownFrame,
+                                    isViewed = frame == viewFrame,
+                                    isNew = CollectionSeen.key(frame) in newKeys,
+                                    onClick = {
+                                        viewFrame = frame
+                                        see(CollectionSeen.key(frame))
+                                        if (progress.unlocked && frame != shownFrame) onSelectCardFrame(frame)
+                                    }
+                                ) {
+                                    drawCardFramePreview(frame, alpha = if (progress.unlocked) 1f else LOCKED_ALPHA)
+                                }
+                            }
+                            val unlockedTitles = CardStyle.unlockedEpithets(stats)
+                            if (unlockedTitles.isNotEmpty()) {
+                                item(key = "title-heading", span = { GridItemSpan(maxLineSpan) }) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    ) {
+                                        SkinFamilyHeading(stringResource(Res.string.title_heading))
+                                    }
+                                }
+                                val activeTitle = selectedEpithet?.takeIf { it in unlockedTitles }
+                                item(key = "title-auto", span = { GridItemSpan(2) }) {
+                                    TitleChip(
+                                        label = stringResource(Res.string.title_auto),
+                                        selected = activeTitle == null,
+                                        onClick = { onSelectEpithet(null) }
+                                    )
+                                }
+                                items(unlockedTitles, key = { "title-${it.name}" }, span = { GridItemSpan(2) }) { ep ->
+                                    TitleChip(
+                                        label = CardStyle.label(ep, language),
+                                        selected = activeTitle == ep,
+                                        onClick = { onSelectEpithet(ep) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -642,6 +718,7 @@ private fun Showcase(
     fx: FxState,
     skin: SkinId,
     scene: SceneId,
+    trail: TrailId,
     frame: CardFrame?,
     hour: Int,
     month: Int,
@@ -660,7 +737,7 @@ private fun Showcase(
         val frameCache = remember(frame) { ShowcaseFrameCache() }
         Canvas(modifier = Modifier.fillMaxSize()) {
             tick() // pro Frame neu zeichnen
-            drawShowcase(game, fx, skin, scene, hour, month, depth.toPx())
+            drawShowcase(game, fx, skin, scene, trail, hour, month, depth.toPx())
             if (locked) drawRect(color = TileEdge.copy(alpha = 0.35f))
             drawShowcaseFrame(frame, fx, frameCache)
         }
@@ -758,6 +835,7 @@ private fun DrawScope.drawShowcase(
     fx: FxState,
     skin: SkinId,
     scene: SceneId,
+    trail: TrailId,
     hour: Int,
     month: Int,
     frameDepth: Float
@@ -810,7 +888,7 @@ private fun DrawScope.drawShowcase(
         val px = cx + cos(game.angle) * radius
         val py = cy + sin(game.angle) * radius
         scale(SHOWCASE_BIRD_SCALE, pivot = Offset(px, py)) {
-            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell)
+            drawTimingDot(game, fx, cx, cy, radius, skin, hour, month, cell, trail = trail)
         }
     }
 }
@@ -1046,18 +1124,22 @@ private fun ShowcaseInfo(
     viewSkin: SkinId,
     viewScene: SceneId,
     viewSound: SoundSetId,
+    viewTrail: TrailId,
     viewFrame: CardFrame,
     selectedSkin: SkinId,
     selectedScene: SceneId,
     selectedSound: SoundSetId,
+    selectedTrail: TrailId,
     shownFrame: CardFrame,
     skinPass: SkinId?,
     scenePass: SceneId?,
     soundPass: SoundSetId?,
+    trailPass: TrailId?,
     adOfferReady: Boolean,
     onWatchAdFor: (SkinId) -> Unit,
     onWatchAdForScene: (SceneId) -> Unit,
     onWatchAdForSound: (SoundSetId) -> Unit,
+    onWatchAdForTrail: (TrailId) -> Unit,
     onPreviewSound: (SoundSetId) -> Unit
 ) {
     val name: String
@@ -1087,6 +1169,13 @@ private fun ShowcaseInfo(
             isSelected = viewSound == selectedSound
             onPass = viewSound == soundPass && !progress.unlocked
         }
+        CollectionTab.SPUR -> {
+            name = trailTitle(viewTrail)
+            hint = trailHint(viewTrail)
+            progress = CollectionProgress.trail(viewTrail, stats, currentDailyStreak)
+            isSelected = viewTrail == selectedTrail
+            onPass = viewTrail == trailPass && !progress.unlocked
+        }
         CollectionTab.RAHMEN -> {
             name = frameTitle(viewFrame)
             hint = frameHint(viewFrame)
@@ -1109,6 +1198,7 @@ private fun ShowcaseInfo(
         val passLabel = when (tab) {
             CollectionTab.WELT -> stringResource(Res.string.scene_pass_today)
             CollectionTab.TON -> stringResource(Res.string.sound_pass_today)
+            CollectionTab.SPUR -> stringResource(Res.string.trail_pass_today)
             else -> stringResource(Res.string.skin_pass_today)
         }
         val status = when {
@@ -1237,7 +1327,8 @@ private fun ShowcaseInfo(
             !SkinPaint.isPatron(viewSkin)
         val sceneSpotOffer = tab == CollectionTab.WELT && !open && adOfferReady
         val soundSpotOffer = tab == CollectionTab.TON && !open && adOfferReady
-        val hasAction = skinSpotOffer || sceneSpotOffer || soundSpotOffer || tab == CollectionTab.TON
+        val trailSpotOffer = tab == CollectionTab.SPUR && !open && adOfferReady
+        val hasAction = skinSpotOffer || sceneSpotOffer || soundSpotOffer || trailSpotOffer || tab == CollectionTab.TON
         if (hasAction) {
             Spacer(modifier = Modifier.height(8.dp))
         }
@@ -1260,6 +1351,16 @@ private fun ShowcaseInfo(
                 sceneSpotOffer -> PixelButton(
                     text = stringResource(Res.string.scene_pass_offer),
                     onClick = { onWatchAdForScene(viewScene) },
+                    backgroundColor = GrassLight,
+                    borderColor = TextDark,
+                    textColor = TextDark,
+                    width = minOf(290.dp, maxButtonWidth),
+                    height = 40.dp,
+                    borderWidth = 3.dp
+                )
+                trailSpotOffer -> PixelButton(
+                    text = stringResource(Res.string.trail_pass_offer),
+                    onClick = { onWatchAdForTrail(viewTrail) },
                     backgroundColor = GrassLight,
                     borderColor = TextDark,
                     textColor = TextDark,
@@ -1310,6 +1411,7 @@ private fun ShowcaseInfo(
 private fun axisText(axis: CollectionAxis): String? = when (axis) {
     CollectionAxis.NONE, CollectionAxis.PURCHASE -> null
     CollectionAxis.SOUND_COLLECTION -> stringResource(Res.string.sounds)
+    CollectionAxis.TRAIL_COLLECTION -> stringResource(Res.string.stats_trails)
     else -> stringResource(goalAxisText(GoalAxis.valueOf(axis.name)))
 }
 
@@ -1357,6 +1459,12 @@ private fun CollectionTabs(
                     CollectionProgress.soundCount(stats),
                     CollectionProgress.SOUND_TOTAL,
                     CollectionSeen.SOUND
+                )
+                CollectionTab.SPUR -> TabData(
+                    stringResource(Res.string.tab_trail),
+                    CollectionProgress.trailCount(stats),
+                    CollectionProgress.TRAIL_TOTAL,
+                    CollectionSeen.TRAIL
                 )
                 CollectionTab.RAHMEN -> TabData(
                     stringResource(Res.string.tab_frame),
@@ -1443,15 +1551,19 @@ internal fun collectionTabLabelSize(
     hasNew: Boolean,
     fontScale: Float
 ): TextUnit {
-    val baseSp = if (label.length >= 7 && hasNew) 12f else 13f
-    val dotReserve = if (hasNew) (if (tabWidth < 66.dp) 11.dp else 14.dp) else 0.dp
-    val available = (tabWidth - 6.dp - dotReserve).coerceAtLeast(24.dp)
+    val baseSp = when {
+        tabWidth < 68.dp -> 11.5f
+        label.length >= 7 && hasNew -> 12f
+        else -> 13f
+    }
+    val dotReserve = if (hasNew) (if (tabWidth < 66.dp) 10.dp else 14.dp) else 0.dp
+    val available = (tabWidth - 6.dp - dotReserve).coerceAtLeast(22.dp)
     return singleLineFitSize(
         availableWidth = available,
         text = label,
         fontScale = fontScale,
         baseSp = baseSp,
-        minSp = 8f,
+        minSp = 7.5f,
         maxFontScale = 1.15f
     )
 }
@@ -1835,6 +1947,46 @@ private fun DrawScope.drawScenePreview(scene: SceneId, alpha: Float) {
             drawPreviewBlock(d, insel.dark, 0.2f, horizon / d - 0.3f, 0.08f, 0.06f, alpha)
             drawPreviewBlock(d, insel.dark, 0.48f, horizon / d - 0.3f, 0.08f, 0.06f, alpha)
         }
+        // VULKAN: dunkler Kegel mit glühender Spitze.
+        backdrop?.kind == BackdropKind.VULKANKETTE -> {
+            val c = backdrop.colors
+            drawPreviewBlock(d, c[0], 0.16f, horizon / d - 0.14f, 0.68f, 0.14f, alpha)
+            drawPreviewBlock(d, c[1], 0.28f, horizon / d - 0.28f, 0.44f, 0.14f, alpha)
+            drawPreviewBlock(d, c[2], 0.38f, horizon / d - 0.36f, 0.24f, 0.08f, alpha)
+            drawPreviewBlock(d, 0xFFFF6E24L, 0.44f, horizon / d - 0.38f, 0.12f, 0.06f, alpha)
+            drawPreviewBlock(d, 0xFFFFC847L, 0.47f, horizon / d - 0.43f, 0.06f, 0.05f, alpha)
+        }
+        // TIEFSEE: Koralle mit aufsteigenden Blasen.
+        backdrop?.kind == BackdropKind.RIFF -> {
+            val c = backdrop.colors
+            drawPreviewBlock(d, c[0], 0.14f, horizon / d - 0.18f, 0.3f, 0.18f, alpha)
+            drawPreviewBlock(d, c[1], 0.56f, horizon / d - 0.22f, 0.28f, 0.22f, alpha)
+            val coral = paint.props.first()
+            drawPreviewBlock(d, coral.dark, 0.38f, horizon / d - 0.24f, 0.08f, 0.24f, alpha)
+            drawPreviewBlock(d, coral.body, 0.30f, horizon / d - 0.28f, 0.24f, 0.08f, alpha)
+            drawPreviewBlock(d, 0xFFAEE8FFL, 0.64f, 0.22f, 0.07f, 0.07f, alpha)
+            drawPreviewBlock(d, 0xFFAEE8FFL, 0.48f, 0.14f, 0.05f, 0.05f, alpha)
+        }
+        // KIRSCHBLUETE: rotes Torii mit rosa Blütenblättern.
+        backdrop?.kind == BackdropKind.PAGODE -> {
+            val torii = paint.props.first()
+            drawPreviewBlock(d, torii.dark, 0.30f, horizon / d - 0.28f, 0.07f, 0.28f, alpha)
+            drawPreviewBlock(d, torii.dark, 0.63f, horizon / d - 0.28f, 0.07f, 0.28f, alpha)
+            drawPreviewBlock(d, torii.body, 0.20f, horizon / d - 0.33f, 0.60f, 0.07f, alpha)
+            drawPreviewBlock(d, torii.body, 0.26f, horizon / d - 0.22f, 0.48f, 0.05f, alpha)
+            drawPreviewBlock(d, 0xFFFFB8D8L, 0.20f, 0.18f, 0.07f, 0.06f, alpha)
+            drawPreviewBlock(d, 0xFFFFD8EAL, 0.72f, 0.24f, 0.06f, 0.05f, alpha)
+        }
+        // POLARLICHT: Polarlichtbänder über schneebedeckter Kuppel.
+        backdrop?.kind == BackdropKind.AURORA -> {
+            val c = backdrop.colors
+            drawPreviewBlock(d, c[0], 0.10f, 0.18f, 0.80f, 0.07f, alpha * 0.9f)
+            drawPreviewBlock(d, c[1], 0.18f, 0.26f, 0.68f, 0.06f, alpha * 0.85f)
+            drawPreviewBlock(d, c[2], 0.24f, 0.12f, 0.50f, 0.05f, alpha * 0.8f)
+            val dome = paint.props.first()
+            drawPreviewBlock(d, dome.dark, 0.24f, horizon / d - 0.14f, 0.52f, 0.14f, alpha)
+            drawPreviewBlock(d, dome.light, 0.32f, horizon / d - 0.22f, 0.36f, 0.08f, alpha)
+        }
         // Sonst: die größte Form der Welt als drei Blöcke.
         else -> {
             val prop = paint.props.first()
@@ -1918,6 +2070,9 @@ private fun DrawScope.drawCardFramePreview(frame: CardFrame, alpha: Float) {
         CardFrame.KASKADE -> d / 5.5f
         CardFrame.PERLENKRANZ -> d / 5f
         CardFrame.KRONE -> d / 4.5f
+        CardFrame.STERNENBAND -> d / 4.2f
+        CardFrame.KLANGKRONE -> d / 3.9f
+        CardFrame.OLYMP -> d / 3.6f
     }
 
     drawRect(color = OutlineColor, topLeft = Offset(0f, top), size = Size(d, h), alpha = alpha)
@@ -1948,6 +2103,9 @@ private fun DrawScope.drawCardFramePreview(frame: CardFrame, alpha: Float) {
         CardFrame.KASKADE -> Color(FrameTone.INLAY.argb)
         CardFrame.PERLENKRANZ -> Color(FrameTone.PEARL.argb)
         CardFrame.KRONE -> Color(FrameTone.GOLD.argb)
+        CardFrame.STERNENBAND -> Color(FrameTone.INLAY.argb)
+        CardFrame.KLANGKRONE -> Color(FrameTone.ACCENT.argb)
+        CardFrame.OLYMP -> Color(FrameTone.GOLD.argb)
         else -> null
     }
     if (eckFarbe != null) {
@@ -1957,5 +2115,94 @@ private fun DrawScope.drawCardFramePreview(frame: CardFrame, alpha: Float) {
         drawRect(color = eckFarbe, topLeft = Offset(d - eck, top), size = cornerSize, alpha = alpha)
         drawRect(color = eckFarbe, topLeft = Offset(0f, top + h - eck), size = cornerSize, alpha = alpha)
         drawRect(color = eckFarbe, topLeft = Offset(d - eck, top + h - eck), size = cornerSize, alpha = alpha)
+    }
+}
+
+private fun DrawScope.drawTrailPreview(trail: TrailId, alpha: Float) {
+    val d = size.minDimension
+    val border = d / 12f
+    val innen = d - border * 2f
+    drawRect(color = OutlineColor, size = Size(d, d), alpha = alpha)
+    drawRect(
+        color = Color(0xFF2A2640),
+        topLeft = Offset(border, border),
+        size = Size(innen, innen),
+        alpha = alpha
+    )
+    val style = TrailPaint.of(trail)
+    if (style.steps == 0) {
+        drawRect(
+            color = Color(style.primary),
+            topLeft = Offset(d * 0.42f, d * 0.42f),
+            size = Size(d * 0.16f, d * 0.16f),
+            alpha = alpha * 0.7f
+        )
+        return
+    }
+    val pts = arrayOf(
+        Offset(d * 0.22f, d * 0.72f),
+        Offset(d * 0.36f, d * 0.58f),
+        Offset(d * 0.52f, d * 0.44f),
+        Offset(d * 0.68f, d * 0.30f)
+    )
+    for (i in pts.indices) {
+        val frac = (i + 1).toFloat() / pts.size
+        val r = d * (0.045f + 0.055f * frac)
+        val col = Color(TrailPaint.stepColor(trail, pts.size - 1 - i, elapsed = 0.4f))
+        drawRect(
+            color = col,
+            topLeft = Offset(pts[i].x - r, pts[i].y - r),
+            size = Size(r * 2f, r * 2f),
+            alpha = alpha * (0.35f + 0.65f * frac)
+        )
+    }
+}
+
+@Composable
+private fun TitleChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val bg = if (selected) PanelSand else TileBackground
+    val fg = if (selected) TextDark else PanelSand
+    BoxWithConstraints(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(38.dp)
+            .background(if (selected) DotBody else TileEdge)
+            .padding(2.dp)
+            .background(bg)
+            .drawBehind {
+                if (selected) {
+                    drawSandBevel(Offset.Zero, size, edge = 1.5.dp.toPx(), pressed = pressed)
+                } else if (pressed) {
+                    drawRect(color = OutlineColor.copy(alpha = 0.2f))
+                }
+            }
+            .pixelPressable(role = Role.Button, interactionSource = interactionSource, onClick = onClick)
+            .padding(horizontal = 6.dp)
+    ) {
+        val sizeSp = singleLineFitSize(
+            availableWidth = maxWidth,
+            text = label,
+            fontScale = LocalDensity.current.fontScale,
+            baseSp = 12f,
+            minSp = 8f,
+            maxFontScale = 1.15f
+        )
+        Text(
+            text = label,
+            fontFamily = Bytesized,
+            fontSize = sizeSp,
+            lineHeight = proportionalLineHeight(sizeSp, factor = 1.08f),
+            color = fg,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

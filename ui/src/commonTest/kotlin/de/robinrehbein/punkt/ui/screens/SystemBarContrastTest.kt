@@ -77,11 +77,13 @@ class SystemBarContrastTest {
                         "Expected nav WCAG contrast >= 4.58 for $scene stage $stage $phase, got $chosenContrast"
                     )
                     when (scene) {
-                        SceneId.MEER, SceneId.STADT, SceneId.WELTRAUM -> assertTrue(
+                        SceneId.MEER, SceneId.STADT, SceneId.WELTRAUM,
+                        SceneId.VULKAN, SceneId.TIEFSEE -> assertTrue(
                             lightNav,
                             "Expected light nav icons for $scene stage $stage $phase"
                         )
-                        SceneId.WIESE, SceneId.WUESTE, SceneId.BERG -> assertFalse(
+                        SceneId.WIESE, SceneId.WUESTE, SceneId.BERG,
+                        SceneId.KIRSCHBLUETE, SceneId.POLARLICHT -> assertFalse(
                             lightNav,
                             "Expected dark nav icons for $scene stage $stage $phase"
                         )

@@ -5,6 +5,7 @@ package de.robinrehbein.punkt.ui
 import androidx.compose.ui.window.ComposeUIViewController
 import de.robinrehbein.punkt.ui.data.GameStore
 import de.robinrehbein.punkt.ui.data.IosKeyValueStore
+import de.robinrehbein.punkt.ui.data.PublicLeaderboardClient
 import de.robinrehbein.punkt.ui.platform.IosFeedback
 import de.robinrehbein.punkt.ui.platform.IosReminder
 import de.robinrehbein.punkt.ui.platform.IosShare
@@ -38,6 +39,7 @@ import platform.UIKit.UIViewController
  */
 fun MainViewController(): UIViewController {
     val store = GameStore(IosKeyValueStore())
+    val publicLeaderboard = PublicLeaderboardClient(store = store, platform = "ios")
     val sounds = IosSounds(initialMuted = store.soundMuted, initialSet = store.selectedSound)
     val feedback = IosFeedback()
     val reminder = IosReminder(store)
@@ -56,6 +58,7 @@ fun MainViewController(): UIViewController {
                 store = store,
                 sounds = sounds,
                 feedback = feedback,
+                publicLeaderboard = publicLeaderboard,
                 hooks = PlatformHooks(
                     reminderSupported = true,
                     setReminder = reminder::set,

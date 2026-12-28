@@ -33,11 +33,26 @@ enum class CollectionAxis {
     SKIN_COLLECTION,
     SCENE_COLLECTION,
 
-    /** Offene Ton-Sets — die Bedingung des PERLENKRANZ. */
+    /** Offene Ton-Sets — die Bedingung des PERLENKRANZ / KLANGKRONE. */
     SOUND_COLLECTION,
 
     /** Gekauft, nicht verdient: die Gönner-Skins. */
-    PURCHASE
+    PURCHASE,
+
+    /** Perfekt-Treffer insgesamt. */
+    TOTAL_PERFECTS,
+
+    /** BLIND!-Treffer im Nebel insgesamt. */
+    TOTAL_BLIND_HITS,
+
+    /** Gespielte Daily-Läufe insgesamt. */
+    DAILY_RUNS,
+
+    /** Verdiente Meister-Skins (KOSMOS). */
+    MASTERY_COLLECTION,
+
+    /** Offene Schweife + Meister-Skins (OLYMP). */
+    TRAIL_COLLECTION
 }
 
 /**
@@ -83,6 +98,8 @@ object CollectionProgress {
 
     val FRAME_TOTAL: Int = CardFrame.entries.size
 
+    val TRAIL_TOTAL: Int = TrailId.entries.size
+
     /**
      * Ein Skin. [month] und [seasonDays] tragen das laufende Saison-Fenster
      * (siehe GameStore.seasonDaysFor): Außerhalb des eigenen Monats steht
@@ -118,6 +135,12 @@ object CollectionProgress {
                 SkinPaint.collectableCount() - 1,
                 unlocked
             )
+            id == SkinId.KOSMOS -> item(
+                CollectionAxis.MASTERY_COLLECTION,
+                SkinPaint.masteryUnlockedCount(stats),
+                SkinPaint.masteryCount() - 1,
+                unlocked
+            )
             else -> item(CollectionAxis.NONE, 1, 1, unlocked)
         }
     }
@@ -131,8 +154,8 @@ object CollectionProgress {
         return if (id == SceneId.WELTRAUM) {
             item(
                 CollectionAxis.SCENE_COLLECTION,
-                ScenePaint.unlockedCount(stats),
-                SceneId.entries.size - 1,
+                ScenePaint.classicUnlockedCount(stats),
+                ScenePaint.CLASSIC_SCENES.size,
                 unlocked
             )
         } else {
@@ -149,11 +172,20 @@ object CollectionProgress {
         return item(CollectionAxis.NONE, 1, 1, unlocked)
     }
 
+    /** Ein Schweif. */
+    fun trail(id: TrailId, stats: SkinStats, currentDailyStreak: Int? = null): CollectionItemProgress {
+        val unlocked = TrailPaint.isUnlocked(id, stats)
+        Progress.TRAIL_THRESHOLDS.firstOrNull { it.first == id }?.let { (_, axis, target) ->
+            return item(axis.toCollectionAxis(), value(axis, stats, currentDailyStreak), target, unlocked)
+        }
+        return item(CollectionAxis.NONE, 1, 1, unlocked)
+    }
+
     /** Eine Rahmenstufe, siehe [FrameProgress]. */
     fun frame(frame: CardFrame, stats: SkinStats): CollectionItemProgress =
         FrameProgress.of(frame, stats)
 
-    /** Offene Skins für den Reiter VOGEL („12/46“), Saison und Gönner zählen mit. */
+    /** Offene Skins für den Reiter VOGEL, Saison/Gönner/Meister zählen mit. */
     fun skinCount(stats: SkinStats): Int = SkinId.entries.count { SkinPaint.isUnlocked(it, stats) }
 
     fun sceneCount(stats: SkinStats): Int = ScenePaint.unlockedCount(stats)
@@ -161,6 +193,8 @@ object CollectionProgress {
     fun soundCount(stats: SkinStats): Int = SoundBank.unlockedCount(stats)
 
     fun frameCount(stats: SkinStats): Int = CardStyle.unlockedCount(stats)
+
+    fun trailCount(stats: SkinStats): Int = TrailPaint.unlockedCount(stats)
 
     internal fun item(
         axis: CollectionAxis,
@@ -186,6 +220,10 @@ object CollectionProgress {
         GoalAxis.MISSIONS_DONE -> CollectionAxis.MISSIONS_DONE
         GoalAxis.SKIN_COLLECTION -> CollectionAxis.SKIN_COLLECTION
         GoalAxis.SCENE_COLLECTION -> CollectionAxis.SCENE_COLLECTION
+        GoalAxis.TOTAL_PERFECTS -> CollectionAxis.TOTAL_PERFECTS
+        GoalAxis.TOTAL_BLIND_HITS -> CollectionAxis.TOTAL_BLIND_HITS
+        GoalAxis.DAILY_RUNS -> CollectionAxis.DAILY_RUNS
+        GoalAxis.MASTERY_COLLECTION -> CollectionAxis.MASTERY_COLLECTION
     }
 
     /** Der Rohwert auf einer Achse der Tabellen. */
@@ -201,7 +239,11 @@ object CollectionProgress {
         GoalAxis.SEASON_DAYS -> 0
         GoalAxis.MISSIONS_DONE -> stats.missionsDone
         GoalAxis.SKIN_COLLECTION -> SkinPaint.unlockedCount(stats)
-        GoalAxis.SCENE_COLLECTION -> ScenePaint.unlockedCount(stats)
+        GoalAxis.SCENE_COLLECTION -> ScenePaint.classicUnlockedCount(stats)
+        GoalAxis.TOTAL_PERFECTS -> stats.totalPerfects
+        GoalAxis.TOTAL_BLIND_HITS -> stats.totalBlindHits
+        GoalAxis.DAILY_RUNS -> stats.dailyRuns
+        GoalAxis.MASTERY_COLLECTION -> SkinPaint.masteryUnlockedCount(stats)
     }
 }
 
@@ -229,17 +271,35 @@ object FrameProgress {
             CardFrame.PRACHT -> collection(skins, CardStyle.FRAME_STEPS[2], unlocked)
             CardFrame.KASKADE -> CollectionProgress.item(
                 CollectionAxis.SCENE_COLLECTION,
+                ScenePaint.classicUnlockedCount(stats),
+                ScenePaint.CLASSIC_SCENES.size + 1,
+                unlocked
+            )
+            CardFrame.PERLENKRANZ -> CollectionProgress.item(
+                CollectionAxis.SOUND_COLLECTION,
+                SoundBank.classicUnlockedCount(stats),
+                SoundBank.CLASSIC_SOUNDS.size,
+                unlocked
+            )
+            CardFrame.KRONE -> collection(skins, SkinPaint.collectableCount(), unlocked)
+            CardFrame.STERNENBAND -> CollectionProgress.item(
+                CollectionAxis.SCENE_COLLECTION,
                 ScenePaint.unlockedCount(stats),
                 SceneId.entries.size,
                 unlocked
             )
-            CardFrame.PERLENKRANZ -> CollectionProgress.item(
+            CardFrame.KLANGKRONE -> CollectionProgress.item(
                 CollectionAxis.SOUND_COLLECTION,
                 SoundBank.unlockedCount(stats),
                 SoundSetId.entries.size,
                 unlocked
             )
-            CardFrame.KRONE -> collection(skins, SkinPaint.collectableCount(), unlocked)
+            CardFrame.OLYMP -> CollectionProgress.item(
+                CollectionAxis.TRAIL_COLLECTION,
+                TrailPaint.unlockedCount(stats) + SkinPaint.masteryUnlockedCount(stats),
+                TrailId.entries.size + SkinPaint.masteryCount(),
+                unlocked
+            )
         }
     }
 

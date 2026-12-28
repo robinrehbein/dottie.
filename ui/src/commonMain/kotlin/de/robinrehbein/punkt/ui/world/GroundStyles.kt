@@ -32,6 +32,10 @@ internal fun DrawScope.drawGroundStyle(cell: Float, top: Float, ground: Ground) 
         GroundStyle.WELLEN -> drawWaveGround(cell, top, ground)
         GroundStyle.SCHNEE -> drawSnowGround(cell, top, ground)
         GroundStyle.BORDSTEIN -> drawCurbGround(cell, top, ground)
+        GroundStyle.BASALT -> drawBasaltGround(cell, top, ground)
+        GroundStyle.KORALLEN -> drawCoralGround(cell, top, ground)
+        GroundStyle.STEINPFAD -> drawStonePathGround(cell, top, ground)
+        GroundStyle.PERMAFROST -> drawPermafrostGround(cell, top, ground)
     }
 }
 
@@ -380,4 +384,100 @@ private fun DrawScope.drawCurbGround(c: Float, top: Float, ground: Ground) {
         drawRect(curbDark, Offset(gx + k * c, top + c * 8), slitSize)
         k += 2
     }
+}
+
+private fun DrawScope.drawBasaltGround(c: Float, top: Float, ground: Ground) {
+    val w = size.width
+    val h = size.height
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
+    drawRect(Color(ground.sandShade), Offset(0f, top + c * 8), Size(w, c * 4))
+    val glow = Color(ground.turfLight)
+    val bright = Color(GroundPaint.MAGMA_GLOW)
+    val deep = Color(GroundPaint.MAGMA_DEEP)
+    val slab = Color(GroundPaint.BASALT_MID)
+    var x = 0f
+    var k = 0
+    while (x < w) {
+        val bw = c * (10 + (k % 3) * 2)
+        bevelRect(if (k % 2 == 0) Color(ground.turfDark) else slab, Offset(x, top), Size(bw - c, c * 5), c)
+        drawRect(deep, Offset(x + bw - c, top), Size(c, c * 10))
+        drawRect(glow, Offset(x + bw - c, top), Size(c, c * 4))
+        if (k % 2 == 0) drawRect(bright, Offset(x + bw - c, top + c), Size(c, c * 2))
+        x += bw
+        k++
+    }
+    drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
+}
+
+private fun DrawScope.drawCoralGround(c: Float, top: Float, ground: Ground) {
+    val w = size.width
+    val h = size.height
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
+    drawRect(Color(GroundPaint.ABYSS_DARK), Offset(0f, top + c * 9), Size(w, c * 6))
+    drawRect(Color(ground.sandShade), Offset(0f, top + c * 18), Size(w, groundBandHeight(h, top + c * 18)))
+    val ripple = Color(GroundPaint.ABYSS_MID)
+    val crest = Color(ground.turfLight)
+    val glow = Color(GroundPaint.ABYSS_GLOW)
+    var x = 0f
+    var k = 0
+    while (x < w) {
+        bevelRect(Color(ground.turfDark), Offset(x, top), Size(c * 9, c * 4), c * 0.5f)
+        drawRect(crest, Offset(x + c, top), Size(c * 5, c))
+        if (k % 3 == 0) {
+            drawRect(glow, Offset(x + c * 3, top + c * 8), Size(c * 2, c))
+            drawRect(ripple, Offset(x + c * 2, top + c * 13), Size(c * 6, c))
+        }
+        x += c * 10
+        k++
+    }
+    drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
+}
+
+private fun DrawScope.drawStonePathGround(c: Float, top: Float, ground: Ground) {
+    val w = size.width
+    val h = size.height
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
+    drawRect(Color(ground.sandShade), Offset(0f, top + c * 12), Size(w, c * 3))
+    val stone = Color(GroundPaint.PATH_STONE)
+    val stoneDark = Color(GroundPaint.PATH_STONE_DARK)
+    val petal = Color(ground.turfLight)
+    val petalLight = Color(GroundPaint.PETAL_LIGHT)
+    var x = 0f
+    var k = 0
+    while (x < w) {
+        bevelRect(Color(ground.turfDark), Offset(x, top), Size(c * 11, c * 4), c * 0.5f)
+        drawRect(if (k % 2 == 0) stone else stoneDark, Offset(x + c, top + c * 6), Size(c * 8, c * 4))
+        drawRect(petal, Offset(x + c * (2 + k % 4), top), Size(c * 2, c))
+        if (k % 2 == 0) drawRect(petalLight, Offset(x + c * 5, top + c * 2), Size(c, c))
+        x += c * 12
+        k++
+    }
+    drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
+}
+
+private fun DrawScope.drawPermafrostGround(c: Float, top: Float, ground: Ground) {
+    val w = size.width
+    val h = size.height
+    val groundH = groundBandHeight(h, top)
+    if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
+    drawRect(Color(ground.sandShade), Offset(0f, top + c * 10), Size(w, c * 4))
+    val mid = Color(GroundPaint.ICE_MID)
+    val dark = Color(GroundPaint.ICE_DARK)
+    val glow = Color(GroundPaint.ICE_GLOW)
+    val shine = Color(ground.turfLight)
+    var x = 0f
+    var k = 0
+    while (x < w) {
+        val bw = c * 10
+        bevelRect(if (k % 2 == 0) mid else dark, Offset(x, top + c * 4), Size(bw - c, c * 6), c)
+        drawRect(Color(ground.turfDark), Offset(x, top), Size(bw, c * 4))
+        drawRect(shine, Offset(x, top), Size(bw, c))
+        if (k % 3 == 0) drawRect(glow, Offset(x + c * 2, top + c), Size(c * 3, c))
+        x += bw
+        k++
+    }
+    drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
 }

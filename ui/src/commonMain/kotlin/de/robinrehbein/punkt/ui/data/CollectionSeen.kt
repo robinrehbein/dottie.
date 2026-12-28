@@ -9,6 +9,8 @@ import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 
 /**
  * Was in der Sammlung schon angesehen wurde — die Grundlage der
@@ -33,11 +35,13 @@ object CollectionSeen {
     const val SCENE = "SCENE:"
     const val SOUND = "SOUND:"
     const val FRAME = "FRAME:"
+    const val TRAIL = "TRAIL:"
 
     fun key(id: SkinId): String = SKIN + id.name
     fun key(id: SceneId): String = SCENE + id.name
     fun key(id: SoundSetId): String = SOUND + id.name
     fun key(id: CardFrame): String = FRAME + id.name
+    fun key(id: TrailId): String = TRAIL + id.name
 
     /** Bekommt dieser Skin je eine NEU-Markierung? */
     fun canBeNew(id: SkinId): Boolean = !SkinPaint.isSeasonal(id) && !SkinPaint.isPatron(id)
@@ -51,6 +55,7 @@ object CollectionSeen {
         ScenePaint.ORDER.forEach { if (ScenePaint.isUnlocked(it, stats)) add(key(it)) }
         SoundBank.ORDER.forEach { if (SoundBank.isUnlocked(it, stats)) add(key(it)) }
         CardFrame.entries.forEach { if (CardStyle.isUnlocked(it, stats)) add(key(it)) }
+        TrailPaint.ORDER.forEach { if (it != TrailId.KEINE && TrailPaint.isUnlocked(it, stats)) add(key(it)) }
     }
 
     /** Was jetzt NEU ist: offen, aber noch nicht angesehen. */

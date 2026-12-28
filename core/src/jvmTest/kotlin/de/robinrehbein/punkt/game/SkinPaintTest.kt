@@ -15,13 +15,17 @@ class SkinPaintTest {
     private val maxStats = SkinStats(
         bestScore = 999,
         bestPerfectStreak = 99,
-        bestDailyStreak = 99,
+        bestDailyStreak = 120,
         runCount = 9_999,
         totalScore = 999_999,
         daysPlayed = 365,
         monthsPlayed = 12,
-        seasonEarned = 0b1111,
-        patronOwned = true
+        seasonEarned = (1 shl Season.entries.size) - 1,
+        patronOwned = true,
+        missionsDone = 9_999,
+        totalPerfects = 9_999,
+        totalBlindHits = 999,
+        dailyRuns = 365
     )
 
     /** Alles verdient, aber nichts gekauft und keine Saison mitgenommen. */
@@ -137,7 +141,7 @@ class SkinPaintTest {
 
     @Test
     fun `gekaufte und Saison-Skins zaehlen nicht im Sammlungsstand`() {
-        val nurGekauft = SkinStats(0, 0, 0, patronOwned = true, seasonEarned = 0b1111)
+        val nurGekauft = SkinStats(0, 0, 0, patronOwned = true, seasonEarned = (1 shl Season.entries.size) - 1)
         SkinId.entries.filter { SkinPaint.isSeasonal(it) || SkinPaint.isPatron(it) }.forEach {
             assertTrue("$it muss trotzdem spielbar sein", SkinPaint.isUnlocked(it, nurGekauft))
             assertFalse("$it darf nicht für die Sammlung zählen", SkinPaint.countsForCollection(it))
@@ -193,8 +197,8 @@ class SkinPaintTest {
         // Jeder Monat mit Saison findet genau einen Skin, alle anderen keinen.
         assertEquals(SkinId.KUERBIS, Season.forMonth(10)?.skin)
         assertEquals(SkinId.HERZ, Season.forMonth(2)?.skin)
-        assertEquals(null, Season.forMonth(7))
-        assertEquals(4, Season.entries.map { it.bit }.toSet().size)
+        assertEquals(SkinId.EISCREME, Season.forMonth(7)?.skin)
+        assertEquals(12, Season.entries.map { it.bit }.toSet().size)
     }
 
     @Test
@@ -217,7 +221,10 @@ class SkinPaintTest {
             SkinPaint.cell(SkinId.MEDAILLE, 3, 3, SkinState(score = 19)),
             SkinPaint.cell(SkinId.MEDAILLE, 3, 3, SkinState(score = 20))
         )
-        assertEquals(listOf(0, 1, 2, 3, 4), listOf(0, 10, 20, 30, 40).map { SkinPaint.medalTier(it) })
+        assertEquals(
+            listOf(0, 1, 2, 3, 4, 5, 6, 7),
+            listOf(0, 10, 20, 30, 40, 75, 125, 200).map { SkinPaint.medalTier(it) }
+        )
 
         assertNotEquals(
             "Nacht und Mittag müssen sich unterscheiden",
@@ -533,6 +540,19 @@ class SkinPaintTest {
         ).forEach {
             assertFalse("$it braucht keine Augen-Kontur", SkinPaint.needsEyeOutline(it))
         }
+    }
+
+    @Test
+    fun `Bestandsschutz und Meister-Sammlung bleiben intakt`() {
+        assertEquals(0, Season.KUERBIS.ordinal)
+        assertEquals(1, Season.ZUCKERSTANGE.ordinal)
+        assertEquals(2, Season.HERZ.ordinal)
+        assertEquals(3, Season.OSTEREI.ordinal)
+        assertEquals(39, SkinPaint.collectableCount())
+        assertEquals(20, SkinPaint.masteryCount())
+        assertEquals(20, SkinPaint.masteryUnlockedCount(maxStats))
+        assertTrue(SkinPaint.isUnlocked(SkinId.KOSMOS, maxStats))
+        assertFalse(SkinPaint.isUnlocked(SkinId.KOSMOS, maxStats.copy(totalBlindHits = 99)))
     }
 
     @Test

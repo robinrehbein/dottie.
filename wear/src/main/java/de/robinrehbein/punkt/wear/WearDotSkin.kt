@@ -79,11 +79,41 @@ internal enum class WearDotSkin(val id: SkinId) {
     ORDEN(SkinId.ORDEN),
     POKAL(SkinId.POKAL),
 
+    // Meister — Langzeit- und Endgame-Ziele
+    SMARAGD(SkinId.SMARAGD),
+    RUBIN(SkinId.RUBIN),
+    SAPHIR(SkinId.SAPHIR),
+    STERNENSTAUB(SkinId.STERNENSTAUB),
+    SUPERNOVA(SkinId.SUPERNOVA),
+    KRONJUWEL(SkinId.KRONJUWEL),
+    ZEITGEIST(SkinId.ZEITGEIST),
+    MONDLANDE(SkinId.MONDLANDE),
+    EWIGKEIT(SkinId.EWIGKEIT),
+    MARATHON(SkinId.MARATHON),
+    LEGION(SkinId.LEGION),
+    UNSTERBLICH(SkinId.UNSTERBLICH),
+    MILLIONAER(SkinId.MILLIONAER),
+    TITAN(SkinId.TITAN),
+    KALENDER(SkinId.KALENDER),
+    JAHRESRING(SkinId.JAHRESRING),
+    JAHRESLAUF(SkinId.JAHRESLAUF),
+    AUFTRAG(SkinId.AUFTRAG),
+    BLINDFLUG(SkinId.BLINDFLUG),
+    KOSMOS(SkinId.KOSMOS),
+
     // Saison — nur im eigenen Monat verdienbar, dann für immer
     KUERBIS(SkinId.KUERBIS),
     ZUCKERSTANGE(SkinId.ZUCKERSTANGE),
     HERZ(SkinId.HERZ),
     OSTEREI(SkinId.OSTEREI),
+    SCHNEEMANN(SkinId.SCHNEEMANN),
+    KLEEBLATT(SkinId.KLEEBLATT),
+    MAIKAEFER(SkinId.MAIKAEFER),
+    SONNENBLUME(SkinId.SONNENBLUME),
+    EISCREME(SkinId.EISCREME),
+    MUSCHEL(SkinId.MUSCHEL),
+    DRACHEN(SkinId.DRACHEN),
+    AHORN(SkinId.AHORN),
 
     // Gönner — gekauft; die Uhr fragt Play selbst danach (WearPatron)
     DIAMANT(SkinId.DIAMANT),
@@ -150,7 +180,10 @@ internal enum class WearDotSkin(val id: SkinId) {
         val seasonEarned: Int = 0,
         val patronOwned: Boolean = false,
         val ownedScenes: Set<String> = emptySet(),
-        val missionsDone: Int = 0
+        val missionsDone: Int = 0,
+        val totalPerfects: Int = 0,
+        val totalBlindHits: Int = 0,
+        val dailyRuns: Int = 0
     ) {
         /** Übersetzung ins Format von :core — dort liegen die Schwellen. */
         fun toSkinStats(): SkinStats = SkinStats(
@@ -164,7 +197,10 @@ internal enum class WearDotSkin(val id: SkinId) {
             seasonEarned = seasonEarned,
             patronOwned = patronOwned,
             ownedScenes = ownedScenes,
-            missionsDone = missionsDone
+            missionsDone = missionsDone,
+            totalPerfects = totalPerfects,
+            totalBlindHits = totalBlindHits,
+            dailyRuns = dailyRuns
         )
     }
 

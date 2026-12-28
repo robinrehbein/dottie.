@@ -10,6 +10,7 @@ import de.robinrehbein.punkt.game.SkinFamily
 import de.robinrehbein.punkt.game.SkinId
 import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SoundSetId
+import de.robinrehbein.punkt.game.TrailId
 import de.robinrehbein.punkt.game.Twist
 import de.robinrehbein.punkt.ui.resources.Res
 import de.robinrehbein.punkt.ui.resources.allStringArrayResources
@@ -85,6 +86,11 @@ object Texts {
     fun soundHintKey(id: SoundSetId): String? =
         if (id == SoundSetId.KLASSIK) null else "sound_hint_" + id.name.lowercase()
 
+    fun trailTitleKey(id: TrailId): String = "trail_" + id.name.lowercase()
+
+    fun trailHintKey(id: TrailId): String? =
+        if (id == TrailId.KEINE) null else "trail_hint_" + id.name.lowercase()
+
     fun familyTitleKey(family: SkinFamily): String = "skin_family_" + family.name.lowercase()
 
     fun medalNameKey(id: MedalId): String = "medal_" + id.name.lowercase()
@@ -127,6 +133,12 @@ fun soundTitle(id: SoundSetId): String = textFor(Texts.soundTitleKey(id))
 
 @Composable
 fun soundHint(id: SoundSetId): String? = textForOrNull(Texts.soundHintKey(id))
+
+@Composable
+fun trailTitle(id: TrailId): String = textFor(Texts.trailTitleKey(id))
+
+@Composable
+fun trailHint(id: TrailId): String? = textForOrNull(Texts.trailHintKey(id))
 
 @Composable
 fun familyTitle(family: SkinFamily): String = textFor(Texts.familyTitleKey(family))

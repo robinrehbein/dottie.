@@ -20,6 +20,9 @@
     <string name="medal_silver">PLATA</string>
     <string name="medal_gold">ORO</string>
     <string name="medal_platinum">PLATINO</string>
+    <string name="medal_emerald">ESMERALDA</string>
+    <string name="medal_diamond">DIAMANTE</string>
+    <string name="medal_master">MAESTRO</string>
 
     <string-array name="taunts_zero">
         <item>¿EN SERIO?</item>
@@ -62,6 +65,10 @@
     <string name="scene_berg">MONTAÑA</string>
     <string name="scene_stadt">CIUDAD</string>
     <string name="scene_weltraum">ESPACIO</string>
+    <string name="scene_vulkan">VOLCÁN</string>
+    <string name="scene_tiefsee">ABISMO</string>
+    <string name="scene_kirschbluete">CEREZO</string>
+    <string name="scene_polarlicht">AURORA</string>
     <string name="sound_klassik">CLÁSICO</string>
     <string name="sound_glocke">CAMPANA</string>
     <string name="sound_amboss">YUNQUE</string>
@@ -70,7 +77,31 @@
     <string name="sound_pfeife">SILBATO</string>
     <string name="sound_laser">LÁSER</string>
     <string name="sound_roboter">ROBOT</string>
+    <string name="sound_subbass">SUBGRAVE</string>
+    <string name="sound_harfe">ARPA</string>
+    <string name="sound_synth">SINTE</string>
+    <string name="sound_kristall">CRISTAL</string>
+    <string name="trails">ESTELAS %1$d/%2$d</string>
+    <string name="trail_keine">NINGUNA</string>
+    <string name="trail_funken">CHISPAS</string>
+    <string name="trail_schatten">SOMBRA</string>
+    <string name="trail_sterne">ESTRELLAS</string>
+    <string name="trail_feuer">FUEGO</string>
+    <string name="trail_eis">HIELO</string>
+    <string name="trail_blitz">RAYO</string>
+    <string name="trail_herzen">CORAZONES</string>
+    <string name="trail_regenbogen">ARCOÍRIS</string>
+    <string name="trail_kosmos">COSMOS</string>
+    <string name="leaderboard">TOP 10</string>
+    <string name="lb_alltime">TODO</string>
+    <string name="lb_daily">DIARIO</string>
+    <string name="lb_loading">CARGANDO...</string>
+    <string name="lb_error">OFFLINE</string>
+    <string name="lb_empty">SIN PUNTOS</string>
+    <string name="lb_set_name_phone">PON NOMBRE EN MÓVIL</string>
     <string name="cd_skins">Skins</string>
     <string name="cd_worlds">Mundos</string>
     <string name="cd_sounds">Sonidos</string>
+    <string name="cd_trails">Estelas</string>
+    <string name="cd_leaderboard">Clasificación</string>
 </resources>

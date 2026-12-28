@@ -134,7 +134,14 @@ data class SyncState(
      * Gegenseite fährt eine ältere App und kennt nur [dailyDay] und
      * [dailyStreak].
      */
-    val dailyLog: DailyLog = DailyLog()
+    val dailyLog: DailyLog = DailyLog(),
+    val totalPerfects: Int = 0,
+    val totalBlindHits: Int = 0,
+    val dailyRuns: Int = 0,
+    val trail: String = "",
+    val trailChangedAt: Long = 0L,
+    val leaderboardName: String = "",
+    val leaderboardNameChangedAt: Long = 0L
 ) {
 
     /**
@@ -175,6 +182,16 @@ data class SyncState(
             other.soundChangedAt < soundChangedAt -> false
             else -> other.sound < sound
         }
+        val trailFromOther = when {
+            other.trailChangedAt > trailChangedAt -> true
+            other.trailChangedAt < trailChangedAt -> false
+            else -> other.trail < trail
+        }
+        val leaderboardNameFromOther = when {
+            other.leaderboardNameChangedAt > leaderboardNameChangedAt -> true
+            other.leaderboardNameChangedAt < leaderboardNameChangedAt -> false
+            else -> other.leaderboardName < leaderboardName
+        }
         return SyncState(
             bestScore = maxOf(bestScore, other.bestScore),
             runCount = maxOf(runCount, other.runCount),
@@ -208,7 +225,14 @@ data class SyncState(
             missionsDone = maxOf(missionsDone, other.missionsDone),
             jokersEarned = maxOf(jokersEarned, other.jokersEarned),
             jokerDays = jokerDays + other.jokerDays,
-            dailyLog = daily.dailyLog
+            dailyLog = daily.dailyLog,
+            totalPerfects = maxOf(totalPerfects, other.totalPerfects),
+            totalBlindHits = maxOf(totalBlindHits, other.totalBlindHits),
+            dailyRuns = maxOf(dailyRuns, other.dailyRuns),
+            trail = if (trailFromOther) other.trail else trail,
+            trailChangedAt = maxOf(trailChangedAt, other.trailChangedAt),
+            leaderboardName = if (leaderboardNameFromOther) other.leaderboardName else leaderboardName,
+            leaderboardNameChangedAt = maxOf(leaderboardNameChangedAt, other.leaderboardNameChangedAt)
         )
     }
 

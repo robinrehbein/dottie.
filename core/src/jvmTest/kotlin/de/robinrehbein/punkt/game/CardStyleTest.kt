@@ -23,22 +23,27 @@ class CardStyleTest {
     private val alles = SkinStats(
         bestScore = 999,
         bestPerfectStreak = 99,
-        bestDailyStreak = 99,
+        bestDailyStreak = 120,
         runCount = 9_999,
         totalScore = 999_999,
         daysPlayed = 365,
         monthsPlayed = 12,
-        seasonEarned = 0b1111,
-        patronOwned = true
+        seasonEarned = (1 shl Season.entries.size) - 1,
+        patronOwned = true,
+        missionsDone = 9_999,
+        totalPerfects = 9_999,
+        totalBlindHits = 999,
+        dailyRuns = 365
     )
 
     /**
      * Die Bedingung jedes Beinamens, gespiegelt aus [CardStyle.qualifies].
-     * Dass sie hier ein zweites Mal steht, ist der Preis dafür, die Kante
-     * überhaupt prüfen zu können — dieselbe Abmachung wie bei
-     * `Progress.SKIN_THRESHOLDS`.
      */
     private val schwellen: Map<Epithet, Pair<(SkinStats, Int) -> SkinStats, Int>> = mapOf(
+        Epithet.MYTHOS to (::mitBestScore to 200),
+        Epithet.GROSSMEISTER to (::mitPerfektGesamt to 1_000),
+        Epithet.NEBELGEIST to (::mitBlindTreffern to 100),
+        Epithet.ZEITLOS to (::mitMonaten to 12),
         Epithet.LEGENDE to (::mitBestScore to 80),
         Epithet.UHRWERK to (::mitPerfektserie to 15),
         Epithet.UNBEIRRBAR to (::mitTagesserie to 30),
@@ -68,21 +73,13 @@ class CardStyleTest {
      * `bestPerfectStreak` nur Töne (und Skins), `bestScore` auch Kulissen.
      */
     private fun standFuer(ziel: CardFrame): SkinStats = when (ziel) {
-        // Alle Kulissen, alle Töne, alle Skins.
-        CardFrame.KRONE -> alles
-
-        // Alle Töne — aber der JAHRESZEIT-Skin fehlt, also nicht alle
-        // Skins.
+        CardFrame.OLYMP -> alles
+        CardFrame.KLANGKRONE -> alles.copy(totalPerfects = 1_999)
+        CardFrame.STERNENBAND -> alles.copy(totalBlindHits = 49)
+        CardFrame.KRONE -> alles.copy(dailyRuns = 24)
         CardFrame.PERLENKRANZ -> alles.copy(monthsPlayed = 0)
-
-        // Alle Kulissen — aber die GLOCKE verlangt eine Perfekt-Serie von
-        // 20, also nicht alle Töne.
         CardFrame.KASKADE -> alles.copy(bestPerfectStreak = 19)
-
-        // Volle Skin-Sammlung, aber die STADT verlangt Rekord 100 — ohne
-        // sie fehlt auch der WELTRAUM, also nicht alle Kulissen.
         CardFrame.PRACHT -> alles.copy(bestScore = 99)
-
         else -> gesuchterSkinStand(ziel)
     }
 
@@ -113,6 +110,9 @@ class CardStyleTest {
     private fun mitLaeufen(s: SkinStats, v: Int) = s.copy(runCount = v)
     private fun mitPunkten(s: SkinStats, v: Int) = s.copy(totalScore = v)
     private fun mitTagen(s: SkinStats, v: Int) = s.copy(daysPlayed = v)
+    private fun mitPerfektGesamt(s: SkinStats, v: Int) = s.copy(totalPerfects = v)
+    private fun mitBlindTreffern(s: SkinStats, v: Int) = s.copy(totalBlindHits = v)
+    private fun mitMonaten(s: SkinStats, v: Int) = s.copy(monthsPlayed = v)
 
     // ===== Rahmen =====
 
@@ -141,7 +141,7 @@ class CardStyleTest {
         // Die Skin-Sammlung allein trägt höchstens die Pracht — alles
         // darüber verlangt die anderen Sammlungen dazu.
         assertEquals(CardFrame.PRACHT, CardStyle.frame(SkinPaint.collectableCount()))
-        assertEquals(CardFrame.KRONE, CardStyle.frame(alles))
+        assertEquals(CardFrame.OLYMP, CardStyle.frame(alles))
     }
 
     @Test
@@ -150,36 +150,33 @@ class CardStyleTest {
         // davor und einmal genau darauf geprüft. Die übrigen Achsen
         // stehen dabei voll — was fehlt, ist immer nur die eine.
 
-        // KASKADE: die Kulissen. Ohne die STADT (Rekord 100) fehlt auch
-        // der WELTRAUM, der alle anderen verlangt.
+        // ohneKulisse / ohneTon / ohneSkin verwenden classicUnlockedCount, also
+        // bleiben KASKADE, PERLENKRANZ und KRONE bestandssicher.
         val ohneKulisse = alles.copy(bestScore = 99, bestPerfectStreak = 19)
-        assertTrue(ScenePaint.unlockedCount(ohneKulisse) < SceneId.entries.size)
+        assertTrue(ScenePaint.classicUnlockedCount(ohneKulisse) < ScenePaint.CLASSIC_SCENES.size + 1)
         assertEquals(CardFrame.PRACHT, CardStyle.frame(ohneKulisse))
         assertEquals(CardFrame.KASKADE, CardStyle.frame(ohneKulisse.copy(bestScore = 100)))
 
-        // Dieselbe Stufe über den Bestandsschutz: Die STADT aus der
-        // Besitz-Menge zählt für die Kaskade wie eine verdiente.
         assertEquals(
             CardFrame.KASKADE,
             CardStyle.frame(ohneKulisse.copy(ownedScenes = setOf(SceneId.STADT.name)))
         )
 
-        // PERLENKRANZ: die Töne. Die GLOCKE verlangt eine Perfekt-Serie
-        // von 20.
         val ohneTon = alles.copy(monthsPlayed = 0, bestPerfectStreak = 19)
-        assertTrue(SoundBank.unlockedCount(ohneTon) < SoundSetId.entries.size)
+        assertTrue(SoundBank.classicUnlockedCount(ohneTon) < SoundBank.CLASSIC_SOUNDS.size)
         assertEquals(CardFrame.KASKADE, CardStyle.frame(ohneTon))
         assertEquals(
             CardFrame.PERLENKRANZ,
             CardStyle.frame(ohneTon.copy(bestPerfectStreak = 20))
         )
 
-        // KRONE: die volle Skin-Sammlung. Ohne drei gespielte Monate
-        // fehlt der JAHRESZEIT-Skin — und mit ihm der REGENBOGEN.
         val ohneSkin = alles.copy(monthsPlayed = 0)
         assertTrue(SkinPaint.unlockedCount(ohneSkin) < SkinPaint.collectableCount())
         assertEquals(CardFrame.PERLENKRANZ, CardStyle.frame(ohneSkin))
-        assertEquals(CardFrame.KRONE, CardStyle.frame(alles))
+        assertEquals(CardFrame.KRONE, CardStyle.frame(alles.copy(dailyRuns = 24)))
+        assertEquals(CardFrame.STERNENBAND, CardStyle.frame(alles.copy(totalBlindHits = 49)))
+        assertEquals(CardFrame.KLANGKRONE, CardStyle.frame(alles.copy(totalPerfects = 1_999)))
+        assertEquals(CardFrame.OLYMP, CardStyle.frame(alles))
     }
 
     @Test
@@ -341,7 +338,7 @@ class CardStyleTest {
     @Test
     fun `zu jedem Beinamen steht eine Bedingung in der Tabelle`() {
         assertEquals(Epithet.entries.size, schwellen.size)
-        assertTrue("sechs bis acht Beinamen", Epithet.entries.size in 6..8)
+        assertEquals("zwölf Beinamen", 12, Epithet.entries.size)
     }
 
     @Test

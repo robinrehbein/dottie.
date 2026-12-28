@@ -6,6 +6,8 @@ import de.robinrehbein.punkt.game.ScenePaint
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
 import de.robinrehbein.punkt.game.SyncState
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 
 /**
  * Die Rechnung hinter [WearGameController.applySync], herausgezogen aus
@@ -62,7 +64,10 @@ internal object WearSyncMerge {
             // Bestand behält, darf die Uhr nicht an der neuen Schwelle
             // abweisen.
             ownedScenes = before.ownedScenes + incoming.ownedScenes,
-            missionsDone = maxOf(before.missionsDone, incoming.missionsDone)
+            missionsDone = maxOf(before.missionsDone, incoming.missionsDone),
+            totalPerfects = maxOf(before.totalPerfects, incoming.totalPerfects),
+            totalBlindHits = maxOf(before.totalBlindHits, incoming.totalBlindHits),
+            dailyRuns = maxOf(before.dailyRuns, incoming.dailyRuns)
         )
     }
 
@@ -120,6 +125,26 @@ internal object WearSyncMerge {
         return if (SoundBank.isUnlocked(set, merged)) set else null
     }
 
+    fun trailToAdopt(
+        before: SyncState,
+        incoming: SyncState,
+        patronOwned: Boolean,
+        localChangedAt: Long = before.trailChangedAt
+    ): TrailId? {
+        if (incoming.trail.isBlank() || incoming.trailChangedAt <= localChangedAt) return null
+        val trail = TrailId.entries.firstOrNull { it.name == incoming.trail } ?: return null
+        val merged = skinStats(before, incoming, patronOwned).toSkinStats()
+        return if (TrailPaint.isUnlocked(trail, merged)) trail else null
+    }
+
+    fun leaderboardNameToAdopt(
+        incoming: SyncState,
+        localChangedAt: Long
+    ): String? {
+        if (incoming.leaderboardName.isBlank() || incoming.leaderboardNameChangedAt <= localChangedAt) return null
+        return incoming.leaderboardName.trim()
+    }
+
     fun nextSelectionTimestamp(nowMillis: Long, previousStamp: Long): Long {
         val floor = nowMillis.coerceAtLeast(1L)
         val next = if (previousStamp >= Long.MAX_VALUE) Long.MAX_VALUE else previousStamp.coerceAtLeast(0L) + 1L
@@ -134,6 +159,9 @@ internal object WearSyncMerge {
 
     fun shareableSound(sound: SoundSetId, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
         if (SoundBank.isUnlocked(sound, stats.toSkinStats())) sound.name to changedAt.coerceAtLeast(0L) else "" to 0L
+
+    fun shareableTrail(trail: TrailId, stats: WearDotSkin.Stats, changedAt: Long): Pair<String, Long> =
+        if (TrailPaint.isUnlocked(trail, stats.toSkinStats())) trail.name to changedAt.coerceAtLeast(0L) else "" to 0L
 
     data class RecordReconciliation(
         val recordCelebrated: Boolean,

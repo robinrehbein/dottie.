@@ -35,9 +35,18 @@ class Leaderboards(activity: Activity?) {
     private val enabled: Boolean =
         isGamesAppIdConfigured(activity?.getString(R.string.games_app_id))
 
+    /** Ob in games.xml eine echte Play-Games-App-ID eingetragen ist. */
+    val configured: Boolean get() = enabled
+
     /** Sign-in erfolgreich — erst dann zeigen wir den RANGLISTE-Button. */
     var available by mutableStateOf(false)
         private set
+
+    /** Diagnosezeile fuer den Einstellungs-Status. */
+    var status by mutableStateOf(if (enabled) "prueft..." else "aus (keine ID)")
+        private set
+
+    private var sdkInitialized = false
 
     private fun currentActivity(): Activity? =
         if (released) null else activityRef.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
@@ -45,6 +54,11 @@ class Leaderboards(activity: Activity?) {
     internal fun onAuthenticationResult(authenticated: Boolean) {
         if (released) return
         available = authenticated
+        status = when {
+            !enabled -> "aus (keine ID)"
+            authenticated -> "angemeldet"
+            else -> "nicht angemeldet"
+        }
     }
 
     internal fun tryBeginShow(): Boolean =
@@ -66,16 +80,78 @@ class Leaderboards(activity: Activity?) {
         val current = currentActivity() ?: return
         if (!enabled) return
         try {
-            PlayGamesSdk.initialize(current.applicationContext)
+            if (!sdkInitialized) {
+                PlayGamesSdk.initialize(current.applicationContext)
+                sdkInitialized = true
+            }
+            refreshAuth()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Play-Games-Start fehlgeschlagen", t)
+            available = false
+            status = "fehler: ${t.message ?: t.javaClass.simpleName}"
+        }
+    }
+
+    /** Prueft den Anmeldestatus erneut (z. B. bei ON_START). */
+    fun refreshAuth() {
+        val current = currentActivity() ?: return
+        if (!enabled || released) return
+        try {
+            if (!sdkInitialized) {
+                PlayGamesSdk.initialize(current.applicationContext)
+                sdkInitialized = true
+            }
             val mainExecutor = ContextCompat.getMainExecutor(current)
             PlayGames.getGamesSignInClient(current).isAuthenticated
                 .addOnCompleteListener(mainExecutor) { task ->
                     if (currentActivity() == null) return@addOnCompleteListener
-                    onAuthenticationResult(task.isSuccessful && task.result?.isAuthenticated == true)
+                    if (task.isSuccessful) {
+                        onAuthenticationResult(task.result?.isAuthenticated == true)
+                    } else {
+                        available = false
+                        status = "fehler: ${task.exception?.message ?: "auth"}"
+                    }
                 }
         } catch (t: Throwable) {
-            Log.w(TAG, "Play-Games-Start fehlgeschlagen", t)
-            onAuthenticationResult(false)
+            Log.w(TAG, "Play-Games-Auth-Check fehlgeschlagen", t)
+            available = false
+            status = "fehler: ${t.message ?: t.javaClass.simpleName}"
+        }
+    }
+
+    /** Meldet bei Bedarf manuell an, sendet aktuelle Bestwerte und oeffnet die Rangliste. */
+    fun signInAndShow(bestScore: Int, dailyBest: Int) {
+        val current = currentActivity() ?: return
+        if (!enabled || released) return
+        if (available) {
+            submitBest(bestScore)
+            submitDaily(dailyBest)
+            show()
+            return
+        }
+        try {
+            if (!sdkInitialized) {
+                PlayGamesSdk.initialize(current.applicationContext)
+                sdkInitialized = true
+            }
+            val mainExecutor = ContextCompat.getMainExecutor(current)
+            PlayGames.getGamesSignInClient(current).signIn()
+                .addOnCompleteListener(mainExecutor) { task ->
+                    if (currentActivity() == null) return@addOnCompleteListener
+                    val ok = task.isSuccessful && task.result?.isAuthenticated == true
+                    onAuthenticationResult(ok)
+                    if (ok) {
+                        submitBest(bestScore)
+                        submitDaily(dailyBest)
+                        show()
+                    } else if (!task.isSuccessful) {
+                        status = "fehler: ${task.exception?.message ?: "signIn"}"
+                    }
+                }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Play-Games-Anmeldung fehlgeschlagen", t)
+            available = false
+            status = "fehler: ${t.message ?: t.javaClass.simpleName}"
         }
     }
 

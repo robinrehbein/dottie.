@@ -46,8 +46,16 @@ enum class SkinId {
     // Aufgaben — verdient mit Tagesaufgaben (ab v2.36)
     STERNCHEN, ORDEN, POKAL,
 
+    // Meister — Langzeit- und Endgame-Ziele (ab v2.44)
+    SMARAGD, RUBIN, SAPHIR, STERNENSTAUB, SUPERNOVA,
+    KRONJUWEL, ZEITGEIST, MONDLANDE, EWIGKEIT,
+    MARATHON, LEGION, UNSTERBLICH, MILLIONAER, TITAN,
+    KALENDER, JAHRESRING, JAHRESLAUF, AUFTRAG, BLINDFLUG, KOSMOS,
+
     // Saison — nur im eigenen Monat verdienbar, dann für immer
     KUERBIS, ZUCKERSTANGE, HERZ, OSTEREI,
+    SCHNEEMANN, KLEEBLATT, MAIKAEFER, SONNENBLUME,
+    EISCREME, MUSCHEL, DRACHEN, AHORN,
 
     // Gönner — gekauft, nicht verdient
     DIAMANT, PHOENIX, ONYX
@@ -62,7 +70,7 @@ enum class SkinId {
  * einteilt: Wer eine Familie umsortiert, sieht sofort, dass auch die
  * Reihenfolge dranhängt.
  */
-enum class SkinFamily { EINFARBIG, GEMUSTERT, BEWEGT, REAGIEREND, AUFGABEN, SAISON, GOENNER }
+enum class SkinFamily { EINFARBIG, GEMUSTERT, BEWEGT, REAGIEREND, AUFGABEN, MEISTER, SAISON, GOENNER }
 
 /**
  * Der Lauf-Zustand, aus dem sich bewegte und reagierende Skins speisen.
@@ -116,16 +124,18 @@ data class SkinStats(
      * Eine Ausdauer-Achse wie die Läufe: Sie wächst mit jedem Tag, an dem
      * man vorbeischaut, nicht mit dem Rekord.
      */
-    val missionsDone: Int = 0
+    val missionsDone: Int = 0,
+    /** Perfekt-Treffer insgesamt über alle Läufe. */
+    val totalPerfects: Int = 0,
+    /** BLIND!-Treffer im Nebel insgesamt über alle Läufe. */
+    val totalBlindHits: Int = 0,
+    /** Gespielte Daily-Läufe insgesamt. */
+    val dailyRuns: Int = 0
 )
 
 /**
- * Die vier Saison-Skins und ihr Fenster. [requiredDays] zählt Tage mit
- * mindestens einem Lauf innerhalb des Monats — bewusst kein Rekord und
- * keine Serie: Ein Saison-Skin soll an Anwesenheit hängen, nicht an
- * Können, sonst ist er für die Hälfte der Spieler:innen Deko.
- *
- * Verpasst ist nicht verloren: Das Fenster kommt jedes Jahr wieder.
+ * Die zwölf Saison-Skins (einer je Monat) und ihr Fenster.
+ * Bestehende Ordinale 0..3 dürfen nie verschoben werden ([Season.bit]!).
  */
 enum class Season(
     val skin: SkinId,
@@ -136,7 +146,15 @@ enum class Season(
     KUERBIS(SkinId.KUERBIS, 10, 5),
     ZUCKERSTANGE(SkinId.ZUCKERSTANGE, 12, 5),
     HERZ(SkinId.HERZ, 2, 3),
-    OSTEREI(SkinId.OSTEREI, 4, 5);
+    OSTEREI(SkinId.OSTEREI, 4, 5),
+    SCHNEEMANN(SkinId.SCHNEEMANN, 1, 5),
+    KLEEBLATT(SkinId.KLEEBLATT, 3, 5),
+    MAIKAEFER(SkinId.MAIKAEFER, 5, 5),
+    SONNENBLUME(SkinId.SONNENBLUME, 6, 5),
+    EISCREME(SkinId.EISCREME, 7, 5),
+    MUSCHEL(SkinId.MUSCHEL, 8, 5),
+    DRACHEN(SkinId.DRACHEN, 9, 5),
+    AHORN(SkinId.AHORN, 11, 5);
 
     /** Bit dieses Skins in [SkinStats.seasonEarned]. */
     val bit: Int get() = 1 shl ordinal
@@ -258,10 +276,38 @@ object SkinPaint {
         SkinId.STERNCHEN -> 0xFF2C3E8C
         SkinId.ORDEN -> 0xFFD8323C
         SkinId.POKAL -> 0xFFFFD23F
+        SkinId.SMARAGD -> 0xFF1F9E84
+        SkinId.RUBIN -> 0xFFE02448
+        SkinId.SAPHIR -> 0xFF2E68E0
+        SkinId.STERNENSTAUB -> 0xFF2A2458
+        SkinId.SUPERNOVA -> 0xFFFF8A2B
+        SkinId.KRONJUWEL -> 0xFF7B3FA8
+        SkinId.ZEITGEIST -> 0xFF3FA8C4
+        SkinId.MONDLANDE -> 0xFFB8C4DC
+        SkinId.EWIGKEIT -> 0xFFD4A238
+        SkinId.MARATHON -> 0xFFD23848
+        SkinId.LEGION -> 0xFFC47A3C
+        SkinId.UNSTERBLICH -> 0xFFFFE09A
+        SkinId.MILLIONAER -> 0xFFFFC828
+        SkinId.TITAN -> 0xFF4C5A72
+        SkinId.KALENDER -> 0xFF32569E
+        SkinId.JAHRESRING -> 0xFFA46838
+        SkinId.JAHRESLAUF -> 0xFFE8A048
+        SkinId.AUFTRAG -> 0xFF283E7A
+        SkinId.BLINDFLUG -> 0xFF4A668C
+        SkinId.KOSMOS -> 0xFF2E1E5C
         SkinId.KUERBIS -> 0xFFF5821F
         SkinId.ZUCKERSTANGE -> 0xFFE8452F
         SkinId.HERZ -> 0xFFFF6FA8
         SkinId.OSTEREI -> 0xFFFFB8D9
+        SkinId.SCHNEEMANN -> 0xFFF2F6FC
+        SkinId.KLEEBLATT -> 0xFF1F7A5A
+        SkinId.MAIKAEFER -> 0xFF9C5428
+        SkinId.SONNENBLUME -> 0xFFFFC828
+        SkinId.EISCREME -> 0xFFFF88B4
+        SkinId.MUSCHEL -> 0xFFFFA88C
+        SkinId.DRACHEN -> 0xFF3CA4E8
+        SkinId.AHORN -> 0xFFD84A24
         SkinId.DIAMANT -> 0xFFA8C8EE
         SkinId.PHOENIX -> 0xFFFF8A2B
         SkinId.ONYX -> 0xFF221C29
@@ -310,10 +356,38 @@ object SkinPaint {
         SkinId.STERNCHEN -> 0xFF1B2766
         SkinId.ORDEN -> 0xFFCC8F00
         SkinId.POKAL -> 0xFFC99400
+        SkinId.SMARAGD -> 0xFF126B58
+        SkinId.RUBIN -> 0xFF8C142B
+        SkinId.SAPHIR -> 0xFF183A8C
+        SkinId.STERNENSTAUB -> 0xFF161334
+        SkinId.SUPERNOVA -> 0xFFE02868
+        SkinId.KRONJUWEL -> 0xFF4A206E
+        SkinId.ZEITGEIST -> 0xFF22627C
+        SkinId.MONDLANDE -> 0xFF7D8AA4
+        SkinId.EWIGKEIT -> 0xFF261E2C
+        SkinId.MARATHON -> 0xFF941F2E
+        SkinId.LEGION -> 0xFF7D4820
+        SkinId.UNSTERBLICH -> 0xFFC87424
+        SkinId.MILLIONAER -> 0xFFB88000
+        SkinId.TITAN -> 0xFF2B3444
+        SkinId.KALENDER -> 0xFF1C3362
+        SkinId.JAHRESRING -> 0xFF6B4020
+        SkinId.JAHRESLAUF -> 0xFF3E689E
+        SkinId.AUFTRAG -> 0xFF17264E
+        SkinId.BLINDFLUG -> 0xFF283A54
+        SkinId.KOSMOS -> 0xFF140C2E
         SkinId.KUERBIS -> 0xFFC25E10
         SkinId.ZUCKERSTANGE -> 0xFFC2301F
         SkinId.HERZ -> 0xFFD6407E
         SkinId.OSTEREI -> 0xFFB096E8
+        SkinId.SCHNEEMANN -> 0xFFC4D8EE
+        SkinId.KLEEBLATT -> 0xFF145640
+        SkinId.MAIKAEFER -> 0xFF6B3618
+        SkinId.SONNENBLUME -> 0xFF5A341C
+        SkinId.EISCREME -> 0xFFD49A54
+        SkinId.MUSCHEL -> 0xFFD66E58
+        SkinId.DRACHEN -> 0xFFE03E48
+        SkinId.AHORN -> 0xFF9E2C18
         SkinId.DIAMANT -> 0xFF4E6A96
         SkinId.PHOENIX -> 0xFF8E2410
         SkinId.ONYX -> 0xFF141018
@@ -363,10 +437,38 @@ object SkinPaint {
         SkinId.STERNCHEN -> 0xFFB8C8FF
         SkinId.ORDEN -> 0xFFFFF7CC
         SkinId.POKAL -> 0xFFFFFFFF
+        SkinId.SMARAGD -> 0xFFC8FFF4
+        SkinId.RUBIN -> 0xFFFFC4D4
+        SkinId.SAPHIR -> 0xFFC4DCFF
+        SkinId.STERNENSTAUB -> 0xFFFFE07A
+        SkinId.SUPERNOVA -> 0xFFFFF4B8
+        SkinId.KRONJUWEL -> 0xFFFFE27A
+        SkinId.ZEITGEIST -> 0xFFC8FAFF
+        SkinId.MONDLANDE -> 0xFFFFFFFF
+        SkinId.EWIGKEIT -> 0xFFFFE89A
+        SkinId.MARATHON -> 0xFFFFF2E0
+        SkinId.LEGION -> 0xFFFFE6C8
+        SkinId.UNSTERBLICH -> 0xFFFFFFFF
+        SkinId.MILLIONAER -> 0xFFFFF7B8
+        SkinId.TITAN -> 0xFF7CE8FF
+        SkinId.KALENDER -> 0xFFFFE07A
+        SkinId.JAHRESRING -> 0xFFEBC8A0
+        SkinId.JAHRESLAUF -> 0xFFFFFFFF
+        SkinId.AUFTRAG -> 0xFFFFDF7A
+        SkinId.BLINDFLUG -> 0xFFAEE2FF
+        SkinId.KOSMOS -> 0xFFFFFFFF
         SkinId.KUERBIS -> 0xFFFFE0B8
         SkinId.ZUCKERSTANGE -> 0xFFFFFFFF
         SkinId.HERZ -> 0xFFFFFFFF
         SkinId.OSTEREI -> 0xFFFFFFFF
+        SkinId.SCHNEEMANN -> 0xFFFFFFFF
+        SkinId.KLEEBLATT -> 0xFFFFE07A
+        SkinId.MAIKAEFER -> 0xFFFFE8C8
+        SkinId.SONNENBLUME -> 0xFFFFF6B8
+        SkinId.EISCREME -> 0xFFFFF2D6
+        SkinId.MUSCHEL -> 0xFFFFF2EC
+        SkinId.DRACHEN -> 0xFFFFE27A
+        SkinId.AHORN -> 0xFFFFB84A
         SkinId.DIAMANT -> 0xFFFFFFFF
         SkinId.PHOENIX -> 0xFFFFF3B8
         SkinId.ONYX -> 0xFFFFE07A
@@ -426,6 +528,16 @@ object SkinPaint {
         else -> false
     }
 
+    /** Meister-Skin (Endgame-Ziele, zählt nicht für REGENBOGEN / Bestandsschutz)? */
+    fun isMasterySkin(id: SkinId): Boolean = when (id) {
+        SkinId.SMARAGD, SkinId.RUBIN, SkinId.SAPHIR, SkinId.STERNENSTAUB, SkinId.SUPERNOVA,
+        SkinId.KRONJUWEL, SkinId.ZEITGEIST, SkinId.MONDLANDE, SkinId.EWIGKEIT,
+        SkinId.MARATHON, SkinId.LEGION, SkinId.UNSTERBLICH, SkinId.MILLIONAER, SkinId.TITAN,
+        SkinId.KALENDER, SkinId.JAHRESRING, SkinId.JAHRESLAUF, SkinId.AUFTRAG, SkinId.BLINDFLUG,
+        SkinId.KOSMOS -> true
+        else -> false
+    }
+
     /** Gekaufter Gönner-Skin? */
     fun isPatron(id: SkinId): Boolean = when (id) {
         SkinId.DIAMANT, SkinId.PHOENIX, SkinId.ONYX -> true
@@ -434,20 +546,12 @@ object SkinPaint {
 
     /**
      * Zählt dieser Skin für den Sammlungsstand — und damit für die
-     * Bedingung des REGENBOGEN?
-     *
-     * Saison-Skins nicht, sonst wäre der Regenbogen frühestens nach einem
-     * Jahr erreichbar. Gönner-Skins nicht, sonst wäre er käuflich. Beides
-     * würde aus dem Abschluss der Sammlung etwas machen, das nicht mehr
-     * am Spielen hängt.
-     *
-     * Aufgaben-Skins (ab v2.36) auch nicht, aus einem dritten Grund: Der
-     * Regenbogen wird nicht gespeichert, sondern bei jedem Blick berechnet.
-     * Zählten drei neue Skins mit, wäre er für alle, die ihn schon haben,
-     * mit dem Update wieder zu.
+     * Bedingung des REGENBOGEN? Saison, Gönner, Aufgaben und Meister
+     * bleiben außen vor, damit REGENBOGEN/PRACHT/KRONE (39 Skins)
+     * bestandssicher sind.
      */
     fun countsForCollection(id: SkinId): Boolean =
-        !isSeasonal(id) && !isPatron(id) && !isMissionSkin(id)
+        !isSeasonal(id) && !isPatron(id) && !isMissionSkin(id) && !isMasterySkin(id)
 
     /**
      * Bewegte Skins müssen nicht in jedem Frame neu gerastert werden — ein
@@ -471,7 +575,11 @@ object SkinPaint {
         SkinId.REGENBOGEN, SkinId.AURORA, SkinId.MAGMA, SkinId.NEON, SkinId.CHROM,
         SkinId.WELLE, SkinId.GEWITTER, SkinId.KONFETTI, SkinId.DISCO, SkinId.HOLO,
         SkinId.ZUCKERSTANGE, SkinId.DIAMANT, SkinId.PHOENIX, SkinId.ONYX,
-        SkinId.POKAL -> true
+        SkinId.POKAL,
+        SkinId.SMARAGD, SkinId.RUBIN, SkinId.SAPHIR, SkinId.STERNENSTAUB, SkinId.SUPERNOVA,
+        SkinId.KRONJUWEL, SkinId.ZEITGEIST, SkinId.EWIGKEIT, SkinId.UNSTERBLICH,
+        SkinId.MILLIONAER, SkinId.TITAN, SkinId.JAHRESLAUF, SkinId.BLINDFLUG, SkinId.KOSMOS,
+        SkinId.DRACHEN -> true
         else -> false
     }
 
@@ -529,10 +637,34 @@ object SkinPaint {
         SkinId.ORDEN -> stats.missionsDone >= 40
         SkinId.POKAL -> stats.missionsDone >= 100
 
+        // Meister: Langzeit- und Endgame-Ziele über alle Achsen.
+        SkinId.SMARAGD -> stats.bestScore >= 110
+        SkinId.RUBIN -> stats.bestScore >= 130
+        SkinId.SAPHIR -> stats.bestScore >= 160
+        SkinId.STERNENSTAUB -> stats.bestScore >= 200
+        SkinId.SUPERNOVA -> stats.bestScore >= 250
+        SkinId.KRONJUWEL -> stats.bestPerfectStreak >= 25
+        SkinId.ZEITGEIST -> stats.bestPerfectStreak >= 30
+        SkinId.MONDLANDE -> stats.bestDailyStreak >= 45
+        SkinId.EWIGKEIT -> stats.bestDailyStreak >= 100
+        SkinId.MARATHON -> stats.runCount >= 500
+        SkinId.LEGION -> stats.runCount >= 1_000
+        SkinId.UNSTERBLICH -> stats.runCount >= 2_000
+        SkinId.MILLIONAER -> stats.totalScore >= 50_000
+        SkinId.TITAN -> stats.totalScore >= 100_000
+        SkinId.KALENDER -> stats.daysPlayed >= 60
+        SkinId.JAHRESRING -> stats.monthsPlayed >= 6
+        SkinId.JAHRESLAUF -> stats.monthsPlayed >= 12
+        SkinId.AUFTRAG -> stats.missionsDone >= 250
+        SkinId.BLINDFLUG -> stats.totalBlindHits >= 100
+        SkinId.KOSMOS -> SkinId.entries.all {
+            it == SkinId.KOSMOS || !isMasterySkin(it) || isUnlocked(it, stats)
+        }
+
         // Saison: im eigenen Monat verdient, danach für immer gehalten.
-        // Geprüft wird deshalb die Maske, nie der Kalender — sonst wäre
-        // der Kürbis im November wieder weg.
-        SkinId.KUERBIS, SkinId.ZUCKERSTANGE, SkinId.HERZ, SkinId.OSTEREI ->
+        SkinId.KUERBIS, SkinId.ZUCKERSTANGE, SkinId.HERZ, SkinId.OSTEREI,
+        SkinId.SCHNEEMANN, SkinId.KLEEBLATT, SkinId.MAIKAEFER, SkinId.SONNENBLUME,
+        SkinId.EISCREME, SkinId.MUSCHEL, SkinId.DRACHEN, SkinId.AHORN ->
             Season.forSkin(id)?.let { stats.seasonEarned and it.bit != 0 } ?: false
 
         // Gönner: gekauft. Kein Verdienst, keine Feier, kein Zählwert.
@@ -547,15 +679,19 @@ object SkinPaint {
         }
     }
 
-    /**
-     * Wie viele Skins dauerhaft verdient sind. Gekaufte und Saison-Skins
-     * bleiben außen vor: Der Zähler ist eine Leistungsanzeige.
-     */
+    /** Wie viele Skins dauerhaft verdient sind (ohne Saison/Gönner/Aufgaben/Meister). */
     fun unlockedCount(stats: SkinStats): Int =
         SkinId.entries.count { countsForCollection(it) && isUnlocked(it, stats) }
 
-    /** Wie viele Skins dieser Zähler insgesamt erreichen kann. */
+    /** Wie viele Skins dieser Zähler insgesamt erreichen kann (bleibt 39). */
     fun collectableCount(): Int = SkinId.entries.count { countsForCollection(it) }
+
+    /** Wie viele Meister-Skins es gibt (20). */
+    fun masteryCount(): Int = SkinId.entries.count { isMasterySkin(it) }
+
+    /** Wie viele Meister-Skins offen sind. */
+    fun masteryUnlockedCount(stats: SkinStats): Int =
+        SkinId.entries.count { isMasterySkin(it) && isUnlocked(it, stats) }
 
     /**
      * Wie viele Skins VERDIENT sind — Saison zählt mit, Gönner nicht.
@@ -593,8 +729,15 @@ object SkinPaint {
 
         SkinId.STERNCHEN, SkinId.ORDEN, SkinId.POKAL -> SkinFamily.AUFGABEN
 
-        SkinId.KUERBIS, SkinId.ZUCKERSTANGE, SkinId.HERZ,
-        SkinId.OSTEREI -> SkinFamily.SAISON
+        SkinId.SMARAGD, SkinId.RUBIN, SkinId.SAPHIR, SkinId.STERNENSTAUB, SkinId.SUPERNOVA,
+        SkinId.KRONJUWEL, SkinId.ZEITGEIST, SkinId.MONDLANDE, SkinId.EWIGKEIT,
+        SkinId.MARATHON, SkinId.LEGION, SkinId.UNSTERBLICH, SkinId.MILLIONAER, SkinId.TITAN,
+        SkinId.KALENDER, SkinId.JAHRESRING, SkinId.JAHRESLAUF, SkinId.AUFTRAG, SkinId.BLINDFLUG,
+        SkinId.KOSMOS -> SkinFamily.MEISTER
+
+        SkinId.KUERBIS, SkinId.ZUCKERSTANGE, SkinId.HERZ, SkinId.OSTEREI,
+        SkinId.SCHNEEMANN, SkinId.KLEEBLATT, SkinId.MAIKAEFER, SkinId.SONNENBLUME,
+        SkinId.EISCREME, SkinId.MUSCHEL, SkinId.DRACHEN, SkinId.AHORN -> SkinFamily.SAISON
 
         SkinId.DIAMANT, SkinId.PHOENIX, SkinId.ONYX -> SkinFamily.GOENNER
     }
@@ -904,6 +1047,198 @@ object SkinPaint {
                 if (noise(col, row, floor(t * 2f).toInt()) % 53 == 0) 0xFFFFFFFF else base
             }
 
+            // ===== Meister =====
+
+            SkinId.SMARAGD -> {
+                val facet = ((col + row * 2) % 3)
+                var base = when (facet) {
+                    0 -> 0xFF1F9E84
+                    1 -> 0xFF18826E
+                    else -> 0xFF126B58
+                }
+                val sweep = (t * 5.5f) % 19f - 3f
+                val d = abs(col + row * 0.5f - sweep)
+                if (d < 1.5f) base = mix(base, 0xFFC8FFF4, 1f - d / 1.5f)
+                base
+            }
+
+            SkinId.RUBIN -> {
+                val facet = ((col * 2 + row) % 3)
+                var base = when (facet) {
+                    0 -> 0xFFE02448
+                    1 -> 0xFFB81A38
+                    else -> 0xFF8C142B
+                }
+                val sweep = (t * 5.0f) % 19f - 3f
+                val d = abs(col - row * 0.5f + 5f - sweep)
+                if (d < 1.5f) base = mix(base, 0xFFFFC4D4, 1f - d / 1.5f)
+                base
+            }
+
+            SkinId.SAPHIR -> {
+                val facet = ((col + row) % 3)
+                var base = when (facet) {
+                    0 -> 0xFF2E68E0
+                    1 -> 0xFF224EB8
+                    else -> 0xFF183A8C
+                }
+                val sweep = (t * 5.2f) % 19f - 3f
+                val d = abs(col * 0.8f + row * 0.6f - sweep)
+                if (d < 1.5f) base = mix(base, 0xFFC4DCFF, 1f - d / 1.5f)
+                base
+            }
+
+            SkinId.STERNENSTAUB -> {
+                val step = floor(t * 2.5f).toInt()
+                val n = noise(col, row, step)
+                when {
+                    n % 31 == 0 -> 0xFFFFFFFF
+                    n % 19 == 0 -> 0xFFFFE07A
+                    isStar(col, row) -> 0xFFFFE89A
+                    else -> mix(0xFF2A2458, 0xFF161334, (col + row) / (GRID * 2f))
+                }
+            }
+
+            SkinId.SUPERNOVA -> {
+                val dx = col - MID
+                val dy = row - MID
+                val r = sqrt(dx * dx + dy * dy)
+                val pulse = 0.5f + 0.5f * sin(t * 3.8f - r * 0.9f)
+                when {
+                    r < 2.2f + pulse -> 0xFFFFF4B8
+                    r < 4.4f + pulse -> mix(0xFFFF8A2B, 0xFFFFD847, pulse)
+                    else -> mix(0xFFE02868, 0xFF4A1838, (r / 7f).coerceIn(0f, 1f))
+                }
+            }
+
+            SkinId.KRONJUWEL -> {
+                val pulse = 0.5f + 0.5f * sin(t * 3.0f + col * 0.6f)
+                when {
+                    row in 8..10 && col in 3..9 -> if ((col + row) % 2 == 0) 0xFFFFE27A else 0xFFD49A18
+                    row == 7 && (col == 3 || col == 6 || col == 9) -> mix(0xFFFFE27A, 0xFFFFFFFF, pulse)
+                    else -> shaded(col, row, 0xFF7B3FA8, 0xFF4A206E)
+                }
+            }
+
+            SkinId.ZEITGEIST -> {
+                val wave = 0.5f + 0.5f * sin(t * 3.2f + (col - row) * 0.5f)
+                val dx = col - MID
+                val dy = row - MID
+                val r = sqrt(dx * dx + dy * dy)
+                when {
+                    abs(r - 4.2f) < 0.75f -> mix(0xFFD4A238, 0xFFC8FAFF, wave)
+                    r < 1.8f -> 0xFFFFE89A
+                    else -> shaded(col, row, 0xFF3FA8C4, 0xFF22627C)
+                }
+            }
+
+            SkinId.MONDLANDE -> when {
+                (col == 3 && row == 9) || (col == 4 && row == 9) || (col == 8 && row == 10) ||
+                    (col == 9 && row == 8) || (col == 2 && row == 6) -> 0xFF6B768E
+                else -> shaded(col, row, 0xFFB8C4DC, 0xFF7D8AA4)
+            }
+
+            SkinId.EWIGKEIT -> {
+                val glow = 0.5f + 0.5f * sin(t * 2.4f + row * 0.7f)
+                val hourglass = abs(col - MID) <= abs(row - MID) * 0.65f + 0.6f
+                if (hourglass) mix(0xFFD4A238, 0xFFFFE89A, glow)
+                else shaded(col, row, 0xFF3A3046, 0xFF261E2C)
+            }
+
+            SkinId.MARATHON -> when {
+                col in 5..7 -> shaded(col, row, 0xFFFFF2E0, 0xFFD9C8B2)
+                else -> shaded(col, row, 0xFFD23848, 0xFF941F2E)
+            }
+
+            SkinId.LEGION -> when {
+                row == 6 || col == 6 -> 0xFFFFE6C8
+                abs(col - MID) + abs(row - MID) > 6.5f -> 0xFF5A3418
+                else -> shaded(col, row, 0xFFC47A3C, 0xFF7D4820)
+            }
+
+            SkinId.UNSTERBLICH -> {
+                val wave = 0.5f + 0.5f * sin(t * 3.5f - row * 0.75f + col * 0.35f)
+                val c = mix(0xFFC87424, 0xFFFFE09A, wave)
+                if (row <= 2 && wave > 0.6f) 0xFFFFFFFF else c
+            }
+
+            SkinId.MILLIONAER -> {
+                val step = floor(t * 3f).toInt()
+                val base = if ((col + row) % 2 == 0) 0xFFFFC828 else 0xFFE09E00
+                when {
+                    noise(col, row, step) % 29 == 0 -> 0xFFFFFFFF
+                    col + row > GRID * 1.15f -> mix(base, 0xFF8A5E00, 0.3f)
+                    else -> base
+                }
+            }
+
+            SkinId.TITAN -> {
+                val pulse = 0.5f + 0.5f * sin(t * 3.0f)
+                val dx = col - MID
+                val dy = row - MID
+                val r = sqrt(dx * dx + dy * dy)
+                when {
+                    r < 2.2f -> mix(0xFF3E9AC4, 0xFF7CE8FF, pulse)
+                    row == 6 || col == 6 -> 0xFF2B3444
+                    else -> shaded(col, row, 0xFF4C5A72, 0xFF2B3444)
+                }
+            }
+
+            SkinId.KALENDER -> when {
+                (col == 6 && row in 8..11) || (row == 9 && col in 3..9) -> 0xFFFFE07A
+                (col + row) % 4 == 0 -> 0xFF4672C4
+                else -> shaded(col, row, 0xFF32569E, 0xFF1C3362)
+            }
+
+            SkinId.JAHRESRING -> {
+                val dx = col - MID
+                val dy = row - MID
+                val ring = floor(sqrt(dx * dx + dy * dy)).toInt()
+                when (ring % 2) {
+                    0 -> shaded(col, row, 0xFFA46838, 0xFF6B4020)
+                    else -> shaded(col, row, 0xFFD49A62, 0xFF8C5A32)
+                }
+            }
+
+            SkinId.JAHRESLAUF -> {
+                val band = ((floor(t * 1.2f).toInt() + col / 3) % 4 + 4) % 4
+                val c = when (band) {
+                    0 -> 0xFFFFB8D9 // Frühling
+                    1 -> 0xFFFFC93C // Sommer
+                    2 -> 0xFFC2551E // Herbst
+                    else -> 0xFF8CEEFF // Winter
+                }
+                if (col + row > GRID * 1.15f) mix(c, 0xFF202030, 0.25f) else c
+            }
+
+            SkinId.AUFTRAG -> when {
+                (row == 9 && col in 3..9) || (row == 10 && col in 4..8) || (row == 8 && (col == 2 || col == 10)) -> 0xFFFFDF7A
+                else -> shaded(col, row, 0xFF283E7A, 0xFF17264E)
+            }
+
+            SkinId.BLINDFLUG -> {
+                val dx = col - MID
+                val dy = row - MID
+                val r = sqrt(dx * dx + dy * dy)
+                val ringPos = (t * 4.2f) % 8f
+                if (abs(r - ringPos) < 1.0f) 0xFFAEE2FF
+                else shaded(col, row, 0xFF4A668C, 0xFF283A54)
+            }
+
+            SkinId.KOSMOS -> {
+                val wave = 0.5f + 0.5f * sin(t * 2.4f + col * 0.6f - row * 0.5f)
+                val step = floor(t * 2f).toInt()
+                when {
+                    noise(col, row, step) % 37 == 0 -> 0xFFFFFFFF
+                    wave > 0.72f -> 0xFFFF6FD8
+                    wave < 0.28f -> 0xFF7CE8FF
+                    isStar(col, row) -> 0xFFFFE07A
+                    else -> shaded(col, row, 0xFF2E1E5C, 0xFF140C2E)
+                }
+            }
+
+            // ===== Saison =====
+
             SkinId.ZUCKERSTANGE -> {
                 val band = floor((col + row - t * 4f) / 2.2f).toInt()
                 if (((band % 2) + 2) % 2 == 0) shaded(col, row, 0xFFE8452F, 0xFFC2301F)
@@ -920,6 +1255,59 @@ object SkinPaint {
                 val band = (row + (if (col % 2 == 0) 1 else 0)) / 2 % 4
                 if (band == 1 && col % 3 == 0) 0xFFFFFFFF
                 else shaded(col, row, EASTER_COLORS[band][0], EASTER_COLORS[band][1])
+            }
+
+            SkinId.SCHNEEMANN -> when {
+                row in 8..9 -> if (col % 2 == 0) 0xFFE03E48 else 0xFFFF7A7C
+                (col == 6 && row == 10) || (col == 6 && row == 11) -> 0xFF2A2630
+                else -> shaded(col, row, 0xFFF2F6FC, 0xFFC4D8EE)
+            }
+
+            SkinId.KLEEBLATT -> when {
+                (col == 6 && row == 9) || (col == 5 && row == 10) || (col == 7 && row == 10) -> 0xFFFFE07A
+                else -> shaded(col, row, 0xFF1F7A5A, 0xFF145640)
+            }
+
+            SkinId.MAIKAEFER -> when {
+                row <= 3 -> shaded(col, row, 0xFF3E2A22, 0xFF261812)
+                col == 6 -> 0xFF3E2A22
+                row == 8 && col % 2 == 0 -> 0xFFFFE8C8
+                else -> shaded(col, row, 0xFF9C5428, 0xFF6B3618)
+            }
+
+            SkinId.SONNENBLUME -> {
+                val dx = col - MID
+                val dy = row - MID
+                if (sqrt(dx * dx + dy * dy) < 2.8f) shaded(col, row, 0xFF5A341C, 0xFF3A2010)
+                else shaded(col, row, 0xFFFFC828, 0xFFE09E00)
+            }
+
+            SkinId.EISCREME -> when {
+                row >= 8 -> if ((col + row) % 2 == 0) 0xFFD49A54 else 0xFFAD7436
+                row >= 5 -> shaded(col, row, 0xFFFFF2D6, 0xFFE8D4B0)
+                isSprinkle(col, row) -> SPRINKLE_COLORS[(col + row) % SPRINKLE_COLORS.size]
+                else -> shaded(col, row, 0xFFFF88B4, 0xFFE05A8E)
+            }
+
+            SkinId.MUSCHEL -> {
+                val ridge = (col % 3 == 0)
+                if (row >= 9 && col in 5..7) 0xFFFFF2EC
+                else if (ridge) shaded(col, row, 0xFFFFC2AE, 0xFFD66E58)
+                else shaded(col, row, 0xFFFFA88C, 0xFFD66E58)
+            }
+
+            SkinId.DRACHEN -> {
+                val shimmer = if (floor(t * 2.5f).toInt() % 2 == 0) 0xFFFFE27A else 0xFFFFF4B8
+                when {
+                    col == 6 || row == 8 -> shimmer
+                    (col < 6) xor (row < 8) -> shaded(col, row, 0xFFE03E48, 0xFFA8202A)
+                    else -> shaded(col, row, 0xFF3CA4E8, 0xFF226AA8)
+                }
+            }
+
+            SkinId.AHORN -> when {
+                (col == 6 && row in 8..11) || (row == 9 && col in 4..8) -> 0xFFFFB84A
+                else -> shaded(col, row, 0xFFD84A24, 0xFF9E2C18)
             }
 
             // ===== Gönner =====
@@ -1078,20 +1466,25 @@ object SkinPaint {
      */
     const val HEAT_SCORE = 40
 
-    /** Legierungen von MEDAILLE: Zinn, Bronze, Silber, Gold, Platin. */
+    /** Legierungen von MEDAILLE: Zinn, Bronze, Silber, Gold, Platin, Smaragd, Diamant, Meister. */
     private val MEDAL_COLORS = arrayOf(
         longArrayOf(0xFFB8BEC9, 0xFF8A909C),
         longArrayOf(0xFFCD7F32, 0xFF9C5A1E),
         longArrayOf(0xFFC0C0C0, 0xFF8F8F9C),
         longArrayOf(0xFFFFD700, 0xFFC9A400),
-        longArrayOf(0xFFE5E4E2, 0xFFADB5C4)
+        longArrayOf(0xFFE5E4E2, 0xFFADB5C4),
+        longArrayOf(0xFF22B89A, 0xFF147A68),
+        longArrayOf(0xFF7CE8FF, 0xFF3E9AC4),
+        longArrayOf(0xFFFF5E9C, 0xFFC02868)
     )
 
     /**
-     * Medaillenstufe eines Scores (0 = noch keine). Spiegelt MedalTier aus
-     * der App — der Gleichstand ist per Test abgesichert.
+     * Medaillenstufe eines Scores (0 = noch keine). Spiegelt MedalPaint.
      */
     fun medalTier(score: Int): Int = when {
+        score >= 200 -> 7
+        score >= 125 -> 6
+        score >= 75 -> 5
         score >= 40 -> 4
         score >= 30 -> 3
         score >= 20 -> 2

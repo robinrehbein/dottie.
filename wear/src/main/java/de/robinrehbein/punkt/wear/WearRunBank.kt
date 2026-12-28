@@ -22,7 +22,14 @@ import java.time.LocalDate
 internal class WearRunBank(private val prefs: SharedPreferences) {
 
     /** [epochDay] ist der Tag, an dem der Lauf gestartet ist, nicht "jetzt". */
-    fun bank(score: Int, maxPerfectStreak: Int, epochDay: Long, daily: Boolean) {
+    fun bank(
+        score: Int,
+        maxPerfectStreak: Int,
+        epochDay: Long,
+        daily: Boolean,
+        perfectHits: Int = 0,
+        blindHits: Int = 0
+    ) {
         settleClock(epochDay)
         val editor = prefs.edit()
         if (score > prefs.getInt(KEY_BEST, 0)) editor.putInt(KEY_BEST, score)
@@ -34,7 +41,11 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
         // Ausdauer-Zähler fortschreiben (Läufe, Punktesumme, Tage, Monate,
         // Saison) — sie tragen die Skins, die nicht am Rekord hängen.
         val before = readProgress()
-        appendProgress(editor, before, before.afterRun(score, LocalDate.ofEpochDay(epochDay)))
+        appendProgress(
+            editor,
+            before,
+            before.afterRun(score, LocalDate.ofEpochDay(epochDay), perfectHits, blindHits, daily)
+        )
         if (daily) appendDailyRun(editor, epochDay, score)
         editor.apply()
     }
@@ -190,7 +201,10 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
         lastPlayedDay = prefs.getLong(KEY_LAST_PLAYED_DAY, Long.MIN_VALUE),
         monthsPlayed = prefs.getInt(KEY_MONTHS_PLAYED, 0),
         seasonEarned = prefs.getInt(KEY_SEASON_EARNED, 0),
-        season = seasonProgress()
+        season = seasonProgress(),
+        totalPerfects = prefs.getInt(KEY_TOTAL_PERFECTS, 0),
+        totalBlindHits = prefs.getInt(KEY_TOTAL_BLIND_HITS, 0),
+        dailyRuns = prefs.getInt(KEY_DAILY_RUNS, 0)
     )
 
     /** Nur schreiben, was sich geändert hat — der Rest ist schon da. */
@@ -216,6 +230,15 @@ internal class WearRunBank(private val prefs: SharedPreferences) {
             editor.putInt(KEY_SEASON_EARNED, after.seasonEarned)
         }
         if (after.season != before.season) putSeasonProgress(editor, after.season)
+        if (after.totalPerfects != before.totalPerfects) {
+            editor.putInt(KEY_TOTAL_PERFECTS, after.totalPerfects)
+        }
+        if (after.totalBlindHits != before.totalBlindHits) {
+            editor.putInt(KEY_TOTAL_BLIND_HITS, after.totalBlindHits)
+        }
+        if (after.dailyRuns != before.dailyRuns) {
+            editor.putInt(KEY_DAILY_RUNS, after.dailyRuns)
+        }
     }
 
     /** Immer alle drei zusammen: Eine Maske ohne ihr Fenster wäre wertlos. */

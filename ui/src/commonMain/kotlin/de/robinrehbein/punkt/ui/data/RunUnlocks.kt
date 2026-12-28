@@ -8,6 +8,8 @@ import de.robinrehbein.punkt.game.SkinPaint
 import de.robinrehbein.punkt.game.SkinStats
 import de.robinrehbein.punkt.game.SoundBank
 import de.robinrehbein.punkt.game.SoundSetId
+import de.robinrehbein.punkt.game.TrailId
+import de.robinrehbein.punkt.game.TrailPaint
 
 /** Eine Kachel der Sammlung, die ein Lauf geöffnet hat. */
 sealed interface RunUnlock {
@@ -15,6 +17,7 @@ sealed interface RunUnlock {
     data class Skin(val id: SkinId) : RunUnlock
     data class Sound(val id: SoundSetId) : RunUnlock
     data class Frame(val id: CardFrame) : RunUnlock
+    data class Trail(val id: TrailId) : RunUnlock
 }
 
 /**
@@ -33,6 +36,7 @@ internal fun runUnlocks(before: SkinStats, after: SkinStats): List<RunUnlock> {
         ScenePaint.ORDER.forEach { if (CollectionSeen.key(it) in neu) add(RunUnlock.Scene(it)) }
         SkinPaint.ORDER.forEach { if (CollectionSeen.key(it) in neu) add(RunUnlock.Skin(it)) }
         SoundBank.ORDER.forEach { if (CollectionSeen.key(it) in neu) add(RunUnlock.Sound(it)) }
+        TrailPaint.ORDER.forEach { if (CollectionSeen.key(it) in neu) add(RunUnlock.Trail(it)) }
         CardFrame.entries.forEach { if (CollectionSeen.key(it) in neu) add(RunUnlock.Frame(it)) }
     }
 }
@@ -46,7 +50,7 @@ internal sealed interface UnlockSummary {
     data object SeasonSkin : UnlockSummary
 
     /** Mehrere: gezählt je Art, damit keine Art hinter der anderen verschwindet. */
-    data class Counts(val scenes: Int, val skins: Int, val sounds: Int, val frames: Int) : UnlockSummary
+    data class Counts(val scenes: Int, val skins: Int, val sounds: Int, val frames: Int, val trails: Int = 0) : UnlockSummary
 }
 
 /**
@@ -66,7 +70,8 @@ internal fun unlockSummary(unlocks: List<RunUnlock>, seasonSkin: Boolean): Unloc
             scenes = unlocks.count { it is RunUnlock.Scene },
             skins = unlocks.count { it is RunUnlock.Skin } + if (seasonSkin) 1 else 0,
             sounds = unlocks.count { it is RunUnlock.Sound },
-            frames = unlocks.count { it is RunUnlock.Frame }
+            frames = unlocks.count { it is RunUnlock.Frame },
+            trails = unlocks.count { it is RunUnlock.Trail }
         )
     }
 }

@@ -60,7 +60,16 @@ enum class CardFrame {
      * türkisen Band darunter, ein oranger Sockel und Eckrosetten aus
      * Gold und Perlmutt. Wer sie trägt, hat alle drei Sammlungen voll.
      */
-    KRONE
+    KRONE,
+
+    /** Endgame: alle 10 Welten freigeschaltet. */
+    STERNENBAND,
+
+    /** Endgame: alle 12 Ton-Sets freigeschaltet. */
+    KLANGKRONE,
+
+    /** Endgame: alle 10 Schweife UND alle 20 Meister-Skins freigeschaltet. */
+    OLYMP
 }
 
 /**
@@ -172,6 +181,18 @@ enum class Epithet(
     val pt: String,
     val fr: String
 ) {
+    /** Endgame: Rekord 200. */
+    MYTHOS("MYTHOS", "MYTH", "MITO", "MITO", "MYTHE"),
+
+    /** Endgame: 1.000 Perfekt-Treffer insgesamt. */
+    GROSSMEISTER("GROSSMEISTER", "GRANDMASTER", "GRAN MAESTRO", "GRÃO-MESTRE", "GRAND MAÎTRE"),
+
+    /** Endgame: 100 Blindtreffer im Nebel. */
+    NEBELGEIST("NEBELGEIST", "FOG PHANTOM", "ESPECTRO", "FANTASMA", "SPECTRE"),
+
+    /** Endgame: 12 verschiedene Monate gespielt. */
+    ZEITLOS("ZEITLOS", "TIMELESS", "ETERNO", "ATEMPORAL", "INTEMPOREL"),
+
     /** Der höchste Rekord, den die Sammlung überhaupt fordert (HOLO). */
     LEGENDE("LEGENDE", "LEGEND", "LEYENDA", "LENDA", "LÉGENDE"),
 
@@ -266,11 +287,15 @@ object CardStyle {
         CardFrame.DOPPELLINIE -> SkinPaint.unlockedCount(stats) >= FRAME_STEPS[0]
         CardFrame.ZINNEN -> SkinPaint.unlockedCount(stats) >= FRAME_STEPS[1]
         CardFrame.PRACHT -> SkinPaint.unlockedCount(stats) >= FRAME_STEPS[2]
-        // Über ScenePaint.isUnlocked, also samt Besitz-Menge: Wer eine
-        // Welt aus dem Bestand behält, verliert auch die Kaskade nicht.
-        CardFrame.KASKADE -> ScenePaint.unlockedCount(stats) == SceneId.entries.size
-        CardFrame.PERLENKRANZ -> SoundBank.unlockedCount(stats) == SoundSetId.entries.size
+        // Über classicUnlockedCount: Bestandsschutz für bestehende Besitzer.
+        CardFrame.KASKADE -> ScenePaint.classicUnlockedCount(stats) == ScenePaint.CLASSIC_SCENES.size + 1
+        CardFrame.PERLENKRANZ -> SoundBank.classicUnlockedCount(stats) == SoundBank.CLASSIC_SOUNDS.size
         CardFrame.KRONE -> SkinPaint.unlockedCount(stats) == SkinPaint.collectableCount()
+        CardFrame.STERNENBAND -> ScenePaint.unlockedCount(stats) == SceneId.entries.size
+        CardFrame.KLANGKRONE -> SoundBank.unlockedCount(stats) == SoundSetId.entries.size
+        CardFrame.OLYMP ->
+            TrailPaint.unlockedCount(stats) == TrailId.entries.size &&
+                SkinPaint.masteryUnlockedCount(stats) == SkinPaint.masteryCount()
     }
 
     /**
@@ -522,6 +547,57 @@ object CardStyle {
             FramePart(FrameShape.ECKBLOCK, 5, 14, FrameTone.ACCENT),
             FramePart(FrameShape.ECKRAUTE, 6, 12, FrameTone.PEARL),
             FramePart(FrameShape.ECKBLOCK, 10, 4, FrameTone.GOLD)
+        ),
+
+        // Endgame: alle 10 Welten (Stärke 19).
+        CardFrame.STERNENBAND to listOf(
+            FramePart(FrameShape.BAND, 0, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.BAND, 2, 4, FrameTone.INLAY),
+            FramePart(FrameShape.ZAEHNE, 3, 2, FrameTone.GOLD, step = 8),
+            FramePart(FrameShape.BAND, 6, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.BAND, 8, 4, FrameTone.GOLD),
+            FramePart(FrameShape.PERLEN, 8, 4, FrameTone.PEARL, step = 8, phase = 4),
+            FramePart(FrameShape.BAND, 12, 5, FrameTone.INLAY),
+            FramePart(FrameShape.BAND, 17, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.ECKBLOCK, 0, 24, FrameTone.OUTLINE),
+            FramePart(FrameShape.ECKRAUTE, 1, 22, FrameTone.INLAY),
+            FramePart(FrameShape.ECKRAUTE, 5, 14, FrameTone.GOLD),
+            FramePart(FrameShape.ECKBLOCK, 9, 6, FrameTone.PEARL)
+        ),
+
+        // Endgame: alle 12 Ton-Sets (Stärke 20).
+        CardFrame.KLANGKRONE to listOf(
+            FramePart(FrameShape.BAND, 0, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.BAND, 2, 4, FrameTone.ACCENT),
+            FramePart(FrameShape.PERLEN, 2, 4, FrameTone.GOLD, step = 6),
+            FramePart(FrameShape.BAND, 6, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.BAND, 8, 6, FrameTone.PEARL),
+            FramePart(FrameShape.ZAEHNE, 10, 2, FrameTone.ACCENT, step = 6, phase = 3),
+            FramePart(FrameShape.BAND, 14, 4, FrameTone.GOLD),
+            FramePart(FrameShape.BAND, 18, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.ECKBLOCK, 0, 24, FrameTone.OUTLINE),
+            FramePart(FrameShape.ECKBLOCK, 2, 20, FrameTone.GOLD),
+            FramePart(FrameShape.ECKRAUTE, 4, 16, FrameTone.ACCENT),
+            FramePart(FrameShape.ECKBLOCK, 8, 8, FrameTone.PEARL)
+        ),
+
+        // Endgame: alle Schweife und alle Meister-Skins (Stärke 21).
+        CardFrame.OLYMP to listOf(
+            FramePart(FrameShape.BAND, 0, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.BAND, 2, 5, FrameTone.GOLD),
+            FramePart(FrameShape.ZAEHNE, 2, 2, FrameTone.PEARL, step = 6),
+            FramePart(FrameShape.BAND, 7, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.BAND, 9, 4, FrameTone.ACCENT),
+            FramePart(FrameShape.PERLEN, 9, 4, FrameTone.GOLD, step = 6, phase = 3),
+            FramePart(FrameShape.BAND, 13, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.BAND, 15, 4, FrameTone.INLAY),
+            FramePart(FrameShape.BAND, 19, 2, FrameTone.OUTLINE),
+            FramePart(FrameShape.ECKBLOCK, 0, 26, FrameTone.OUTLINE),
+            FramePart(FrameShape.ECKRAUTE, 1, 24, FrameTone.GOLD),
+            FramePart(FrameShape.ECKBLOCK, 5, 16, FrameTone.INLAY),
+            FramePart(FrameShape.ECKRAUTE, 6, 14, FrameTone.PEARL),
+            FramePart(FrameShape.ECKBLOCK, 10, 6, FrameTone.ACCENT),
+            FramePart(FrameShape.ECKBLOCK, 11, 4, FrameTone.GOLD)
         )
     )
 
@@ -674,6 +750,10 @@ object CardStyle {
      * einer geteilten Karte nicht mehr.
      */
     fun qualifies(epithet: Epithet, stats: SkinStats): Boolean = when (epithet) {
+        Epithet.MYTHOS -> stats.bestScore >= 200
+        Epithet.GROSSMEISTER -> stats.totalPerfects >= 1_000
+        Epithet.NEBELGEIST -> stats.totalBlindHits >= 100
+        Epithet.ZEITLOS -> stats.monthsPlayed >= 12
         Epithet.LEGENDE -> stats.bestScore >= 80
         Epithet.UHRWERK -> stats.bestPerfectStreak >= 15
         Epithet.UNBEIRRBAR -> stats.bestDailyStreak >= 30
@@ -685,15 +765,22 @@ object CardStyle {
     }
 
     /**
-     * Der Beiname dieses Spielstands — null in den ersten Läufen. Dass
-     * ganz am Anfang keiner steht, ist gewollt: Der erste Titel soll ein
-     * Ereignis sein und kein Begrüßungsgeschenk.
-     *
-     * Treffen mehrere zu (und das ist der Normalfall, sobald jemand länger
-     * spielt), gewinnt der oberste — siehe [Epithet].
+     * Der Beiname dieses Spielstands — null in den ersten Läufen.
      */
     fun epithet(stats: SkinStats): Epithet? =
         Epithet.entries.firstOrNull { qualifies(it, stats) }
+
+    /** Alle verdienten Beinamen in Rangfolge. */
+    fun unlockedEpithets(stats: SkinStats): List<Epithet> =
+        Epithet.entries.filter { qualifies(it, stats) }
+
+    /** Der gewählte Beiname, falls verdient — sonst die automatische Vorgabe. */
+    fun epithet(chosen: Epithet?, stats: SkinStats): Epithet? =
+        if (chosen != null && qualifies(chosen, stats)) chosen else epithet(stats)
+
+    /** Beiname zu einem gespeicherten Namen, null bei Unbekanntem. */
+    fun epithetFromName(name: String?): Epithet? =
+        Epithet.entries.firstOrNull { it.name == name }
 
     /**
      * Der Titel in der Sprache der Oberfläche. [language] ist der

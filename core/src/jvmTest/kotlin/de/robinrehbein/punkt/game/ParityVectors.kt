@@ -191,6 +191,7 @@ object ParityVectors {
         out.skins()
         out.scenes()
         out.sounds()
+        out.trails()
         out.frames()
         out.progress()
         out.rng()
@@ -294,7 +295,7 @@ object ParityVectors {
                 argb(MedalPaint.shade(it))
             )
         }
-        listOf(0, 9, 10, 19, 20, 29, 30, 39, 40, 999).forEach { score ->
+        listOf(0, 9, 10, 19, 20, 29, 30, 39, 40, 74, 75, 124, 125, 199, 200, 999).forEach { score ->
             line(
                 "medal.forScore.$score",
                 MedalPaint.forScore(score)?.name ?: "-",
@@ -569,6 +570,24 @@ object ParityVectors {
         appendLine()
     }
 
+    private fun StringBuilder.trails() {
+        section("Schweife (TrailPaint) — die fünfte Sammlung.")
+        line("trail.order", *TrailId.entries.map { it.name }.toTypedArray())
+        TrailId.entries.forEach { id ->
+            val style = TrailPaint.of(id)
+            line(
+                "trail.style.${id.name}",
+                style.shape.name,
+                argb(style.primary),
+                argb(style.secondary),
+                argb(style.accent),
+                style.steps.toString(),
+                f(style.spacing)
+            )
+        }
+        appendLine()
+    }
+
     private fun StringBuilder.frames() {
         section(
             "Kartenrahmen (CardStyle) — die vierte Sammlung.\n" +
@@ -722,7 +741,8 @@ object ParityVectors {
     private fun goalToken(goal: Goal): String {
         val subject = goal.skin?.let { "SKIN:${it.name}" }
             ?: goal.scene?.let { "SCENE:${it.name}" }
-            ?: "SOUND:${goal.sound!!.name}"
+            ?: goal.sound?.let { "SOUND:${it.name}" }
+            ?: "TRAIL:${goal.trail!!.name}"
         return "$subject|${goal.axis.name}|${goal.current}|${goal.target}"
     }
 

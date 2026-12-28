@@ -314,6 +314,15 @@ class StatsSync(
         const val KEY_SEASON_MASK = "season_mask"
         const val KEY_SEASON_LEGACY = "season_legacy"
 
+        // Neue Lebenszeit-Achsen, Schweif-Wahl und Ranglisten-Spitzname (ab v2.44).
+        const val KEY_TOTAL_PERFECTS = "total_perfects"
+        const val KEY_TOTAL_BLIND_HITS = "total_blind_hits"
+        const val KEY_DAILY_RUNS = "daily_runs"
+        const val KEY_TRAIL = "trail"
+        const val KEY_TRAIL_CHANGED = "trail_changed_at"
+        const val KEY_LEADERBOARD_NAME = "leaderboard_name"
+        const val KEY_LEADERBOARD_NAME_CHANGED = "leaderboard_name_changed_at"
+
         fun DataMap.putState(s: SyncState) {
             putInt(KEY_BEST, s.bestScore)
             putInt(KEY_RUNS, s.runCount)
@@ -341,6 +350,13 @@ class StatsSync(
             putInt(KEY_JOKER_EARNED, s.jokersEarned)
             putLongArray(KEY_JOKER_DAYS, s.jokerDays.sorted().toLongArray())
             putString(KEY_DAILY_LOG, s.dailyLog.encode())
+            putInt(KEY_TOTAL_PERFECTS, s.totalPerfects)
+            putInt(KEY_TOTAL_BLIND_HITS, s.totalBlindHits)
+            putInt(KEY_DAILY_RUNS, s.dailyRuns)
+            putString(KEY_TRAIL, s.trail)
+            putLong(KEY_TRAIL_CHANGED, s.trailChangedAt)
+            putString(KEY_LEADERBOARD_NAME, s.leaderboardName)
+            putLong(KEY_LEADERBOARD_NAME_CHANGED, s.leaderboardNameChangedAt)
         }
 
         fun DataMap.toState() = sanitizeSyncState(
@@ -378,7 +394,14 @@ class StatsSync(
                 missionsDone = getInt(KEY_MISSIONS_DONE, 0),
                 jokersEarned = getInt(KEY_JOKER_EARNED, 0),
                 jokerDays = getLongArray(KEY_JOKER_DAYS)?.toSet() ?: emptySet(),
-                dailyLog = DailyLog.decode(getString(KEY_DAILY_LOG, ""))
+                dailyLog = DailyLog.decode(getString(KEY_DAILY_LOG, "")),
+                totalPerfects = getInt(KEY_TOTAL_PERFECTS, 0),
+                totalBlindHits = getInt(KEY_TOTAL_BLIND_HITS, 0),
+                dailyRuns = getInt(KEY_DAILY_RUNS, 0),
+                trail = getString(KEY_TRAIL, ""),
+                trailChangedAt = getLong(KEY_TRAIL_CHANGED, 0L),
+                leaderboardName = getString(KEY_LEADERBOARD_NAME, ""),
+                leaderboardNameChangedAt = getLong(KEY_LEADERBOARD_NAME_CHANGED, 0L)
             )
         )
     }
@@ -391,6 +414,8 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
     val safeSkin = state.skin.trim()
     val safeScene = state.scene.trim()
     val safeSound = state.sound.trim()
+    val safeTrail = state.trail.trim()
+    val safeLeaderboardName = state.leaderboardName.trim()
     return state.copy(
         bestScore = state.bestScore.coerceAtLeast(0),
         runCount = state.runCount.coerceAtLeast(0),
@@ -417,7 +442,14 @@ internal fun sanitizeSyncState(state: SyncState): SyncState {
         jokerDays = state.jokerDays.filterTo(LinkedHashSet()) { it > 0L },
         // Kein Eintrag kann nach dem letzten Daily-Tag liegen.
         dailyLog = DailyLog(state.dailyLog.streaks.filter { (day, streak) -> day > 0L && streak > 0 })
-            .notAfter(state.dailyDay)
+            .notAfter(state.dailyDay),
+        totalPerfects = state.totalPerfects.coerceAtLeast(0),
+        totalBlindHits = state.totalBlindHits.coerceAtLeast(0),
+        dailyRuns = state.dailyRuns.coerceAtLeast(0),
+        trail = safeTrail,
+        trailChangedAt = if (safeTrail.isEmpty()) 0L else state.trailChangedAt.coerceAtLeast(0L),
+        leaderboardName = safeLeaderboardName,
+        leaderboardNameChangedAt = if (safeLeaderboardName.isEmpty()) 0L else state.leaderboardNameChangedAt.coerceAtLeast(0L)
     )
 }
 

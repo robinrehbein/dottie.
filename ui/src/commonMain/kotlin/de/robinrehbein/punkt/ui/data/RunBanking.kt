@@ -54,6 +54,7 @@ internal fun GameStore.bankRun(run: FinishedRun): BankedRun {
         year = run.year
     )
     submitPerfectStreak(facts.maxPerfectStreak)
+    submitRunSkills(facts.perfectHits, facts.blindHits, facts.daily)
     var firstDailyToday = false
     var dailyJokersUsed = 0
     var dailyBestBeaten = false

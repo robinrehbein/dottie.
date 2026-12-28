@@ -42,17 +42,24 @@ enum class GoalAxis {
     SKIN_COLLECTION,
 
     /** Gesammelte Kulissen — die Bedingung des WELTRAUM. */
-    SCENE_COLLECTION
+    SCENE_COLLECTION,
+
+    /** Perfekt-Treffer insgesamt. */
+    TOTAL_PERFECTS,
+
+    /** BLIND!-Treffer im Nebel insgesamt. */
+    TOTAL_BLIND_HITS,
+
+    /** Gespielte Daily-Läufe insgesamt. */
+    DAILY_RUNS,
+
+    /** Verdiente Meister-Skins — die Bedingung des KOSMOS. */
+    MASTERY_COLLECTION
 }
 
 /**
  * Ein noch offenes Ziel: was es freischaltet, woran es hängt, wo man
- * steht und wo es fällt.
- *
- * [skin], [scene] und [sound] sind bewusst drei Felder statt einer
- * versiegelten Klasse: Dieselbe Form wird nach JavaScript und Swift
- * portiert, und dort sind drei Optionale billiger als eine nachgebaute
- * Vererbungshierarchie. Genau eines von dreien ist gesetzt.
+ * steht und wo es fällt. Genau eines von vieren ist gesetzt.
  */
 data class Goal(
     val skin: SkinId?,
@@ -61,11 +68,12 @@ data class Goal(
     val axis: GoalAxis,
     /** Aktueller Stand auf der Achse, nie größer als [target]. */
     val current: Int,
-    val target: Int
+    val target: Int,
+    val trail: TrailId? = null
 ) {
     init {
-        require(listOfNotNull(skin, scene, sound).size == 1) {
-            "Ein Ziel schaltet genau einen Skin ODER eine Kulisse ODER ein Ton-Set frei"
+        require(listOfNotNull(skin, scene, sound, trail).size == 1) {
+            "Ein Ziel schaltet genau einen Skin ODER eine Kulisse ODER ein Ton-Set ODER einen Schweif frei"
         }
     }
 
@@ -153,29 +161,40 @@ object Progress {
 
         Triple(SkinId.STERNCHEN, GoalAxis.MISSIONS_DONE, 10),
         Triple(SkinId.ORDEN, GoalAxis.MISSIONS_DONE, 40),
-        Triple(SkinId.POKAL, GoalAxis.MISSIONS_DONE, 100)
+        Triple(SkinId.POKAL, GoalAxis.MISSIONS_DONE, 100),
+
+        Triple(SkinId.SMARAGD, GoalAxis.BEST_SCORE, 110),
+        Triple(SkinId.RUBIN, GoalAxis.BEST_SCORE, 130),
+        Triple(SkinId.SAPHIR, GoalAxis.BEST_SCORE, 160),
+        Triple(SkinId.STERNENSTAUB, GoalAxis.BEST_SCORE, 200),
+        Triple(SkinId.SUPERNOVA, GoalAxis.BEST_SCORE, 250),
+        Triple(SkinId.KRONJUWEL, GoalAxis.PERFECT_STREAK, 25),
+        Triple(SkinId.ZEITGEIST, GoalAxis.PERFECT_STREAK, 30),
+        Triple(SkinId.MONDLANDE, GoalAxis.DAILY_STREAK, 45),
+        Triple(SkinId.EWIGKEIT, GoalAxis.DAILY_STREAK, 100),
+        Triple(SkinId.MARATHON, GoalAxis.RUN_COUNT, 500),
+        Triple(SkinId.LEGION, GoalAxis.RUN_COUNT, 1_000),
+        Triple(SkinId.UNSTERBLICH, GoalAxis.RUN_COUNT, 2_000),
+        Triple(SkinId.MILLIONAER, GoalAxis.TOTAL_SCORE, 50_000),
+        Triple(SkinId.TITAN, GoalAxis.TOTAL_SCORE, 100_000),
+        Triple(SkinId.KALENDER, GoalAxis.DAYS_PLAYED, 60),
+        Triple(SkinId.JAHRESRING, GoalAxis.MONTHS_PLAYED, 6),
+        Triple(SkinId.JAHRESLAUF, GoalAxis.MONTHS_PLAYED, 12),
+        Triple(SkinId.AUFTRAG, GoalAxis.MISSIONS_DONE, 250),
+        Triple(SkinId.BLINDFLUG, GoalAxis.TOTAL_BLIND_HITS, 100)
     )
 
-    /**
-     * Dieselbe Tabelle für die Welten (siehe [ScenePaint.ruleMet]). Eine
-     * Welt aus der Besitz-Menge taucht hier nicht als Ziel auf, weil
-     * [goals] über [ScenePaint.isUnlocked] fragt.
-     */
     internal val SCENE_THRESHOLDS: List<Triple<SceneId, GoalAxis, Int>> = listOf(
         Triple(SceneId.WUESTE, GoalAxis.RUN_COUNT, 100),
         Triple(SceneId.MEER, GoalAxis.TOTAL_SCORE, 2_500),
         Triple(SceneId.BERG, GoalAxis.DAILY_STREAK, 1),
-        Triple(SceneId.STADT, GoalAxis.BEST_SCORE, 100)
+        Triple(SceneId.STADT, GoalAxis.BEST_SCORE, 100),
+        Triple(SceneId.VULKAN, GoalAxis.BEST_SCORE, 150),
+        Triple(SceneId.TIEFSEE, GoalAxis.TOTAL_SCORE, 30_000),
+        Triple(SceneId.KIRSCHBLUETE, GoalAxis.TOTAL_PERFECTS, 300),
+        Triple(SceneId.POLARLICHT, GoalAxis.DAILY_RUNS, 25)
     )
 
-    /**
-     * Und dieselbe für die Ton-Sets (siehe [SoundBank.isUnlocked]).
-     *
-     * Alle Schwellen liegen bewusst auf Zahlen, die sonst nirgends
-     * vorkommen: Fiele ein Ton-Set zusammen mit einem Skin oder einer
-     * Kulisse, hörte niemand das neue Set — er sähe den neuen Vogel und
-     * hielte den Klang für dessen Beiwerk.
-     */
     internal val SOUND_THRESHOLDS: List<Triple<SoundSetId, GoalAxis, Int>> = listOf(
         Triple(SoundSetId.GLOCKE, GoalAxis.PERFECT_STREAK, 20),
         Triple(SoundSetId.AMBOSS, GoalAxis.TOTAL_SCORE, 25_000),
@@ -183,7 +202,23 @@ object Progress {
         Triple(SoundSetId.ORGEL, GoalAxis.DAILY_STREAK, 10),
         Triple(SoundSetId.PFEIFE, GoalAxis.BEST_SCORE, 90),
         Triple(SoundSetId.LASER, GoalAxis.DAYS_PLAYED, 30),
-        Triple(SoundSetId.ROBOTER, GoalAxis.TOTAL_SCORE, 10_000)
+        Triple(SoundSetId.ROBOTER, GoalAxis.TOTAL_SCORE, 10_000),
+        Triple(SoundSetId.SUBBASS, GoalAxis.RUN_COUNT, 750),
+        Triple(SoundSetId.HARFE, GoalAxis.TOTAL_PERFECTS, 1_000),
+        Triple(SoundSetId.SYNTH, GoalAxis.TOTAL_BLIND_HITS, 50),
+        Triple(SoundSetId.KRISTALL, GoalAxis.BEST_SCORE, 180)
+    )
+
+    internal val TRAIL_THRESHOLDS: List<Triple<TrailId, GoalAxis, Int>> = listOf(
+        Triple(TrailId.FUNKEN, GoalAxis.RUN_COUNT, 15),
+        Triple(TrailId.SCHATTEN, GoalAxis.PERFECT_STREAK, 5),
+        Triple(TrailId.STERNE, GoalAxis.BEST_SCORE, 35),
+        Triple(TrailId.FEUER, GoalAxis.TOTAL_PERFECTS, 100),
+        Triple(TrailId.EIS, GoalAxis.DAYS_PLAYED, 14),
+        Triple(TrailId.BLITZ, GoalAxis.TOTAL_BLIND_HITS, 15),
+        Triple(TrailId.HERZEN, GoalAxis.DAILY_RUNS, 10),
+        Triple(TrailId.REGENBOGEN, GoalAxis.TOTAL_SCORE, 15_000),
+        Triple(TrailId.KOSMOS, GoalAxis.TOTAL_PERFECTS, 2_000)
     )
 
     /**
@@ -239,30 +274,43 @@ object Progress {
             )
         }
 
+        // Der KOSMOS ist der Abschluss der Meister-Skins.
+        if (!SkinPaint.isUnlocked(SkinId.KOSMOS, stats)) {
+            open += Goal(
+                skin = SkinId.KOSMOS,
+                scene = null,
+                axis = GoalAxis.MASTERY_COLLECTION,
+                current = SkinPaint.masteryUnlockedCount(stats),
+                target = SkinPaint.masteryCount() - 1
+            )
+        }
+
         SCENE_THRESHOLDS.forEach { (id, axis, target) ->
             if (!ScenePaint.isUnlocked(id, stats)) {
                 open += goal(scene = id, axis = axis, stats = stats, target = target, currentDailyStreak = currentDailyStreak)
             }
         }
 
-        // Der WELTRAUM steht zu den Kulissen wie der REGENBOGEN zu den
-        // Skins — dieselbe Rechnung, dieselbe Begründung.
+        // Der WELTRAUM schließt die fünf Grundwelten ab (Bestandsschutz).
         if (!ScenePaint.isUnlocked(SceneId.WELTRAUM, stats)) {
             open += Goal(
                 skin = null,
                 scene = SceneId.WELTRAUM,
                 axis = GoalAxis.SCENE_COLLECTION,
-                current = ScenePaint.unlockedCount(stats),
-                target = SceneId.entries.size - 1
+                current = ScenePaint.classicUnlockedCount(stats),
+                target = ScenePaint.CLASSIC_SCENES.size
             )
         }
 
-        // Die Ton-Sets haben keinen Abschluss wie REGENBOGEN und
-        // WELTRAUM: Jedes Set hat seinen eigenen Weg, und ein Set, das
-        // nur auf die anderen wartet, wäre keiner.
         SOUND_THRESHOLDS.forEach { (id, axis, target) ->
             if (!SoundBank.isUnlocked(id, stats)) {
                 open += goal(sound = id, axis = axis, stats = stats, target = target, currentDailyStreak = currentDailyStreak)
+            }
+        }
+
+        TRAIL_THRESHOLDS.forEach { (id, axis, target) ->
+            if (!TrailPaint.isUnlocked(id, stats)) {
+                open += goal(trail = id, axis = axis, stats = stats, target = target, currentDailyStreak = currentDailyStreak)
             }
         }
 
@@ -309,13 +357,15 @@ object Progress {
     private fun order(goal: Goal): Int = when {
         goal.skin != null -> goal.skin.ordinal
         goal.scene != null -> SkinId.entries.size + goal.scene.ordinal
-        else -> SkinId.entries.size + SceneId.entries.size + goal.sound!!.ordinal
+        goal.sound != null -> SkinId.entries.size + SceneId.entries.size + goal.sound.ordinal
+        else -> SkinId.entries.size + SceneId.entries.size + SoundSetId.entries.size + goal.trail!!.ordinal
     }
 
     private fun goal(
         skin: SkinId? = null,
         scene: SceneId? = null,
         sound: SoundSetId? = null,
+        trail: TrailId? = null,
         axis: GoalAxis,
         stats: SkinStats,
         target: Int,
@@ -328,7 +378,8 @@ object Progress {
         // Ein Balken zeigt nie mehr als voll: Der Rohwert kann die
         // Schwelle nur überholen, wenn das Ziel längst offen ist.
         current = min(value(axis, stats, seasonDays = 0, currentDailyStreak), target),
-        target = target
+        target = target,
+        trail = trail
     )
 
     /** Der aktuelle Stand auf einer Achse. */
@@ -348,6 +399,10 @@ object Progress {
         GoalAxis.SEASON_DAYS -> seasonDays
         GoalAxis.MISSIONS_DONE -> stats.missionsDone
         GoalAxis.SKIN_COLLECTION -> SkinPaint.unlockedCount(stats)
-        GoalAxis.SCENE_COLLECTION -> ScenePaint.unlockedCount(stats)
+        GoalAxis.SCENE_COLLECTION -> ScenePaint.classicUnlockedCount(stats)
+        GoalAxis.TOTAL_PERFECTS -> stats.totalPerfects
+        GoalAxis.TOTAL_BLIND_HITS -> stats.totalBlindHits
+        GoalAxis.DAILY_RUNS -> stats.dailyRuns
+        GoalAxis.MASTERY_COLLECTION -> SkinPaint.masteryUnlockedCount(stats)
     }
 }

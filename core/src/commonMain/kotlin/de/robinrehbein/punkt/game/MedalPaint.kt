@@ -16,7 +16,7 @@ package de.robinrehbein.punkt.game
  * Farben sind ARGB-Longs (0xAARRGGBB), damit das Modul frei von Compose-
  * und Android-Typen bleibt.
  */
-enum class MedalId { BRONZE, SILVER, GOLD, PLATINUM }
+enum class MedalId { BRONZE, SILVER, GOLD, PLATINUM, EMERALD, DIAMOND, MASTER }
 
 object MedalPaint {
 
@@ -29,6 +29,9 @@ object MedalPaint {
         MedalId.SILVER -> 20
         MedalId.GOLD -> 30
         MedalId.PLATINUM -> 40
+        MedalId.EMERALD -> 75
+        MedalId.DIAMOND -> 125
+        MedalId.MASTER -> 200
     }
 
     /** Körperfarbe der Münze. */
@@ -37,6 +40,9 @@ object MedalPaint {
         MedalId.SILVER -> 0xFFC0C0C0
         MedalId.GOLD -> 0xFFFFD700
         MedalId.PLATINUM -> 0xFFE5E4E2
+        MedalId.EMERALD -> 0xFF22B89A
+        MedalId.DIAMOND -> 0xFF7CE8FF
+        MedalId.MASTER -> 0xFFFF5E9C
     }
 
     /**
@@ -61,13 +67,16 @@ object MedalPaint {
         MedalId.SILVER -> 0xFF8F8F9C
         MedalId.GOLD -> 0xFFC9A400
         MedalId.PLATINUM -> 0xFFADB5C4
+        MedalId.EMERALD -> 0xFF147A68
+        MedalId.DIAMOND -> 0xFF3E9AC4
+        MedalId.MASTER -> 0xFFC02868
     }
 
     /** Höchste erreichte Stufe, null unterhalb von Bronze. */
     fun forScore(score: Int): MedalId? =
         MedalId.entries.lastOrNull { score >= threshold(it) }
 
-    /** Nächste noch nicht erreichte Stufe, null ab Platin. */
+    /** Nächste noch nicht erreichte Stufe, null ab Meister. */
     fun next(score: Int): MedalId? =
         MedalId.entries.firstOrNull { score < threshold(it) }
 

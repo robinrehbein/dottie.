@@ -511,7 +511,7 @@ fun MedalBadge(score: Int, modifier: Modifier = Modifier, badgeSize: Dp = 72.dp)
             embossArmSize
         )
 
-        if (tier == MedalId.PLATINUM) {
+        if (tier == MedalId.PLATINUM || tier == MedalId.EMERALD || tier == MedalId.DIAMOND || tier == MedalId.MASTER) {
             val sparkSize = Size(cu, cu)
             for (i in PLATINUM_SPARK_C.indices) {
                 drawRect(

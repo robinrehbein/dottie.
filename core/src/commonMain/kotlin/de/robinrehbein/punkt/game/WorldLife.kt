@@ -60,7 +60,28 @@ enum class LifeKind {
     PLANET,
 
     /** WELTRAUM: ein Satellit zieht vorbei. Farben: Rumpf, Solarzelle, ihr Licht, Blinklicht. */
-    SATELLIT
+    SATELLIT,
+
+    /** VULKAN: aufsteigende Glut-Funken. Farben: hell, glut. */
+    FUNKEN,
+
+    /** VULKAN: langsam fallende Ascheflocken. Farben: dunkel, hell. */
+    ASCHE,
+
+    /** TIEFSEE: schwebende Leuchtqualle. Farben: Kappe, Rand, Tentakel. */
+    QUALLE,
+
+    /** TIEFSEE: kleiner Fischschwarm. Farben: Körper, Licht, Auge. */
+    FISCHSCHWARM,
+
+    /** KIRSCHBLUETE: wehende Blütenblätter. Farben: rosa, hell, kräftig. */
+    BLUETEN,
+
+    /** KIRSCHBLUETE: schwebende Lampions. Farben: Körper, Schein. */
+    LATERNEN_SCHWEB,
+
+    /** POLARLICHT: funkelnde Polarsterne. Farben: weiß, eis, türkis, violett. */
+    POLARSTERN
 }
 
 /** Ein Bewohner einer Welt; die Farben folgen der Reihenfolge bei [LifeKind]. */
