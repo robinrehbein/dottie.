@@ -2533,7 +2533,8 @@ internal fun DrawScope.drawTrail(
         elapsed = game.elapsed,
         arc = r / radius,
         visible = game.isDotVisible,
-        still = fx.reducedMotion
+        still = fx.reducedMotion,
+        playing = game.phase == GamePhase.RUNNING
     )
     fx.trailFx.draw(fx.trailRects, cx, cy, radius, r)
     drawTrailRects(fx.trailRects)

@@ -16,7 +16,7 @@ class TrailFxTest {
     private val rects = TrailRects()
 
     /** Ein Vogel, der mit [speed] fliegt; Maße wie auf 1080×2340. */
-    private inner class Flight(val id: TrailId, val speed: Float = 3f, val still: Boolean = false) {
+    private inner class Flight(val id: TrailId, val speed: Float = 3f, val still: Boolean = false, val playing: Boolean = false) {
         val fx = TrailFx()
         var angle = 1f
         var direction = 1
@@ -26,7 +26,7 @@ class TrailFxTest {
             repeat((seconds / DT).toInt()) {
                 angle = TimingGame.wrapTwoPi(angle + direction * speed * DT)
                 elapsed += DT
-                fx.step(id, angle, direction, elapsed, R / RADIUS, visible, still)
+                fx.step(id, angle, direction, elapsed, R / RADIUS, visible, still, playing)
                 fx.draw(rects, CX, CY, RADIUS, R)
                 each()
             }
@@ -88,6 +88,37 @@ class TrailFxTest {
                 if (abs(hypot(x, y) - RADIUS) > R * 0.6f) continue
                 val ahead = TimingGame.wrapToPi(flight.direction * (atan2(y, x) - flight.angle))
                 assertTrue("$id liegt $ahead rad voraus", ahead < 0.75f || ahead > PI - 1.8f)
+            }
+        }
+    }
+
+    /** Wie weit hinter dem Vogel noch etwas liegt, im Mittel über eine Sekunde. */
+    private fun length(id: TrailId, speed: Float, playing: Boolean): Float {
+        val flight = Flight(id, speed, playing = playing).fly(1.5f)
+        var sum = 0f
+        var frames = 0
+        flight.fly(1f) {
+            var far = 0f
+            for (i in 0 until rects.count) {
+                val x = rects.x[i] + rects.w[i] / 2f - CX
+                val y = rects.y[i] + rects.h[i] / 2f - CY
+                far = maxOf(far, -TimingGame.wrapToPi(atan2(y, x) - flight.angle))
+            }
+            sum += far
+            frames++
+        }
+        return sum / frames
+    }
+
+    @Test
+    fun `im Spiel ist die Spur so kurz wie im Startbild, bei jedem Tempo`() {
+        trails.filter { it != TrailId.BLITZ }.forEach { id ->
+            val start = length(id, TimingGame.READY_SPEED, playing = false)
+            for (speed in listOf(TimingGame.BASE_SPEED, 3.5f, TimingGame.MAX_SPEED)) {
+                val playing = length(id, speed, playing = true)
+                println("$id $speed start $start spiel $playing")
+                assertTrue("$id bei $speed: $playing statt $start", playing < start * 1.25f)
+                assertTrue("$id bei $speed kaum zu sehen: $playing", playing > 0.5f)
             }
         }
     }
