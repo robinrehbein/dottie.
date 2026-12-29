@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generates high-craft procedural 16-bit pixel-art store assets for DOTTIE.:
 
-- play_store_512.png (512x512 RGB PNG icon, native 64x64 pixel grid x 8)
 - store/feature-graphic.png (1024x500 RGB PNG, DE, native 256x125 pixel grid x 4)
 - store/feature-graphic-{en,es,pt,fr}.png (1024x500 RGB PNG)
 
@@ -9,11 +8,12 @@ Everything is drawn directly on integer pixel grids using DOTTIE.'s authentic
 palette (#4E3947 plum outlines, stepped azure sky, emerald hills/trees, golden
 pixel bird, and glowing green target arc) with zero downscale artifacts or
 opaque overlapping crops.
+
+Das App-Icon baut store/generate_app_icon.py.
 """
 
 import math
 import os
-import shutil
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -83,15 +83,6 @@ FEATURE_CAPTIONS = {
     "pt": ("UM TOQUE DECIDE.", "PERFEITO OU ACABOU."),
     "fr": ("UN APPUI DÉCIDE.", "PARFAIT OU PERDU."),
 }
-
-
-DENSITIES = [
-    ("mdpi", 48, 108),
-    ("hdpi", 72, 162),
-    ("xhdpi", 96, 216),
-    ("xxhdpi", 144, 324),
-    ("xxxhdpi", 192, 432),
-]
 
 
 class PixelGrid:
@@ -439,84 +430,6 @@ def draw_dottie(g: PixelGrid, cx: int, cy: int, radius: int):
     g.rect(px, py, pup_w, pup_h, OUTLINE)
 
 
-def build_icon_grid() -> PixelGrid:
-    """Build the 64x64 pixel-art icon grid (Dottie + sky + sun + cloud + meadow)."""
-    g = PixelGrid(64, 64)
-    horizon_y = 51
-    draw_sky(g, horizon_y)
-
-    # Crisp sun top-right + redesigned fluffy pixel cloud top-left
-    draw_sun(g, cx=53, cy=11, r=3, rays=True)
-    draw_cloud(g, x=6, y=8, width=18, height=7)
-
-    # Layered hills along the horizon
-    far_hills = [(12, 6), (22, 8), (34, 6), (48, 9), (64, 7)]
-    near_hills = [(16, 4), (30, 5), (44, 4), (64, 5)]
-    draw_hills(g, horizon_y, far_hills, near_hills)
-
-    # Edge-to-edge grass & warm sand bottom
-    draw_ground(g, ground_y=horizon_y, grass_h=6, tile_w=8)
-
-    # Hero Dottie dot centered cleanly inside the adaptive safe circle (no orbit ring)
-    draw_dottie(g, cx=32, cy=30, radius=14)
-    return g
-
-
-def generate_icon(out_paths, ios_path: str):
-    """Render 512x512 RGB Play icon and 1024x1024 RGB iOS AppIcon."""
-    g = build_icon_grid()
-
-    img_512 = g.upscale(8)
-    assert img_512.size == (512, 512) and img_512.mode == "RGB"
-    for path in out_paths:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        img_512.save(path, optimize=True)
-        print("->", os.path.relpath(path, REPO) if path.startswith(REPO) else path)
-
-    img_1024 = g.upscale(16)
-    assert img_1024.size == (1024, 1024) and img_1024.mode == "RGB"
-    os.makedirs(os.path.dirname(ios_path), exist_ok=True)
-    img_1024.save(ios_path, optimize=True)
-    print("->", os.path.relpath(ios_path, REPO))
-
-    return g
-
-
-def generate_android_and_wear_icons(legacy_grid: PixelGrid):
-    """Generate adaptive back/fore and legacy mipmap PNGs for :app and :wear."""
-    # Adaptive 96x96 grid: inner 16..80 is the 72dp safe viewport matching build_icon_grid()
-    back = PixelGrid(96, 96, mode="RGBA")
-    horizon_y = 67  # 16 + 51
-    draw_sky(back, horizon_y)
-    draw_sun(back, cx=69, cy=27, r=3, rays=True)  # 16 + 53, 16 + 11
-    draw_cloud(back, x=22, y=24, width=18, height=7)  # 16 + 6, 16 + 8
-    far_hills = [(16, 7), (28, 6), (38, 8), (50, 6), (64, 9), (80, 7), (96, 6)]
-    near_hills = [(20, 4), (32, 4), (46, 5), (60, 4), (80, 5), (96, 4)]
-    draw_hills(back, horizon_y, far_hills, near_hills)
-    draw_ground(back, ground_y=horizon_y, grass_h=6, tile_w=8)
-
-    fore = PixelGrid(96, 96, bg=(0, 0, 0, 0), mode="RGBA")
-    draw_dottie(fore, cx=48, cy=46, radius=14)  # 16 + 32, 16 + 30
-
-    legacy_rgba = legacy_grid.img.convert("RGBA")
-
-    for module in ("app", "wear"):
-        res_dir = os.path.join(REPO, module, "src", "main", "res")
-        for density, legacy_px, adapt_px in DENSITIES:
-            out_dir = os.path.join(res_dir, f"mipmap-{density}")
-            os.makedirs(out_dir, exist_ok=True)
-
-            legacy_img = legacy_rgba.resize((legacy_px, legacy_px), Image.NEAREST)
-            legacy_img.save(os.path.join(out_dir, "ic_launcher.png"), optimize=True)
-
-            back_img = back.img.resize((adapt_px, adapt_px), Image.NEAREST)
-            back_img.save(os.path.join(out_dir, "ic_launcher_adaptive_back.png"), optimize=True)
-
-            fore_img = fore.img.resize((adapt_px, adapt_px), Image.NEAREST)
-            fore_img.save(os.path.join(out_dir, "ic_launcher_adaptive_fore.png"), optimize=True)
-        print(f"-> {module}/src/main/res/mipmap-{{mdpi..xxxhdpi}}/ic_launcher*.png (15 files)")
-
-
 def draw_outlined_text(draw: ImageDraw.ImageDraw, x: int, y: int, text: str, font_obj, fill, shadow_depth: int, outline_px: int = 0):
     if shadow_depth > 0:
         draw.text((x + shadow_depth, y + shadow_depth), text, font=font_obj, fill=SHADOW)
@@ -627,30 +540,9 @@ def generate_feature_graphic(lang: str, out_path: str):
 
 
 def main():
-    scratch_icon = "/Users/robinrehbein/.gemini/antigravity/brain/c36a448b-444d-49d7-9e40-2c1857b72956/scratch/icon-512.png"
-    preview_icon = "/Users/robinrehbein/.gemini/antigravity/brain/c36a448b-444d-49d7-9e40-2c1857b72956/preview_icon_512.png"
-    ios_icon = os.path.join(
-        REPO, "ios", "Dottie", "Resources", "Assets.xcassets", "AppIcon.appiconset", "AppIcon1024.png"
-    )
-    legacy_grid = generate_icon(
-        [os.path.join(REPO, "play_store_512.png"), scratch_icon, preview_icon],
-        ios_path=ios_icon,
-    )
-    generate_android_and_wear_icons(legacy_grid)
-
     for lang in ("de", "en", "es", "pt", "fr"):
         filename = "feature-graphic.png" if lang == "de" else f"feature-graphic-{lang}.png"
-        out_path = os.path.join(HERE, filename)
-        generate_feature_graphic(lang, out_path)
-
-    shutil.copyfile(
-        os.path.join(HERE, "feature-graphic.png"),
-        "/Users/robinrehbein/.gemini/antigravity/brain/c36a448b-444d-49d7-9e40-2c1857b72956/preview_feature_de.png",
-    )
-    shutil.copyfile(
-        os.path.join(HERE, "feature-graphic-en.png"),
-        "/Users/robinrehbein/.gemini/antigravity/brain/c36a448b-444d-49d7-9e40-2c1857b72956/preview_feature_en.png",
-    )
+        generate_feature_graphic(lang, os.path.join(HERE, filename))
 
 
 if __name__ == "__main__":
