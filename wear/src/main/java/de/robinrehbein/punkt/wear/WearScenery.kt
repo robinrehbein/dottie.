@@ -122,18 +122,101 @@ internal fun DrawScope.drawWearScenery(
         drawWearStarfield(scene.backdrop!!.colors, time, cell)
     }
     val hasMountains = scene.backdrop?.kind == BackdropKind.GEBIRGE
+    val hasMesas = scene.backdrop?.kind == BackdropKind.TAFELBERGE
+    val hasSkyline = scene.backdrop?.kind == BackdropKind.SKYLINE
     val hasVolcano = scene.backdrop?.kind == BackdropKind.VULKANKETTE
     val hasAurora = scene.backdrop?.kind == BackdropKind.AURORA
     val hasRiff = scene.backdrop?.kind == BackdropKind.RIFF
     val hasPagode = scene.backdrop?.kind == BackdropKind.PAGODE
     val hasFabrik = scene.backdrop?.kind == BackdropKind.FABRIK
     val cloudArgb = if (hasAurora || hasRiff) null else DayCycle.cloud(sceneId, skyPhase)
-    if (hasMountains || hasVolcano || hasAurora || hasRiff || hasPagode || hasFabrik || cloudArgb != null) {
+    if (hasMountains || hasMesas || hasSkyline || hasVolcano || hasAurora || hasRiff || hasPagode || hasFabrik || cloudArgb != null) {
         val ring = (clipPathBuffer ?: Path()).apply {
             reset()
             addOval(Rect(center = Offset(cx, cy), radius = trackOuter + cell))
         }
         clipPath(ring, clipOp = ClipOp.Difference) {
+            if (hasMesas) {
+                val mc = scene.backdrop!!.colors
+                val w = size.width
+                val mesaBody = Color(mc.getOrElse(0) { 0xFFD9946AL })
+                val mesaShade = Color(mc.getOrElse(1) { 0xFFBF7A55L })
+                val strata = Color(mc.getOrElse(2) { 0xFFE8B088L })
+                val haze = Color(0xFFEEC07EL)
+                val bandH = cell * 6f
+                val dithCols = (w / cell).toInt() + 1
+                drawRect(haze, Offset(0f, groundTop - bandH), Size(w, bandH), alpha = 0.20f)
+                for (col in 0 until dithCols) {
+                    if (col % 2 == 0) drawRect(haze, Offset(col * cell, groundTop - bandH - cell), Size(cell, cell), alpha = 0.12f)
+                }
+                // Links: gestufter Monument-Tafelberg mit Sandsteinschicht & Schatten.
+                val lx = floor(w * 0.14f / cell) * cell
+                drawRect(mesaBody, Offset(lx - cell * 14f, groundTop - cell * 6f), Size(cell * 20f, cell * 6f))
+                drawRect(mesaShade, Offset(lx + cell * 6f, groundTop - cell * 6f), Size(cell * 8f, cell * 6f))
+                drawRect(strata, Offset(lx - cell * 14f, groundTop - cell * 6f), Size(cell * 20f, cell))
+                drawRect(mesaBody, Offset(lx - cell * 10f, groundTop - cell * 12f), Size(cell * 14f, cell * 6f))
+                drawRect(mesaShade, Offset(lx + cell * 4f, groundTop - cell * 12f), Size(cell * 6f, cell * 6f))
+                drawRect(strata, Offset(lx - cell * 10f, groundTop - cell * 12f), Size(cell * 14f, cell))
+                drawRect(mesaBody, Offset(lx - cell * 7f, groundTop - cell * 16f), Size(cell * 10f, cell * 4f))
+                drawRect(mesaShade, Offset(lx + cell * 3f, groundTop - cell * 16f), Size(cell * 4f, cell * 4f))
+                drawRect(strata, Offset(lx - cell * 7f, groundTop - cell * 16f), Size(cell * 10f, cell))
+                // Rechts: kleiner Butte + Mini-Saguaro mit Blüte.
+                val rx = floor(w * 0.85f / cell) * cell
+                drawRect(mesaBody, Offset(rx - cell * 8f, groundTop - cell * 8f), Size(cell * 10f, cell * 8f))
+                drawRect(mesaShade, Offset(rx + cell * 2f, groundTop - cell * 8f), Size(cell * 6f, cell * 8f))
+                drawRect(strata, Offset(rx - cell * 8f, groundTop - cell * 8f), Size(cell * 10f, cell))
+                val kx = rx - cell * 12f
+                val cactusBody = Color(0xFF2E8B57L)
+                val cactusLight = Color(0xFF43A96BL)
+                drawRect(WearOutlineColor, Offset(kx - cell, groundTop - cell * 13f), Size(cell * 5f, cell * 13f))
+                drawRect(cactusBody, Offset(kx, groundTop - cell * 12f), Size(cell * 3f, cell * 12f))
+                drawRect(cactusLight, Offset(kx, groundTop - cell * 12f), Size(cell, cell * 11f))
+                drawRect(cactusBody, Offset(kx - cell * 3f, groundTop - cell * 8f), Size(cell * 3f, cell * 2f))
+                drawRect(cactusBody, Offset(kx - cell * 3f, groundTop - cell * 11f), Size(cell * 2f, cell * 4f))
+                drawRect(Color(0xFFE8607AL), Offset(kx, groundTop - cell * 14f), Size(cell * 3f, cell * 2f))
+                drawRect(Color(0xFFFFE08AL), Offset(kx + cell, groundTop - cell * 14f), Size(cell, cell))
+            }
+            if (hasSkyline) {
+                val sc = scene.backdrop!!.colors
+                val w = size.width
+                val night = DayCycle.night(skyPhase)
+                val body = Color(sc.getOrElse(2) { 0xFF6F86A2L })
+                val shade = Color(sc.getOrElse(3) { 0xFF607592L })
+                val lit = Color(sc.getOrElse(4) { 0xFFFFE08AL })
+                val beacon = Color(sc.getOrElse(5) { 0xFFE8524AL })
+                val glow = if (night > 0.25f) Color(0xFFD49464L) else Color(0xFFB8D6ECL)
+                val bandH = cell * 6f
+                val dithCols = (w / cell).toInt() + 1
+                drawRect(glow, Offset(0f, groundTop - bandH), Size(w, bandH), alpha = if (night > 0.25f) 0.22f else 0.14f)
+                for (col in 0 until dithCols) {
+                    if (col % 2 == 0) drawRect(glow, Offset(col * cell, groundTop - bandH - cell), Size(cell, cell), alpha = 0.12f)
+                }
+                // Links: Art-Déco-Stufenturm mit rotem Blinklicht.
+                val lx = floor(w * 0.13f / cell) * cell
+                drawRect(body, Offset(lx - cell * 6f, groundTop - cell * 18f), Size(cell * 9f, cell * 18f))
+                drawRect(shade, Offset(lx + cell * 3f, groundTop - cell * 18f), Size(cell * 3f, cell * 18f))
+                drawRect(body, Offset(lx - cell * 4f, groundTop - cell * 22f), Size(cell * 6f, cell * 4f))
+                drawRect(shade, Offset(lx, groundTop - cell * 26f), Size(cell, cell * 4f))
+                if (night > 0.25f && sin(time * 3f) > 0.2f) {
+                    drawRect(beacon, Offset(lx, groundTop - cell * 27f), Size(cell, cell))
+                }
+                // Rechts: Stufenturm mit Mini-Wasserturm.
+                val rx = floor(w * 0.85f / cell) * cell
+                drawRect(body, Offset(rx - cell * 5f, groundTop - cell * 14f), Size(cell * 8f, cell * 14f))
+                drawRect(shade, Offset(rx + cell * 3f, groundTop - cell * 14f), Size(cell * 3f, cell * 14f))
+                drawRect(shade, Offset(rx - cell * 2f, groundTop - cell * 16f), Size(cell, cell * 2f))
+                drawRect(shade, Offset(rx, groundTop - cell * 16f), Size(cell, cell * 2f))
+                drawRect(body, Offset(rx - cell * 3f, groundTop - cell * 19f), Size(cell * 5f, cell * 3f))
+                if (night > 0.25f) {
+                    val a = ((night - 0.25f) / 0.5f).coerceIn(0f, 1f)
+                    for (row in 0 until 4) {
+                        val wy = groundTop - cell * (4f + row * 3.5f)
+                        if (row % 2 == 0) drawRect(lit, Offset(lx - cell * 4f, wy), Size(cell * 1.5f, cell * 1.5f), alpha = a)
+                        drawRect(lit, Offset(lx - cell, wy), Size(cell * 1.5f, cell * 1.5f), alpha = a)
+                        if (row < 3) drawRect(lit, Offset(rx - cell * 3f, wy), Size(cell * 1.5f, cell * 1.5f), alpha = a)
+                    }
+                }
+            }
             if (hasVolcano) {
                 val vc = scene.backdrop!!.colors
                 val body = Color(vc.getOrElse(2) { 0xFF34202CL })

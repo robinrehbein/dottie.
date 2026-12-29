@@ -1002,9 +1002,9 @@ private fun DrawScope.drawFlowerBlock(
 }
 
 /**
- * Kaktus: Säule mit zwei versetzten Armen und einer Blüte obendrauf. Die
- * Arme sitzen auf verschiedenen Höhen — zwei gleich hohe Arme sähen aus
- * wie ein Zeichen, nicht wie eine Pflanze.
+ * Kaktus: Saguaro-Säule mit abgerundeten Pixel-Kuppen, vertikalen Rippen,
+ * zwei versetzten Armen, feinem Bodenschatten und einer mehrpixeligen
+ * Wüstenblüte mit goldener Mitte.
  */
 internal fun DrawScope.drawPixelCactus(
     cx: Float,
@@ -1027,60 +1027,79 @@ internal fun DrawScope.drawPixelCactus(
     val stemX = cx - stemW / 2f
     val stemY = groundY - stemH
     val lArmX = cx - s * 0.75f + lean
+    val lArmTopY = leftY - s * 0.45f
     val lArmH = s * 0.45f + armW
     val rArmX = cx + lean
     val rArmVertX = cx + s * 0.75f - armW + lean
+    val rArmTopY = rightY - s * 0.38f
     val rArmH = s * 0.38f + armW
     val pad = cell * 2f
+    val capH = cell * 1.2f
+
+    // Dezenter Bodenschatten direkt am Fuß des Kaktus.
+    drawRect(OutlineColor, Offset(cx - stemW * 0.85f, groundY - cell * 1.2f), Size(stemW * 1.7f, cell * 1.8f), alpha = 0.22f)
+
+    // Kontur-Durchgang inkl. abgerundeter Pixel-Kuppen oben an Stamm & Armen.
     drawRect(OutlineColor, Offset(stemX - cell, stemY - cell), Size(stemW + pad, stemH + pad))
+    drawRect(OutlineColor, Offset(stemX + cell * 0.5f, stemY - capH - cell * 0.8f), Size((stemW - cell).coerceAtLeast(cell * 2f), capH + cell))
     drawRect(OutlineColor, Offset(lArmX - cell, leftY - cell), Size(s * 0.75f + pad, armW + pad))
-    drawRect(OutlineColor, Offset(lArmX - cell, leftY - s * 0.45f - cell), Size(armW + pad, lArmH + pad))
+    drawRect(OutlineColor, Offset(lArmX - cell, lArmTopY - cell), Size(armW + pad, lArmH + pad))
+    drawRect(OutlineColor, Offset(lArmX + cell * 0.4f, lArmTopY - capH - cell * 0.6f), Size((armW - cell * 0.8f).coerceAtLeast(cell * 1.5f), capH + cell))
     drawRect(OutlineColor, Offset(rArmX - cell, rightY - cell), Size(s * 0.75f + pad, armW + pad))
-    drawRect(OutlineColor, Offset(rArmVertX - cell, rightY - s * 0.38f - cell), Size(armW + pad, rArmH + pad))
+    drawRect(OutlineColor, Offset(rArmVertX - cell, rArmTopY - cell), Size(armW + pad, rArmH + pad))
+    drawRect(OutlineColor, Offset(rArmVertX + cell * 0.4f, rArmTopY - capH - cell * 0.6f), Size((armW - cell * 0.8f).coerceAtLeast(cell * 1.5f), capH + cell))
+
+    // Körper & Bevel
     val bodyArgb = body.toArgbLong()
     val bodyLight = bevelLight(bodyArgb)
     val bodyDark = bevelDark(bodyArgb)
     bevelRect(body, Offset(stemX, stemY), Size(stemW, stemH), cell, bodyLight, bodyDark)
+    drawRect(body, Offset(stemX + cell, stemY - capH * 0.85f), Size((stemW - cell * 2f).coerceAtLeast(cell * 2f), capH))
     bevelRect(body, Offset(lArmX, leftY), Size(s * 0.75f, armW), cell, bodyLight, bodyDark)
-    bevelRect(body, Offset(lArmX, leftY - s * 0.45f), Size(armW, lArmH), cell, bodyLight, bodyDark)
+    bevelRect(body, Offset(lArmX, lArmTopY), Size(armW, lArmH), cell, bodyLight, bodyDark)
+    drawRect(body, Offset(lArmX + cell * 0.7f, lArmTopY - capH * 0.7f), Size((armW - cell * 1.4f).coerceAtLeast(cell), capH))
     bevelRect(body, Offset(rArmX, rightY), Size(s * 0.75f, armW), cell, bodyLight, bodyDark)
-    bevelRect(body, Offset(rArmVertX, rightY - s * 0.38f), Size(armW, rArmH), cell, bodyLight, bodyDark)
+    bevelRect(body, Offset(rArmVertX, rArmTopY), Size(armW, rArmH), cell, bodyLight, bodyDark)
+    drawRect(body, Offset(rArmVertX + cell * 0.7f, rArmTopY - capH * 0.7f), Size((armW - cell * 1.4f).coerceAtLeast(cell), capH))
 
-    // Schattenseite rechts, Lichtkante links — wie beim Vogel.
-    drawRect(
-        color = dark,
-        topLeft = Offset(cx + stemW * 0.12f, groundY - stemH),
-        size = Size(stemW * 0.38f, stemH)
-    )
-    drawRect(
-        color = light,
-        topLeft = Offset(cx - stemW / 2f, groundY - stemH),
-        size = Size(stemW * 0.26f, stemH * 0.92f)
-    )
-    // Stacheln: einzelne helle Zellen, die links und rechts versetzt aus
-    // der Kontur ragen.
+    // Vertikale Saguaro-Rippen sauber innerhalb der Kuppe.
+    drawRect(dark, Offset(cx + stemW * 0.14f, stemY), Size(stemW * 0.34f, stemH))
+    drawRect(dark, Offset(cx - cell * 0.4f, stemY + cell), Size(cell * 0.85f, stemH - cell * 2f), alpha = 0.55f)
+    drawRect(light, Offset(stemX + cell * 0.5f, stemY), Size(stemW * 0.24f, stemH * 0.94f))
+    drawRect(light, Offset(stemX + cell, stemY - capH * 0.72f), Size(stemW * 0.28f, capH * 0.65f))
+    // Rippen & Lichtkanten auf beiden Armen.
+    drawRect(light, Offset(lArmX + cell * 0.5f, lArmTopY), Size(armW * 0.28f, lArmH - cell * 1.2f))
+    drawRect(dark, Offset(lArmX + armW * 0.62f, lArmTopY), Size(armW * 0.34f, lArmH - cell))
+    drawRect(light, Offset(rArmVertX + cell * 0.5f, rArmTopY), Size(armW * 0.28f, rArmH - cell * 1.2f))
+    drawRect(dark, Offset(rArmVertX + armW * 0.62f, rArmTopY), Size(armW * 0.34f, rArmH - cell))
+
+    // Stacheln an Stamm und Außenkanten der Arme.
     val spine = bevelLight(light.toArgbLong())
     val cellSize = Size(cell, cell)
-    var sy = groundY - stemH + cell * 3f
+    var sy = stemY + cell * 3f
     var left = true
     while (sy < groundY - cell * 4f) {
-        val sx = if (left) cx - stemW / 2f - cell * 2f else cx + stemW / 2f + cell
+        val sx = if (left) stemX - cell * 2f else stemX + stemW + cell
         drawRect(spine, Offset(sx, sy), cellSize)
         sy += cell * 3f
         left = !left
     }
+    drawRect(spine, Offset(lArmX - cell * 2f, lArmTopY + cell * 2f), cellSize)
+    drawRect(spine, Offset(rArmVertX + armW + cell, rArmTopY + cell * 2f), cellSize)
 
-    val fw = s * 0.26f
-    drawRect(
-        color = OutlineColor,
-        topLeft = Offset(cx - fw / 2f - cell, groundY - stemH - fw - cell),
-        size = Size(fw + cell * 2f, fw + cell * 2f)
-    )
-    drawRect(
-        color = bloom,
-        topLeft = Offset(cx - fw / 2f, groundY - stemH - fw),
-        size = Size(fw, fw)
-    )
+    // Mehrpixel-Wüstenblüte bündig auf der abgerundeten Hauptkuppe.
+    val fw = cell * 3.0f
+    val flowerY = stemY - capH - fw * 0.45f
+    val centerGold = Color(0xFFFFE08A)
+    val bloomLight = bevelLight(bloom.toArgbLong())
+    drawRect(OutlineColor, Offset(cx - fw * 0.78f - cell * 0.6f, flowerY - cell * 0.5f), Size(fw * 1.56f + cell * 1.2f, fw * 0.75f + cell * 1.1f))
+    drawRect(OutlineColor, Offset(cx - fw * 0.42f - cell * 0.6f, flowerY - cell * 1.6f), Size(fw * 0.84f + cell * 1.2f, fw * 0.85f + cell * 1.1f))
+    drawRect(bloom, Offset(cx - fw * 0.78f, flowerY), Size(fw * 1.56f, fw * 0.75f))
+    drawRect(bloomLight, Offset(cx - fw * 0.42f, flowerY - cell * 1.1f), Size(fw * 0.84f, fw * 0.65f))
+    drawRect(centerGold, Offset(cx - cell * 0.8f, flowerY - cell * 0.1f), Size(cell * 1.6f, cell * 1.0f))
+    // Kleine Knospe auf der rechten Armspitze.
+    drawRect(OutlineColor, Offset(rArmVertX + armW * 0.5f - cell * 1.2f, rArmTopY - capH - cell * 1.9f), Size(cell * 2.4f, cell * 2.0f))
+    drawRect(bloom, Offset(rArmVertX + armW * 0.5f - cell * 0.7f, rArmTopY - capH - cell * 1.4f), Size(cell * 1.4f, cell * 1.1f))
 }
 
 /**
@@ -1247,17 +1266,55 @@ internal fun DrawScope.drawPixelTower(
     val w = s * 0.9f
     val hgt = s * 2.4f
     val roof = groundY - hgt
-    // Dachaufbau oder Antenne, hinter der Kontur des Hauses.
-    if (slot % 2 == 0) {
-        val ax = cx + w * 0.22f
-        drawRect(OutlineColor, Offset(ax - cell, roof - s * 0.42f - cell), Size(cell * 3f, s * 0.42f + cell))
-        drawRect(light, Offset(ax, roof - s * 0.42f), Size(cell, s * 0.42f))
-    } else {
-        val bw = w * 0.34f
-        val bx = cx - w * 0.36f
-        drawRect(OutlineColor, Offset(bx - cell, roof - s * 0.16f - cell), Size(bw + cell * 2f, s * 0.16f + cell))
-        bevelRect(dark, Offset(bx, roof - s * 0.16f), Size(bw, s * 0.16f), cell)
+    val roofType = ((slot % 3) + 3) % 3
+
+    // 3 Dach-Archetypen hinter der Hauptkontur des Hauses.
+    when (roofType) {
+        0 -> {
+            // Art-Déco-Rücksprung + hohe Antennenspitze.
+            val stW = w * 0.62f
+            val stH = s * 0.20f
+            val stX = cx - stW / 2f
+            drawRect(OutlineColor, Offset(stX - cell, roof - stH - cell), Size(stW + cell * 2f, stH + cell))
+            bevelRect(body, Offset(stX, roof - stH), Size(stW, stH), cell)
+            drawRect(dark, Offset(cx, roof - stH), Size(stW / 2f, stH))
+            val ax = cx + w * 0.22f
+            drawRect(OutlineColor, Offset(ax - cell, roof - s * 0.56f - cell), Size(cell * 3f, s * 0.56f + cell))
+            drawRect(light, Offset(ax, roof - s * 0.56f), Size(cell, s * 0.56f))
+        }
+        1 -> {
+            // Klassischer Pixel-Wasserturm auf zwei Beinen mit Kegeldach.
+            val wtW = w * 0.38f
+            val wtH = s * 0.28f
+            val wtX = cx - w * 0.34f
+            val wtTop = roof - s * 0.14f - wtH
+            drawRect(OutlineColor, Offset(wtX + cell * 0.4f - cell * 0.6f, roof - s * 0.14f), Size(cell * 2.2f, s * 0.14f))
+            drawRect(OutlineColor, Offset(wtX + wtW - cell * 1.6f, roof - s * 0.14f), Size(cell * 2.2f, s * 0.14f))
+            drawRect(dark, Offset(wtX + cell * 0.5f, roof - s * 0.14f), Size(cell, s * 0.14f))
+            drawRect(dark, Offset(wtX + wtW - cell * 1.5f, roof - s * 0.14f), Size(cell, s * 0.14f))
+            drawRect(OutlineColor, Offset(wtX - cell, wtTop - cell), Size(wtW + cell * 2f, wtH + cell * 2f))
+            bevelRect(body, Offset(wtX, wtTop), Size(wtW, wtH), cell)
+            drawRect(dark, Offset(wtX + wtW * 0.6f, wtTop), Size(wtW * 0.4f, wtH))
+            drawRect(OutlineColor, Offset(wtX - cell * 0.5f, wtTop - cell * 2f), Size(wtW + cell, cell * 1.5f))
+            drawRect(light, Offset(wtX + cell * 0.5f, wtTop - cell * 1.5f), Size((wtW - cell).coerceAtLeast(cell * 2f), cell))
+            drawRect(dark, Offset(wtX + wtW * 0.5f - cell * 0.7f, wtTop - cell * 2.6f), Size(cell * 1.4f, cell))
+        }
+        else -> {
+            // Penthouse-Aufbau + kleines Dach-Schild/HVAC.
+            val bw = w * 0.46f
+            val bx = cx - w * 0.36f
+            val bh = s * 0.20f
+            drawRect(OutlineColor, Offset(bx - cell, roof - bh - cell), Size(bw + cell * 2f, bh + cell))
+            bevelRect(dark, Offset(bx, roof - bh), Size(bw, bh), cell)
+            drawRect(light, Offset(bx, roof - bh), Size(bw, cell))
+            val signX = cx + w * 0.14f
+            drawRect(OutlineColor, Offset(signX - cell * 0.6f, roof - s * 0.28f - cell * 0.6f), Size(w * 0.28f + cell * 1.2f, s * 0.18f + cell * 1.2f))
+            drawRect(body, Offset(signX, roof - s * 0.28f), Size(w * 0.28f, s * 0.18f))
+            drawRect(dark, Offset(signX + w * 0.12f, roof - s * 0.10f), Size(cell, s * 0.10f))
+        }
     }
+
+    // Hauptkörper, Licht-/Schattenseiten und Dachsimskante (Cornice).
     drawRect(
         color = OutlineColor,
         topLeft = Offset(cx - w / 2f - cell, roof - cell),
@@ -1265,32 +1322,57 @@ internal fun DrawScope.drawPixelTower(
     )
     bevelRect(body, Offset(cx - w / 2f, roof), Size(w, hgt), cell)
     drawRect(color = dark, topLeft = Offset(cx, roof), size = Size(w / 2f, hgt))
-    drawRect(color = light, topLeft = Offset(cx - w / 2f, roof), size = Size(w, s * 0.16f))
+    drawRect(color = light, topLeft = Offset(cx - w / 2f, roof), size = Size(w, s * 0.13f))
+    drawRect(color = OutlineColor, topLeft = Offset(cx - w / 2f, roof + s * 0.13f), size = Size(w, cell * 0.8f), alpha = 0.4f)
+    drawRect(color = light, topLeft = Offset(cx - w / 2f, roof), size = Size(cell, hgt), alpha = 0.35f)
 
-    // Fensterraster: jedes dritte Fenster bleibt dunkel, sonst sähe die
-    // Fassade aus wie ein Schachbrett aus Licht.
+    // Horizontale Geschoss-Simse zwischen den Fensterreihen.
+    for (r in 0 until 5) {
+        val ledgeY = groundY - hgt + s * 0.34f + r * s * 0.36f + s * 0.16f + cell * 0.5f
+        if (ledgeY < groundY - s * 0.26f) {
+            drawRect(dark, Offset(cx - w / 2f + cell, ledgeY), Size(w - cell * 2f, cell * 0.7f), alpha = 0.45f)
+        }
+    }
+
+    // Fensterraster: dunkler Rahmen + klare Glasfläche mit diagonalem Glanz am Tag.
     val evening = night > 0.25f
     val shine = Color.White
-    val glintSize = Size(w * 0.22f, cell)
-    forEachTowerWindow(cx, groundY, s) { r, c, fx, fy, _, uh, winSize ->
+    val glintSize = Size(w * 0.11f, cell)
+    forEachTowerWindow(cx, groundY, s) { r, c, fx, fy, uw, uh, winSize ->
         val off = (r + c) % 3 == 0
+        drawRect(OutlineColor, Offset(fx - cell * 0.5f, fy - cell * 0.5f), Size(uw + cell, uh + cell), alpha = 0.65f)
         drawRect(
             color = if (off || evening) dark else light,
             topLeft = Offset(fx, fy),
             size = winSize
         )
-        // Tagsüber ein Glanzstrich oben links: Glas, keine Fläche.
         if (!off && !evening) {
-            drawRect(shine, Offset(fx, fy), glintSize, alpha = 0.45f)
-            drawRect(window, Offset(fx, fy + uh - cell), glintSize, alpha = 0.6f)
+            drawRect(shine, Offset(fx, fy), glintSize, alpha = 0.55f)
+            drawRect(shine, Offset(fx + cell, fy + cell), Size(cell, cell), alpha = 0.35f)
+            drawRect(window, Offset(fx, fy + uh - cell), Size(uw, cell), alpha = 0.65f)
         }
     }
+
+    // Eingang / Markise sauber oberhalb der Bordsteinkante.
+    val doorW = w * 0.34f
+    val doorH = s * 0.22f
+    val doorBaseY = groundY - cell * 2.2f
+    val doorX = cx - doorW / 2f
+    val doorY = doorBaseY - doorH
+    drawRect(OutlineColor, Offset(doorX - cell, doorY - cell), Size(doorW + cell * 2f, doorH + cell))
+    drawRect(dark, Offset(doorX, doorY), Size(doorW, doorH))
+    val awningH = cell * 1.4f
+    val awningColor = if (roofType == 1) Color(0xFFD96452) else light
+    drawRect(OutlineColor, Offset(doorX - cell * 1.4f, doorY - awningH - cell * 0.6f), Size(doorW + cell * 2.8f, awningH + cell * 1.2f))
+    drawRect(awningColor, Offset(doorX - cell * 0.8f, doorY - awningH), Size(doorW + cell * 1.6f, awningH))
+    drawRect(Color.White, Offset(doorX - cell * 0.8f, doorY - awningH), Size(cell * 1.2f, awningH), alpha = 0.45f)
+    drawRect(Color.White, Offset(doorX + doorW * 0.45f, doorY - awningH), Size(cell * 1.2f, awningH), alpha = 0.45f)
 }
 
 /**
  * Die Fenster eines Hochhauses bei Nacht: Ein Teil brennt ([litShare]),
- * welche, wechselt einzeln alle paar Sekunden — mal geht hier eins aus,
- * mal dort eins an. Auf der Antenne blinkt ein rotes Licht.
+ * mit hellem innerem Glanzpixel, warmem Lobby-Eingang und blinkendem
+ * Warnlicht auf Art-Déco-Antennen (`slot % 3 == 0`).
  */
 internal fun DrawScope.drawTowerWindows(
     cx: Float,
@@ -1303,19 +1385,36 @@ internal fun DrawScope.drawTowerWindows(
     time: Float
 ) {
     val share = litShare(night) * 1.3f
-    forEachTowerWindow(cx, groundY, s) { r, c, fx, fy, _, _, winSize ->
+    val glowCore = Color(0xFFFFF4C8)
+    forEachTowerWindow(cx, groundY, s) { r, c, fx, fy, uw, uh, winSize ->
         val id = slot * 97 + r * 13 + c * 5
         val epoch = floor(time / 9f + worldHash(id + 4001)).toInt()
         if (worldHash(id * 31 + epoch) < share) {
             drawRect(window, Offset(fx, fy), winSize)
+            drawRect(glowCore, Offset(fx + cell * 0.6f, fy + cell * 0.6f), Size((uw * 0.45f).coerceAtLeast(cell), (uh * 0.42f).coerceAtLeast(cell)), alpha = 0.82f)
         }
     }
-    if (slot % 2 == 0 && sin(time * 2.6f + slot) > 0.4f) {
-        val w = s * 0.9f
+    // Warm erleuchteter Lobby-Eingang sauber oberhalb der Bordsteinkante.
+    val w = s * 0.9f
+    val doorW = w * 0.34f
+    val doorH = s * 0.22f
+    val doorBaseY = groundY - cell * 2.2f
+    val doorX = cx - doorW / 2f
+    val doorY = doorBaseY - doorH
+    val lobbyAlpha = ((night - 0.25f) / 0.45f).coerceIn(0f, 1f) * 0.78f
+    drawRect(window, Offset(doorX + cell * 0.4f, doorY + cell * 0.4f), Size((doorW - cell * 0.8f).coerceAtLeast(cell * 2f), (doorH - cell * 0.6f).coerceAtLeast(cell * 1.6f)), alpha = lobbyAlpha)
+    drawRect(glowCore, Offset(doorX + doorW * 0.26f, doorY + doorH * 0.22f), Size(doorW * 0.48f, doorH * 0.42f), alpha = lobbyAlpha * 0.65f)
+
+    val roofType = ((slot % 3) + 3) % 3
+    if (roofType == 0 && sin(time * 2.6f + slot) > 0.35f) {
         val ax = cx + w * 0.22f
-        val ay = groundY - s * 2.4f - s * 0.42f - cell
+        val ay = groundY - s * 2.4f - s * 0.56f - cell
         drawRect(RecordRed, Offset(ax, ay), Size(cell, cell))
-        drawRect(RecordRed, Offset(ax - cell, ay - cell), Size(cell * 3f, cell * 3f), alpha = 0.3f)
+        drawRect(RecordRed, Offset(ax - cell, ay - cell), Size(cell * 3f, cell * 3f), alpha = 0.34f)
+    } else if (roofType == 2 && night > 0.35f) {
+        val signX = cx + w * 0.14f
+        val signCol = if (slot % 2 == 0) window else Color(0xFF8CD8F4)
+        drawRect(signCol, Offset(signX + cell * 0.6f, groundY - s * 2.4f - s * 0.28f + cell * 0.6f), Size((w * 0.28f - cell * 1.2f).coerceAtLeast(cell * 2f), (s * 0.18f - cell * 1.2f).coerceAtLeast(cell)), alpha = lobbyAlpha * 0.9f)
     }
 }
 
@@ -1349,6 +1448,7 @@ private fun DrawScope.drawLanternGlow(cx: Float, groundY: Float, s: Float, cell:
     val glassTop = groundY - 3.50f * s
     val glassH = 0.62f * s
     drawRect(glass, Offset(cx - 0.36f * s, glassTop), Size(0.72f * s, glassH), alpha = a)
+    drawRect(Color(0xFFFFF6D0), Offset(cx - 0.14f * s, glassTop + glassH * 0.18f), Size(0.28f * s, glassH * 0.56f), alpha = a * 0.9f)
     drawRect(OutlineColor, Offset(cx - 0.19f * s, glassTop), Size(0.09f * s, glassH), alpha = a)
     drawRect(OutlineColor, Offset(cx + 0.10f * s, glassTop), Size(0.09f * s, glassH), alpha = a)
     drawRect(glass, Offset(cx - 0.7f * s, glassTop - cell), Size(1.4f * s, glassH + cell * 2f), alpha = a * 0.22f)
@@ -1362,6 +1462,9 @@ private fun DrawScope.drawLanternGlow(cx: Float, groundY: Float, s: Float, cell:
             drawRect(glass, Offset(cx - half, coneTop + k * step), Size(half * 2f, coneHeight - k * step), alpha = a * 0.07f)
         }
     }
+    // Weicher goldener Lichtfleck direkt auf dem Bordstein.
+    drawRect(glass, Offset(cx - 1.5f * s, groundY - cell * 2f), Size(3.0f * s, cell * 1.4f), alpha = a * 0.18f)
+    drawRect(Color(0xFFFFF6D0), Offset(cx - 0.7f * s, groundY - cell * 2f), Size(1.4f * s, cell), alpha = a * 0.22f)
 }
 
 /**

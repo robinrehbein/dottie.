@@ -180,10 +180,9 @@ private val DunePebbleX = floatArrayOf(0.16f, 0.2f, 0.53f, 0.82f)
 private val DunePebbleY = intArrayOf(6, 7, 6, 7)
 
 /**
- * WÜSTE: drei Sandsteinschichten mit versetzten Fugen, darüber eine
- * Dünenkante als Pixel-Welle mit heller Oberkante. Die Kiesel zeigen nur
- * ihre gerundete obere Hälfte — ein ganzer Stein im Sand läse sich als
- * schwebendes Quadrat.
+ * WÜSTE: drei Sandsteinschichten mit versetzten Fugen, Unterkanten-
+ * Schatten und feinen Wind-Rippeln; darüber eine plastische 2-stufige
+ * Dünenkante mit hellem Kamm und dezentem Talschatten.
  */
 private fun DrawScope.drawDuneGround(c: Float, top: Float, ground: Ground) {
     val w = size.width
@@ -194,28 +193,48 @@ private fun DrawScope.drawDuneGround(c: Float, top: Float, ground: Ground) {
     val bandSize = Size(w, c * 4f)
     val bandLightSize = Size(w, c)
     val jointSize = Size(c, c * 3f)
+    val rippleLight = Color(GroundPaint.DUNE_CREST)
+    val rippleShade = Color(ground.sandShade)
     for (i in GroundPaint.SANDSTONE_BANDS.indices) {
         val y = top + c * (8 + i * 8)
         drawRect(Color(GroundPaint.SANDSTONE_BANDS[i]), Offset(0f, y), bandSize)
         drawRect(Color(GroundPaint.SANDSTONE_BAND_LIGHTS[i]), Offset(0f, y), bandLightSize)
+        // Zarter Unterkanten-Schatten unter jeder Sandsteinschicht.
+        drawRect(joint, Offset(0f, y + c * 4f), Size(w, c * 0.6f), alpha = 0.25f)
         // Fugen je Schicht versetzt, sonst stünden sie als Säulen übereinander.
         var fx = (i * 7 % 11) * c
         while (fx < w) {
             drawRect(joint, Offset(fx, y + c), jointSize)
+            drawRect(Color(GroundPaint.SANDSTONE_BAND_LIGHTS[i]), Offset(fx + c, y + c), Size(c * 0.6f, c * 2.5f), alpha = 0.45f)
             fx += c * 23
+        }
+        // Feine Wind-Rippeln im Sand zwischen den Schichten.
+        var rx = ((i * 11 + 5) % 17) * c
+        while (rx < w) {
+            val rw = c * (2f + ((rx / c).toInt() + i) % 3)
+            drawRect(rippleLight, Offset(rx, y - c * 2.5f), Size(rw, c * 0.8f), alpha = 0.55f)
+            drawRect(rippleShade, Offset(rx + c, y - c * 1.7f), Size(rw, c * 0.8f), alpha = 0.45f)
+            rx += c * 18
         }
     }
 
-    // Dünenkante: Spalte für Spalte eine Sinuswelle, auf Zellen gerundet.
+    // 2-stufige sonnenbeschienene Dünenkante mit Talschatten.
     val crest = Color(GroundPaint.DUNE_CREST)
     val dune = Color(ground.turfLight)
+    val trough = Color(ground.turfDark)
     val cellSize = Size(c, c)
     var x = 0f
     while (x < w) {
-        val hh = snap(c * (2.2f + 2f * sin(x / (c * 9f))), c)
+        val wave = sin(x / (c * 9f))
+        val hh = snap(c * (2.2f + 2f * wave), c)
         drawRect(OutlineColor, Offset(x, top - hh - c), cellSize)
         drawRect(crest, Offset(x, top - hh), cellSize)
         drawRect(dune, Offset(x, top - hh + c), Size(c, hh + c * 3))
+        if (wave < -0.15f) {
+            drawRect(trough, Offset(x, top + c * 2.6f), Size(c, c * 1.4f), alpha = 0.45f)
+        } else if (wave > 0.45f) {
+            drawRect(crest, Offset(x, top - hh + c), Size(c, c * 0.8f), alpha = 0.55f)
+        }
         x += c
     }
     drawRect(Color(ground.sandShade), Offset(0f, top + c * 4), Size(w, c))
@@ -343,8 +362,9 @@ private fun DrawScope.drawSnowGround(c: Float, top: Float, ground: Ground) {
 }
 
 /**
- * STADT: Bordsteine als bevelte Platten mit Fugen, darunter Asphalt mit
- * gestrichelter gelber Mittellinie und einem Gully.
+ * STADT: Bordsteine als bevelte Platten mit Lichtreflex und tiefer
+ * Rinnstein-Fuge; darunter Asphalt mit dezenten Reifenspuren und Körnung,
+ * plastischer gelber Mittellinie, weißer Seitenlinie und beveltem Gully.
  */
 private fun DrawScope.drawCurbGround(c: Float, top: Float, ground: Ground) {
     val w = size.width
@@ -355,34 +375,62 @@ private fun DrawScope.drawCurbGround(c: Float, top: Float, ground: Ground) {
     val curbDark = Color(ground.turfDark)
     val groundH = groundBandHeight(h, top)
     if (groundH > 0f) drawRect(Color(ground.sand), Offset(0f, top), Size(w, groundH))
+    // Dezente abgedunkelte Fahrspur-/Reifenspur-Bänder im Asphalt.
+    drawRect(shade, Offset(0f, top + c * 11), Size(w, c * 3), alpha = 0.28f)
+    drawRect(shade, Offset(0f, top + c * 20), Size(w, c * 3), alpha = 0.32f)
+    // Feine Asphalt-Körnung (unaufdringliche 1-Zellen-Sprenkel).
+    var gxGrain = c * 3
+    var gIdx = 0
+    while (gxGrain < w) {
+        val gyOff = 8 + (gIdx * 7) % 16
+        val col = if (gIdx % 3 == 0) curbDark else shade
+        drawRect(col, Offset(gxGrain, top + c * gyOff), Size(c * 1.4f, c * 0.8f), alpha = if (gIdx % 3 == 0) 0.16f else 0.32f)
+        gxGrain += c * 11
+        gIdx++
+    }
+    // Bordsteine mit Lichtreflex & Rinnstein-Fuge.
     drawRect(OutlineColor, Offset(0f, top - c), Size(w, c))
     val curbSize = Size(c * 14f, c * 5f)
     val jointSize = Size(c, c * 5f)
     var x = 0f
     while (x < w) {
         bevelRect(curb, Offset(x, top), curbSize, c, curbLight, curbDark)
+        drawRect(Color.White, Offset(x + c, top), Size(c * 5f, c * 0.7f), alpha = 0.24f)
         drawRect(OutlineColor, Offset(x + c * 14, top), jointSize)
         x += c * 15
     }
-    drawRect(shade, Offset(0f, top + c * 5), Size(w, c))
+    drawRect(OutlineColor, Offset(0f, top + c * 5), Size(w, c * 0.7f), alpha = 0.55f)
+    drawRect(shade, Offset(0f, top + c * 5.7f), Size(w, c * 1.3f))
+    // Plastische gelbe Mittellinie mit Lichtkante & leichtem Schatten darunter.
     val line = Color(GroundPaint.CENTER_LINE)
     val lineLight = Color(GroundPaint.CENTER_LINE_LIGHT)
     val lineSize = Size(c * 10f, c * 2f)
     val lineLightSize = Size(c * 10f, c)
     x = c * 4
     while (x < w) {
+        drawRect(shade, Offset(x, top + c * 18), Size(c * 10f, c * 0.7f), alpha = 0.55f)
         drawRect(line, Offset(x, top + c * 16), lineSize)
         drawRect(lineLight, Offset(x, top + c * 16), lineLightSize)
         x += c * 20
     }
+    // Dezente weiße Fußgänger-Streifenmarkierung sauber in der Lücke zwischen den Mittellinien.
+    val stripeColor = Color(0xFFD8D6E0)
+    var sy = top + c * 8
+    var sIdx = 0
+    while (sIdx < 4) {
+        drawRect(stripeColor, Offset(c * 15, sy), Size(c * 8, c * 1.8f), alpha = 0.24f)
+        sy += c * 4.5f
+        sIdx++
+    }
     drawRect(shade, Offset(0f, top + c * 26), Size(w, c * 2))
-    // Gully: Kontur mit vier Schlitzen, bei zwei Dritteln der Breite.
+    // Geschärfter bevelter Gully-Deckel bei zwei Dritteln der Breite.
     val gx = snap(w * 0.66f, c)
-    val slitSize = Size(c, c * 2f)
-    drawRect(OutlineColor, Offset(gx, top + c * 7), Size(c * 10, c * 4))
+    val slitSize = Size(c, c * 2.2f)
+    drawRect(OutlineColor, Offset(gx - c * 0.6f, top + c * 6.5f), Size(c * 11.2f, c * 5f))
+    bevelRect(curbDark, Offset(gx, top + c * 7), Size(c * 10, c * 4), c * 0.6f, curb, shade)
     var k = 1
     while (k < 9) {
-        drawRect(curbDark, Offset(gx + k * c, top + c * 8), slitSize)
+        drawRect(OutlineColor, Offset(gx + k * c, top + c * 7.9f), slitSize)
         k += 2
     }
 }

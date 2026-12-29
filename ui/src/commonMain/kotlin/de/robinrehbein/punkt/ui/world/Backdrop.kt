@@ -54,7 +54,7 @@ internal fun DrawScope.drawBackdrop(
         BackdropKind.GEBIRGE -> drawMountains(colors, time, cell)
         BackdropKind.STERNENHIMMEL -> drawStarfield(colors, time, cell)
         BackdropKind.HUEGEL -> drawHills(colors, time, cell)
-        BackdropKind.TAFELBERGE -> drawMesas(colors, time, cell)
+        BackdropKind.TAFELBERGE -> drawMesas(colors, time, cell, night)
         BackdropKind.HORIZONT -> drawHorizon(colors, backdrop.colors, time, cell, night)
         BackdropKind.SKYLINE -> drawSkyline(colors, backdrop.colors, time, cell, night)
         BackdropKind.VULKANKETTE -> drawVolcanoRange(colors, time, cell)
@@ -148,24 +148,91 @@ private fun nearHill(c: Int, h: Float): Float =
 // ===== Tafelberge (WÜSTE) =====
 
 /** Tafelberge: Breite als Anteil der Bildbreite, Höhe als Anteil der Bildhöhe. */
-private val MESA_W = floatArrayOf(0.2f, 0.12f, 0.26f, 0.15f)
-private val MESA_H = floatArrayOf(0.11f, 0.08f, 0.13f, 0.09f)
+private val MESA_W = floatArrayOf(0.22f, 0.14f, 0.27f, 0.17f)
+private val MESA_H = floatArrayOf(0.118f, 0.095f, 0.132f, 0.102f)
 private val ISLAND_TIER_WIDTHS = intArrayOf(24, 17, 10)
 
 /**
- * Tafelberge in drei Stufen, jede Stufe mit heller Gesteinsschicht an der
- * Oberkante und Schattenseite rechts; davor eine Reihe flacher Dünen.
+ * Zweireihige 1×-Pixel-Dither-Naht entlang der Oberkante eines
+ * Horizontbands (wie in drawFactorySkyline) für samtige 16-Bit-Übergänge.
  */
-private fun DrawScope.drawMesas(colors: List<Long>, time: Float, cell: Float) {
+private fun DrawScope.drawDitherBandEdge(
+    y: Float,
+    color: Color,
+    alpha: Float,
+    cell: Float
+) {
+    val dithCols = (size.width / cell).toInt() + 1
+    val dithSize = Size(cell, cell)
+    val a0 = alpha * 0.55f
+    val a1 = alpha * 0.30f
+    for (col in 0 until dithCols) {
+        if (col % 2 == 0) {
+            drawRect(color, Offset(col * cell, y - cell), dithSize, alpha = a0)
+        } else {
+            drawRect(color, Offset(col * cell, y - cell * 2f), dithSize, alpha = a1)
+        }
+    }
+}
+
+/**
+ * 16-Bit-Wüstenhorizont (Monument-Valley-Stil): samtiger 4-stufiger
+ * 1×-Dither-Dunst (Tag/Sonnenuntergang warm, Nacht kühl violett), ferne
+ * Horizont-Silhouetten, 4 skulptierte Tafelberg-/Butte-/Nadel-/Arch-
+ * Archetypen mit 5 geologischen Schichten & Erosionsrissen sowie zwei
+ * plastische Dünenzüge mit geschatteten Lee-Hängen.
+ */
+private fun DrawScope.drawMesas(colors: List<Long>, time: Float, cell: Float, night: Float) {
     val w = size.width
     val h = size.height
     val base = backdropBase(cell)
-    // Subtiler warmer Gold-Terrakotta-Dunst am Wüstenhorizont hinter den Tafelbergen.
-    drawRect(Color(0xFFE8A26A), Offset(0f, base - cell * 28f), Size(w, cell * 28f), alpha = 0.14f)
-    drawRect(Color(0xFFF2BE7E), Offset(0f, base - cell * 12f), Size(w, cell * 12f), alpha = 0.12f)
+
+    // 1. Samtiger 4-stufiger 1×-Dither-Wüstenhorizont (bleibt unter dem Spielring).
+    val nightBlend = ((night - 0.35f) / 0.5f).coerceIn(0f, 1f)
+    val dayBands = longArrayOf(0xFFF4D49CL, 0xFFEEC07EL, 0xFFE6A668L, 0xFFDC905AL)
+    val nightBands = longArrayOf(0xFF422C4CL, 0xFF4E3250L, 0xFF5A3854L, 0xFF6B3E52L)
+    val bandAlphas = floatArrayOf(0.08f, 0.13f, 0.18f, 0.22f)
+    val bandH = snap(h * 0.036f, cell).coerceAtLeast(cell * 3f)
+    val topBandY = base - bandH * dayBands.size
+    for (b in dayBands.indices) {
+        val by = topBandY + b * bandH
+        val bh = if (b == dayBands.lastIndex) (base - by + cell).coerceAtLeast(bandH) else bandH
+        val col = Color(BevelPaint.mix(dayBands[b], nightBands[b], nightBlend))
+        val a = bandAlphas[b]
+        drawRect(col, Offset(0f, by), Size(w, bh), alpha = a)
+        drawDitherBandEdge(by, col, a, cell)
+    }
+
+    // 2. Ferne Monument-Valley-Horizontkette im Luftdunst (3. Tiefe).
+    val farMesaCol = Color(BevelPaint.mix(colors[0], colors[2], 0.42f))
+    val farSpacing = w * 0.34f
+    val farDrift = time * h * 0.0016f
+    var farCount = 4
+    while (farCount * farSpacing < w + farSpacing * 3f) farCount += 4
+    val farTotal = farCount * farSpacing
+    for (k in 0 until farCount) {
+        val fx = (((k * farSpacing - farDrift + w * 0.19f) % farTotal + farTotal) % farTotal - farSpacing).roundToInt().toFloat()
+        val fw = snap(w * (0.14f + (k % 3) * 0.045f), cell)
+        val fh = snap(h * (0.068f + ((k + 1) % 3) * 0.014f), cell)
+        val fTop = base - fh
+        drawRect(farMesaCol, Offset(fx - fw * 0.5f, fTop + fh * 0.34f), Size(fw, fh * 0.66f), alpha = 0.52f)
+        drawRect(farMesaCol, Offset(fx - fw * 0.34f, fTop), Size(fw * 0.68f, fh * 0.38f), alpha = 0.52f)
+        // Schmaler ferner Wüsten-Monolith neben jedem zweiten fernen Mesa.
+        if (k % 2 == 1) {
+            val sx = fx + fw * 0.58f
+            val sh = snap(fh * 0.88f, cell)
+            drawRect(farMesaCol, Offset(sx, base - sh), Size(cell * 4f, sh), alpha = 0.46f)
+            drawRect(farMesaCol, Offset(sx + cell, base - sh - cell * 2f), Size(cell * 2f, cell * 2f), alpha = 0.46f)
+        }
+    }
+
+    // 3. Skulptierte Haupt-Tafelberge, Buttes, Felsnadeln & Felsfenster.
     val body = Color(colors[0])
     val shade = Color(colors[1])
+    val crevice = Color(BevelPaint.dark(colors[1]))
     val strata = Color(colors[2])
+    val warmCap = Color(BevelPaint.mix(colors[2], 0xFFFCE2B4L, 0.25f))
+    val archHole = Color(BevelPaint.mix(dayBands[2], nightBands[2], nightBlend))
     val spacing = w * 0.42f
     val drift = time * h * 0.003f
     val perLap = MESA_W.size
@@ -174,17 +241,88 @@ private fun DrawScope.drawMesas(colors: List<Long>, time: Float, cell: Float) {
     val total = count * spacing
     for (k in 0 until count) {
         val x = ((k * spacing - drift) % total + total) % total - spacing
-        drawMesa(x.roundToInt().toFloat(), base, w * MESA_W[k % perLap], h * MESA_H[k % perLap], cell, body, shade, strata)
+        drawMesa(
+            cx = x.roundToInt().toFloat(),
+            base = base,
+            width = w * MESA_W[k % perLap],
+            height = h * MESA_H[k % perLap],
+            cell = cell,
+            variant = k % perLap,
+            body = body,
+            shade = shade,
+            crevice = crevice,
+            strata = strata,
+            warmCap = warmCap,
+            archHole = archHole
+        )
     }
-    // Zwei gestufte Dünenzüge mit leicht kontrastierterem Vordergrundkamm.
+
+    // 4. Zwei plastische 3D-Dünenzüge mit geschatteten Lee-Hängen.
     val duneFar = Color(colors[3])
+    val duneFarShade = Color(BevelPaint.mix(colors[3], colors[1], 0.36f))
     val duneNear = Color(BevelPaint.mix(colors[3], colors[1], 0.35f))
+    val duneNearShade = Color(BevelPaint.mix(colors[1], colors[3], 0.22f))
     val duneCrest = Color(colors[4])
-    drawRidge(time * h * 0.005f, cell, base, duneFar, duneCrest) { c ->
-        h * (0.044f + 0.013f * sin(c * 0.06f + 0.5f) + 0.007f * sin(c * 0.15f + 2.1f))
+    drawDuneRidge(
+        drift = time * h * 0.0045f,
+        cell = cell,
+        base = base,
+        body = duneFar,
+        leeShade = duneFarShade,
+        crest = duneCrest,
+        tufts = false
+    ) { c ->
+        h * (0.046f + 0.014f * sin(c * 0.06f + 0.5f) + 0.007f * sin(c * 0.15f + 2.1f))
     }
-    drawRidge(time * h * 0.008f, cell, base, duneNear, duneCrest) { c ->
-        h * (0.028f + 0.010f * sin(c * 0.09f) + 0.005f * sin(c * 0.21f + 1f))
+    drawDuneRidge(
+        drift = time * h * 0.0078f,
+        cell = cell,
+        base = base,
+        body = duneNear,
+        leeShade = duneNearShade,
+        crest = duneCrest,
+        tufts = true
+    ) { c ->
+        h * (0.029f + 0.011f * sin(c * 0.09f) + 0.005f * sin(c * 0.21f + 1f))
+    }
+}
+
+private inline fun DrawScope.drawDuneRidge(
+    drift: Float,
+    cell: Float,
+    base: Float,
+    body: Color,
+    leeShade: Color,
+    crest: Color,
+    tufts: Boolean,
+    height: (Int) -> Float
+) {
+    val shift = floor(drift / cell).toInt()
+    val off = (drift - shift * cell).roundToInt().toFloat()
+    val cols = (size.width / cell).toInt() + 2
+    val scrubColor = Color(0xFF8B6842)
+    val scrubLight = Color(0xFFA88454)
+    val cellSize = Size(cell, cell)
+    var prevH = snap(height(shift - 1), cell)
+    for (i in 0..cols) {
+        val c = i + shift
+        val hh = snap(height(c), cell)
+        val x = i * cell - off
+        val top = base - hh
+        val fallingRight = hh < prevH
+        drawRect(if (fallingRight) leeShade else body, Offset(x, top), Size(cell + 0.5f, hh))
+        drawRect(crest, Offset(x, top), Size(cell + 0.5f, cell))
+        // Zarter 1-Zellen-Schattensaum direkt unter dem Dünenkamm auf der Schattenseite.
+        if (fallingRight && hh >= cell * 3f) {
+            drawRect(body, Offset(x, top + cell), Size(cell + 0.5f, cell), alpha = 0.45f)
+        }
+        // Vereinzelte kleine trockene Wüstenbüschel (warmes Braun-Ocker).
+        if (tufts && hh >= cell * 4f && hash(c * 13 + 7) > 0.945f) {
+            drawRect(scrubColor, Offset(x, top - cell), cellSize)
+            drawRect(scrubLight, Offset(x - cell, top - cell * 2f), cellSize)
+            drawRect(scrubColor, Offset(x + cell, top - cell * 2f), cellSize)
+        }
+        prevH = hh
     }
 }
 
@@ -194,38 +332,105 @@ private fun DrawScope.drawMesa(
     width: Float,
     height: Float,
     cell: Float,
+    variant: Int,
     body: Color,
     shade: Color,
-    strata: Color
+    crevice: Color,
+    strata: Color,
+    warmCap: Color,
+    archHole: Color
 ) {
-    val tiers = 3
+    val tiers = 5
     val hh = snap(height, cell)
-    // Von unten nach oben: breiter Fuß, Mitte, Plateau.
-    val h0 = snap(hh * 0.3f, cell)
-    val h1 = snap(hh * 0.3f, cell)
-    val h2 = (hh - h0 - h1).coerceAtLeast(0f)
+    val tierFracs = floatArrayOf(0.22f, 0.20f, 0.20f, 0.20f, 0.18f)
+    val insetCells = floatArrayOf(6f, 3.5f, 2f, 1f, 0f)
     var bottom = base
     for (t in 0 until tiers) {
-        val th = when (t) {
-            0 -> h0
-            1 -> h1
-            else -> h2
+        val th = if (t == tiers - 1) {
+            (hh - (base - bottom)).coerceAtLeast(cell)
+        } else {
+            snap(hh * tierFracs[t], cell).coerceAtLeast(cell)
         }
-        if (th <= 0f) continue
-        val half = snap(width / 2f, cell) + cell * 2f * (tiers - 1 - t)
+        val extra = when (variant) {
+            1 -> if (t >= 3) -cell * 3f else cell * 0.5f // schlanker Butte
+            2 -> if (t == 0) cell * 3f else 0f            // breites Canyon-Plateau
+            else -> 0f
+        }
+        val half = (snap(width / 2f, cell) + cell * insetCells[t] + extra).coerceAtLeast(cell * 4f)
         val top = bottom - th
         val left = cx - half
         val full = half * 2f
-        val lit = snap(full * 0.7f, cell)
-        drawRect(body, Offset(left, top), Size(lit, th))
-        drawRect(shade, Offset(left + lit, top), Size(full - lit, th))
-        drawRect(strata, Offset(left, top), Size(lit, cell))
-        // Eine zweite, dünnere Schicht mitten in der Stufe.
+        val lit = snap(full * 0.68f, cell)
+        val deepW = (full - lit).coerceAtLeast(cell)
+        drawRect(body, Offset(left, top), Size(lit, th + 0.5f))
+        drawRect(shade, Offset(left + lit, top), Size(deepW, th + 0.5f))
+        // Tieferer Schattenriss rechts außen für 16-Bit-Klippenplastik.
+        if (deepW >= cell * 3f) {
+            drawRect(crevice, Offset(left + full - cell * 1.5f, top), Size(cell * 1.5f, th + 0.5f), alpha = 0.55f)
+        }
+        // Obere Sandsteinschicht jeder Stufe (auf der Krone wärmer beleuchtet).
+        drawRect(if (t == tiers - 1) warmCap else strata, Offset(left, top), Size(lit, cell))
+        // Dünne innere Sandsteinschicht unter Beibehaltung von mesaInnerStrataWidth.
         val innerStrataW = mesaInnerStrataWidth(lit, cell)
-        if (th >= cell * 5f && innerStrataW > 0f) {
-            drawRect(strata, Offset(left + cell * 2f, top + snap(th * 0.55f, cell)), Size(innerStrataW, cell))
+        if (th >= cell * 4f && innerStrataW > 0f) {
+            drawRect(strata, Offset(left + cell * 2f, top + snap(th * 0.55f, cell)), Size(innerStrataW, cell), alpha = 0.8f)
+        }
+        // Dezente vertikale 1-cell-Erosionsrisse an den Steilwänden.
+        if (t in 1..3 && th >= cell * 3f) {
+            val crack1 = left + snap(lit * 0.32f, cell)
+            val crack2 = left + snap(lit * 0.72f, cell)
+            drawRect(shade, Offset(crack1, top + cell), Size(cell, (th - cell).coerceAtLeast(cell)), alpha = 0.38f)
+            if (lit >= cell * 12f) {
+                drawRect(crevice, Offset(crack2, top + cell * 1.5f), Size(cell, (th - cell * 1.5f).coerceAtLeast(cell)), alpha = 0.32f)
+            }
         }
         bottom = top
+    }
+
+    val topY = bottom
+    val baseHalf = snap(width / 2f, cell) + cell * 6f
+    when (variant) {
+        0 -> {
+            // Grand Monument Mesa: seitliche Schulter-Terrasse links.
+            val shW = snap(width * 0.34f, cell).coerceAtLeast(cell * 6f)
+            val shH = snap(hh * 0.44f, cell)
+            val shX = cx - baseHalf - shW * 0.45f
+            val shTop = base - shH
+            drawRect(body, Offset(shX, shTop), Size(shW * 0.75f, shH))
+            drawRect(shade, Offset(shX + shW * 0.75f, shTop), Size(shW * 0.25f, shH))
+            drawRect(strata, Offset(shX, shTop), Size(shW * 0.75f, cell))
+        }
+        1 -> {
+            // Mitten Butte + schlanke Felsnadel (Spire) rechts daneben.
+            val spX = cx + baseHalf + cell * 2f
+            val spH = snap(hh * 0.78f, cell)
+            val spTop = base - spH
+            drawRect(body, Offset(spX, spTop + cell * 4f), Size(cell * 3f, spH - cell * 4f))
+            drawRect(shade, Offset(spX + cell * 3f, spTop + cell * 4f), Size(cell * 1.5f, spH - cell * 4f))
+            drawRect(body, Offset(spX + cell, spTop + cell * 2f), Size(cell * 2f, cell * 2f))
+            drawRect(warmCap, Offset(spX + cell, spTop), Size(cell * 2f, cell * 2f))
+        }
+        2 -> {
+            // Canyon-Plateau: gestufte Sattel-Kerbe oben links/rechts (Zwillingsgipfel).
+            val notchW = snap(width * 0.24f, cell).coerceAtLeast(cell * 5f)
+            val crownH = cell * 3f
+            val leftPeakX = cx - snap(width * 0.42f, cell)
+            val rightPeakX = cx + snap(width * 0.16f, cell)
+            drawRect(body, Offset(leftPeakX, topY - crownH), Size(notchW, crownH))
+            drawRect(warmCap, Offset(leftPeakX, topY - crownH), Size(notchW, cell))
+            drawRect(shade, Offset(rightPeakX, topY - crownH * 0.7f), Size(notchW * 0.9f, crownH * 0.7f))
+            drawRect(strata, Offset(rightPeakX, topY - crownH * 0.7f), Size(notchW * 0.55f, cell))
+        }
+        else -> {
+            // Wüsten-Butte mit kleinem Felsfenster/Arch-Durchbruch im mittleren Bereich.
+            val holeW = cell * 5f
+            val holeH = cell * 5f
+            val holeX = cx - holeW * 0.6f
+            val holeY = base - snap(hh * 0.46f, cell)
+            drawRect(crevice, Offset(holeX - cell, holeY - cell), Size(holeW + cell * 2f, holeH + cell))
+            drawRect(archHole, Offset(holeX, holeY), Size(holeW, holeH), alpha = 0.92f)
+            drawRect(warmCap, Offset(holeX, holeY + holeH - cell), Size(holeW, cell), alpha = 0.35f)
+        }
     }
 }
 
@@ -326,25 +531,70 @@ private fun DrawScope.drawFarIsland(
 // ===== Skyline (STADT) =====
 
 /**
- * Zwei Reihen Hochhäuser als Silhouette. Die hintere steht im Dunst und
- * zeigt am Tag keine Fenster; die vordere trägt Fensterbänder, auf manchen
- * Dächern eine Antenne. Nachts gehen Fenster an — je dunkler, desto mehr —
- * und auf den Antennen blinkt ein rotes Licht.
+ * 16-Bit-Metropolen-Skyline: samtiger 3-stufiger 1×-Dither-Horizontdunst
+ * (tagsüber heller Luftdunst, nachts warmer City-Glow), 3 Parallax-Ebenen
+ * aus Hochhäusern und 4 Dach-Archetypen (Art-Déco-Stufengiebel,
+ * Dach-Wasserturm, modernes Stufendach, Zwillingsantennen/Leuchtschild).
  */
 private fun DrawScope.drawSkyline(colors: List<Long>, raw: List<Long>, time: Float, cell: Float, night: Float) {
+    val w = size.width
     val h = size.height
     val base = backdropBase(cell)
     val lit = Color(raw[4])
+    val litGold = Color(0xFFFFEEAA)
+    val litCyan = Color(0xFF8CD8F4)
+    val beacon = Color(raw[5])
     val share = litShare(night)
-    drawTowerRow(
-        time * h * 0.004f, cell * 11f, cell, base, 0.05f, 0.06f, seed = 1,
-        body = Color(colors[0]), shade = Color(colors[0]), windowDay = null,
-        lit = lit, share = share * 0.6f, beacon = null, time = time
+
+    // 1. Samtiger 3-stufiger 1×-Dither-Stadt-Horizont (Tag = Luftdunst, Nacht = City-Glow).
+    val hazeDay = longArrayOf(
+        BevelPaint.mix(colors[0], 0xFFEAF4FFL, 0.45f),
+        BevelPaint.mix(colors[0], 0xFFEAF4FFL, 0.25f),
+        colors[0]
     )
+    val glowNight = longArrayOf(0xFF4A4274L, 0xFF7C5A82L, 0xFFD49464L)
+    val glowBlend = ((night - 0.18f) / 0.55f).coerceIn(0f, 1f)
+    val bandH = snap(h * 0.042f, cell).coerceAtLeast(cell * 4f)
+    val topBandY = base - bandH * 3f
+    val dayAlphas = floatArrayOf(0.08f, 0.12f, 0.16f)
+    val nightAlphas = floatArrayOf(0.12f, 0.20f, 0.28f)
+    for (b in 0..2) {
+        val by = topBandY + b * bandH
+        val bh = if (b == 2) (base - by + cell).coerceAtLeast(bandH) else bandH
+        val col = Color(BevelPaint.mix(hazeDay[b], glowNight[b], glowBlend))
+        val a = dayAlphas[b] + (nightAlphas[b] - dayAlphas[b]) * glowBlend
+        drawRect(col, Offset(0f, by), Size(w, bh), alpha = a)
+        drawDitherBandEdge(by, col, a, cell)
+    }
+
+    // 2. Ferne Silhouette (3. Tiefe): weiche Hochhaus- & Funkturm-Konturen im Dunst.
+    val farColor = Color(BevelPaint.mix(colors[0], 0xFFDCE8F4L, 0.28f * (1f - glowBlend)))
     drawTowerRow(
-        time * h * 0.007f, cell * 16f, cell, base, 0.07f, 0.065f, seed = 2,
+        drift = time * h * 0.0026f, slot = cell * 10f, cell = cell, base = base,
+        minH = 0.055f, rangeH = 0.068f, seed = 11,
+        body = farColor, shade = Color(colors[0]), windowDay = null,
+        lit = lit, litGold = litGold, litCyan = litCyan,
+        share = share * 0.25f, beacon = null, time = time, detailTier = 0
+    )
+
+    // 3. Mittlere Ebene: Hochhäuser mit gestuften Rücksprüngen (Setbacks).
+    val midBody = Color(BevelPaint.mix(colors[0], colors[2], 0.45f))
+    val midShade = Color(BevelPaint.mix(colors[0], colors[3], 0.48f))
+    drawTowerRow(
+        drift = time * h * 0.0046f, slot = cell * 13f, cell = cell, base = base,
+        minH = 0.062f, rangeH = 0.064f, seed = 1,
+        body = midBody, shade = midShade, windowDay = null,
+        lit = lit, litGold = litGold, litCyan = litCyan,
+        share = share * 0.55f, beacon = null, time = time, detailTier = 1
+    )
+
+    // 4. Nahe Skyline: 4 Dach-Archetypen, gerasterte Glasfenster & Nachtlichter.
+    drawTowerRow(
+        drift = time * h * 0.0072f, slot = cell * 17f, cell = cell, base = base,
+        minH = 0.068f, rangeH = 0.068f, seed = 2,
         body = Color(colors[2]), shade = Color(colors[3]), windowDay = Color(colors[1]),
-        lit = lit, share = share, beacon = if (night > 0.25f) Color(raw[5]) else null, time = time
+        lit = lit, litGold = litGold, litCyan = litCyan,
+        share = share, beacon = if (night > 0.25f) beacon else null, time = time, detailTier = 2
     )
 }
 
@@ -363,59 +613,149 @@ private fun DrawScope.drawTowerRow(
     shade: Color,
     windowDay: Color?,
     lit: Color,
+    litGold: Color,
+    litCyan: Color,
     share: Float,
     beacon: Color?,
-    time: Float
+    time: Float,
+    detailTier: Int
 ) {
     val h = size.height
     val shift = floor(drift / slot).toInt()
     val off = (drift - shift * slot).roundToInt().toFloat()
     val slots = (size.width / slot).toInt() + 2
-    val antennaSize = Size(cell, cell * 5f)
     val cellSize = Size(cell, cell)
     val beaconGlowSize = Size(cell * 3f, cell * 3f)
-    val windowSize = Size(cell, cell * 2f)
+    val windowSize = Size(cell * 1.4f, cell * 1.6f)
+    val roofLit = if (detailTier == 2) Color(BevelPaint.light(body.toArgbLong())) else body
+    val dayGlint = Color(0xFFEAF6FF)
     for (i in -1..slots) {
         val n = i + shift
-        val bw = snap(slot * (0.6f + 0.35f * hash(n * 5 + seed)), cell)
+        val bw = snap(slot * (0.60f + 0.34f * hash(n * 5 + seed)), cell)
         val bh = snap(h * (minH + rangeH * hash(n * 5 + seed + 101)), cell)
         val x = i * slot - off + snap((slot - bw) * hash(n * 5 + seed + 202), cell)
         val top = base - bh
-        val lip = snap(bw * 0.3f, cell)
+        val lip = snap(bw * 0.30f, cell)
         drawRect(body, Offset(x, top), Size(bw - lip, bh))
         drawRect(shade, Offset(x + bw - lip, top), Size(lip, bh))
-        // Antenne auf jedem dritten Dach, nachts mit Blinklicht.
-        if (hash(n * 5 + seed + 303) > 0.66f) {
-            val ax = x + snap(bw * 0.4f, cell)
-            drawRect(shade, Offset(ax, top - cell * 5f), antennaSize)
-            if (beacon != null && sin(time * 3f + n) > 0.3f) {
-                drawRect(beacon, Offset(ax, top - cell * 6f), cellSize)
-                drawRect(beacon, Offset(ax - cell, top - cell * 7f), beaconGlowSize, alpha = 0.3f)
+        // Zarte Brüstungs-Lichtkante auf der nahen Ebene.
+        if (detailTier == 2) {
+            drawRect(roofLit, Offset(x, top), Size(bw - lip, cell), alpha = 0.72f)
+        }
+
+        val archetype = ((n % 4) + 4) % 4
+        if (detailTier == 1) {
+            // Mittlere Ebene: dezente Setbacks.
+            val sbW = snap(bw * 0.62f, cell).coerceAtLeast(cell * 4f)
+            val sbX = x + snap((bw - sbW) * 0.4f, cell)
+            drawRect(body, Offset(sbX, top - cell * 2.5f), Size(sbW, cell * 2.5f))
+            drawRect(shade, Offset(sbX + sbW - cell * 2f, top - cell * 2.5f), Size(cell * 2f, cell * 2.5f))
+        } else if (detailTier == 2) {
+            when (archetype) {
+                0 -> {
+                    // Art-Déco-Stufengiebel + hohe Spitze mit Warnlicht.
+                    val step1W = snap(bw * 0.66f, cell).coerceAtLeast(cell * 5f)
+                    val step1X = x + snap((bw - step1W) * 0.5f, cell)
+                    drawRect(body, Offset(step1X, top - cell * 2f), Size(step1W, cell * 2f))
+                    drawRect(shade, Offset(step1X + step1W - cell * 2f, top - cell * 2f), Size(cell * 2f, cell * 2f))
+                    val step2W = snap(step1W * 0.52f, cell).coerceAtLeast(cell * 3f)
+                    val step2X = x + snap((bw - step2W) * 0.5f, cell)
+                    drawRect(body, Offset(step2X, top - cell * 4f), Size(step2W, cell * 2f))
+                    val ax = step2X + snap(step2W * 0.5f - cell * 0.5f, cell)
+                    drawRect(shade, Offset(ax, top - cell * 9f), Size(cell, cell * 5f))
+                    if (beacon != null && sin(time * 3f + n) > 0.2f) {
+                        drawRect(beacon, Offset(ax, top - cell * 10f), cellSize)
+                        drawRect(beacon, Offset(ax - cell, top - cell * 11f), beaconGlowSize, alpha = 0.34f)
+                    }
+                }
+                1 -> {
+                    // Klassischer Dach-Wasserturm auf Stelzen + Lüftungskasten.
+                    val wtX = x + cell * 2f
+                    val wtY = top - cell * 5.5f
+                    drawRect(shade, Offset(wtX + cell, top - cell * 2.2f), Size(cell, cell * 2.2f))
+                    drawRect(shade, Offset(wtX + cell * 3f, top - cell * 2.2f), Size(cell, cell * 2.2f))
+                    drawRect(body, Offset(wtX, wtY), Size(cell * 5f, cell * 3.5f))
+                    drawRect(shade, Offset(wtX + cell * 3.5f, wtY), Size(cell * 1.5f, cell * 3.5f))
+                    drawRect(roofLit, Offset(wtX, wtY - cell), Size(cell * 5f, cell), alpha = 0.65f)
+                    drawRect(shade, Offset(wtX + cell, wtY - cell * 2f), Size(cell * 3f, cell))
+                    if (bw >= cell * 12f) {
+                        drawRect(shade, Offset(x + bw - cell * 5f, top - cell * 2f), Size(cell * 3f, cell * 2f))
+                    }
+                }
+                2 -> {
+                    // Modernes gestuftes Glasdach mit heller Oberkante.
+                    val crownW = snap(bw * 0.78f, cell).coerceAtLeast(cell * 5f)
+                    val crownX = x + snap((bw - crownW) * 0.25f, cell)
+                    drawRect(body, Offset(crownX, top - cell * 2.2f), Size(crownW, cell * 2.2f))
+                    drawRect(shade, Offset(crownX + crownW - cell * 2f, top - cell * 2.2f), Size(cell * 2f, cell * 2.2f))
+                    drawRect(roofLit, Offset(crownX, top - cell * 2.8f), Size(crownW, cell), alpha = 0.85f)
+                    if (share > 0.15f) {
+                        drawRect(litCyan, Offset(crownX + cell, top - cell * 1.2f), Size((crownW - cell * 3f).coerceAtLeast(cell * 2f), cell), alpha = share * 0.7f)
+                    }
+                }
+                else -> {
+                    // Zwillings-Antennen + beleuchtetes Dach-Schild (Bernstein / Eis-Cyan).
+                    val a1 = x + cell * 2f
+                    val a2 = x + bw - cell * 4f
+                    drawRect(shade, Offset(a1, top - cell * 4.5f), Size(cell, cell * 4.5f))
+                    drawRect(shade, Offset(a2, top - cell * 6f), Size(cell, cell * 6f))
+                    if (beacon != null && sin(time * 2.6f + n * 1.3f) > 0.3f) {
+                        drawRect(beacon, Offset(a2, top - cell * 7f), cellSize)
+                        drawRect(beacon, Offset(a2 - cell, top - cell * 8f), beaconGlowSize, alpha = 0.30f)
+                    }
+                    if (bw >= cell * 10f) {
+                        val signW = cell * 5f
+                        val signX = x + snap(bw * 0.3f, cell)
+                        drawRect(shade, Offset(signX, top - cell * 3f), Size(signW, cell * 2.4f))
+                        if (share > 0.1f) {
+                            val signCol = if (n % 2 == 0) lit else litCyan
+                            drawRect(signCol, Offset(signX + cell * 0.6f, top - cell * 2.4f), Size(signW - cell * 1.2f, cell * 1.2f), alpha = (share * 1.2f).coerceAtMost(0.9f))
+                        }
+                    }
+                }
             }
         }
-        // Am Tag: senkrechte Fensterbänder. Nachts: einzelne helle Fenster.
-        val winH = bh - cell * 5f
-        if (windowDay != null && share < 0.3f && winH > 0f) {
-            var wx = x + cell * 2f
-            while (wx < x + bw - lip - cell) {
-                drawRect(windowDay, Offset(wx, top + cell * 3f), Size(cell, winH))
-                wx += cell * 3f
+
+        // Tag: gerasterte Glasfenster-Etagen mit hellem Himmelsreflex statt Barcode-Streifen.
+        if (windowDay != null && share < 0.35f) {
+            val dayA = (1f - share / 0.35f).coerceIn(0f, 1f)
+            var wy = top + cell * 2.5f
+            while (wy + cell * 2f < base - cell * 3f) {
+                var wx = x + cell * 2f
+                while (wx + cell * 1.6f < x + bw - lip - cell * 0.5f) {
+                    drawRect(windowDay, Offset(wx, wy), windowSize, alpha = 0.9f * dayA)
+                    drawRect(dayGlint, Offset(wx, wy), Size(cell * 0.8f, cell * 0.7f), alpha = 0.42f * dayA)
+                    wx += cell * 2.8f
+                }
+                wy += cell * 3.4f
             }
         }
+        // Nacht: lebendige Mischung aus warmem Gelb, hellem Gold & vereinzeltem Büro-Cyan.
         if (share > 0f) {
+            // Dezenter leuchtender Penthouse-Streifen auf den höchsten nahen Türmen.
+            if (detailTier == 2 && bh > h * 0.105f) {
+                drawRect(litGold, Offset(x + cell * 1.5f, top + cell * 1.4f), Size((bw - lip - cell * 3f).coerceAtLeast(cell * 2f), cell), alpha = share * 0.75f)
+            }
             var row = 0
             var wy = top + cell * 3f
-            while (wy < base - cell * 4f) {
+            while (wy + cell * 1.6f < base - cell * 3.5f) {
                 var col = 0
                 var wx = x + cell * 2f
-                while (wx < x + bw - cell * 2f) {
-                    if (hash(n * 977 + row * 31 + col * 7 + seed) < share) {
-                        drawRect(lit, Offset(wx, wy), windowSize)
+                while (wx + cell * 1.4f < x + bw - cell * 1.5f) {
+                    val hVal = hash(n * 977 + row * 31 + col * 7 + seed)
+                    if (hVal < share) {
+                        val tint = when {
+                            hVal < share * 0.18f -> litCyan
+                            hVal < share * 0.52f -> litGold
+                            else -> lit
+                        }
+                        val a = if (detailTier == 1) 0.72f else 1f
+                        drawRect(tint, Offset(wx, wy), windowSize, alpha = a)
                     }
-                    wx += cell * 3f
+                    wx += cell * 2.8f
                     col++
                 }
-                wy += cell * 4f
+                wy += cell * 3.4f
                 row++
             }
         }

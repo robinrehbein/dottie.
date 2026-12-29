@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import de.robinrehbein.punkt.game.BevelPaint
 import de.robinrehbein.punkt.game.Life
 import de.robinrehbein.punkt.game.LifeKind
 import kotlin.math.PI
@@ -563,16 +564,16 @@ private fun DrawScope.drawSnow(c: List<Long>, f: WorldFrame) {
 private val PLANE = arrayOf(
     "............2...",
     "...........112..",
-    ".111111111111112",
-    "13.3.3.3.3.31111",
-    ".1111222211111..",
+    ".511111111111112",
+    "1131313131311112",
+    ".2222333322222..",
     "......22........"
 )
 
 /**
  * Ein Flugzeug, alle 24 Sekunden über den Himmel, abwechselnd nach links
- * und nach rechts. Am Tag zieht es einen Kondensstreifen, nachts blinken
- * Positionslicht und Blitzer.
+ * und nach rechts. Am Tag zieht es einen zweistufigen Kondensstreifen,
+ * nachts blinken rote/türkis-grüne Positionslichter und der Blitzer.
  */
 private fun DrawScope.drawPlane(c: List<Long>, f: WorldFrame) {
     val w = size.width
@@ -588,23 +589,31 @@ private fun DrawScope.drawPlane(c: List<Long>, f: WorldFrame) {
     val y = f.skyY(0.1f + 0.6f * worldHash(cycle * 11 + 5))
     val bx = px(x)
     val by = px(y)
-    // Kondensstreifen hinter dem Heck, am Tag.
+    // Zweistufiger Kondensstreifen hinter dem Heck, am Tag.
     val trail = dayAlpha(f.night, 1.4f)
     if (trail > 0f) {
         val trailColor = Color(c[0])
         val len = cell * 6f
         val trailSize = Size(len, cell)
         val trailY = by + cell * 2f
+        val softTrailY = by + cell * 3f
         for (k in 0 until 8) {
             val tx = if (toLeft) bx + cell * 16f + k * len else bx - (k + 1) * len
-            drawRect(trailColor, Offset(tx, trailY), trailSize, alpha = trail * 0.6f * (1f - k / 8f))
+            val fade = trail * (1f - k / 8f)
+            drawRect(trailColor, Offset(tx, trailY), trailSize, alpha = fade * 0.6f)
+            if (k >= 1) {
+                drawRect(trailColor, Offset(tx, softTrailY), trailSize, alpha = fade * 0.25f)
+            }
         }
     }
-    mask(bx, by, cell, PLANE, c, flip = !toLeft, tint = f.sky, tintAlpha = f.night * 0.5f)
+    val planePalette = listOf(c[0], c[1], c[2], c[3], 0xFF9ADAF0L)
+    mask(bx, by, cell, PLANE, planePalette, flip = !toLeft, tint = f.sky, tintAlpha = f.night * 0.5f)
     if (f.night > 0.25f) {
         val blink = (f.time * 1.5f) % 1f < 0.15f
         val wingX = if (toLeft) bx + cell * 6f else bx + cell * 9f
+        val oppWingX = if (toLeft) bx + cell * 9f else bx + cell * 6f
         drawRect(Color(c[3]), Offset(wingX, by + cell * 5f), Size(cell, cell))
+        drawRect(Color(c[4]), Offset(oppWingX, by + cell * 4f), Size(cell, cell), alpha = 0.9f)
         if (blink) {
             val tailX = if (toLeft) bx + cell * 12f else bx + cell * 3f
             drawRect(Color.White, Offset(tailX, by - cell), Size(cell, cell))
@@ -613,52 +622,161 @@ private fun DrawScope.drawPlane(c: List<Long>, f: WorldFrame) {
     }
 }
 
-private val CAR = arrayOf(
-    "....111111......",
-    "...15515551.....",
-    ".11111111111111.",
-    "7111111111111118",
-    "2222222222222222",
-    ".2662222222662..",
-    "..66........66.."
+// Lokale 9-Farben-Fahrzeugpalette:
+// '1' Lack, '2' Lackschatten, '3' Lack-Highlight, '4' Fensterglas,
+// '5' Glasglanz, '6' Reifen, '7' Scheinwerfer, '8' Rücklicht,
+// '9' Chrom-Felgen & Stoßstangen, 'o' Kontur (Türfuge/Karo).
+private val CAR_COUPE = arrayOf(
+    ".......333333.....",
+    "......15441441....",
+    ".3333311111111133.",
+    "711111111o11111118",
+    "922222222o22222229",
+    "..26662222226662..",
+    "...696......696..."
 )
 
-private val CAR_ALT = Array(CAR.size) { r -> CAR[r].replace('1', '3').replace('2', '4') }
+private val CAR_VAN = arrayOf(
+    "..333333333333333..",
+    ".15441444144411111.",
+    ".14441444144411111.",
+    "3111111o11111111111",
+    "7111111o11111111118",
+    "9222222o22222222229",
+    "..266622222226662..",
+    "...696.......696..."
+)
+
+private val CAR_TAXI = arrayOf(
+    "........777.......",
+    "......3333333.....",
+    ".....154414441....",
+    ".3333111111111133.",
+    "711111o5o5o5o51118",
+    "922222222222222229",
+    "..26662222226662..",
+    "...696......696..."
+)
+
+private fun carPalette(paint: Long, shade: Long, base: List<Long>): List<Long> = listOf(
+    paint,                                   // '1' Lack
+    shade,                                   // '2' Lackschatten
+    BevelPaint.mix(paint, 0xFFFFFFFFL, 0.36f), // '3' Lack-Highlight
+    base[4],                                 // '4' Fensterglas
+    0xFFF2FAFFL,                             // '5' weißer Glasglanz / Karo
+    base[5],                                 // '6' Reifen
+    base[6],                                 // '7' Scheinwerfer
+    base[7],                                 // '8' Rücklicht
+    0xFFD4DAE4L                              // '9' Chrom-Felgen & Stoßstangen
+)
 
 /**
- * Zwei Autos auf der oberen Fahrspur, in Fahrtrichtung links, mit großem
- * Abstand. [lights] zeichnet nur die Lichter (nach dem Nachtschleier):
- * Scheinwerferkegel nach vorn und ein Glühen an den Rücklichtern.
+ * Drei 16-Bit-Stadt-Fahrzeuge auf zwei Fahrspuren: oben fahren rotes
+ * Sport-Coupé und blauer Stadt-Van nach links, unten zieht ein gelbes
+ * Retro-Taxi als Gegenverkehr nach rechts vorbei.
+ *
+ * [lights] zeichnet nur die Lichter (nach dem Nachtschleier): bündige
+ * Scheinwerferkegel, leuchtende Rücklichter mit Asphalt-Widerschein und
+ * das beleuchtete Taxi-Dachschild.
  */
 private fun DrawScope.drawCars(c: List<Long>, f: WorldFrame, lights: Boolean) {
     if (lights && f.night <= 0.25f) return
     val w = size.width
     val cell = f.cell
-    val speed = w * 0.19f
-    val lap = w * 3f
-    val y = px(f.groundY + cell * 8f)
+    val a = ((f.night - 0.25f) / 0.5f).coerceIn(0f, 1f)
+
+    // Obere Fahrspur (nach links ←): Rad-Basislinie bei groundY + 14.5c.
+    val topSpeed = w * 0.19f
+    val topLap = w * 3f
     for (i in 0 until 2) {
-        val x = w + cell * 4f - ((f.time * speed + i * w * 1.5f) % lap)
+        val sprite = if (i == 0) CAR_COUPE else CAR_VAN
+        val cols = sprite[0].length
+        val rows = sprite.size
+        val x = w + cell * 4f - ((f.time * topSpeed + i * w * 1.5f) % topLap)
         if (x < -cell * 40f || x > w + cell * 4f) continue
         val bx = px(x)
+        val by = px(f.groundY + cell * (14.5f - rows))
+        val headlightRow = if (i == 0) 3 else 4
         if (!lights) {
-            mask(bx, y, cell, if (i == 0) CAR else CAR_ALT, c, outline = true)
+            drawCarShadow(bx, by, cols, rows, cell)
+            val palette = if (i == 0) carPalette(c[0], c[1], c) else carPalette(c[2], c[3], c)
+            mask(bx, by, cell, sprite, palette, outline = true)
         } else {
-            val a = ((f.night - 0.25f) / 0.5f).coerceIn(0f, 1f)
-            val head = Color(c[6])
-            for (k in 0 until 5) {
-                val grow = k + 1f
-                drawRect(
-                    head,
-                    Offset(bx - cell * 4f * (k + 1), y + cell * (3f - grow * 0.5f)),
-                    Size(cell * 4f, cell * grow),
-                    alpha = a * (0.35f - k * 0.06f)
-                )
-            }
-            drawRect(head, Offset(bx, y + cell * 3f), Size(cell, cell), alpha = a)
-            drawRect(Color(c[7]), Offset(bx + cell * 14f, y + cell * 2f), Size(cell * 3f, cell * 3f), alpha = a * 0.35f)
+            drawCarLights(bx, by, cols, headlightRow, cell, Color(c[6]), Color(c[7]), a, flip = false)
         }
     }
+
+    // Untere Fahrspur (Gegenverkehr nach rechts →): gelbes Retro-Taxi.
+    val taxiSpeed = w * 0.155f
+    val taxiLap = w * 3.1f
+    val taxiCols = CAR_TAXI[0].length
+    val taxiRows = CAR_TAXI.size
+    val taxiX = ((f.time * taxiSpeed + w * 0.55f) % taxiLap) - cell * 22f
+    if (taxiX >= -cell * 40f && taxiX <= w + cell * 4f) {
+        val bx = px(taxiX)
+        val by = px(f.groundY + cell * 18.0f)
+        if (!lights) {
+            drawCarShadow(bx, by, taxiCols, taxiRows, cell)
+            val taxiPalette = carPalette(0xFFF2C238L, 0xFFC49220L, c)
+            mask(bx, by, cell, CAR_TAXI, taxiPalette, flip = true, outline = true)
+        } else {
+            drawCarLights(bx, by, taxiCols, headlightRow = 4, cell, Color(c[6]), Color(c[7]), a, flip = true)
+            // Leuchtendes TAXI-Dachschild (gespiegelt bei col 7..9) mit hellem Kern.
+            val signX = bx + cell * 7f
+            drawRect(Color(0xFFFFE88AL), Offset(signX - cell, by - cell * 0.8f), Size(cell * 5f, cell * 2.5f), alpha = a * 0.28f)
+            drawRect(Color(0xFFFFF2A0L), Offset(signX, by), Size(cell * 3f, cell), alpha = a)
+            drawRect(Color(0xFFFFFCE0L), Offset(signX + cell * 0.5f, by), Size(cell * 2f, cell * 0.8f), alpha = a * 0.9f)
+        }
+    }
+}
+
+private fun DrawScope.drawCarShadow(bx: Float, by: Float, cols: Int, rows: Int, cell: Float) {
+    drawRect(
+        OutlineColor,
+        Offset(bx + cell, by + (rows - 0.6f) * cell),
+        Size((cols - 2) * cell, cell * 1.2f),
+        alpha = 0.36f
+    )
+}
+
+private fun DrawScope.drawCarLights(
+    bx: Float,
+    by: Float,
+    cols: Int,
+    headlightRow: Int,
+    cell: Float,
+    head: Color,
+    tail: Color,
+    a: Float,
+    flip: Boolean
+) {
+    val headLensX = if (flip) bx + (cols - 1) * cell else bx
+    val tailLensX = if (flip) bx else bx + (cols - 1) * cell
+    val lampY = by + headlightRow * cell
+    val core = Color(0xFFFFFCE0L)
+
+    // 6 fein gestufte Scheinwerferkegel-Segmente bündig an der Frontlinse.
+    val stepW = cell * 2.8f
+    for (k in 0 until 6) {
+        val h = cell * (1.2f + k * 0.68f)
+        val segX = if (flip) bx + cols * cell + k * stepW else bx - (k + 1) * stepW
+        val segY = lampY + cell * 0.5f - h * 0.5f
+        val segAlpha = a * (0.28f - k * 0.048f).coerceAtLeast(0.04f)
+        drawRect(head, Offset(segX, segY), Size(stepW, h), alpha = segAlpha)
+        if (k < 3) {
+            val coreH = h * 0.48f
+            drawRect(core, Offset(segX, lampY + cell * 0.5f - coreH * 0.5f), Size(stepW, coreH), alpha = segAlpha * 0.65f)
+        }
+    }
+    // Helle Frontlinse + weiß-goldener Kern.
+    drawRect(head, Offset(headLensX - cell * 0.1f, lampY - cell * 0.1f), Size(cell * 1.2f, cell * 1.2f), alpha = a)
+    drawRect(core, Offset(headLensX, lampY), Size(cell, cell), alpha = a * 0.92f)
+
+    // Leuchtendes Rücklicht + weicher Halo + dezenter roter Asphalt-Widerschein.
+    drawRect(tail, Offset(tailLensX - cell, lampY - cell), Size(cell * 3f, cell * 3f), alpha = a * 0.32f)
+    drawRect(tail, Offset(tailLensX - cell * 0.1f, lampY - cell * 0.1f), Size(cell * 1.2f, cell * 1.2f), alpha = a)
+    val glowX = if (flip) bx - cell * 3.5f else bx + cols * cell
+    drawRect(tail, Offset(glowX, lampY + cell * 0.6f), Size(cell * 3.5f, cell * 1.1f), alpha = a * 0.14f)
 }
 
 // ===== WELTRAUM =====
