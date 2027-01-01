@@ -74,8 +74,25 @@ def call(method, path, body=None, raise_http=False):
         sys.exit(f"HTTP {error.code} bei {method} {path}:\n{error.read().decode(errors='replace')}")
 
 
-def commit_edit(edit):
+def validate_edit(edit):
+    """Prüft den Edit; gibt True zurück, wenn Play manuelle Review-Einreichung verlangt."""
+    try:
+        call("POST", f"/edits/{edit}:validate", raise_http=True)
+        return False
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")
+        if error.code == 400 and "changesNotSentForReview" in detail:
+            print("Hinweis: Validierung verlangt changesNotSentForReview=true — committe ohne Auto-Review.")
+            return True
+        sys.exit(f"HTTP {error.code} bei POST /edits/{edit}:validate:\n{detail}")
+
+
+def commit_edit(edit, skip_auto_review=False):
     """Committe den Edit; nach einer Ablehnung weicht Play auf manuelle Prüfung aus."""
+    if skip_auto_review:
+        result = call("POST", f"/edits/{edit}:commit?changesNotSentForReview=true")
+        print("Wichtig: Änderungen jetzt einmalig in der Google Play Console unter „Übersicht über die Veröffentlichung“ zur Prüfung einreichen.")
+        return result
     try:
         return call("POST", f"/edits/{edit}:commit", raise_http=True)
     except urllib.error.HTTPError as error:
@@ -120,10 +137,10 @@ def main():
         call("PUT", f"/edits/{edit}/tracks/{target}", {"track": target, "releases": releases})
         print("NEU", target, json.dumps(summary(releases), ensure_ascii=False))
 
-    call("POST", f"/edits/{edit}:validate")
+    skip_auto_review = validate_edit(edit)
     print("Google hat die Änderung geprüft: gültig")
     if publish:
-        print("Veröffentlicht, Edit", commit_edit(edit)["id"])
+        print("Veröffentlicht, Edit", commit_edit(edit, skip_auto_review=skip_auto_review)["id"])
     else:
         call("DELETE", f"/edits/{edit}")
         print("Nur geprüft, nichts veröffentlicht")
