@@ -58,7 +58,7 @@ def production_releases(current, source, version_code, percent):
     return [release, full[0]]
 
 
-def call(method, path, body=None):
+def call(method, path, body=None, raise_http=False):
     data = json.dumps(body).encode() if body is not None else (b"" if method == "POST" else None)
     request = urllib.request.Request(BASE + path, data=data, method=method, headers={
         "Authorization": f"Bearer {os.environ['ACCESS_TOKEN']}",
@@ -69,7 +69,23 @@ def call(method, path, body=None):
             raw = response.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as error:
+        if raise_http:
+            raise
         sys.exit(f"HTTP {error.code} bei {method} {path}:\n{error.read().decode(errors='replace')}")
+
+
+def commit_edit(edit):
+    """Committe den Edit; nach einer Ablehnung weicht Play auf manuelle Prüfung aus."""
+    try:
+        return call("POST", f"/edits/{edit}:commit", raise_http=True)
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")
+        if error.code == 400 and "changesNotSentForReview" in detail:
+            print("Hinweis: Google Play verlangt changesNotSentForReview=true — wiederhole ohne Auto-Review.")
+            result = call("POST", f"/edits/{edit}:commit?changesNotSentForReview=true")
+            print("Wichtig: Änderungen jetzt einmalig in der Google Play Console unter „Übersicht über die Veröffentlichung“ zur Prüfung einreichen.")
+            return result
+        sys.exit(f"HTTP {error.code} bei POST /edits/{edit}:commit:\n{detail}")
 
 
 def summary(releases):
@@ -107,7 +123,7 @@ def main():
     call("POST", f"/edits/{edit}:validate")
     print("Google hat die Änderung geprüft: gültig")
     if publish:
-        print("Veröffentlicht, Edit", call("POST", f"/edits/{edit}:commit")["id"])
+        print("Veröffentlicht, Edit", commit_edit(edit)["id"])
     else:
         call("DELETE", f"/edits/{edit}")
         print("Nur geprüft, nichts veröffentlicht")

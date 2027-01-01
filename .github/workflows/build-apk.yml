@@ -288,7 +288,9 @@ jobs:
           name: punkt-wear-release-aab
 
       - name: In Google Play veröffentlichen
+        id: play_phone
         if: steps.latest.outputs.current == 'true'
+        continue-on-error: true
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
@@ -300,8 +302,23 @@ jobs:
           whatsNewDirectory: store/whatsnew
           mappingFile: mapping.txt
 
+      - name: In Google Play veröffentlichen (ohne Auto-Review)
+        if: steps.latest.outputs.current == 'true' && steps.play_phone.outcome == 'failure'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
+          packageName: de.robinrehbein.pointless
+          releaseFiles: app-release.aab
+          tracks: ${{ vars.PLAY_TRACKS || 'internal,alpha' }}
+          status: completed
+          changesNotSentForReview: true
+          whatsNewDirectory: store/whatsnew
+          mappingFile: mapping.txt
+
       - name: Wear OS im internen Test veröffentlichen
+        id: play_wear
         if: steps.latest.outputs.current == 'true'
+        continue-on-error: true
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
@@ -310,4 +327,16 @@ jobs:
           tracks: wear:internal
           status: completed
           changesNotSentForReview: false
+          whatsNewDirectory: store/whatsnew
+
+      - name: Wear OS im internen Test veröffentlichen (ohne Auto-Review)
+        if: steps.latest.outputs.current == 'true' && steps.play_wear.outcome == 'failure'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
+          packageName: de.robinrehbein.pointless
+          releaseFiles: wear-release.aab
+          tracks: wear:internal
+          status: completed
+          changesNotSentForReview: true
           whatsNewDirectory: store/whatsnew
