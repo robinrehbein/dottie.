@@ -40,7 +40,7 @@ android {
             System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         } else null
         versionCode = ciRunNumber ?: 55
-        versionName = ciRunNumber?.let { "2.51.$it" } ?: "2.51"
+        versionName = ciRunNumber?.let { "2.52.$it" } ?: "2.52"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

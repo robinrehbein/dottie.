@@ -32,6 +32,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
@@ -66,7 +67,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import de.robinrehbein.punkt.game.DeathCause
 import de.robinrehbein.punkt.game.GamePhase
@@ -865,43 +870,49 @@ private fun <T> WearPickerList(
                 detectTapGestures(onTap = { currentOnClose() })
             }
     ) {
-        ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-            item {
-                val headerSize = wearSp(13f)
-                Text(
-                    text = header,
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = headerSize,
-                    lineHeight = wearLineHeight(headerSize),
-                    fontFamily = WearBytesized
-                )
+        Scaffold(
+            positionIndicator = {
+                PositionIndicator(scalingLazyListState = listState)
             }
-            if (top != null) item { top() }
-            items(entries.size, key = { index -> entries[index].toString() }) { index ->
-                val entry = entries[index]
-                row(entry, entry == selected)
-            }
-            item {
-                val backSize = wearSp(13f)
-                Text(
-                    text = stringResource(R.string.back),
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = backSize,
-                    lineHeight = wearLineHeight(backSize),
-                    fontFamily = WearBytesized,
-                    modifier = Modifier
-                        .pointerInput(Unit) {
-                            detectTapGestures(onTap = { currentOnClose() })
-                        }
-                        .semantics {
-                            role = Role.Button
-                            onClick {
-                                currentOnClose()
-                                true
+        ) {
+            ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                item {
+                    val headerSize = wearSp(13f)
+                    Text(
+                        text = header,
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = headerSize,
+                        lineHeight = wearLineHeight(headerSize),
+                        fontFamily = WearBytesized
+                    )
+                }
+                if (top != null) item { top() }
+                items(entries.size, key = { index -> entries[index].toString() }) { index ->
+                    val entry = entries[index]
+                    row(entry, entry == selected)
+                }
+                item {
+                    val backSize = wearSp(13f)
+                    Text(
+                        text = stringResource(R.string.back),
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = backSize,
+                        lineHeight = wearLineHeight(backSize),
+                        fontFamily = WearBytesized,
+                        modifier = Modifier
+                            .pointerInput(Unit) {
+                                detectTapGestures(onTap = { currentOnClose() })
                             }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+                            .semantics {
+                                role = Role.Button
+                                onClick {
+                                    currentOnClose()
+                                    true
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
         }
     }
@@ -1857,6 +1868,10 @@ private fun WearLeaderboardOverlay(
     onClose: () -> Unit
 ) {
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
     BackHandler(onBack = onClose)
     Box(
         modifier = Modifier
@@ -1864,124 +1879,140 @@ private fun WearLeaderboardOverlay(
             .background(Color.Black.copy(alpha = 0.90f))
             .pointerInput(Unit) { detectTapGestures(onTap = {}) }
     ) {
-        ScalingLazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            item {
-                val headSize = wearSp(14f)
-                Text(
-                    text = stringResource(R.string.leaderboard),
-                    color = WearDotBody,
-                    fontSize = headSize,
-                    lineHeight = wearLineHeight(headSize),
-                    fontFamily = WearBytesized
-                )
+        Scaffold(
+            positionIndicator = {
+                PositionIndicator(scalingLazyListState = listState)
             }
-            item {
-                Row(modifier = Modifier.padding(vertical = 4.dp)) {
-                    listOf(LeaderboardBoard.ALL_TIME to R.string.lb_alltime, LeaderboardBoard.DAILY to R.string.lb_daily).forEach { (b, resId) ->
-                        val active = board == b
+        ) {
+            ScalingLazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .rotaryScrollable(
+                        behavior = RotaryScrollableDefaults.behavior(scrollableState = listState),
+                        focusRequester = focusRequester
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                item {
+                    val headSize = wearSp(14f)
+                    Text(
+                        text = stringResource(R.string.leaderboard),
+                        color = WearDotBody,
+                        fontSize = headSize,
+                        lineHeight = wearLineHeight(headSize),
+                        fontFamily = WearBytesized
+                    )
+                }
+                item {
+                    Row(modifier = Modifier.padding(vertical = 4.dp)) {
+                        listOf(LeaderboardBoard.ALL_TIME to R.string.lb_alltime, LeaderboardBoard.DAILY to R.string.lb_daily).forEach { (b, resId) ->
+                            val active = board == b
+                            Text(
+                                text = stringResource(resId),
+                                color = if (active) WearTextDark else Color.White,
+                                fontSize = wearSp(11f),
+                                fontFamily = WearBytesized,
+                                modifier = Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .background(if (active) WearDotBody else WearOutlineColor)
+                                    .pointerInput(b) { detectTapGestures(onTap = { onSwitchBoard(b) }) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+                if (!hasName) {
+                    item {
                         Text(
-                            text = stringResource(resId),
-                            color = if (active) WearTextDark else Color.White,
+                            text = stringResource(R.string.lb_set_name_phone),
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = wearSp(9f),
+                            fontFamily = WearBytesized,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                when {
+                    loading -> item {
+                        Text(
+                            text = stringResource(R.string.lb_loading),
+                            color = Color.White,
                             fontSize = wearSp(11f),
                             fontFamily = WearBytesized,
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .background(if (active) WearDotBody else WearOutlineColor)
-                                .pointerInput(b) { detectTapGestures(onTap = { onSwitchBoard(b) }) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
+                    error -> item {
+                        Text(
+                            text = stringResource(R.string.lb_error),
+                            color = WearRecordRed,
+                            fontSize = wearSp(11f),
+                            fontFamily = WearBytesized,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                    entries.isEmpty() -> item {
+                        Text(
+                            text = stringResource(R.string.lb_empty),
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = wearSp(11f),
+                            fontFamily = WearBytesized,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                    else -> items(entries.size) { index ->
+                        val e = entries[index]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth(0.76f)
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${index + 1}.",
+                                color = if (index < 3) WearDotBody else Color.White.copy(alpha = 0.65f),
+                                fontSize = wearSp(10f),
+                                fontFamily = WearBytesized,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.width(24.dp)
+                            )
+                            Text(
+                                text = e.name,
+                                color = Color.White,
+                                fontSize = wearSp(10f),
+                                fontFamily = WearBytesized,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = e.score.toString(),
+                                color = WearDotBody,
+                                fontSize = wearSp(10f),
+                                fontFamily = WearBytesized,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
-            }
-            if (!hasName) {
                 item {
                     Text(
-                        text = stringResource(R.string.lb_set_name_phone),
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontSize = wearSp(9f),
-                        fontFamily = WearBytesized,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                    )
-                }
-            }
-            when {
-                loading -> item {
-                    Text(
-                        text = stringResource(R.string.lb_loading),
-                        color = Color.White,
+                        text = stringResource(R.string.back),
+                        color = WearTextDark,
                         fontSize = wearSp(11f),
                         fontFamily = WearBytesized,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-                error -> item {
-                    Text(
-                        text = stringResource(R.string.lb_error),
-                        color = WearRecordRed,
-                        fontSize = wearSp(11f),
-                        fontFamily = WearBytesized,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-                entries.isEmpty() -> item {
-                    Text(
-                        text = stringResource(R.string.lb_empty),
-                        color = Color.White.copy(alpha = 0.75f),
-                        fontSize = wearSp(11f),
-                        fontFamily = WearBytesized,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-                else -> items(entries.size) { index ->
-                    val e = entries[index]
-                    Row(
                         modifier = Modifier
-                            .fillMaxWidth(0.84f)
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${index + 1}.",
-                            color = if (index < 3) WearDotBody else Color.White.copy(alpha = 0.65f),
-                            fontSize = wearSp(10f),
-                            fontFamily = WearBytesized,
-                            modifier = Modifier.width(24.dp)
-                        )
-                        Text(
-                            text = e.name,
-                            color = Color.White,
-                            fontSize = wearSp(10f),
-                            fontFamily = WearBytesized,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = e.score.toString(),
-                            color = WearDotBody,
-                            fontSize = wearSp(10f),
-                            fontFamily = WearBytesized
-                        )
-                    }
+                            .padding(top = 6.dp)
+                            .background(WearDotBody)
+                            .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) }
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
                 }
-            }
-            item {
-                Text(
-                    text = stringResource(R.string.back),
-                    color = WearTextDark,
-                    fontSize = wearSp(11f),
-                    fontFamily = WearBytesized,
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .background(WearDotBody)
-                        .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) }
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                )
             }
         }
     }

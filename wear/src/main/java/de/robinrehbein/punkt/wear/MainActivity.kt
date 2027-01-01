@@ -215,6 +215,9 @@ class MainActivity : ComponentActivity() {
             ev.action == MotionEvent.ACTION_SCROLL &&
             ev.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)
         ) {
+            if (controller.picker == WearPickerKind.LEADERBOARD) {
+                return super.dispatchGenericMotionEvent(ev)
+            }
             when (
                 val action = rotary.onScroll(
                     delta = ev.getAxisValue(MotionEvent.AXIS_SCROLL),
